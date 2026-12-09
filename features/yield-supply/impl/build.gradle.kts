@@ -15,6 +15,7 @@ dependencies {
     /** Feature */
     implementation(projects.features.yieldSupply.api)
     implementation(projects.features.moneyAccount.details.api)
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.send.api)
     implementation(projects.features.marketing.api)
     implementation(projects.features.onramp.api)

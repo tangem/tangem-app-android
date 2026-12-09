@@ -7,23 +7,37 @@ import com.arkivanov.decompose.router.pages.PagesNavigation
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.features.feed.analytics.FeedSectionAnalyticsEvent
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.feed.nav.FeedTabContributor
 import com.tangem.features.feed.nav.FeedTabId
 import com.tangem.features.feed.nav.FeedTabSet
 import com.tangem.features.feed.ui.FeedTabUM
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class FeedHomeModelTest {
 
     private val tabSet: FeedTabSet = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+
+    @BeforeEach
+    fun resetMocks() {
+        clearMocks(analyticsEventHandler)
+    }
 
     @Test
     fun `GIVEN contributed tabs WHEN the model is created THEN the row mirrors them in order`() = runTest {
@@ -83,6 +97,76 @@ internal class FeedHomeModelTest {
 
         // Assert
         assertThat(selectedIndices).isEmpty()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a section requested without source WHEN selected THEN no section entry is reported`() = runTest {
+        // Arrange
+        every { tabSet.tabs } returns listOf(contributor(FeedTabId.Crypto, "Crypto"), contributor(FeedTabId.Earn, "Earn"))
+        val model = createModel(testScope = this)
+        val selectedIndices = model.pagesNavigation.trackSelection(pageCount = 2)
+
+        // Act
+        model.selectSection(id = FeedTabId.Earn)
+
+        // Assert
+        assertThat(selectedIndices).containsExactly(1)
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the section already selected WHEN requested with a source THEN entry reported with it`() = runTest {
+        // Arrange
+        every { tabSet.tabs } returns listOf(contributor(FeedTabId.Earn, "Earn"))
+        val model = createModel(testScope = this)
+        val selectedIndices = model.pagesNavigation.trackSelection(pageCount = 1)
+
+        // Act
+        model.selectSection(id = FeedTabId.Earn, source = "All Services")
+
+        // Assert
+        assertThat(selectedIndices).containsExactly(0)
+        verify(exactly = 1) {
+            analyticsEventHandler.send(FeedSectionAnalyticsEvent.EnterSection(section = "Earn", source = "All Services"))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a section this feed does not contribute WHEN requested with a source THEN nothing is reported`() =
+        runTest {
+            // Arrange
+            every { tabSet.tabs } returns listOf(contributor(FeedTabId.Crypto, "Crypto"))
+            val model = createModel(testScope = this)
+
+            // Act
+            model.selectSection(id = FeedTabId.Earn, source = "All Services")
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(any()) }
+            model.onDestroy()
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a section request WHEN the layout collects afterwards THEN top blocks collapse only when asked`(
+        shouldCollapseTopBlocks: Boolean,
+    ) = runTest {
+        // Arrange
+        every { tabSet.tabs } returns listOf(contributor(FeedTabId.Crypto, "Crypto"), contributor(FeedTabId.Earn, "Earn"))
+        val model = createModel(testScope = this)
+        model.selectSection(id = FeedTabId.Earn, shouldCollapseTopBlocks = shouldCollapseTopBlocks)
+        val collapses = mutableListOf<Unit>()
+
+        // Act
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            model.topBlocksCollapseRequests.toList(collapses)
+        }
+
+        // Assert
+        assertThat(collapses).hasSize(if (shouldCollapseTopBlocks) 1 else 0)
         model.onDestroy()
     }
 

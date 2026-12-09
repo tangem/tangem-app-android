@@ -85,12 +85,12 @@ internal class JointCosignRequestConverterTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a request to switch Yield Mode WHEN converted THEN the row names the switch and the whole balance`(
+    fun `GIVEN a request to switch Yield Mode WHEN converted THEN the row names the switch and opens its sheet`(
         model: YieldModeModel,
     ) {
         // Act
-        val row = converter.convert(yieldRequest(intent = model.intent, balance = BigDecimal("12.5")))
-            as TransactionItemUM.Content
+        val request = yieldRequest(intent = model.intent, balance = BigDecimal("12.5"))
+        val row = converter.convert(request) as TransactionItemUM.Content
         row.onClick()
 
         // Assert
@@ -104,7 +104,7 @@ internal class JointCosignRequestConverterTest {
                 iconResId = R.drawable.img_aave_22,
             ),
         ).inOrder()
-        assertThat(openedOperations).isEmpty()
+        assertThat(openedOperations).containsExactly(request.operation.operationId)
     }
 
     @Test

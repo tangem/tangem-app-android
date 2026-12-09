@@ -2,7 +2,7 @@ package com.tangem.features.earn.vault.impl.apy
 
 import arrow.core.Either
 import com.tangem.core.res.R
-import com.tangem.core.ui.extensions.pluralReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.EarnVaultRepository
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
@@ -72,7 +72,7 @@ internal object VaultApyPeriods {
     val All: List<EarnPeriod> = VaultChartPeriod.entries.map { period ->
         EarnPeriod(
             id = period.id,
-            label = pluralReference(R.plurals.earn_calculator_months, period.months, wrappedList(period.months)),
+            label = resourceReference(R.string.earn_calculator_axis_months, wrappedList(period.months)),
         )
     }
 }

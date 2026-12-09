@@ -38,6 +38,7 @@ internal data class TangemPayWithdrawHubUM(
         val icon: TangemIconUM,
         val title: TextReference,
         val onClick: () -> Unit,
+        val isEnabled: Boolean = true,
     )
 
     sealed interface RecentsUM {

@@ -6,4 +6,5 @@ interface SwapFeatureToggles {
     val isSwapFromAmountBeforeToEnabled: Boolean
     val isSwapLiquidityImpactEnabled: Boolean
     val isMaxFeeCoverageEnabled: Boolean
+    val isTronGaslessTransferEnabled: Boolean
 }

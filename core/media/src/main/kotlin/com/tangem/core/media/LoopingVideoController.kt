@@ -1,6 +1,6 @@
 package com.tangem.core.media
 
-import android.view.SurfaceView
+import android.view.View
 import androidx.annotation.RawRes
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -86,12 +86,12 @@ class LoopingVideoController internal constructor(
         player.release()
     }
 
-    private fun attachSurface(surfaceView: SurfaceView) {
-        player.attachSurface(surfaceView)
+    private fun attachSurface(videoView: View) {
+        player.attachSurface(videoView)
     }
 
-    private fun detachSurface(surfaceView: SurfaceView) {
-        player.detachSurface(surfaceView)
+    private fun detachSurface(videoView: View) {
+        player.detachSurface(videoView)
         if (player.isSurfaceAttached) return
         updateSurface { it.copy(isFirstFrameShown = false) }
     }

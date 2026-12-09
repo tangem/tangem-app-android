@@ -1,16 +1,19 @@
 package com.tangem.lib.auth.dpop.internal
 
 import arrow.core.None
-import arrow.core.Some
 import com.google.common.truth.Truth.assertThat
+import com.tangem.lib.auth.devicekey.DeviceKey
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
+import com.tangem.lib.auth.devicekey.DeviceKeySigningException
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
@@ -33,6 +37,7 @@ class DefaultDpopProofFactoryTest {
 
     private val dispatchers = TestingCoroutineDispatcherProvider()
     private val deviceKeyManager: DeviceKeyManager = mockk()
+    private val deviceKey: DeviceKey = mockk()
     private val json = Json.Default
 
     // Fixed P-256 public key (uncompressed): 0x04 || X(32) || Y(32). Values are arbitrary but
@@ -50,6 +55,8 @@ class DefaultDpopProofFactoryTest {
 
     @BeforeEach
     fun setup() {
+        clearMocks(deviceKeyManager, deviceKey)
+
         // android.util.Base64 → java.util.Base64
         mockkStatic(android.util.Base64::class)
         every { android.util.Base64.encodeToString(any(), any()) } answers {
@@ -67,8 +74,9 @@ class DefaultDpopProofFactoryTest {
         mockkStatic(UUID::class)
         every { UUID.randomUUID() } returns fixedJti
 
-        coEvery { deviceKeyManager.getPublicKeyRawPoint() } returns Some(devicePublicKey)
-        coEvery { deviceKeyManager.sign(any()) } returns signatureBytes
+        stubKeysInUse(deviceKey)
+        every { deviceKey.getPublicKeyRawPoint() } returns devicePublicKey
+        every { deviceKey.sign(any()) } returns signatureBytes
 
         factory = DefaultDpopProofFactory(
             deviceKeyManager = deviceKeyManager,
@@ -131,13 +139,35 @@ class DefaultDpopProofFactoryTest {
             .isEqualTo("https://api.example.com/wallet%2F123/sub")
     }
 
-    @Test
-    fun `create returns None when device key unavailable`() = runTest {
-        coEvery { deviceKeyManager.getPublicKeyRawPoint() } returns None
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN device key fails WHEN create THEN proof skipped`(model: KeyFailureModel) = runTest {
+        // Arrange
+        model.arrange()
 
+        // Act
         val result = factory.create("POST", "https://example.com", null)
 
+        // Assert
         assertThat(result).isEqualTo(None)
+    }
+
+    @Test
+    fun `GIVEN key in use changes between calls WHEN create THEN JWK and signature come from one key`() = runTest {
+        // Arrange
+        val nextKey: DeviceKey = mockk()
+        every { nextKey.getPublicKeyRawPoint() } returns byteArrayOf(0x04) + ByteArray(2 * COORDINATE_SIZE) { 0x7F }
+        every { nextKey.sign(any()) } returns ByteArray(SIGNATURE_SIZE) { 0x7F }
+        stubKeysInUse(deviceKey, nextKey)
+
+        // Act
+        val parts = factory.create("GET", "https://example.com", null).getOrNull()!!.split('.')
+
+        // Assert
+        val jwk = decodeJsonObject(parts[0])["jwk"]!!.jsonObject
+        assertThat(jwk["x"]?.jsonPrimitive?.contentOrNull)
+            .isEqualTo(base64UrlNoPad(devicePublicKey.sliceArray(1..COORDINATE_SIZE)))
+        assertThat(parts[2]).isEqualTo(base64UrlNoPad(signatureBytes))
     }
 
     @Test
@@ -146,11 +176,32 @@ class DefaultDpopProofFactoryTest {
 
         // The signing input is `<header_b64>.<claims_b64>` — verify it has a dot separator and
         // a non-empty header section.
-        coVerify {
-            deviceKeyManager.sign(match { bytes ->
+        verify {
+            deviceKey.sign(match { bytes ->
                 val text = String(bytes, Charsets.US_ASCII)
                 text.contains('.') && text.substringBefore('.').isNotEmpty()
             })
+        }
+    }
+
+    private fun provideTestModels() = listOf(
+        KeyFailureModel(name = "public key unreadable") {
+            every { deviceKey.getPublicKeyRawPoint() } throws IllegalStateException("Device key not found")
+        },
+        KeyFailureModel(name = "signing failed") {
+            every { deviceKey.sign(any()) } throws DeviceKeySigningException("Device key not found")
+        },
+        KeyFailureModel(name = "key manager disabled") {
+            coEvery { deviceKeyManager.withKey<String>(any()) } throws DeviceKeySigningException("Disabled")
+        },
+    )
+
+    /** Each [DeviceKeyManager.withKey] call gets the next of [keys]; the last one stays in use. */
+    private fun stubKeysInUse(vararg keys: DeviceKey) {
+        val queue = ArrayDeque(keys.toList())
+        coEvery { deviceKeyManager.withKey<String>(any()) } answers {
+            val key = if (queue.size > 1) queue.removeFirst() else queue.first()
+            firstArg<(DeviceKey) -> String>().invoke(key)
         }
     }
 
@@ -162,6 +213,10 @@ class DefaultDpopProofFactoryTest {
 
     private fun sha256(bytes: ByteArray): ByteArray =
         MessageDigest.getInstance("SHA-256").digest(bytes)
+
+    class KeyFailureModel(val name: String, val arrange: () -> Unit) {
+        override fun toString(): String = name
+    }
 
     private companion object {
         const val COORDINATE_SIZE = 32

@@ -295,7 +295,7 @@ internal class JointOperationDelegateTest {
         assertThat(values.last()).isEqualTo(model.expected)
     }
 
-    // Only a token sent through its module has a sheet so far: it reads as a transfer
+    // A repeated approve has no sheet
     private fun provideTestModels() = listOf(
         YieldModel(
             intent = YIELD_SENDING,
@@ -304,8 +304,16 @@ internal class JointOperationDelegateTest {
             ),
         ),
         YieldModel(
-            intent = JointYieldIntent.Disable(tokenContract = USDC_ADDRESS, moduleAddress = YIELD_MODULE),
-            expected = JointOperationSnapshot.Unreadable,
+            intent = YIELD_DISABLING,
+            expected = JointOperationSnapshot.InFlight(
+                state = expectedState.copy(displayed = JointOperationIntent.Yield(yield = YIELD_DISABLING)),
+            ),
+        ),
+        YieldModel(
+            intent = YIELD_ENABLING,
+            expected = JointOperationSnapshot.InFlight(
+                state = expectedState.copy(displayed = JointOperationIntent.Yield(yield = YIELD_ENABLING)),
+            ),
         ),
         YieldModel(
             intent = JointYieldIntent.Approve(tokenContract = USDC_ADDRESS, moduleAddress = YIELD_MODULE),
@@ -672,6 +680,13 @@ internal class JointOperationDelegateTest {
         )
         val DISPLAYED = JointOperationIntent.Transfer(transfer = TRANSFER_INTENT)
         const val YIELD_MODULE = "0x2222222222222222222222222222222222222222"
+        val YIELD_DISABLING = JointYieldIntent.Disable(tokenContract = USDC_ADDRESS, moduleAddress = YIELD_MODULE)
+        val YIELD_ENABLING = JointYieldIntent.Enable(
+            tokenContract = USDC_ADDRESS,
+            moduleAddress = YIELD_MODULE,
+            maxNetworkFee = BigInteger.ONE,
+            activation = JointYieldIntent.Activation.Init,
+        )
         val YIELD_SENDING = JointYieldIntent.Send(
             tokenContract = USDC_ADDRESS,
             moduleAddress = YIELD_MODULE,

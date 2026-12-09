@@ -1,0 +1,148 @@
+package com.tangem.features.yield.supply.impl.subcomponents.stopearning.model
+
+import com.google.common.truth.Truth.assertThat
+import com.tangem.common.ui.cosign.CosignRequestBannerUM
+import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.transaction.models.TransactionFeeExtended
+import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
+import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointFee
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointOperations
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointSwitch
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.math.BigInteger
+
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class YieldSupplyStopEarningModelJointTest : YieldSupplyStopEarningModelTestBase() {
+
+    private val coinStatus = statusOf(coin)
+    private val banner: CosignRequestBannerUM = mockk()
+
+    @BeforeEach
+    fun jointSetUp() {
+        every { jointRequestDelegate.isRequired(token) } returns true
+        every { jointRequestDelegate.banner(userWalletId, token, YieldSupplyJointSwitch.Disable) } returns flowOf(banner)
+        stubJointFee(fee = jointFee(feeCurrencyStatus = coinStatus))
+    }
+
+    @Test
+    fun `GIVEN a joint account token WHEN model created THEN the fee of the request is shown`() =
+        runTest {
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            val content = model.uiState.value.yieldSupplyFeeUM as YieldSupplyFeeUM.Content
+            assertThat(content.feeCurrency).isEqualTo(coin)
+            assertThat(content.transactionDataList).isEmpty()
+            assertThat(model.feeCryptoCurrencyStatusFlow.value).isEqualTo(coinStatus)
+            assertThat(model.jointBanner.value).isEqualTo(banner)
+            coVerify(exactly = 0) { stopEarningUseCase(any(), any(), any()) }
+            coVerify(exactly = 0) { withdrawalClaimPreparer.prepare(userWallet = any(), cryptoCurrencyStatus = any()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN the fee of the request is not estimated WHEN model created THEN the fee is an error`() = runTest {
+        // Arrange
+        stubJointFee(fee = null)
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a joint account token WHEN the button is tapped THEN a request is created instead of a transaction`() =
+        runTest {
+            // Arrange
+            val fee = slot<YieldSupplyJointFee>()
+            val onCreated = slot<() -> Unit>()
+            val onNotCreated = slot<() -> Unit>()
+            every {
+                jointRequestDelegate.create(
+                scope = any(),
+                userWallet = userWallet,
+                switch = YieldSupplyJointSwitch.Disable,
+                tokenStatus = cryptoCurrencyStatus,
+                fee = capture(fee),
+                onCreated = capture(onCreated),
+                onNotCreated = capture(onNotCreated),
+            )
+            } returns Unit
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            model.onClick()
+            advanceUntilIdle()
+            onNotCreated.captured()
+            val isSendingAfterFailure = model.uiState.value.isTransactionSending
+            onCreated.captured()
+
+            // Assert
+            assertThat(fee.captured.maxNetworkFee).isEqualTo(BigInteger.ZERO)
+            assertThat(fee.captured.feeCurrencyStatus).isEqualTo(coinStatus)
+            assertThat(isSendingAfterFailure).isFalse()
+            verify(exactly = 1) { callback.onTransactionProgress(true) }
+            verify(exactly = 1) { callback.onTransactionProgress(false) }
+            verify(exactly = 1) { callback.onStopEarningTransactionSent() }
+            verify(exactly = 1) {
+                analytics.send(YieldSupplyAnalytics.ButtonStopEarning(token = "TTK", blockchain = "Ethereum"))
+            }
+            coVerify(exactly = 0) {
+                sendTransactionUseCase(txsData = any(), userWallet = any(), network = any(), sendMode = any())
+            }
+            model.onDestroy()
+        }
+
+    private fun stubJointFee(fee: YieldSupplyJointFee?) {
+        coEvery {
+            jointRequestDelegate.loadFee(
+                userWalletId = userWalletId,
+                switch = YieldSupplyJointSwitch.Disable,
+                tokenStatus = cryptoCurrencyStatus,
+                maxNetworkFee = BigInteger.ZERO,
+                pickedFeeCurrencyStatus = null,
+                isProcessorFeeHigh = any(),
+            )
+        } returns fee
+    }
+
+    private fun jointFee(feeCurrencyStatus: CryptoCurrencyStatus): YieldSupplyJointFee {
+        val transactionFee = transactionFee(value = FEE_VALUE)
+        return YieldSupplyJointFee(
+            fee = YieldSupplyJointOperations.Fee(
+                fee = TransactionFeeExtended(
+                    transactionFee = transactionFee,
+                    feeTokenId = feeCurrencyStatus.currency.id,
+                    nativeFee = transactionFee,
+                ),
+                feeCurrencyStatus = feeCurrencyStatus,
+                feeCoinStatus = coinStatus,
+            ),
+            maxNetworkFee = BigInteger.ZERO,
+        )
+    }
+
+    private companion object {
+        val FEE_VALUE: BigDecimal = BigDecimal("0.002")
+    }
+}

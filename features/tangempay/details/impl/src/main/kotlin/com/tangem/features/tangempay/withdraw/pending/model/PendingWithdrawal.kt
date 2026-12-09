@@ -36,11 +36,23 @@ internal fun List<MoonpayPayout>.toPendingWithdrawals(): List<PendingWithdrawal>
                 .thenBy(nullsLast(reverseOrder())) { it.createdAtMillis },
         )
 
-/** Orders that ended without an error were canceled or expired unused: their drafts will never be needed. */
+/** Orders that ended without the transfer and without a rejected recipient: their drafts will never be needed. */
 internal fun List<MoonpayPayout>.abandonedDraftOrderIds(): List<String> = filter { payout ->
-    payout.draft?.isTransferSigned == false &&
-        payout.order.toMoonpayOfframpState() == MoonpayOfframpOrderState.Canceled
+    payout.draft?.isTransferSigned == false && payout.isAbandoned()
 }.map { it.order.id }
+
+private fun MoonpayPayout.isAbandoned(): Boolean = when (order.toMoonpayOfframpState()) {
+    MoonpayOfframpOrderState.Canceled -> true
+    MoonpayOfframpOrderState.Failed -> isAddressIssued()
+    else -> false
+}
+
+/**
+ * A deposit address is issued only once the recipient is added, so an order that fails after that was not rejected for
+ * its recipient: it ended unused, as an expired one does.
+ */
+private fun MoonpayPayout.isAddressIssued(): Boolean =
+    (order.details as? OrderDetails.BankOfframpMoonpay)?.depositAddress != null
 
 private fun MoonpayPayout.toPendingWithdrawal(): PendingWithdrawal? {
     if (draft?.isTransferSigned == true) return null
@@ -51,7 +63,8 @@ private fun MoonpayPayout.toPendingWithdrawal(): PendingWithdrawal? {
         } else {
             PendingWithdrawalStatus.IN_PROGRESS
         }
-        MoonpayOfframpOrderState.Failed -> PendingWithdrawalStatus.REJECTED.takeIf { draft != null }
+        MoonpayOfframpOrderState.Failed ->
+            PendingWithdrawalStatus.REJECTED.takeIf { draft != null && !isAddressIssued() }
         MoonpayOfframpOrderState.Canceled,
         MoonpayOfframpOrderState.Completed,
         null,

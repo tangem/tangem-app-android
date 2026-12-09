@@ -73,10 +73,18 @@ def scan_modules():
     return modules, edges
 
 SCOPED_LAYERS = ('features', 'domain', 'data')
-def is_scoped(m): return any(m.startswith(':' + layer) for layer in SCOPED_LAYERS)
+# Modules outside features/domain/data that the graph still shows, with the layer they act as. The template knows
+# only the three layers, so an extra module borrows one and keeps its full path as id and label.
+EXTRA_LAYERS = {':grow:datasource': 'data'}
+def is_scoped(m): return m in EXTRA_LAYERS or any(m.startswith(':' + layer) for layer in SCOPED_LAYERS)
 def area_of(m):
+    if m in EXTRA_LAYERS: return m[1:]
     p = m.split(':')[1:]
     return f"{p[0]}:{p[1]}" if len(p) > 1 and p[0] in SCOPED_LAYERS else None
+def area_layer(a): return EXTRA_LAYERS.get(':' + a) or a.split(':')[0]
+def area_label(a): return a if ':' + a in EXTRA_LAYERS else a.split(':')[1]
+def module_layer(m): return EXTRA_LAYERS.get(m) or m.split(':')[1]
+def module_label(m): return m[1:] if m in EXTRA_LAYERS else ':'.join(m.split(':')[2:])
 
 def build_area_graph(modules, edges):
     agg = defaultdict(lambda: {"w": 0, "api": False})
@@ -89,7 +97,7 @@ def build_area_graph(modules, edges):
     indeg, outdeg = defaultdict(int), defaultdict(int)
     for (s, d) in agg: outdeg[s] += 1; indeg[d] += 1
     nodes = sorted({n for e in agg for n in e})
-    N = [[n, n.split(':')[1], n.split(':')[0], indeg[n], outdeg[n]] for n in nodes]
+    N = [[n, area_label(n), area_layer(n), indeg[n], outdeg[n]] for n in nodes]
     E = [[s, d, v["w"], 1 if v["api"] else 0] for (s, d), v in agg.items()]
     return {"n": N, "e": E}
 
@@ -102,10 +110,69 @@ def build_module_graph(modules, edges):
     indeg, outdeg = defaultdict(int), defaultdict(int)
     for (s, d) in agg: outdeg[s] += 1; indeg[d] += 1
     conn = {n for e in agg for n in e}
-    N = [[m, ':'.join(m.split(':')[2:]), m.split(':')[1], indeg[m], outdeg[m]]
-         for m in sorted(conn)]
+    N = [[m, module_label(m), module_layer(m), indeg[m], outdeg[m]] for m in sorted(conn)]
     E = [[s, d, v["w"], 1 if v["api"] else 0] for (s, d), v in agg.items()]
     return {"n": N, "e": E}
+
+# ---------------------------------------------------------------- team ownership (.github/CODEOWNERS)
+CODEOWNERS = os.path.join(ROOT, ".github", "CODEOWNERS")
+
+def read_codeowners(warns):
+    """[(pattern, owners)] in file order. Only `/dir/` and `/file` patterns are understood; the `*` catch-all is
+    skipped on purpose, so a module nobody claims stays unowned instead of falling to the default team."""
+    rules = []
+    if not os.path.exists(CODEOWNERS):
+        warns.append(f"{rel(CODEOWNERS)} not found — no team overlay")
+        return rules
+    for n, line in enumerate(open(CODEOWNERS, encoding='utf-8'), 1):
+        line = line.split('#', 1)[0].strip()
+        if not line: continue
+        pattern, *owners = line.split()
+        if pattern == '*': continue
+        if not pattern.startswith('/') or any(c in pattern for c in '*?['):
+            # a glob outside the scanned directories (e.g. /core/res/…/strings.xml) can't change the overlay
+            literal = re.split(r'[*?\[]', pattern, 1)[0].lstrip('/')
+            if is_scoped(':' + literal.replace('/', ':')) or not literal:
+                warns.append(f"CODEOWNERS:{n} pattern '{pattern}' is not a /path — ignored by the team overlay")
+            continue
+        rules.append((pattern, owners))
+    return rules
+
+def owners_of(path, rules):
+    """Owners of a repo-relative directory like `features/feed/earn/impl`: the last matching rule wins, and a rule
+    without owners (e.g. `/domain/models/`) leaves the path unowned."""
+    target = '/' + path.strip('/') + '/'
+    found = []
+    for pattern, owners in rules:
+        prefix = pattern if pattern.endswith('/') else pattern + '/'
+        if target.startswith(prefix): found = owners
+    return found
+
+def build_teams(cfg, rules, modules, area_g, screen_meta, warns):
+    """Team overlay generated from CODEOWNERS: each CONFIG team names its `codeowner` handle; its roots are every
+    graph module and area that handle owns, its screens every entry declared in one of those modules."""
+    handle_of = {t['codeowner']: t['id'] for t in cfg['teams'] if t.get('codeowner')}
+    roots = defaultdict(set)
+    unmapped = defaultdict(int)
+
+    def claim(node_id):
+        for h in owners_of(node_id.replace(':', '/'), rules):
+            if h in handle_of: roots[handle_of[h]].add(node_id)
+            elif h.startswith('@tangem-developments/'): unmapped[h] += 1
+
+    for m in modules:
+        if is_scoped(m): claim(m[1:])
+    for a, *_ in area_g['n']: claim(a)
+
+    screens = defaultdict(list)
+    for s, meta in screen_meta.items():
+        for team, rs in roots.items():
+            if meta['module'] in rs: screens[team].append(s)
+
+    for h, count in sorted(unmapped.items()):
+        warns.append(f"CODEOWNERS team {h} owns {count} graph node(s) but has no team in CONFIG")
+    return [{"id": t['id'], "name": t['name'], "color": t['color'],
+             "roots": sorted(roots[t['id']]), "screens": sorted(screens[t['id']])} for t in cfg['teams']]
 
 # ---------------------------------------------------------------- kotlin sources
 def kotlin_sources():
@@ -359,6 +426,7 @@ def main():
     stale = [s for s in cfg["screenGroups"] if s not in screens]
 
     screen_g, screen_meta = build_screen_graph(screens, usage, calls, cfg, factories)
+    teams = build_teams(cfg, read_codeowners(warns), modules, area_g, screen_meta, warns)
     inv_area = sum(1 for s, t, w, a in area_g["e"] if t.startswith('features:') and not s.startswith('features:'))
 
     cj = lambda o: json.dumps(o, separators=(',', ':'))
@@ -368,6 +436,8 @@ def main():
         f"{len(calls)} navigation calls · {len(links)} deep link keys\n"
         f"- **Area graph:** {len(area_g['n'])} feature/domain/data areas · {len(area_g['e'])} dependency edges · {inv_area} inverted (domain/data→features)\n"
         f"- **Module graph:** {len(mod_g['n'])} modules · {len(mod_g['e'])} edges\n"
+        f"- **Teams (from `.github/CODEOWNERS`):** "
+        + " · ".join(f"{t['name']} {len(t['roots'])} nodes / {len(t['screens'])} screens" for t in teams) + "\n"
     )
     if warns: summary += "\n**Action needed:**\n" + "\n".join(f"- {w}" for w in warns) + "\n"
     if stale: summary += f"\n_Config has {len(stale)} screen(s) no longer in code (kept, harmless): {', '.join(stale)}_\n"
@@ -386,7 +456,8 @@ def main():
         + wrap("config", json.dumps(cfg, indent=2)),
         "### Graph data (auto — overwritten every refresh; do not hand-edit)\n\n" +
         wrap("areaGraph", cj(area_g)) + "\n\n" + wrap("moduleGraph", cj(mod_g)) + "\n\n" +
-        wrap("screensGraph", cj(screen_g)) + "\n\n" + wrap("screensMeta", cj(screen_meta)),
+        wrap("screensGraph", cj(screen_g)) + "\n\n" + wrap("screensMeta", cj(screen_meta)) + "\n\n" +
+        wrap("teams", cj(teams)),
         END,
     ])
 

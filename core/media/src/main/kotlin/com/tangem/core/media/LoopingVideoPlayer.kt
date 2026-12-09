@@ -1,6 +1,6 @@
 package com.tangem.core.media
 
-import android.view.SurfaceView
+import android.view.View
 
 internal interface LoopingVideoPlayer {
 
@@ -14,9 +14,9 @@ internal interface LoopingVideoPlayer {
     /** Decoder output so far, shown or not; `null` without a decoder. Stands still while the output is stuck. */
     val outputFrameCount: Long?
 
-    fun attachSurface(surfaceView: SurfaceView)
+    fun attachSurface(videoView: View)
 
-    fun detachSurface(surfaceView: SurfaceView)
+    fun detachSurface(videoView: View)
 
     /** Lets a player built without its source start preparing once a surface is attached. */
     fun markSourceReady()

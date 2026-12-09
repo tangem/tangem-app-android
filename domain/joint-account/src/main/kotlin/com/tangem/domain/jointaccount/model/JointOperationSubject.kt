@@ -14,9 +14,20 @@ sealed interface JointOperationSubject {
     val feeWithdraw: JointYieldIntent.Withdraw?
 }
 
-/** Whether the operation moves funds to a recipient: a transfer, or a token sent through its Yield Module */
-val JointOperationSubject.isSending: Boolean
+/**
+ * Whether a member can review the operation and answer it: sign, decline or cancel. A repeated approve is not shown
+ * for review yet, and a withdraw never travels on its own.
+ */
+val JointOperationSubject.isReviewable: Boolean
     get() = when (this) {
         is JointOperationTransfer -> true
-        is JointOperationYield -> intent is JointYieldIntent.Send
+        is JointOperationYield -> when (intent) {
+            is JointYieldIntent.Send,
+            is JointYieldIntent.Enable,
+            is JointYieldIntent.Disable,
+            -> true
+            is JointYieldIntent.Approve,
+            is JointYieldIntent.Withdraw,
+            -> false
+        }
     }
