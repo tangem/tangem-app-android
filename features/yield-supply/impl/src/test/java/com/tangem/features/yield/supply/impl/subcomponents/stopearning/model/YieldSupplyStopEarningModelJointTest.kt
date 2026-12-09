@@ -59,18 +59,22 @@ internal class YieldSupplyStopEarningModelJointTest : YieldSupplyStopEarningMode
         }
 
     @Test
-    fun `GIVEN the fee of the request is not estimated WHEN model created THEN the fee is an error`() = runTest {
-        // Arrange
-        stubJointFee(fee = null)
+    fun `GIVEN the fee of the request is not estimated WHEN model created THEN an error the notifications explain`() =
+        runTest {
+            // Arrange
+            stubJointFee(fee = null)
 
-        // Act
-        val model = createModel()
-        advanceUntilIdle()
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
 
-        // Assert
-        assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
-        model.onDestroy()
-    }
+            // Assert
+            assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
+            coVerify(exactly = 1) {
+                jointRequestDelegate.notifyAboutFee(fee = GetFeeError.UnknownError.left(), isProcessorFeeHigh = false)
+            }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN a joint account token WHEN the button is tapped THEN a request is created instead of a transaction`() =

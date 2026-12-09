@@ -66,8 +66,7 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
     }
 
     /**
-     * The fee of the request. The sheet tells its notifications about it with [notifyAboutFee] once it has taken
-     * the fee currency, which the notifications check the fee against.
+     * The fee of the request, or the error the sheet shows instead
      *
      * @param maxNetworkFee the most the processor may charge for one supply, in the smallest units of the token
      * @param pickedFeeCurrencyStatus the fee currency the user picked, `null` to let the estimate choose
