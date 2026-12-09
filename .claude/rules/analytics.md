@@ -3,7 +3,11 @@
 ## Ownership
 
 An event belongs to the feature its category belongs to, not to the code that sends it. It lives in
-the owner's `impl` as an `internal` sealed class extending `AnalyticsEvent`.
+the owner's modules, as a sealed class extending `AnalyticsEvent`:
+
+- by default in the owner's `impl`, `internal`;
+- in the owner's `api` when the owner's other modules send it too (`FeedSectionAnalyticsEvent`);
+- in the owner's `domain` / `data` / `libs` module when that layer sends it (`StakingAnalyticsEvent`).
 
 `core:analytics` keeps only the mechanism (`AnalyticsEvent`, markers, `AnalyticsEventHandler`),
 `Basic` and `AnalyticsParam` members that `Basic`, interceptors or A/B tests read. Don't add feature
@@ -20,8 +24,9 @@ When another module needs to send the owner's event, in this order:
 
 Params:
 
-- A key is a `private const val` at the bottom of the event file. Reuse `AnalyticsParam` keys only
-  for what `core:analytics` already keeps (`SOURCE`, `BLOCKCHAIN`, `TOKEN_PARAM`, …).
+- A key is a `private const val` at the bottom of the event file. Reuse an `AnalyticsParam` key only
+  when `Basic`, an interceptor or an A/B test reads the same key (`SOURCE`, `BLOCKCHAIN`,
+  `TOKEN_PARAM`, …); otherwise declare your own, even if `AnalyticsParam` has one with that name.
 - A value type with one owner is nested in that owner's event class; a `Boolean` param is a
   `Boolean` mapped in the event, not a two-value enum.
 
