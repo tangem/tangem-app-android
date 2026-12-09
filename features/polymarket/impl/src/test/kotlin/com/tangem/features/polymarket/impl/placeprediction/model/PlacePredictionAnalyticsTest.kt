@@ -3,8 +3,6 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import arrow.core.left
 import arrow.core.right
 import com.tangem.core.decompose.model.Model
-import com.tangem.domain.polymarket.model.PolymarketAuthError
-import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketCryptoNextWindow
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindow

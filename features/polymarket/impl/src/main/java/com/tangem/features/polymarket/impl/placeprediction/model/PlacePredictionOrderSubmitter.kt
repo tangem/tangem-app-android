@@ -231,57 +231,57 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         uiState.update(SetSubmitTransformer(submit = submit))
     }
 
-    private suspend fun spendingPower(addresses: PolymarketAddresses, frozen: SignableQuoteUM): SpendingPower =
+    private suspend fun isShortAfterReread(addresses: PolymarketAddresses, frozen: SignableQuoteUM): Boolean =
         when (val params = params) {
-            is PlacePredictionComponent.Params.Buy -> collateralPower(
+            is PlacePredictionComponent.Params.Buy -> isCollateralShort(
                 addresses = addresses,
                 required = frozen.quote.total,
             )
-            is PlacePredictionComponent.Params.Sell -> sharesPower(
-                addresses = addresses,
-                positionId = params.positionId,
-                required = frozen.quote.shares,
-            )
+            is PlacePredictionComponent.Params.Sell -> {
+                rereadSellPosition(
+                    addresses = addresses,
+                    positionId = params.positionId,
+                    required = frozen.quote.shares,
+                )
+                false
+            }
         }
 
-    private suspend fun collateralPower(addresses: PolymarketAddresses, required: BigDecimal): SpendingPower {
+    private suspend fun isCollateralShort(addresses: PolymarketAddresses, required: BigDecimal): Boolean {
         val balance = withContext(dispatchers.default) {
             getPolymarketBalanceInteractor(addresses = addresses).getOrNull()
-        } ?: return SpendingPower.Unknown
+        } ?: return false
 
         uiState.update(SetBalanceTransformer(balance = balance.balance))
 
-        return if (balance.balance >= required) SpendingPower.Sufficient else SpendingPower.Insufficient
+        return balance.balance < required
     }
 
-    private suspend fun sharesPower(
+    private suspend fun rereadSellPosition(
         addresses: PolymarketAddresses,
         positionId: PolymarketPositionId,
         required: BigDecimal,
-    ): SpendingPower {
+    ) {
         val position = withContext(dispatchers.default) {
             positionsRepository.getPosition(addresses = addresses, id = positionId)
-        }.fold(
-            ifLeft = { return SpendingPower.Unknown },
-            ifRight = { position ->
-                position ?: run {
-                    uiState.update(SetSellPositionStateTransformer(position = SellPositionUM.NotHeld))
-                    return SpendingPower.Refused
-                }
-            },
-        )
+        }.getOrElse { return }
+
+        if (position == null) {
+            logger.e("The position being sold is no longer held")
+            uiState.update(SetSellPositionStateTransformer(position = SellPositionUM.NotHeld))
+            return
+        }
 
         uiState.update(SetPositionTransformer(position = position))
 
         if (!position.isAcceptingOrders) {
-            return SpendingPower.Refused
+            logger.e("The market stopped accepting orders for the position being sold")
+            return
         }
 
         val available = SharesCalculator.available(held = position.size)
-        return if (available >= required) {
-            SpendingPower.Sufficient
-        } else {
-            SpendingPower.Refused
+        if (available < required) {
+            logger.e("The position shrank to $available shares, the order was for $required")
         }
     }
 
@@ -330,7 +330,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         addresses: PolymarketAddresses,
         frozen: SignableQuoteUM,
     ) {
-        if (spendingPower(addresses = addresses, frozen = frozen) is SpendingPower.Insufficient) {
+        if (isShortAfterReread(addresses = addresses, frozen = frozen)) {
             logger.e("The exchange refused the order for the balance, which is short now: $error")
             returnToIdle()
         } else {
@@ -499,17 +499,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private companion object {
         val logger = TangemLogger.withTag(tag = "PlacePredictionOrderSubmitter")
     }
-}
-
-private sealed interface SpendingPower {
-
-    data object Sufficient : SpendingPower
-
-    data object Insufficient : SpendingPower
-
-    data object Refused : SpendingPower
-
-    data object Unknown : SpendingPower
 }
 
 private fun PredictionOrderFailure.toReason(): String = when (this) {
