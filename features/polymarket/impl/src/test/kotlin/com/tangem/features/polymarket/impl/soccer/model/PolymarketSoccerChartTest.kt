@@ -160,7 +160,6 @@ internal class PolymarketSoccerChartTest {
             runCurrent()
             controller.selectPeriod(PolymarketChartPeriod.Day.id)
             runCurrent()
-            val loadsBefore = 2
 
             // Act
             currentNow = marketStart.plus(Duration.ofDays(7).plusMinutes(1)).toEpochMilli()
@@ -177,7 +176,7 @@ internal class PolymarketSoccerChartTest {
                 PolymarketChartPeriod.Max,
             ).inOrder()
             assertThat(snapshot.selectedPeriod).isEqualTo(PolymarketChartPeriod.Day)
-            coVerify(exactly = loadsBefore) { getHistory.getSoccerHistory(any(), any(), any()) }
+            coVerify(exactly = 2) { getHistory.getSoccerHistory(any(), any(), any()) }
         }
 
     @Test
@@ -210,6 +209,39 @@ internal class PolymarketSoccerChartTest {
                 PolymarketChartPeriod.Max,
             ).inOrder()
             assertThat(snapshot.selectedPeriod).isEqualTo(PolymarketChartPeriod.Max)
+            coVerify(exactly = 3) { getHistory.getSoccerHistory(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN live match chart on 6h WHEN markets turn thirty days old THEN 6h drops out and falls back to live hour`() =
+        runTest {
+            // Arrange
+            stubHistory()
+            val marketStart = Instant.ofEpochMilli(NOW)
+            val agedEvent = eventWithMarketStart(marketStart = marketStart, isLive = true)
+            var currentNow = marketStart.plus(Duration.ofDays(30).minusMinutes(1)).toEpochMilli()
+            val controller = PolymarketEventChartController(backgroundScope, getHistory) { currentNow }
+            controller.onResume()
+            controller.updateSoccer(agedEvent, emptyMap())
+            runCurrent()
+            controller.selectPeriod(PolymarketChartPeriod.SixHours.id)
+            runCurrent()
+
+            // Act
+            currentNow = marketStart.plus(Duration.ofDays(30).plusMinutes(1)).toEpochMilli()
+            controller.updateSoccer(agedEvent, emptyMap(), isRestUpdate = false)
+            runCurrent()
+
+            // Assert
+            val snapshot = requireNotNull(controller.state.value)
+            assertThat(snapshot.content.periods).containsExactly(
+                PolymarketChartPeriod.Hour,
+                PolymarketChartPeriod.Day,
+                PolymarketChartPeriod.Week,
+                PolymarketChartPeriod.Month,
+                PolymarketChartPeriod.Max,
+            ).inOrder()
+            assertThat(snapshot.selectedPeriod).isEqualTo(PolymarketChartPeriod.Hour)
             coVerify(exactly = 3) { getHistory.getSoccerHistory(any(), any(), any()) }
         }
 
