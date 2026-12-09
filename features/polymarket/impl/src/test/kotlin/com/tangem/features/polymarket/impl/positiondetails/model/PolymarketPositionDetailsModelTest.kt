@@ -19,6 +19,8 @@ import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketMarket
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
@@ -101,6 +103,7 @@ internal class PolymarketPositionDetailsModelTest {
         coEvery { deriveAddresses.stored(wallet) } returns addresses
         coEvery { repository.getPosition(addresses, position.id) } returns position.right()
         coEvery { getEvent(any(), any()) } returns PolymarketEventError.Network.left()
+        coEvery { getMatch(any(), any()) } returns PolymarketEventError.NotFound.left()
     }
 
     @AfterEach
@@ -953,6 +956,62 @@ internal class PolymarketPositionDetailsModelTest {
             assertThat(model.uiState.value.isMarketClosedSheetShown).isTrue()
             verify(exactly = 0) { router.push(any(), any()) }
             coVerify(exactly = 1) { getMatch(wallet, "match") }
+        }
+
+    @Test
+    fun `GIVEN NFL spread position omitted from event WHEN loaded THEN falls back to match for buy more and label`() =
+        runModelTest {
+            // Arrange
+            val rawCard = soccerPickerCard(key = PolymarketSoccerCard.Key.SPREADS)
+            val spreadsCard = rawCard.copy(
+                markets = rawCard.markets.map { market ->
+                    market.copy(
+                        eventId = "main",
+                        outcomes = listOf(
+                            createPolymarketOutcome(assetId = "${market.id}-right", title = "Lions"),
+                            createPolymarketOutcome(assetId = "${market.id}-left", title = "Titans"),
+                        ),
+                    )
+                },
+            )
+            val nflMatch = soccerEvent(listOf(spreadsCard), sport = PolymarketMatchSport.AMERICAN_FOOTBALL)
+            val spreadPosition = position.copy(
+                id = PolymarketPositionId(conditionId = "cond", assetId = "p1-left"),
+                eventId = "main",
+                parentEventId = null,
+                marketId = "p1",
+                outcome = "Titans",
+                outcomeIndex = 1,
+            )
+            coEvery { repository.getPosition(addresses, spreadPosition.id) } returns spreadPosition.right()
+            coEvery { getEvent(wallet, "main") } returns createEvent(markets = emptyList()).copy(id = "main").right()
+            coEvery { getMatch(wallet, "main") } returns nflMatch.right()
+            val model = createModel(positionId = spreadPosition.id)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            requireNotNull(model.data().onBuyMoreClick).invoke()
+
+            // Assert
+            val expectedMarket = spreadsCard.markets.first { it.id == "p1" }.copy(iconUrl = "match.png")
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "main",
+                        marketId = "p1",
+                        assetId = "p1-left",
+                        market = expectedMarket,
+                        outcomePresentation = PolymarketOutcomePresentation(
+                            title = stringReference("HOM +1.5"),
+                            accent = PolymarketOutcomeAccent.Info,
+                        ),
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    ),
+                    any(),
+                )
+            }
         }
 
     @Test

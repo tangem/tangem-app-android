@@ -19,7 +19,7 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
-import com.tangem.domain.polymarket.model.findChildMarket
+import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketEventChartController
 import com.tangem.utils.time.CurrentTimeProvider
@@ -221,7 +221,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             eventId = target.eventId,
             marketId = target.marketId,
             assetId = target.assetId,
-            market = loaded?.findChildMarket(marketId = target.marketId)?.withMatchIcon(loaded),
+            market = loaded?.findMarket(marketId = target.marketId)?.withMatchIcon(loaded),
             outcomePresentation = loaded?.resolveMatchPick(marketId = target.marketId, assetId = target.assetId),
         )
     }
@@ -430,9 +430,6 @@ internal class PolymarketSoccerModel @Inject constructor(
 
 private val POLL_INTERVAL = 10.seconds
 private val MY_BETS_DISMISS_TIMEOUT = 1.seconds
-
-private fun PolymarketSoccerEvent.findMarket(marketId: String) =
-    tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }.firstOrNull { it.id == marketId }
 
 private fun PolymarketSoccerEvent.withGamePhase(game: PolymarketSportsState.Game?): PolymarketSoccerEvent =
     game?.takeIf { it.gameId == gameId }?.let { copy(isLive = it.isLive) } ?: this

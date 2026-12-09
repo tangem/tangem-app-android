@@ -44,7 +44,7 @@ internal class PolymarketPositionDetailsConverter :
     override fun convert(value: Input): Content.Data {
         val position = value.position
         val matchingEvent = value.event?.takeIf { it.id == position.eventId }
-        val matchingMatch = value.match?.takeIf { position.parentEventId != null }
+        val matchingMatch = value.match?.takeIf { position.parentEventId != null || it.id == position.eventId }
         val isResolved = position.resolutionStatus == PolymarketResolutionStatus.RESOLVED
         val entryPrice = position.avgPrice.formatPolymarketPrice(isResolved = isResolved)
         val currentPrice = position.curPrice.formatPolymarketPrice(isResolved = isResolved)
