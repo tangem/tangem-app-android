@@ -9,6 +9,7 @@ import com.tangem.features.polymarket.impl.common.buyPrice
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.showsLiveBadge
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeButtonTitle
 import com.tangem.features.polymarket.impl.common.PolymarketTeamMatcher
@@ -25,6 +26,7 @@ internal typealias PolymarketGameOutcomeClick = (
     game: PolymarketSportsState.Game,
     marketId: String,
     assetId: String,
+    outcomePresentation: PolymarketOutcomePresentation,
 ) -> Unit
 
 internal class PolymarketSportsUMConverter(
@@ -70,7 +72,15 @@ internal class PolymarketSportsUMConverter(
                     title = title,
                     price = stringReference(quotes[choice.assetId].buyPrice(choice.price).formatPolymarketPrice()),
                     accent = accent,
-                    onClick = { onOutcomeClick(event, game, choice.marketId, choice.assetId) },
+                    onClick = {
+                        onOutcomeClick(
+                            event,
+                            game,
+                            choice.marketId,
+                            choice.assetId,
+                            PolymarketOutcomePresentation(title = title, accent = accent),
+                        )
+                    },
                 )
             }.toImmutableList(),
         )

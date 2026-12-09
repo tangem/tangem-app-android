@@ -6,6 +6,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.ModalMessage
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchFlow
@@ -31,6 +32,8 @@ import com.tangem.features.polymarket.impl.common.region.createPredictionRegionA
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
@@ -886,6 +889,10 @@ internal class PolymarketSearchModelTest {
                     eventId = MATCH_ID,
                     marketId = "market-1",
                     assetId = "home",
+                    outcomePresentation = PolymarketOutcomePresentation(
+                        title = stringReference("Warriors"),
+                        accent = PolymarketOutcomeAccent.Error,
+                    ),
                     orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
                 ),
                 eventTitle = "Warriors vs Lions",
@@ -921,6 +928,10 @@ internal class PolymarketSearchModelTest {
                         eventId = MATCH_ID,
                         marketId = "market-1",
                         assetId = "home",
+                        outcomePresentation = PolymarketOutcomePresentation(
+                            title = stringReference("Warriors"),
+                            accent = PolymarketOutcomeAccent.Error,
+                        ),
                         orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
                     ),
                     any(),
