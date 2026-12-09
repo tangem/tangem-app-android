@@ -1,7 +1,6 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.ksp)
@@ -36,8 +35,8 @@ dependencies {
     // region DI
     implementation(deps.hilt.android)
     implementation(deps.hilt.work)
-    kapt(deps.hilt.kapt)
-    kapt(deps.hilt.compilerx)
+    ksp(deps.hilt.compiler)
+    ksp(deps.hilt.compilerx)
     // endregion
 
     // region Core

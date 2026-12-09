@@ -1,9 +1,8 @@
-import com.tangem.plugin.configuration.configurations.extension.kaptForObfuscatingVariants
 
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -32,7 +31,6 @@ dependencies {
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
     implementation(deps.kotlin.serialization)
-    kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
 
     /** Domain */
     api(projects.domain.account)
@@ -56,7 +54,7 @@ dependencies {
     /** DI */
     implementation(deps.hilt.android)
 
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Test */
     testImplementation(projects.test.core)

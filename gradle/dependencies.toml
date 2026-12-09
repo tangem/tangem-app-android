@@ -79,8 +79,8 @@ googlePlayReviewKtx = "2.0.1"
 googlePlayServicesWallet = "19.1.0"
 hilt = "2.55"
 hilt-navigation = "1.0.0"
-hilt-work = "1.0.0"
-hilt-compilerx = "1.0.0"
+hilt-work = "1.2.0"
+hilt-compilerx = "1.2.0"
 jodatime = "2.12.1"
 kotlin-immutable-collections = "0.3.5"
 lottie = "3.4.0"
@@ -155,7 +155,6 @@ benchmark = "1.4.1"
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
-kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
 android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
@@ -320,7 +319,7 @@ googlePlay-identity-googleId = { module = "com.google.android.libraries.identity
 googlePlay-integrity = { module = "com.google.android.play:integrity", version.ref = "playIntegrity" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-core = { module = "com.google.dagger:hilt-core", version.ref = "hilt" }
-hilt-kapt = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
+hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
 hilt-compilerx = { module = "androidx.hilt:hilt-compiler", version.ref = "hilt-compilerx" }
 jodatime = { module = "joda-time:joda-time", version.ref = "jodatime" }
 lottie = { module = "com.airbnb.android:lottie", version.ref = "lottie" }
@@ -346,7 +345,6 @@ otel-disk-buffering = { module = "io.opentelemetry.contrib:opentelemetry-disk-bu
 spongecastle-core = { module = "com.madgag.spongycastle:core", version.ref = "spongycastleCryptoCore" }
 bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastleBcprov" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
-retrofit-response-type-keeper = { module = "com.squareup.retrofit2:response-type-keeper", version.ref = "retrofit" }
 retrofit-moshi = { module = "com.squareup.retrofit2:converter-moshi", version.ref = "retrofitMoshiConverter" }
 retrofit-kotlinxSerialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "retrofit" }
 viewBindingDelegate = { module = "com.github.kirich1409:viewbindingpropertydelegate-noreflection", version.ref = "viewBindingDelegate" }

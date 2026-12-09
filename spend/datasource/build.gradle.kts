@@ -1,9 +1,7 @@
-import com.tangem.plugin.configuration.configurations.extension.kaptForObfuscatingVariants
-
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.kotlin.serialization)
     id("configuration")
@@ -20,11 +18,10 @@ dependencies {
 
     api(deps.retrofit)
     api(deps.jodatime)
-    kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
 
     implementation(deps.hilt.android)
     implementation(deps.androidx.datastore)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     api(projects.core.remote)
     api(projects.core.utils)
