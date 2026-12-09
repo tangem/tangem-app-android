@@ -40,6 +40,20 @@ internal class PolymarketAddressFactoryTest {
     }
 
     @Test
+    fun `GIVEN two keys with the same X and opposite parity WHEN createAddress THEN returns two different addresses`() {
+        // Arrange
+        val evenKey = extendedPublicKey(FIRST_PUBLIC_KEY)
+        val oddKey = extendedPublicKey("03" + FIRST_PUBLIC_KEY.drop(2))
+
+        // Act
+        val evenAddress = factory.createAddress(evenKey)
+        val oddAddress = factory.createAddress(oddKey)
+
+        // Assert
+        assertThat(oddAddress).isNotEqualTo(evenAddress)
+    }
+
+    @Test
     fun `GIVEN equal public key in a new array WHEN createAddress again THEN returns the cached address`() {
         // Arrange
         val first = factory.createAddress(extendedPublicKey(FIRST_PUBLIC_KEY))
