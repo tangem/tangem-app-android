@@ -9,6 +9,7 @@ import com.tangem.domain.jointaccount.derivation.isJointAccountReservedPath
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.domain.wallets.repository.WalletsRepository
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Lazy
 import kotlinx.coroutines.withContext
@@ -61,7 +62,10 @@ class UserTokensResponseAddressesEnricher @Inject constructor(
                 }
             }
 
-            response.copy(tokens = enrichedTokens, notifyStatus = isNotificationsEnabled)
+            response.copy(
+                tokens = enrichedTokens,
+                notifyStatus = @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED") isNotificationsEnabled,
+            )
         }
     }
 
