@@ -3,13 +3,16 @@ package com.tangem.features.moneyaccount.main.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.model.AccountIssueWalletSignResult
 import com.tangem.domain.moneyaccount.usecase.SignAccountIssueWalletMessageUseCase
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -35,11 +38,25 @@ internal class MoneyAccountEurVerifiedModelTest {
     private val signAccountIssueWalletMessageUseCase: SignAccountIssueWalletMessageUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(getUserWalletUseCase, signAccountIssueWalletMessageUseCase, router, uiMessageSender)
+        clearMocks(analyticsEventHandler)
         every { getUserWalletUseCase(USER_WALLET_ID) } returns mockk<UserWallet.Cold>().right()
+    }
+
+    @Test
+    fun `GIVEN verified screen WHEN model created THEN eur verified screen opened sent`() = runTest {
+        // Act
+        val model = createModel()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(MoneyAccountAnalyticsEvents.AccountVerifiedScreenOpened(MoneyAccountCurrency.EUR))
+        }
+        model.onDestroy()
     }
 
     @Test
@@ -169,6 +186,7 @@ internal class MoneyAccountEurVerifiedModelTest {
         signAccountIssueWalletMessageUseCase = signAccountIssueWalletMessageUseCase,
         router = router,
         uiMessageSender = uiMessageSender,
+        analyticsEventHandler = analyticsEventHandler,
     )
 
     private companion object {

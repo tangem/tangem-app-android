@@ -1,6 +1,7 @@
 package com.tangem.features.moneyaccount.main.model
 
 import androidx.compose.runtime.Stable
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -9,6 +10,8 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.usecase.AcceptMoneyAccountTermsUseCase
 import com.tangem.features.moneyaccount.main.component.MoneyAccountTermsComponent
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountTermsUM
@@ -30,6 +33,7 @@ internal class MoneyAccountTermsModel @Inject constructor(
     private val urlOpener: UrlOpener,
     private val acceptMoneyAccountTermsUseCase: AcceptMoneyAccountTermsUseCase,
     private val uiMessageSender: UiMessageSender,
+    analyticsEventHandler: AnalyticsEventHandler,
 ) : Model() {
 
     private val params = paramsContainer.require<MoneyAccountTermsComponent.Params>()
@@ -50,6 +54,10 @@ internal class MoneyAccountTermsModel @Inject constructor(
                 onDismiss = ::onDismiss,
             ),
         )
+
+    init {
+        analyticsEventHandler.send(MoneyAccountAnalyticsEvents.AccountTermsScreenOpened(MoneyAccountCurrency.EUR))
+    }
 
     fun onDismiss() {
         params.callback.onTermsDismiss()

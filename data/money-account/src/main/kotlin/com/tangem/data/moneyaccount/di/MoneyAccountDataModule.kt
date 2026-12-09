@@ -26,6 +26,7 @@ import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceFetcher
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceProvider
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountOfferAnalyticsSender
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusProducer
@@ -165,13 +166,31 @@ internal interface MoneyAccountDataModule {
             activateMoneyAccountUseCase: ActivateMoneyAccountUseCase,
             orderRepository: TangemPayOrderRepository,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            onboardingRepository: OnboardingRepository,
+            analytics: AnalyticsEventHandler,
             appCoroutineScope: AppCoroutineScope,
         ): IssueMoneyAccountUseCase {
             return IssueMoneyAccountUseCase(
                 activateMoneyAccountUseCase = activateMoneyAccountUseCase,
                 orderRepository = orderRepository,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                onboardingRepository = onboardingRepository,
+                analytics = analytics,
                 appCoroutineScope = appCoroutineScope,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideMoneyAccountOfferAnalyticsSender(
+            getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
+            onboardingRepository: OnboardingRepository,
+            analytics: AnalyticsEventHandler,
+        ): MoneyAccountOfferAnalyticsSender {
+            return MoneyAccountOfferAnalyticsSender(
+                getCustomerSummaryUseCase = getCustomerSummaryUseCase,
+                onboardingRepository = onboardingRepository,
+                analytics = analytics,
             )
         }
 
