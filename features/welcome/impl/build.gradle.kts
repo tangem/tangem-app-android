@@ -32,7 +32,6 @@ dependencies {
     implementation(projects.domain.wallets)
     implementation(projects.domain.card)
     implementation(projects.domain.settings)
-    implementation(projects.core.analytics.models)
 
     /** DI */
     implementation(deps.hilt.android)

@@ -12,11 +12,13 @@ internal sealed interface CollectiblesNftDetailsUM {
     /**
      * @property buyback the buyback footer; null when the card has no offer
      * @property physicalDelivery the delivery button; null for a card that is not the user's
+     * @property thumbnailUrl the image the list showed, the front face's placeholder until it loads
      * @property cardAspect the front face's height to width; null until the faces are preloaded, hiding the case
      */
     data class Content(
         val frontImageUrl: String?,
         val backImageUrl: String?,
+        val thumbnailUrl: String?,
         val title: String,
         val subtitle: String,
         val details: ImmutableList<DetailRowUM>,

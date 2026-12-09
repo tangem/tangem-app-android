@@ -17,9 +17,17 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.collectibles.usecase.CreateOrReactivateCollectiblesAccountUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.CollectiblesAccountError
+import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.account.CollectiblesAccountStatusValue
+import com.tangem.domain.models.account.isAccountCreated
+import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.models.wallet.isLocked
+import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
@@ -31,11 +39,27 @@ import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingCo
 import com.tangem.features.collectibles.impl.onboarding.model.converter.CollectiblesOnboardingUMConverter
 import com.tangem.features.collectibles.impl.onboarding.ui.state.CollectiblesOnboardingUM
 import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -53,6 +77,9 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val storiesPreloader: CollectiblesStoriesPreloader,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier,
+    private val portfolioFetcherFactory: PortfolioFetcher.Factory,
+    val portfolioSelectorController: PortfolioSelectorController,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -61,7 +88,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     val uiState: StateFlow<CollectiblesOnboardingUM>
         field = MutableStateFlow(
             CollectiblesOnboardingUMConverter(
-                isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+                signMode = signModeOf(params.userWalletId),
             ).convert(
                 value = CollectiblesOnboardingUMConverter.Callbacks(
                     onCloseClick = ::onCloseClick,
@@ -75,9 +102,37 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     val bottomSheetNavigation = SlotNavigation<CollectiblesOnboardingBottomSheetConfig>()
 
+    /** Lazy: reading every wallet's balances is only worth it once the chooser is actually opened. */
+    val portfolioFetcher: PortfolioFetcher by lazy {
+        portfolioFetcherFactory.create(
+            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
+            scope = modelScope,
+        )
+    }
+
+    val portfolioSelectorCallback = object : PortfolioSelectorComponent.BottomSheetCallback {
+        override val onDismiss: () -> Unit = ::onDismissBottomSheet
+        override val onBack: () -> Unit = ::onDismissBottomSheet
+    }
+
+    private val accountStatuses = MutableStateFlow<Map<UserWalletId, CollectiblesAccountStatusValue>>(emptyMap())
+
     init {
         storiesPreloader.preload()
         analyticsEventHandler.send(CollectiblesAnalyticsEvent.OnboardingScreenOpened(params.entrySource))
+
+        if (params.userWalletId == null) {
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.PacksOnboardingScreenOpened(params.entrySource))
+            observeAccountStatuses()
+            observeWalletChoice()
+        }
+    }
+
+    private fun signModeOf(userWalletId: UserWalletId?): CollectiblesOnboardingUM.SignMode {
+        if (userWalletId == null) return CollectiblesOnboardingUM.SignMode.None
+
+        val isHotWallet = userWalletsListRepository.getSyncOrNull(userWalletId)?.isHotWallet == true
+        return if (isHotWallet) CollectiblesOnboardingUM.SignMode.Hold else CollectiblesOnboardingUM.SignMode.CardTap
     }
 
     private fun onCloseClick() {
@@ -94,14 +149,49 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
         analyticsEventHandler.send(CollectiblesAnalyticsEvent.CreatePacksAccountClicked())
 
+        val userWalletId = params.userWalletId
+        val onlyWallet = userWalletsListRepository.userWallets.value?.singleOrNull()?.takeIf(::isEligible)
+        when {
+            userWalletId != null -> createAccount(userWalletId)
+            onlyWallet != null -> enterOnlyWallet(onlyWallet.walletId)
+            else -> bottomSheetNavigation.activate(CollectiblesOnboardingBottomSheetConfig.WalletSelector)
+        }
+    }
+
+    private fun enterOnlyWallet(userWalletId: UserWalletId) {
+        TangemLogger.i("onboarding: the only wallet $userWalletId is taken without a choice")
+        enterWallet(userWalletId)
+    }
+
+    /** Decides on a read status only: a `Loading` one would pass for "no account" and sign for an existing vault. */
+    private fun enterWallet(userWalletId: UserWalletId) {
+        uiState.update { it.copy(isCreatingAccount = true) }
+
+        modelScope.launch {
+            val status = accountStatuses
+                .mapNotNull { statuses -> statuses[userWalletId] }
+                .first { it !is CollectiblesAccountStatusValue.Loading }
+            uiState.update { it.copy(isCreatingAccount = false) }
+
+            when {
+                // The chooser shows why the wallet can't be used yet
+                status is CollectiblesAccountStatusValue.MissedDerivation ->
+                    bottomSheetNavigation.activate(CollectiblesOnboardingBottomSheetConfig.WalletSelector)
+                status.isAccountCreated -> router.replaceAll(CollectiblesRoute.Main(userWalletId = userWalletId))
+                else -> createAccount(userWalletId)
+            }
+        }
+    }
+
+    private fun createAccount(userWalletId: UserWalletId) {
         // Raised before the launch: two taps within a frame would otherwise both get past the guard
         uiState.update { it.copy(isCreatingAccount = true) }
 
         modelScope.launch {
-            if (isRegionAllowed()) {
-                prepareAccount().fold(
+            if (isRegionAllowed(userWalletId)) {
+                prepareAccount(userWalletId).fold(
                     ifLeft = ::onPrepareFailed,
-                    ifRight = { onPrepared() },
+                    ifRight = { onPrepared(userWalletId) },
                 )
             }
 
@@ -113,8 +203,63 @@ internal class CollectiblesOnboardingModel @Inject constructor(
         bottomSheetNavigation.dismiss()
     }
 
-    private suspend fun isRegionAllowed(): Boolean {
-        val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeAccountStatuses() {
+        userWalletsListRepository.userWallets
+            .map { wallets -> wallets.orEmpty().filter(::isEligible).map(UserWallet::walletId) }
+            .distinctUntilChanged()
+            .flatMapLatest(::accountStatusesOf)
+            .onEach { statuses ->
+                accountStatuses.value = statuses
+                portfolioSelectorController.isEnabled.value = { wallet, _ ->
+                    isEligible(wallet) && statuses[wallet.walletId] !is CollectiblesAccountStatusValue.MissedDerivation
+                }
+                portfolioSelectorController.walletBadge.value = { wallet ->
+                    resourceReference(R.string.common_added).takeIf { statuses[wallet.walletId].isAccountCreated }
+                }
+            }
+            .launchIn(modelScope)
+    }
+
+    /** A wallet whose status is not read yet is left out rather than holding back the others. */
+    private fun accountStatusesOf(
+        walletIds: List<UserWalletId>,
+    ): Flow<Map<UserWalletId, CollectiblesAccountStatusValue>> {
+        if (walletIds.isEmpty()) return flowOf(emptyMap())
+
+        val statuses = walletIds.map { walletId ->
+            collectiblesAccountStatusSupplier(walletId)
+                .map<CollectiblesAccountStatusValue, Pair<UserWalletId, CollectiblesAccountStatusValue?>> { status ->
+                    walletId to status
+                }
+                .onStart { emit(walletId to null) }
+        }
+
+        return combine(statuses) { pairs ->
+            pairs.mapNotNull { (walletId, status) -> status?.let { walletId to it } }.toMap()
+        }
+    }
+
+    private fun isEligible(wallet: UserWallet): Boolean = !wallet.isLocked && wallet.isMultiCurrency
+
+    private fun observeWalletChoice() {
+        // Collected from the start: the selection replays, so a later subscriber would get the previous choice again
+        portfolioSelectorController.selectedAccount
+            .filterNotNull()
+            .onEach { accountId -> onWalletChosen(accountId.userWalletId) }
+            .launchIn(modelScope)
+    }
+
+    private fun onWalletChosen(userWalletId: UserWalletId) {
+        bottomSheetNavigation.dismiss()
+
+        if (uiState.value.isCreatingAccount) return
+
+        enterWallet(userWalletId)
+    }
+
+    private suspend fun isRegionAllowed(userWalletId: UserWalletId): Boolean {
+        val status = getRegionStatusUseCase(userWalletId, skipCache = true)
 
         return handleRegionStatus(status) { countryCode ->
             analyticsEventHandler.send(
@@ -126,8 +271,8 @@ internal class CollectiblesOnboardingModel @Inject constructor(
         }
     }
 
-    private suspend fun prepareAccount(): Either<CollectiblesAccountError, Unit> {
-        val userWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)
+    private suspend fun prepareAccount(userWalletId: UserWalletId): Either<CollectiblesAccountError, Unit> {
+        val userWallet = userWalletsListRepository.getSyncOrNull(userWalletId)
             ?: run {
                 TangemLogger.d("onboarding: wallet not found -> Unsupported")
                 return CollectiblesAccountError.Unsupported.left()
@@ -136,11 +281,11 @@ internal class CollectiblesOnboardingModel @Inject constructor(
         return createOrReactivateCollectiblesAccountUseCase(userWallet)
     }
 
-    private fun onPrepared() {
+    private fun onPrepared(userWalletId: UserWalletId) {
         TangemLogger.d("onboarding: the gacha account is ready to use, going to Main")
         analyticsEventHandler.send(CollectiblesAnalyticsEvent.OnboardingPassed())
 
-        val main = CollectiblesRoute.Main(userWalletId = params.userWalletId)
+        val main = CollectiblesRoute.Main(userWalletId = userWalletId)
 
         if (storiesPreloader.isReady()) {
             router.replaceAll(main, CollectiblesRoute.Stories)

@@ -1,5 +1,6 @@
 package com.tangem.features.moneyaccount.main.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -11,7 +12,9 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.isColdWallet
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.model.AccountIssueWalletSignResult
 import com.tangem.domain.moneyaccount.usecase.SignAccountIssueWalletMessageUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -28,11 +31,13 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class MoneyAccountEurVerifiedModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     getUserWalletUseCase: GetUserWalletUseCase,
+    analyticsEventHandler: AnalyticsEventHandler,
     private val signAccountIssueWalletMessageUseCase: SignAccountIssueWalletMessageUseCase,
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
@@ -52,6 +57,10 @@ internal class MoneyAccountEurVerifiedModel @Inject constructor(
                 onCloseClick = ::onCloseClick,
             ),
         )
+
+    init {
+        analyticsEventHandler.send(MoneyAccountAnalyticsEvents.AccountVerifiedScreenOpened(MoneyAccountCurrency.EUR))
+    }
 
     private fun onActivateClick() {
         if (uiState.value.isActivationInProgress) return

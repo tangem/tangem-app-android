@@ -14,4 +14,5 @@ data class MoonpayWithdrawDraft(
     val createdAtMillis: Long,
     val transferReportKey: String,
     val isTransferSigned: Boolean = false,
+    val recipient: BankAccountDetails? = null,
 )

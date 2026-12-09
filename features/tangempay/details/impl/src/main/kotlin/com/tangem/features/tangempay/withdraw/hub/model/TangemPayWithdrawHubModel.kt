@@ -14,7 +14,6 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
@@ -28,6 +27,7 @@ import com.tangem.domain.tangempay.usecase.bankofframp.GetBankOfframpOptionsUseC
 import com.tangem.domain.tangempay.usecase.bankofframp.GetRecentBankAccountsUseCase
 import com.tangem.domain.tangempay.usecase.recents.GetRecentTokenTransfersUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
@@ -80,7 +80,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter,
     private val analytics: AnalyticsEventHandler,
     private val moonpayWithdrawOrders: MoonpayWithdrawOrders,
-    moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+    tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<Params>()
@@ -88,7 +88,8 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     private val isBankTransferOffered: Boolean = when (val account = params.sourceAccount) {
         is BankWithdrawSourceAccount.Payment -> true
         is BankWithdrawSourceAccount.Money -> {
-            account.productInstanceId != null && (!account.isEurAccount || moneyAccountFeatureToggles.isEurEnabled)
+            account.productInstanceId != null &&
+                (!account.isEurAccount || tangemPayFeatureToggles.isEurBankWithdrawEnabled)
         }
     }
 
@@ -152,6 +153,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
             loadRecents()
             loadOptions()
             params.resumeOrderId?.let(::resumeWithdrawal)
+            params.rejectedOrderId?.let(::reopenRejectedWithdrawal)
         }
         if (params.sourceAccount is BankWithdrawSourceAccount.Payment) {
             analytics.send(TangemPayAnalyticsEvents.Offramp.BankTransferSheetOpened())
@@ -197,6 +199,17 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
                 else -> openBankWithdraw(
                     entry = BankWithdrawEntry.Saved(bankAccountId = bankAccountId, resumedOrderId = orderId),
                 )
+            }
+        }
+    }
+
+    private fun reopenRejectedWithdrawal(orderId: String) {
+        modelScope.launch {
+            val options = state.first { it.options != OptionsState.Loading }.options
+            if (options is OptionsState.Ready) {
+                openBankWithdraw(entry = BankWithdrawEntry.RejectedRecipient(orderId = orderId))
+            } else {
+                onUnavailableBankClick()
             }
         }
     }
@@ -286,7 +299,9 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     private suspend fun hasActiveMoonpayOrder(
         account: BankWithdrawSourceAccount.Money,
     ): Either<TangemPayApiError, Boolean> {
-        val productInstanceId = account.productInstanceId?.takeIf { account.isEurAccount } ?: return false.right()
+        val productInstanceId = account.productInstanceId
+            ?.takeIf { account.isEurAccount && isBankTransferOffered }
+            ?: return false.right()
         return moonpayWithdrawOrders.findActiveOrder(params.userWalletId, productInstanceId).map { it != null }
     }
 
@@ -351,6 +366,7 @@ internal class TangemPayWithdrawHubModel @Inject constructor(
     data class Params(
         val sourceAccount: BankWithdrawSourceAccount,
         val resumeOrderId: String? = null,
+        val rejectedOrderId: String? = null,
         val onOpenBankWithdraw: (entry: BankWithdrawEntry, options: StateFlow<BankWithdrawOptions>) -> Unit,
     ) {
         val userWalletId: UserWalletId get() = sourceAccount.userWalletId

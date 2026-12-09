@@ -13,7 +13,6 @@ import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.tangempay.model.TangemPayInitialData
-import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.operations.derivation.DerivationTaskResponse
 import com.tangem.operations.derivation.DeriveMultipleWalletPublicKeysTask
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
@@ -74,7 +73,7 @@ internal class DeriveWalletKeysAndTangemPayTaskTest {
         val result = runAndCapture(createTask(DERIVATIONS))
 
         // Assert
-        val expected = WalletKeysAndTangemPayData(
+        val expected = DeriveWalletKeysAndTangemPayTask.Result(
             walletDerivedKeys = DERIVED_KEYS,
             tangemPay = tangemPayInitialData.right(),
         )
@@ -93,7 +92,7 @@ internal class DeriveWalletKeysAndTangemPayTaskTest {
         val result = runAndCapture(createTask(DERIVATIONS))
 
         // Assert
-        val expected = WalletKeysAndTangemPayData(walletDerivedKeys = DERIVED_KEYS, tangemPay = payError.left())
+        val expected = DeriveWalletKeysAndTangemPayTask.Result(walletDerivedKeys = DERIVED_KEYS, tangemPay = payError.left())
         assertThat((result as CompletionResult.Success).data).isEqualTo(expected)
         verify(exactly = 1) { registration.register(session, scanResponse, any()) }
     }
@@ -123,7 +122,7 @@ internal class DeriveWalletKeysAndTangemPayTaskTest {
         val result = runAndCapture(createTask(mapOf(SEED_KEY to emptyList())))
 
         // Assert
-        val expected = WalletKeysAndTangemPayData(
+        val expected = DeriveWalletKeysAndTangemPayTask.Result(
             walletDerivedKeys = emptyMap(),
             tangemPay = tangemPayInitialData.right(),
         )
@@ -149,11 +148,30 @@ internal class DeriveWalletKeysAndTangemPayTaskTest {
         }
     }
 
-    private fun createTask(derivations: Map<ByteArrayKey, List<DerivationPath>>): DeriveWalletKeysAndTangemPayTask {
+    @Test
+    fun `GIVEN Tangem Pay not required WHEN run THEN registers the wallet AND produces no Pay data`() = runTest {
+        // Arrange
+        every { session.scope } returns unconfinedScope()
+        stubDerivation(CompletionResult.Success(DerivationTaskResponse(DERIVED_KEYS)))
+
+        // Act
+        val result = runAndCapture(createTask(DERIVATIONS, isTangemPayRequired = false))
+
+        // Assert
+        val expected = DeriveWalletKeysAndTangemPayTask.Result(walletDerivedKeys = DERIVED_KEYS, tangemPay = null)
+        assertThat((result as CompletionResult.Success).data).isEqualTo(expected)
+        verify(exactly = 1) { registration.register(session, scanResponse, any()) }
+        verify(exactly = 0) { tangemPayTask.run(any(), any()) }
+    }
+
+    private fun createTask(
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        isTangemPayRequired: Boolean = true,
+    ): DeriveWalletKeysAndTangemPayTask {
         return DeriveWalletKeysAndTangemPayTask(
             scanResponse = scanResponse,
             derivations = derivations,
-            tangemPayTask = tangemPayTask,
+            tangemPayTask = tangemPayTask.takeIf { isTangemPayRequired },
         ).apply {
             coldWalletRegistration = registration
         }
@@ -174,8 +192,8 @@ internal class DeriveWalletKeysAndTangemPayTaskTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun TestScope.unconfinedScope() = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
 
-    private fun runAndCapture(task: DeriveWalletKeysAndTangemPayTask): CompletionResult<WalletKeysAndTangemPayData>? {
-        var captured: CompletionResult<WalletKeysAndTangemPayData>? = null
+    private fun runAndCapture(task: DeriveWalletKeysAndTangemPayTask): CompletionResult<DeriveWalletKeysAndTangemPayTask.Result>? {
+        var captured: CompletionResult<DeriveWalletKeysAndTangemPayTask.Result>? = null
         task.run(session) { captured = it }
         return captured
     }

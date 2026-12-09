@@ -5,9 +5,12 @@ import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.right
 import com.tangem.common.extensions.ByteArrayKey
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.domain.tangempay.usecase.IsTangemPaySyncRequiredUseCase
 import com.tangem.domain.tangempay.usecase.StoreTangemPayInitialDataUseCase
@@ -40,13 +43,14 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
     suspend operator fun invoke(
         userWalletId: UserWalletId,
         currencies: List<CryptoCurrency>,
-    ): Either<Throwable, DerivationOutcome> {
+    ): Either<Throwable, WalletSyncOutcome> {
         val coldWallet = findColdWallet(userWalletId)
 
-        return if (coldWallet != null && isTangemPaySyncRequired(userWalletId)) {
-            syncWithTangemPay(coldWallet, currencies)
+        return if (coldWallet != null) {
+            syncColdWallet(coldWallet, currencies)
         } else {
             deriveCurrencyAndOwnerKeysUseCase(userWalletId, currencies)
+                .map { outcome -> WalletSyncOutcome(derivation = outcome, registration = null) }
         }
     }
 
@@ -80,27 +84,40 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
         }
     }
 
-    private suspend fun syncWithTangemPay(
+    private suspend fun syncColdWallet(
         userWallet: UserWallet.Cold,
         currencies: List<CryptoCurrency>,
-    ): Either<Throwable, DerivationOutcome> {
+    ): Either<Throwable, WalletSyncOutcome> {
+        val isTangemPayRequired = isTangemPaySyncRequired(userWallet.walletId)
+
         return deriveCurrencyAndOwnerKeysUseCase.getMissingDerivations(userWallet.walletId, currencies)
             .flatMap { derivations ->
-                tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(userWallet, derivations)
+                if (isTangemPayRequired || derivations.values.any(List<DerivationPath>::isNotEmpty)) {
+                    tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(
+                        userWallet,
+                        derivations,
+                        isTangemPayRequired,
+                    )
+                        .flatMap { result -> store(userWallet.walletId, result) }
+                } else {
+                    WalletSyncOutcome(derivation = DerivationOutcome.NOTHING_MISSING, registration = null).right()
+                }
             }
-            .flatMap { data -> store(userWallet.walletId, data) }
     }
 
     private suspend fun store(
         userWalletId: UserWalletId,
-        data: WalletKeysAndTangemPayData,
-    ): Either<Throwable, DerivationOutcome> {
-        val outcome = storeWalletKeys(userWalletId, data.walletDerivedKeys)
-        val isTangemPayStored = storeTangemPay(userWalletId, data)
+        result: WalletKeysAndTangemPayData,
+    ): Either<Throwable, WalletSyncOutcome> {
+        val outcome = storeWalletKeys(userWalletId, result.walletDerivedKeys)
+        val isTangemPayStored = result.tangemPay?.let { tangemPay -> storeTangemPay(userWalletId, tangemPay) } == true
         if (isTangemPayStored) tangemPaySyncRequirements[userWalletId] = false
 
         return outcome.map { keysOutcome ->
-            if (isTangemPayStored) DerivationOutcome.DERIVED else keysOutcome
+            WalletSyncOutcome(
+                derivation = if (isTangemPayStored) DerivationOutcome.DERIVED else keysOutcome,
+                registration = result.registration,
+            )
         }
     }
 
@@ -113,8 +130,11 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
         return deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(userWalletId, derivedKeys)
     }
 
-    private suspend fun storeTangemPay(userWalletId: UserWalletId, data: WalletKeysAndTangemPayData): Boolean {
-        return data.tangemPay.fold(
+    private suspend fun storeTangemPay(
+        userWalletId: UserWalletId,
+        tangemPay: Either<Throwable, TangemPayInitialData>,
+    ): Boolean {
+        return tangemPay.fold(
             ifLeft = { throwable ->
                 TangemLogger.e("Unable to produce Tangem Pay data", throwable)
                 false
@@ -126,6 +146,11 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
             },
         )
     }
+
+    data class WalletSyncOutcome(
+        val derivation: DerivationOutcome,
+        val registration: ColdWalletRegistrationOutcome?,
+    )
 
     private companion object {
         val TANGEM_PAY_CHECK_TIMEOUT = 5.seconds

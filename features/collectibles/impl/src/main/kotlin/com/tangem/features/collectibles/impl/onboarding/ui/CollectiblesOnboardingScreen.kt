@@ -92,7 +92,9 @@ private fun CollectiblesOnboardingScreenCreatingPreview() {
     }
 }
 
-private fun previewState(isCreatingAccount: Boolean) = CollectiblesOnboardingUMConverter(isHotWallet = false)
+private fun previewState(isCreatingAccount: Boolean) = CollectiblesOnboardingUMConverter(
+    signMode = CollectiblesOnboardingUM.SignMode.CardTap,
+)
     .convert(
         value = CollectiblesOnboardingUMConverter.Callbacks(
             onCloseClick = {},

@@ -3,12 +3,15 @@ package com.tangem.features.moneyaccount.main.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.moneyaccount.usecase.AcceptMoneyAccountTermsUseCase
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.moneyaccount.main.component.MoneyAccountTermsComponent
@@ -30,10 +33,23 @@ internal class MoneyAccountTermsModelTest {
     private val callback: MoneyAccountTermsComponent.ModelCallback = mockk(relaxUnitFun = true)
     private val acceptMoneyAccountTermsUseCase: AcceptMoneyAccountTermsUseCase = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(urlOpener, callback, acceptMoneyAccountTermsUseCase, uiMessageSender)
+        clearMocks(urlOpener, callback, acceptMoneyAccountTermsUseCase, uiMessageSender, analyticsEventHandler)
+    }
+
+    @Test
+    fun `GIVEN terms sheet WHEN model created THEN eur terms screen opened sent`() = runTest {
+        // Act
+        val model = createModel()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(MoneyAccountAnalyticsEvents.AccountTermsScreenOpened(MoneyAccountCurrency.EUR))
+        }
+        model.onDestroy()
     }
 
     @Test
@@ -146,6 +162,7 @@ internal class MoneyAccountTermsModelTest {
         urlOpener = urlOpener,
         acceptMoneyAccountTermsUseCase = acceptMoneyAccountTermsUseCase,
         uiMessageSender = uiMessageSender,
+        analyticsEventHandler = analyticsEventHandler,
     )
 
     private companion object {

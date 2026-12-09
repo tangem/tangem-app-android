@@ -1,7 +1,10 @@
 package com.tangem.domain.moneyaccount.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AccountState
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.ActionRequiredKind
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AddFundsMethod
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
@@ -13,6 +16,7 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.Reci
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckWaitBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientType
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.SendMethod
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.ProductSet
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -92,6 +96,85 @@ internal class MoneyAccountAnalyticsEventsTest {
                     "currency" to "USD",
                     "additional_verification_notice" to "shown",
                 ),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.EUR,
+                    plan = tariffPlan(isBasicTier = false),
+                    products = ProductSet.CARD_AND_ACCOUNT,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf(
+                    "currency" to "eur",
+                    "plan" to "plus",
+                    "products" to "card+account",
+                ),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.EUR,
+                    plan = tariffPlan(isBasicTier = true),
+                    products = ProductSet.CARD,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf(
+                    "currency" to "eur",
+                    "plan" to "basic",
+                    "products" to "card",
+                ),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.EUR,
+                    plan = null,
+                    products = null,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf("currency" to "eur"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.USD,
+                    plan = tariffPlan(isBasicTier = true),
+                    products = ProductSet.CARD,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf(
+                    "currency" to "usd",
+                    "plan" to "basic",
+                    "products" to "card",
+                ),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountTermsScreenOpened(currency = MoneyAccountCurrency.EUR),
+                expectedId = "[Cash Account] Account Terms Screen Opened",
+                expectedParams = mapOf("currency" to "eur"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountTermsScreenOpened(currency = MoneyAccountCurrency.USD),
+                expectedId = "[Cash Account] Account Terms Screen Opened",
+                expectedParams = mapOf("currency" to "usd"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountActionRequiredShown(
+                    currency = MoneyAccountCurrency.EUR,
+                    kind = ActionRequiredKind.INFORMATION,
+                ),
+                expectedId = "[Cash Account] Account Action Required Shown",
+                expectedParams = mapOf("currency" to "eur", "kind" to "information"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountActionRequiredShown(
+                    currency = MoneyAccountCurrency.EUR,
+                    kind = ActionRequiredKind.ADDRESS_PROOF,
+                ),
+                expectedId = "[Cash Account] Account Action Required Shown",
+                expectedParams = mapOf("currency" to "eur", "kind" to "address_proof"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountVerifiedScreenOpened(currency = MoneyAccountCurrency.EUR),
+                expectedId = "[Cash Account] Account Verified Screen Opened",
+                expectedParams = mapOf("currency" to "eur"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.AddFundsClicked(),
@@ -696,6 +779,15 @@ internal class MoneyAccountAnalyticsEventsTest {
             BandModel(amount = BigDecimal("10000.01"), expectedValue = ">10k"),
         )
     }
+
+    private fun tariffPlan(isBasicTier: Boolean) = TangemPayTariffPlan(
+        id = "plan",
+        tierId = if (isBasicTier) "BASIC" else "PLUS",
+        isBasicTier = isBasicTier,
+        name = "Plan",
+        programName = "program",
+        descriptionItems = emptyList(),
+    )
 
     data class EventModel(
         val event: MoneyAccountAnalyticsEvents,

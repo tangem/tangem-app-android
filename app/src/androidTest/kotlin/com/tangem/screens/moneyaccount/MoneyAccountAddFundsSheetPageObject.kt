@@ -32,6 +32,8 @@ class MoneyAccountAddFundsSheetPageObject(semanticsProvider: SemanticsNodeIntera
 
     val bankTransferOptionDescription: KNode = sheetText(CoreResR.string.tangempay_topup_bank_transfer_body)
 
+    val bankTransferAchAndSpeiDescription: KNode = sheetText(CoreResR.string.money_account_add_funds_bank_description)
+
     val bankTransferLoader: KNode = child {
         hasTestTag(MoneyAccountTestTags.ADD_FUNDS_OPTION_LOADER)
         useUnmergedTree = true

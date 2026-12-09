@@ -65,7 +65,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LargeClass")
 @Stable
 @ModelScoped
 internal class MoneyAccountDetailsModel @Inject constructor(
@@ -261,6 +261,11 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     override fun onConfirmTransferClick(orderId: String) {
         val instanceId = uiState.value.pendingWithdrawalsProductInstanceId
         router.push(MoneyAccountDetailsRoute.WithdrawHub(productInstanceId = instanceId, resumeOrderId = orderId))
+    }
+
+    override fun onRejectedTransferClick(orderId: String) {
+        val instanceId = uiState.value.pendingWithdrawalsProductInstanceId
+        router.push(MoneyAccountDetailsRoute.WithdrawHub(productInstanceId = instanceId, rejectedOrderId = orderId))
     }
 
     override fun onSwapClick() {

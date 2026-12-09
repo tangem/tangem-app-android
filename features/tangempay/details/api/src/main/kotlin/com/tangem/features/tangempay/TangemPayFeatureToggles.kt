@@ -6,4 +6,5 @@ interface TangemPayFeatureToggles {
     val isPlasticOrderFrameworkEnabled: Boolean
     val isBankDetailsScreenLoadingEnabled: Boolean
     val isReduceMainDependenciesEnabled: Boolean
+    val isEurBankWithdrawEnabled: Boolean
 }

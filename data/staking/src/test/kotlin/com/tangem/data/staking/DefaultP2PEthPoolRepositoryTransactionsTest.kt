@@ -8,6 +8,7 @@ import com.tangem.common.test.data.staking.MockP2PEthPoolAccountResponseFactory
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.staking.StakeKitRepositoryFixtures.apiError
+import com.tangem.data.staking.store.P2PEthPoolFetchStateStore
 import com.tangem.data.staking.store.P2PEthPoolRegionBlockedStore
 import com.tangem.data.staking.store.P2PVaultLimitsStore
 import com.tangem.datasource.api.tangemTech.TangemTechApi
@@ -63,6 +64,7 @@ internal class DefaultP2PEthPoolRepositoryTransactionsTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         stakingFeatureToggles = featureToggles,
         p2pEthPoolRegionBlockedStore = regionBlockedStore,
+        p2pEthPoolFetchStateStore = P2PEthPoolFetchStateStore(),
     )
 
     @BeforeEach

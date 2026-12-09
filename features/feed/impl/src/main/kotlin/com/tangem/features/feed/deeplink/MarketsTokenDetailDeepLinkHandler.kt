@@ -7,6 +7,7 @@ import com.tangem.data.common.currency.getTokenIconUrlFromDefaultHost
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.GetTokenMarketInfoUseCase
+import com.tangem.domain.markets.PreselectedMarketsInterval
 import com.tangem.domain.markets.PreselectedTokenDetailsSection
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -24,6 +25,7 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
         val router = request.router
         val tokenId = request.queryParams[TOKEN_ID_KEY]
         val section = PreselectedTokenDetailsSection.parse(request.queryParams[SECTION_KEY])
+        val interval = PreselectedMarketsInterval.parse(request.queryParams[INTERVAL_KEY]?.lowercase())
 
         if (tokenId.isNullOrEmpty()) {
             TangemLogger.e("Markets token details deeplink does not contain token_id")
@@ -64,6 +66,7 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
                     shouldShowPortfolio = true,
                     analyticsParams = null,
                     preselectedSection = section,
+                    preselectedInterval = interval,
                 ),
             )
         }
@@ -75,5 +78,7 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
 }
 
 private const val SECTION_KEY = "section"
+
+private const val INTERVAL_KEY = "interval"
 
 private const val TOKEN_ID_KEY = "token_id"

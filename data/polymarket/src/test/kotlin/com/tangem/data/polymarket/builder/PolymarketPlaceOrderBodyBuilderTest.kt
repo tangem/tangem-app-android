@@ -97,6 +97,7 @@ internal class PolymarketPlaceOrderBodyBuilderTest {
             ),
             signature = "0xsig",
             domain = PolymarketExchangeDomain.CTF,
+            orderHash = "0xhash",
         )
 
     private companion object {

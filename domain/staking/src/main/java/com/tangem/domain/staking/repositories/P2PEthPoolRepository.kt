@@ -169,6 +169,9 @@ interface P2PEthPoolRepository {
      */
     fun getStakingAvailability(): Flow<StakingAvailability>
 
+    /** [getStakingAvailability] with `null` until the vaults and the limits have answered; a failure is an answer */
+    fun getStakingAvailabilityOrLoading(): Flow<StakingAvailability?>
+
     /**
      * Check P2PEthPool staking availability synchronously
      *

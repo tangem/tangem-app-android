@@ -16,6 +16,7 @@ import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.tangempay.common.MoonpayEurDisclaimerLinks
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
+import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.ResumeState
@@ -189,7 +190,9 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     private fun startOnceResumed() {
         modelScope.launch {
             params.resumeState.first { resumeState -> resumeState == ResumeState.READY }
-            withdrawAnalytics.onConfirmationScreenOpened(params.draft.value)
+            if (params.draft.value.entry !is BankWithdrawEntry.RejectedRecipient) {
+                withdrawAnalytics.onConfirmationScreenOpened(params.draft.value)
+            }
             params.draft
                 .map(BankWithdrawDraft::toOrderRequest)
                 .distinctUntilChanged()

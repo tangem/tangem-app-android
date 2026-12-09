@@ -18,7 +18,6 @@ dependencies {
     api(projects.core.decompose)
     implementation(projects.core.navigation)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
 

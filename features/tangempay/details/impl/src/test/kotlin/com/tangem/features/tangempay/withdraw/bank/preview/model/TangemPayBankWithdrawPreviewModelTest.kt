@@ -513,6 +513,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         private fun provideOutcomeUnknownModels() = listOf(
             OutcomeUnknownModel(failure = PreviewFailure.General, expectedRefreshRequests = 0),
             OutcomeUnknownModel(failure = PreviewFailure.TransferOutcomeUnknown, expectedRefreshRequests = 1),
+            OutcomeUnknownModel(failure = PreviewFailure.UnpayableOrder, expectedRefreshRequests = 0),
         )
     }
 
@@ -988,6 +989,24 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         )
 
         @Test
+        fun `GIVEN refusal reopened from the account WHEN resume ready THEN prepared without a Confirm report`() {
+            // Arrange
+            val resumeState = MutableStateFlow(ResumeState.LOADING)
+            val draft = sepaDraft().copy(entry = BankWithdrawEntry.RejectedRecipient(orderId = "order-1"))
+            val previewModel = createModel(draft = draft, sourceAccount = EUR_ACCOUNT, resumeState = resumeState)
+
+            // Act
+            resumeState.value = ResumeState.READY
+
+            // Assert
+            verify(exactly = 0) {
+                analytics.send(MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.SEPA))
+            }
+            coVerify(exactly = 1) { completion.prepare(draft, any()) }
+            previewModel.onDestroy()
+        }
+
+        @Test
         fun `GIVEN resumed order loading WHEN model created THEN the transfer shows and Send waits`() {
             // Act
             val model = createModel(
@@ -1190,6 +1209,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 preparation = listOf(CompletionState.Idle),
                 isCancelled = false,
                 cancelTransfer = { requireNotNull(summary(it).deleteOrder) },
+            ),
+            CancelTransferModel(
+                name = "recipient rejected, cancelled",
+                preparation = listOf(CompletionState.Failed(PreviewFailure.RecipientRejected)),
+                isCancelled = true,
+                cancelTransfer = { requireNotNull((it.uiState.value as Failed).cancelTransfer) },
             ),
         )
 

@@ -129,6 +129,9 @@ internal val PlacePredictionUM.isReadyToPlace: Boolean
 internal val PlacePredictionUM.isPlaceButtonEnabled: Boolean
     get() = isReadyToPlace && isSignerKnown
 
+internal val PlacePredictionUM.balanceShortfall: PaymentAmountErrorUM?
+    get() = (amountCaption as? AmountCaptionUM.Shortfall)?.error
+
 internal fun PlacePredictionUM.isTradable(): Boolean =
     isMarketAcceptingOrders && PredictionNotificationUM.MarketClosed !in notifications
 
@@ -190,7 +193,7 @@ internal sealed interface AmountCaptionUM {
 }
 
 internal enum class PaymentAmountErrorUM(val text: TextReference) {
-    NotEnoughForBet(text = resourceReference(R.string.prediction_place_insufficient_balance_bet)),
+    NotEnoughForBet(text = resourceReference(R.string.prediction_place_insufficient_balance_prediction)),
     NotEnoughForFees(text = resourceReference(R.string.prediction_place_insufficient_balance_fees)),
 }
 

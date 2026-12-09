@@ -48,6 +48,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultFeeModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketsResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
@@ -60,6 +61,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultUnavailableMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -92,6 +94,7 @@ internal class DefaultEarnVaultRepositoryTest {
     private var now = 0L
     private val marketId = EarnVaultMarketId(vaultId = "gteth", networkId = NETWORK)
     private val walletId = UserWalletId("011")
+    private val heldDataStore = MockStateDataStore<HeldPositionsByWallet>(emptyMap())
 
     @BeforeEach
     fun resetMocks() {
@@ -244,7 +247,7 @@ internal class DefaultEarnVaultRepositoryTest {
         val repository = createRepository()
 
         // Act
-        val result = repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        val result = repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Assert
         assertThat(result).isEqualTo(Unit.right())
@@ -262,7 +265,7 @@ internal class DefaultEarnVaultRepositoryTest {
         val repository = createRepository()
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
 
         // Assert
         coVerify(exactly = 1) { api.getPositions(address = ADDRESS, network = NETWORK, refresh = true) }
@@ -278,7 +281,7 @@ internal class DefaultEarnVaultRepositoryTest {
         val repository = createRepository()
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Assert
         val expected = EarnVaultPositions(
@@ -295,7 +298,7 @@ internal class DefaultEarnVaultRepositoryTest {
             givenMarkets(createMarketDto())
             givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
             val repository = createRepository()
-            repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+            repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
             val marketId = createPosition().marketId
             givenPositions(
                 EarnVaultPositionsResponse(
@@ -305,7 +308,7 @@ internal class DefaultEarnVaultRepositoryTest {
             )
 
             // Act
-            repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+            repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
 
             // Assert
             val expected = EarnVaultPositions(
@@ -321,11 +324,11 @@ internal class DefaultEarnVaultRepositoryTest {
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
         givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(asOf = "not a date"))))
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
 
         // Assert
         val expected = EarnVaultPositions(
@@ -349,7 +352,7 @@ internal class DefaultEarnVaultRepositoryTest {
         val repository = createRepository()
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Assert
         val expected = EarnVaultPositions(items = emptyList(), unavailable = setOf(marketId))
@@ -362,12 +365,12 @@ internal class DefaultEarnVaultRepositoryTest {
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
         val previous = repository.positionsFlow(NETWORK, ADDRESS).first()
         coEvery { api.getPositions(any(), any(), any(), any()) } returns networkError()
 
         // Act
-        val result = repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+        val result = repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
 
         // Assert
         assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
@@ -381,14 +384,14 @@ internal class DefaultEarnVaultRepositoryTest {
             givenMarkets(createMarketDto())
             givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
             val repository = createRepository()
-            repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+            repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
             val previous = repository.positionsFlow(NETWORK, ADDRESS).first()
             givenPositions(
                 EarnVaultPositionsResponse(items = listOf(EarnVaultPositionEntryDto.Malformed(market = null))),
             )
 
             // Act
-            val result = repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+            val result = repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
 
             // Assert
             assertThat(result.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
@@ -407,8 +410,8 @@ internal class DefaultEarnVaultRepositoryTest {
         }
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
-        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
 
         // Assert
         val expected = EarnVaultPositions(items = listOf(createPosition()), unavailable = emptySet())
@@ -433,7 +436,7 @@ internal class DefaultEarnVaultRepositoryTest {
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry())))
         val repository = createRepository()
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Act
         val actual = repository.positionsFlow(NETWORK, ADDRESS.lowercase()).first()
@@ -448,11 +451,11 @@ internal class DefaultEarnVaultRepositoryTest {
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = emptyList()))
         val repository = createRepository()
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
         now += MINUTE - 1
 
         // Act
-        val result = repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        val result = repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Assert
         assertThat(result).isEqualTo(Unit.right())
@@ -465,11 +468,11 @@ internal class DefaultEarnVaultRepositoryTest {
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = emptyList()))
         val repository = createRepository()
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
         now += MINUTE
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Assert
         coVerify(exactly = 2) { api.getPositions(any(), any(), any(), any()) }
@@ -482,11 +485,11 @@ internal class DefaultEarnVaultRepositoryTest {
         givenPositions(EarnVaultPositionsResponse(items = emptyList()))
         val repository = createRepository()
         now = 60 * MINUTE
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
         now = 0L
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Assert
         coVerify(exactly = 2) { api.getPositions(any(), any(), any(), any()) }
@@ -498,10 +501,10 @@ internal class DefaultEarnVaultRepositoryTest {
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = emptyList()))
         val repository = createRepository()
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
 
         // Assert
         coVerify(exactly = 1) { api.getPositions(address = ADDRESS, network = NETWORK, refresh = true) }
@@ -513,10 +516,10 @@ internal class DefaultEarnVaultRepositoryTest {
         givenMarkets(createMarketDto())
         coEvery { api.getPositions(any(), any(), any(), any()) } returns networkError()
         val repository = createRepository()
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Act
-        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
 
         // Assert
         coVerify(exactly = 2) { api.getPositions(any(), any(), any(), any()) }
@@ -533,8 +536,8 @@ internal class DefaultEarnVaultRepositoryTest {
         }
         val repository = createRepository()
         repository.updateMarkets()
-        val refresh = launch { repository.updatePositions(NETWORK, ADDRESS, refresh = true) }
-        val cached = launch { repository.updatePositions(NETWORK, ADDRESS, refresh = false) }
+        val refresh = launch { repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true) }
+        val cached = launch { repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false) }
         runCurrent()
 
         // Act
@@ -544,6 +547,189 @@ internal class DefaultEarnVaultRepositoryTest {
 
         // Assert
         coVerify(exactly = 1) { api.getPositions(any(), any(), any(), any()) }
+    }
+
+    @Nested
+    inner class HeldPositions {
+
+        private val heldKey = "$NETWORK:${ADDRESS.lowercase()}"
+        private val delistedId = EarnVaultMarketId(vaultId = "delisted", networkId = NETWORK)
+
+        @Test
+        fun `GIVEN positions read WHEN updatePositions THEN they and their markets kept on disk for the wallet`() =
+            runTest {
+                // Arrange
+                givenMarkets(createMarketDto(), createMarketDto(vaultId = "other"))
+                givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(balance = "1"))))
+                val repository = createRepository()
+
+                // Act
+                repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+
+                // Assert
+                val expected = mapOf(
+                    walletId.stringValue to mapOf(
+                        heldKey to EarnVaultHeldPositionsDto(
+                            positions = listOf(createPositionEntry(balance = "1").position),
+                            markets = listOf(createMarketDto()),
+                        ),
+                    ),
+                )
+                assertThat(heldDataStore.data.first()).isEqualTo(expected)
+            }
+
+        @Test
+        fun `GIVEN held position WHEN backend reports no position THEN the wallet entry is dropped`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            givenHeld(createPositionEntry(balance = "1").position, createMarketDto())
+            givenPositions(EarnVaultPositionsResponse(items = emptyList()))
+            val repository = createRepository()
+
+            // Act
+            repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+
+            // Assert
+            assertThat(heldDataStore.data.first()).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN delisted market held before restart WHEN backend marks it unavailable THEN stale position kept`() =
+            runTest {
+                // Arrange
+                givenMarkets(createMarketDto())
+                val heldPosition = createPositionEntry(vaultId = delistedId.vaultId, balance = "5").position
+                givenHeld(heldPosition, createMarketDto(vaultId = delistedId.vaultId))
+                givenPositions(
+                    EarnVaultPositionsResponse(
+                        items = emptyList(),
+                        unavailable = listOf(EarnVaultUnavailableMarketDto(delistedId.vaultId, NETWORK)),
+                    ),
+                )
+                val repository = createRepository()
+
+                // Act
+                repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+
+                // Assert
+                val expected = EarnVaultPositions(
+                    items = listOf(
+                        createPosition(vaultId = delistedId.vaultId).copy(
+                            balance = BigDecimal("5E-18"),
+                            isStale = true,
+                            isEarnedStale = true,
+                        ),
+                    ),
+                    unavailable = setOf(delistedId),
+                )
+                assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+                assertThat(heldDataStore.data.first()[walletId.stringValue]?.get(heldKey)).isEqualTo(
+                    EarnVaultHeldPositionsDto(
+                        positions = listOf(heldPosition),
+                        markets = listOf(createMarketDto(vaultId = delistedId.vaultId)),
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN delisted market held before restart WHEN backend still reports it THEN position read`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            val position = createPositionEntry(vaultId = delistedId.vaultId, balance = "5")
+            givenHeld(position.position, createMarketDto(vaultId = delistedId.vaultId))
+            givenPositions(EarnVaultPositionsResponse(items = listOf(position)))
+            val repository = createRepository()
+
+            // Act
+            repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+
+            // Assert
+            val expected = EarnVaultPositions(
+                items = listOf(createPosition(vaultId = delistedId.vaultId).copy(balance = BigDecimal("5E-18"))),
+                unavailable = emptySet(),
+            )
+            assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN held markets WHEN heldMarketsFlow THEN converted markets of the wallet`() = runTest {
+            // Arrange
+            givenHeld(
+                createPositionEntry(vaultId = delistedId.vaultId).position,
+                createMarketDto(vaultId = delistedId.vaultId),
+            )
+            val repository = createRepository()
+
+            // Act
+            val actual = repository.heldMarketsFlow(walletId).first()
+
+            // Assert
+            assertThat(actual).containsExactly(createMarket(vaultId = delistedId.vaultId))
+        }
+
+        @Test
+        fun `GIVEN address read by another wallet a moment ago WHEN cached update THEN copy kept for this wallet`() =
+            runTest {
+                // Arrange
+                givenMarkets(createMarketDto())
+                givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(balance = "1"))))
+                val repository = createRepository()
+                val otherWallet = UserWalletId("022")
+                repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+
+                // Act
+                repository.updatePositions(otherWallet, NETWORK, ADDRESS, refresh = false)
+
+                // Assert
+                coVerify(exactly = 1) { api.getPositions(any(), any(), any(), any()) }
+                val held = EarnVaultHeldPositionsDto(
+                    positions = listOf(createPositionEntry(balance = "1").position),
+                    markets = listOf(createMarketDto()),
+                )
+                assertThat(heldDataStore.data.first()).isEqualTo(
+                    mapOf(
+                        walletId.stringValue to mapOf(heldKey to held),
+                        otherWallet.stringValue to mapOf(heldKey to held),
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN stale position in memory WHEN market unavailable again THEN old dto stays held`() =
+            runTest {
+                // Arrange
+                givenMarkets(createMarketDto())
+                val position = createPositionEntry(balance = "1")
+                givenPositions(EarnVaultPositionsResponse(items = listOf(position)))
+                val repository = createRepository()
+                repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+                givenPositions(
+                    EarnVaultPositionsResponse(
+                        items = emptyList(),
+                        unavailable = listOf(EarnVaultUnavailableMarketDto(marketId.vaultId, NETWORK)),
+                    ),
+                )
+                repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
+
+                // Act
+                repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = true)
+
+                // Assert
+                val expected = mapOf(
+                    walletId.stringValue to mapOf(
+                        heldKey to EarnVaultHeldPositionsDto(
+                            positions = listOf(position.position),
+                            markets = listOf(createMarketDto()),
+                        ),
+                    ),
+                )
+                assertThat(heldDataStore.data.first()).isEqualTo(expected)
+            }
+
+        private suspend fun givenHeld(position: EarnVaultPositionDto, market: EarnVaultMarketDto) {
+            val held = EarnVaultHeldPositionsDto(positions = listOf(position), markets = listOf(market))
+            heldDataStore.updateData { mapOf(walletId.stringValue to mapOf(heldKey to held)) }
+        }
     }
 
     @Test
@@ -1075,6 +1261,7 @@ internal class DefaultEarnVaultRepositoryTest {
         registrationConverter = EarnVaultRegistrationConverter(),
         transactionConverter = EarnVaultTransactionConverter(),
         errorConverter = EarnVaultErrorConverter(NetworkJsonFactory.create()),
+        heldPositionsStore = EarnVaultHeldPositionsStore(heldDataStore),
         dispatchers = TestingCoroutineDispatcherProvider(),
         currentTimeProvider = { now },
     )

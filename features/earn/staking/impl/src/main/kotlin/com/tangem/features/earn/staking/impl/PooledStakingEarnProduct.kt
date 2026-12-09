@@ -24,6 +24,9 @@ import com.tangem.domain.staking.model.StakingAvailability
 import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.staking.model.StakingID
 import com.tangem.domain.staking.model.StakingIntegrationID
+import com.tangem.domain.staking.model.StakingOption
+import com.tangem.domain.staking.model.optionOrNull
+import com.tangem.domain.staking.model.stakingBalanceData
 import com.tangem.domain.staking.multi.MultiStakingBalanceProducer
 import com.tangem.domain.staking.multi.MultiStakingBalanceSupplier
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
@@ -94,13 +97,13 @@ internal class PooledStakingEarnProduct @Inject constructor(
         return combine(
             flow = statusLists,
             flow2 = availabilities(userWalletId, statusLists.map { it.poolStatuses() }),
-            flow3 = failedBalanceIds(userWalletId),
-        ) { statusList, availabilities, failedIds ->
+            flow3 = balancesById(userWalletId),
+        ) { statusList, availabilities, balances ->
             summariesOf(
                 userWalletId = userWalletId,
                 statusList = statusList,
                 availabilities = availabilities,
-                failedIds = failedIds,
+                balances = balances,
             )
         }.distinctUntilChanged()
     }
@@ -109,12 +112,17 @@ internal class PooledStakingEarnProduct @Inject constructor(
         flow = accountStatusListSupplier(params.userWalletId).map { statuses ->
             statuses.flattenCurrencies().firstOrNull { it.currency.id == params.currency.id }
         },
-        flow2 = stakingRepository.getStakingAvailability(params.userWalletId, params.currency),
-        flow3 = failedBalanceIds(params.userWalletId),
-    ) { status, availability, failedIds ->
-        status?.let { mapper.state(it, availability, isBalanceFailed = it.isBalanceFailed(failedIds)) }
-            ?: EarnProductState.Unavailable
-    }.onStart { emit(EarnProductState.Loading) }
+        flow2 = stakingRepository.getStakingAvailabilityOrLoading(params.userWalletId, params.currency),
+        flow3 = balancesById(params.userWalletId),
+    ) { status, availability, balances ->
+        when {
+            status == null -> EarnProductState.Unavailable
+            availability == null || status.isAwaitingBalance(availability, balances) -> EarnProductState.Loading
+            else -> mapper.state(status, availability, isBalanceFailed = status.isBalanceFailed(balances))
+        }
+    }
+        .onStart { emit(EarnProductState.Loading) }
+        .distinctUntilChanged()
 
     override suspend fun apyHistory(params: EarnProduct.Params, period: EarnPeriod): Either<Throwable, EarnApyHistory> =
         EarnApyHistory(points = emptyList(), average = null).right()
@@ -172,51 +180,66 @@ internal class PooledStakingEarnProduct @Inject constructor(
         userWalletId: UserWalletId,
         currency: CryptoCurrency,
     ): Flow<Pair<CryptoCurrency.ID, StakingAvailability?>> = stakingRepository
-        .getStakingAvailability(userWalletId, currency)
-        .map<StakingAvailability, Pair<CryptoCurrency.ID, StakingAvailability?>> { currency.id to it }
+        .getStakingAvailabilityOrLoading(userWalletId, currency)
+        .map { availability -> currency.id to availability }
         .onStart { emit(currency.id to null) }
 
     /**
      * Read from the balances, not the statuses, which carry only a loaded stake. The first frame is awaited, as the
      * statuses do, so "Start earning" is not shown before it is known whether the balance can be read.
      */
-    private fun failedBalanceIds(userWalletId: UserWalletId): Flow<Set<StakingID>> =
+    private fun balancesById(userWalletId: UserWalletId): Flow<Map<StakingID, StakingBalance>> =
         multiStakingBalanceSupplier(MultiStakingBalanceProducer.Params(userWalletId))
-            .map { balances -> balances.filter { it.isFailed() }.mapTo(hashSetOf()) { it.stakingId } }
+            .map { balances -> balances.associateBy { it.stakingId } }
             .distinctUntilChanged()
 
     /** A failed refresh over a cached empty balance keeps it `Empty` and only marks it `ONLY_CACHE`, not `Error`. */
     private fun StakingBalance.isFailed(): Boolean =
         this is StakingBalance.Error || this is StakingBalance.Empty && source == StatusSource.ONLY_CACHE
 
-    private fun CryptoCurrencyStatus.isBalanceFailed(failedIds: Set<StakingID>): Boolean {
-        if (failedIds.isEmpty()) return false
+    private fun CryptoCurrencyStatus.isBalanceFailed(balances: Map<StakingID, StakingBalance>): Boolean =
+        stakingIdOrNull()?.let(balances::get)?.isFailed() == true
 
-        val address = value.networkAddress?.defaultAddress?.value
-        val stakingId = stakingIdFactory.create(currencyId = currency.id, defaultAddress = address).getOrNull()
+    /** The statuses lag the balances flow, so a stake known to only one of them is still loading */
+    private fun CryptoCurrencyStatus.isAwaitingBalance(
+        availability: StakingAvailability,
+        balances: Map<StakingID, StakingBalance>,
+    ): Boolean {
+        if (availability.optionOrNull !is StakingOption.P2PEthPool) return false
+        if (value is CryptoCurrencyStatus.Loading || value.isError) return false
 
-        return stakingId != null && stakingId in failedIds
+        val balance = balances[stakingIdOrNull() ?: return false] ?: return true
+        val isStakeStored = balance is StakingBalance.Data
+        val isStakeShown = value.stakingBalanceData != null
+
+        return isStakeStored != isStakeShown
     }
+
+    private fun CryptoCurrencyStatus.stakingIdOrNull(): StakingID? = stakingIdFactory
+        .create(currencyId = currency.id, defaultAddress = value.networkAddress?.defaultAddress?.value)
+        .getOrNull()
 
     private fun summariesOf(
         userWalletId: UserWalletId,
         statusList: AccountStatusList,
         availabilities: Map<CryptoCurrency.ID, StakingAvailability>,
-        failedIds: Set<StakingID>,
+        balances: Map<StakingID, StakingBalance>,
     ): EarnSummaries {
-        val statuses = statusList.poolStatuses()
-        val summaries = statuses.mapNotNull { status ->
-            val availability = availabilities[status.currency.id] ?: return@mapNotNull null
+        val (loading, answered) = statusList.poolStatuses().partition { status ->
+            val availability = availabilities[status.currency.id]
+
+            availability == null || status.value is CryptoCurrencyStatus.Loading ||
+                status.isAwaitingBalance(availability, balances)
+        }
+        val summaries = answered.mapNotNull { status ->
             mapper.summary(
                 userWalletId = userWalletId,
                 status = status,
-                availability = availability,
-                isBalanceFailed = status.isBalanceFailed(failedIds),
+                availability = availabilities.getValue(status.currency.id),
+                isBalanceFailed = status.isBalanceFailed(balances),
             )?.let { summary -> status.currency.id to listOf(summary) }
         }
-        val loadingIds = statuses
-            .filter { status -> status.value is CryptoCurrencyStatus.Loading || status.currency.id !in availabilities }
-            .mapTo(hashSetOf()) { it.currency.id }
+        val loadingIds = loading.mapTo(hashSetOf()) { it.currency.id }
 
         return EarnSummaries(
             byCurrency = summaries.toMap(),

@@ -58,7 +58,6 @@ dependencies {
     api(projects.spend.datasource)
     api(projects.core.security)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.error)
     implementation(projects.core.error.ext)
     implementation(projects.core.pagination)

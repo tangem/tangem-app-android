@@ -16,6 +16,7 @@ import com.tangem.core.ui.components.account.PredictionAccountResIcon
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.orMaskWithStars
+import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -25,6 +26,7 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.PaymentAmountErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.balance
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import java.math.BigDecimal
@@ -35,6 +37,7 @@ internal fun PredictionPaymentBlock(
     amountValue: String,
     payout: BigDecimal?,
     order: OrderSideUM,
+    shortfall: PaymentAmountErrorUM?,
     isBalanceHidden: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -45,7 +48,7 @@ internal fun PredictionPaymentBlock(
         ) {
             SourceHeader(order = order, isBalanceHidden = isBalanceHidden)
             when (order) {
-                is OrderSideUM.Buy -> BuyAmountRow(amountValue = amountValue, payout = payout)
+                is OrderSideUM.Buy -> BuyAmountRow(amountValue = amountValue, payout = payout, shortfall = shortfall)
                 is OrderSideUM.Sell -> SellAmountRow(
                     amountValue = amountValue,
                     payout = payout,
@@ -83,7 +86,7 @@ private fun SourceHeader(order: OrderSideUM, isBalanceHidden: Boolean) {
 }
 
 @Composable
-private fun BuyAmountRow(amountValue: String, payout: BigDecimal?) {
+private fun BuyAmountRow(amountValue: String, payout: BigDecimal?, shortfall: PaymentAmountErrorUM?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(space = 12.dp),
@@ -108,6 +111,13 @@ private fun BuyAmountRow(amountValue: String, payout: BigDecimal?) {
                     ),
                     status = TangemBadge.Status.Success,
                     size = TangemBadge.Size.X4,
+                )
+            }
+            if (shortfall != null) {
+                Text(
+                    text = shortfall.text.resolveReference(),
+                    style = TangemTheme.typography3.caption.medium,
+                    color = TangemTheme.colors3.text.status.error,
                 )
             }
         }

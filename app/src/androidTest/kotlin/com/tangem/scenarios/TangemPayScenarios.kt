@@ -33,6 +33,7 @@ import com.tangem.common.extensions.restartApp
 import com.tangem.common.utils.assertClipboardTextEquals
 import com.tangem.common.utils.clearClipboard
 import com.tangem.common.utils.decodeQrCode
+import com.tangem.common.utils.findWireMockRequestQueryParamValues
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
@@ -1668,4 +1669,23 @@ private fun BaseTestCase.readMainTotalBalanceIncludingTangemPay(moneyAccountBala
     return total
 }
 
+fun countTangemPayBankCredentialsRequests(): Int = getWireMockRequestCount("GET", VA_BANK_CREDENTIALS_ENDPOINT)
+
+fun findTangemPayBankCredentialsRails(): List<String> =
+    findWireMockRequestQueryParamValues("GET", VA_BANK_CREDENTIALS_ENDPOINT, RAILS_QUERY_PARAM)
+
+fun assertTangemPayBankCredentialsRequestedWithoutRails(requestsBefore: Int, railsBefore: List<String>) {
+    Assert.assertTrue(
+        "$VA_BANK_CREDENTIALS_ENDPOINT should be requested",
+        countTangemPayBankCredentialsRequests() > requestsBefore,
+    )
+    Assert.assertEquals(
+        "No $VA_BANK_CREDENTIALS_ENDPOINT request should carry '$RAILS_QUERY_PARAM'",
+        railsBefore,
+        findTangemPayBankCredentialsRails(),
+    )
+}
+
 private const val BANK_TRANSFER_AVAILABILITY_ATTEMPTS = 3
+private const val VA_BANK_CREDENTIALS_ENDPOINT = "/bff-v2/v1/account/bank-credentials/mock-va-product-id"
+private const val RAILS_QUERY_PARAM = "rails"

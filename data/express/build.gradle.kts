@@ -12,8 +12,7 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.analytics)
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.remote)

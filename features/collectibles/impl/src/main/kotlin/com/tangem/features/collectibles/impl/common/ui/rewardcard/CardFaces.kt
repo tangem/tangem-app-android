@@ -3,10 +3,18 @@ package com.tangem.features.collectibles.impl.common.ui.rewardcard
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,21 +22,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.imageLoader
+import coil.memory.MemoryCache
 import coil.request.ImageRequest
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
+import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.haptic.TangemHapticEffect
 import com.tangem.core.ui.res.LocalHapticManager
+import com.tangem.core.ui.res.TangemTheme
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesPackImageErrorIcon
+import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.CardFaceErrorUM
+import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.CardSide
 import kotlin.math.cos
 
 private const val FLIP_DEGREES = 180f
@@ -50,8 +67,8 @@ private fun isBackFacing(angle: Float): Boolean = cos(Math.toRadians(angle.toDou
  * The card image, turning in place inside its case.
  *
  * @param angle the card's own turn, e.g. the spin it lands with
- * @param isInteractive a tap turns the card over, also before the back face has loaded; a hold tilts it toward
- * the finger under a glare
+ * @param isInteractive a tap turns a card with a back face over, also before that face has loaded; a hold tilts
+ * it toward the finger under a glare
  */
 @Suppress("LongParameterList")
 @Composable
@@ -62,6 +79,7 @@ internal fun CardFaces(
     backImageUrl: String?,
     isInteractive: Boolean,
     modifier: Modifier = Modifier,
+    frontPlaceholderUrl: String? = null,
     onFrontAspectLoaded: ((Float) -> Unit)? = null,
     onTap: () -> Unit = {},
 ) {
@@ -71,7 +89,7 @@ internal fun CardFaces(
 
     Box(
         modifier = modifier.cardGestures(
-            isTapEnabled = isInteractive,
+            isTapEnabled = isInteractive && backImageUrl != null,
             isHoldEnabled = isInteractive,
             onTap = {
                 turns++
@@ -91,6 +109,7 @@ internal fun CardFaces(
             tilt = tilt,
             cameraDistance = cameraDistance,
             frontImageUrl = frontImageUrl,
+            frontPlaceholderUrl = frontPlaceholderUrl,
             backImageUrl = backImageUrl,
             onFrontAspectLoaded = onFrontAspectLoaded,
         )
@@ -109,6 +128,7 @@ private fun BoxScope.TurningCard(
     tilt: CardTiltState,
     cameraDistance: Float,
     frontImageUrl: String?,
+    frontPlaceholderUrl: String?,
     backImageUrl: String?,
     onFrontAspectLoaded: ((Float) -> Unit)?,
 ) {
@@ -132,6 +152,7 @@ private fun BoxScope.TurningCard(
         if (isBackFacing(shownAngle)) {
             CardFace(
                 imageUrl = backImageUrl,
+                error = CardFaceErrorUM.create(side = CardSide.Back, hasOtherSide = frontImageUrl != null),
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { rotationY = BACK_FACE_COUNTER_ROTATION },
@@ -139,6 +160,8 @@ private fun BoxScope.TurningCard(
         } else {
             CardFace(
                 imageUrl = frontImageUrl,
+                error = CardFaceErrorUM.create(side = CardSide.Front, hasOtherSide = backImageUrl != null),
+                placeholderUrl = frontPlaceholderUrl,
                 onAspectLoaded = onFrontAspectLoaded,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -171,31 +194,87 @@ private fun BoxScope.CardGlare(tilt: CardTiltState, cameraDistance: Float) {
     )
 }
 
-/** A face whose image is missing or still on its way shimmers in its place. */
 @Composable
-private fun CardFace(imageUrl: String?, modifier: Modifier = Modifier, onAspectLoaded: ((Float) -> Unit)? = null) {
+private fun CardFace(
+    imageUrl: String?,
+    error: CardFaceErrorUM,
+    modifier: Modifier = Modifier,
+    placeholderUrl: String? = null,
+    onAspectLoaded: ((Float) -> Unit)? = null,
+) {
     var isLoading by remember(imageUrl) { mutableStateOf(true) }
+    var isFailed by remember(imageUrl) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val request = remember(imageUrl, placeholderUrl, context) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .placeholderMemoryCacheKey(placeholderUrl?.let(MemoryCache::Key))
+            .build()
+    }
 
     Box(modifier = modifier) {
         if (imageUrl != null) {
+            fun reportAspect(painter: Painter) {
+                val size = painter.intrinsicSize
+                if (onAspectLoaded != null && size.width > 0f && size.height > 0f) {
+                    onAspectLoaded(size.height / size.width)
+                }
+            }
+
             AsyncImage(
-                model = imageUrl,
+                model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                onLoading = { isLoading = true },
+                onLoading = { loading ->
+                    val placeholder = loading.painter
+                    isLoading = placeholder == null
+                    placeholder?.let(::reportAspect)
+                },
                 onSuccess = { success ->
                     isLoading = false
-                    val size = success.painter.intrinsicSize
-                    if (onAspectLoaded != null && size.width > 0f && size.height > 0f) {
-                        onAspectLoaded(size.height / size.width)
-                    }
+                    reportAspect(success.painter)
                 },
-                onError = { isLoading = false },
+                onError = {
+                    isLoading = false
+                    isFailed = true
+                },
                 modifier = Modifier.matchParentSize(),
             )
         }
-        if (imageUrl == null || isLoading) {
-            TangemShimmer(modifier = Modifier.matchParentSize(), radius = CARD_CORNER_RADIUS)
+        when {
+            isFailed -> CardFaceError(error = error, modifier = Modifier.matchParentSize())
+            imageUrl == null || isLoading -> {
+                TangemShimmer(modifier = Modifier.matchParentSize(), radius = CARD_CORNER_RADIUS)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardFaceError(error: CardFaceErrorUM, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(color = TangemTheme.colors3.bg.transparent.primary, shape = CARD_CORNER)
+            .border(width = 1.dp, color = TangemTheme.colors3.border.primary, shape = CARD_CORNER)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CollectiblesPackImageErrorIcon()
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = error.message.resolveReference(),
+            style = TangemTheme.typography3.caption.medium,
+            color = TangemTheme.colors3.text.secondary,
+            textAlign = TextAlign.Center,
+        )
+        error.flipHint?.let { hint ->
+            Text(
+                text = hint.resolveReference(),
+                style = TangemTheme.typography3.caption.medium,
+                color = TangemTheme.colors3.text.tertiary,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

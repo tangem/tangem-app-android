@@ -84,10 +84,12 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
 
     override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         val request = draft.toPayoutRequest() ?: return
-        if (readyOrderFor(request) == null) {
-            checkRecipient(request = request, onState = onState)
-        } else {
-            keepDraftCurrent(request)
+        when {
+            cancellation.takeRejected(request.rejectedOrderId) -> {
+                onState(CompletionState.Failed(PreviewFailure.RecipientRejected))
+            }
+            readyOrderFor(request) == null -> checkRecipient(request = request, onState = onState)
+            else -> keepDraftCurrent(request)
         }
     }
 
@@ -104,7 +106,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         }
         if (!order.isPayableWith(request.token)) {
             logger.e("MoonPay payout order ${order.id} gave ${order.depositAddress}, not an address of its network")
-            onState(CompletionState.Failed(PreviewFailure.General))
+            onState(CompletionState.Failed(PreviewFailure.UnpayableOrder))
             return
         }
         val bankAccountId = order.bankAccountId
@@ -124,7 +126,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     }
 
     override suspend fun cancelOrder(): Boolean {
-        val orderId = attempt?.orderId ?: blockingOrder?.orderId ?: return true
+        val orderId = attempt?.orderId ?: blockingOrder?.orderId ?: return cancellation.discardRejected()
         return cancellation.cancel(orderId = orderId, isAddressIssued = isAddressIssued(orderId)).also { isCanceled ->
             if (isCanceled) {
                 attempt = null
@@ -200,6 +202,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         val withdrawDraft = stored?.withChargeOf(request) ?: request.toWithdrawDraft(orderId)
         attempt = attempt?.copy(orderId = orderId, withdrawDraft = withdrawDraft)
         orders.saveDraft(userWalletId = userWalletId, draft = withdrawDraft)
+        cancellation.discardRejected()
         return null
     }
 
@@ -290,6 +293,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
                     request = request,
                 )
                 attempt = null
+                cancellation.rejectedOrderId = outcome.orderId
                 request.newRecipientDetails?.let { newRecipientListener.onRejected(it, errorCode = null) }
                 onState(CompletionState.Failed(PreviewFailure.RecipientRejected))
             }
@@ -458,6 +462,27 @@ private class MoonpayOrderCancellation(
     private val orders: MoonpayWithdrawOrders,
 ) {
 
+    var rejectedOrderId: String? = null
+
+    private var isRejectedTaken = false
+
+    fun takeRejected(orderId: String?): Boolean {
+        if (orderId == null || isRejectedTaken) return false
+        isRejectedTaken = true
+        rejectedOrderId = orderId
+        return true
+    }
+
+    /**
+     * The partner has already canceled a rejected order: only its draft is left, and it keeps the account's banner
+     * until the transfer is dropped or a new order replaces it.
+     */
+    suspend fun discardRejected(): Boolean {
+        rejectedOrderId?.let { orderId -> orders.discardDraft(userWalletId = userWalletId, orderId = orderId) }
+        rejectedOrderId = null
+        return true
+    }
+
     suspend fun cancel(orderId: String, isAddressIssued: Boolean): Boolean {
         val checkEnd = if (isAddressIssued) CheckEnd.ADDRESS_ISSUED else awaitCheckEnd(orderId)
         return when (checkEnd) {
@@ -566,6 +591,7 @@ private fun PayoutRequest.newWithdrawDraft(
         .takeLast(ACCOUNT_NUMBER_TAIL_LENGTH),
     createdAtMillis = createdAtMillis,
     transferReportKey = transferReportKey,
+    recipient = newRecipientDetails,
 )
 
 private fun PayoutRequest.newAttempt(resumedOrderId: String?) = OrderAttempt(
@@ -594,6 +620,7 @@ private fun BankWithdrawDraft.toPayoutRequest(): PayoutRequest? {
         token = token,
         networkFee = networkFee,
         resumedOrderId = resumedOrderIdFor(recipient),
+        rejectedOrderId = (entry as? BankWithdrawEntry.RejectedRecipient)?.orderId,
     )
 }
 
@@ -616,6 +643,7 @@ private data class PayoutRequest(
     val token: CryptoCurrency.Token,
     val networkFee: BigDecimal,
     val resumedOrderId: String?,
+    val rejectedOrderId: String?,
 ) {
     val newRecipientDetails: BankAccountDetails? get() = (recipient as? BankOfframpRecipient.New)?.details
 

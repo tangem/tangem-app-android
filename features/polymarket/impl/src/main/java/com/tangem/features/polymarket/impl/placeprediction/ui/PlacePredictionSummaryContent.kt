@@ -27,6 +27,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.balanceShortfall
 import com.tangem.features.polymarket.impl.placeprediction.entity.side
 import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.payout
@@ -94,6 +95,7 @@ internal fun PlacePredictionSummaryContent(
                 amountValue = state.amountValue,
                 payout = state.quote.payout(),
                 order = state.order,
+                shortfall = state.balanceShortfall,
                 isBalanceHidden = state.isBalanceHidden,
             )
             PredictionMarketBlock(state = state.market)

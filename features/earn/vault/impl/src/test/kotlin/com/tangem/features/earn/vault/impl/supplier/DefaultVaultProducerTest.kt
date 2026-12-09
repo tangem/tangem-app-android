@@ -201,6 +201,110 @@ internal class DefaultVaultProducerTest {
     }
 
     @Test
+    fun `GIVEN market delisted while position held WHEN produce THEN last position stays in delisted`() = runTest {
+        // Arrange
+        val stale = createPosition(isStale = true, isEarnedStale = true)
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(createPosition()))
+        val snapshots = collectSnapshots()
+        settle()
+
+        // Act
+        repository.positionsOnUpdate = mapOf(
+            ADDRESS to EarnVaultPositions(items = listOf(stale), unavailable = setOf(ethMarket.id)),
+        )
+        repository.markets.value = emptyList()
+        settle()
+
+        // Assert
+        assertThat(snapshots.last()).isEqualTo(
+            VaultSnapshot(
+                markets = emptyMap(),
+                source = StatusSource.ACTUAL,
+                delisted = ethSnapshot(VaultPositionState.Unknown(last = stale), StatusSource.ONLY_CACHE).markets,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN market delisted WHEN backend still reports the position THEN it stays in delisted marked stale`() =
+        runTest {
+            // Arrange
+            val position = createPosition()
+            repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+            val snapshots = collectSnapshots()
+            settle()
+
+            // Act
+            repository.markets.value = emptyList()
+            settle()
+
+            // Assert
+            assertThat(snapshots.last()).isEqualTo(
+                VaultSnapshot(
+                    markets = emptyMap(),
+                    source = StatusSource.ACTUAL,
+                    delisted = ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ONLY_CACHE).markets,
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN market held before restart WHEN marked unavailable THEN stale position in delisted`() =
+        runTest {
+            // Arrange
+            val stale = createPosition(isStale = true, isEarnedStale = true)
+            repository.markets.value = emptyList()
+            repository.heldMarkets.value = listOf(ethMarket)
+            repository.positionsOnUpdate = mapOf(
+                ADDRESS to EarnVaultPositions(items = listOf(stale), unavailable = setOf(ethMarket.id)),
+            )
+
+            // Act
+            val actual = createProducer().produce().first { snapshot ->
+                snapshot.delisted.values.any { it.position != VaultPositionState.Loading }
+            }
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                VaultSnapshot(
+                    markets = emptyMap(),
+                    source = StatusSource.ACTUAL,
+                    delisted = ethSnapshot(VaultPositionState.Unknown(last = stale), StatusSource.ONLY_CACHE).markets,
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN held market still listed WHEN produce THEN it is not delisted`() = runTest {
+        // Arrange
+        val position = createPosition()
+        repository.heldMarkets.value = listOf(ethMarket)
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ACTUAL }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ACTUAL))
+    }
+
+    @Test
+    fun `GIVEN delisted market WHEN backend reports no position there THEN it leaves the snapshot`() = runTest {
+        // Arrange
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(createPosition()))
+        val snapshots = collectSnapshots()
+        settle()
+
+        // Act
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions())
+        repository.markets.value = emptyList()
+        settle()
+
+        // Assert
+        assertThat(snapshots.last()).isEqualTo(VaultSnapshot.NoMarkets)
+    }
+
+    @Test
     fun `GIVEN positions without market item WHEN produce THEN None`() = runTest {
         // Arrange
         repository.positionsOnUpdate = mapOf(ADDRESS to positions())
@@ -348,7 +452,12 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(repository.positionUpdates).containsExactly(
-            PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = false),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = eth.network.rawId,
+                address = ADDRESS,
+                refresh = false,
+            ),
         )
     }
 
@@ -414,8 +523,18 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(repository.positionUpdates).containsExactly(
-            PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = false),
-            PositionsUpdate(networkId = pol.network.rawId, address = OTHER_ADDRESS, refresh = false),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = eth.network.rawId,
+                address = ADDRESS,
+                refresh = false,
+            ),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = pol.network.rawId,
+                address = OTHER_ADDRESS,
+                refresh = false,
+            ),
         )
     }
 
@@ -471,6 +590,13 @@ internal class DefaultVaultProducerTest {
     private fun TestScope.startCollecting() {
         val producer = createProducer()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { producer.produce().collect() }
+    }
+
+    private fun TestScope.collectSnapshots(): List<VaultSnapshot> {
+        val producer = createProducer()
+        val snapshots = mutableListOf<VaultSnapshot>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { producer.produce().collect(snapshots::add) }
+        return snapshots
     }
 
     private fun TestScope.settle() {

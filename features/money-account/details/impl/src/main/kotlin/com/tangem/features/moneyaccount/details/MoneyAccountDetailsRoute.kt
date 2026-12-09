@@ -26,5 +26,6 @@ internal sealed class MoneyAccountDetailsRoute : Route {
     data class WithdrawHub(
         val productInstanceId: String?,
         val resumeOrderId: String? = null,
+        val rejectedOrderId: String? = null,
     ) : MoneyAccountDetailsRoute()
 }

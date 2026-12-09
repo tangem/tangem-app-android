@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.tangem.core.ui.components.SpacerH8
+import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -28,6 +29,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_20
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesMessageBanner
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM.PendingPackUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -97,8 +99,9 @@ private fun SmoothHeightPager(
 
 @Composable
 private fun PendingPackBanner(pack: PendingPackUM, modifier: Modifier = Modifier) {
-    TangemMessageBanner(
+    CollectiblesMessageBanner(
         title = pack.title,
+        glow = pack.glow,
         description = pack.description,
         secondaryButton = pack.button,
         slotEnd = when {
@@ -135,6 +138,7 @@ private fun CollectiblesPendingPacks_Preview() {
                     icon = Icons.ic_clock_20,
                     onCloseClick = null,
                     button = null,
+                    glow = TangemGlowRing.Variant.Info,
                 ),
                 PendingPackUM(
                     txId = "2",
@@ -143,6 +147,7 @@ private fun CollectiblesPendingPacks_Preview() {
                     icon = null,
                     onCloseClick = {},
                     button = TangemMessageBanner.Button(text = stringReference("Get assistance"), onClick = {}),
+                    glow = TangemGlowRing.Variant.Error,
                 ),
             ),
             modifier = Modifier.background(TangemTheme.colors3.bg.primary),

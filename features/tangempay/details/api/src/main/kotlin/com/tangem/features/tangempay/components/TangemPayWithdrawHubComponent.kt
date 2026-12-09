@@ -13,6 +13,7 @@ interface TangemPayWithdrawHubComponent : ComposableContentComponent {
     data class Params(
         val sourceAccount: BankWithdrawSourceAccount,
         val resumeOrderId: String? = null,
+        val rejectedOrderId: String? = null,
     )
 
     interface Factory : ComponentFactory<Params, TangemPayWithdrawHubComponent>

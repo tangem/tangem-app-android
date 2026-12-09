@@ -39,6 +39,8 @@ import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.ActionRequiredKind
 import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.kyc.KycFeatureEntry
@@ -448,6 +450,84 @@ internal class MoneyAccountRowModelTest {
                 ),
             )
         verify(exactly = 0) { router.push(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur row WHEN complete verification clicked THEN information action required sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val model = createModel(scope = this, currency = MoneyAccountCurrency.EUR)
+
+        // Act
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                MoneyAccountAnalyticsEvents.AccountActionRequiredShown(
+                    currency = MoneyAccountCurrency.EUR,
+                    kind = ActionRequiredKind.INFORMATION,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur row WHEN complete additional kyc clicked THEN address proof action required sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val model = createModel(scope = this, currency = MoneyAccountCurrency.EUR)
+
+        // Act
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                MoneyAccountAnalyticsEvents.AccountActionRequiredShown(
+                    currency = MoneyAccountCurrency.EUR,
+                    kind = ActionRequiredKind.ADDRESS_PROOF,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN usd row WHEN complete additional kyc clicked THEN action required not sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns true
+        val model = createModel(scope = this, currency = MoneyAccountCurrency.USD)
+
+        // Act
+        model.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = userWalletId)
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN eur toggle off WHEN complete verification clicked THEN action required not sent`() = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isEurEnabled } returns false
+        val model = createModel(scope = this, currency = MoneyAccountCurrency.EUR)
+
+        // Act
+        model.onMoneyAccountCompleteVerificationClicked(
+            userWalletId = userWalletId,
+            orderId = ORDER_ID,
+            verificationUrl = VERIFICATION_URL,
+        )
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
         model.onDestroy()
     }
 
