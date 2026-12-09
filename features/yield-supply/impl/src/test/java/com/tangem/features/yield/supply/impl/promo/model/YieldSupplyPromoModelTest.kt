@@ -55,7 +55,7 @@ internal class YieldSupplyPromoModelTest {
     }
 
     @Test
-    fun `GIVEN a joint account token WHEN onStartEarningClick THEN the single signer sheet stays closed`() {
+    fun `GIVEN a joint account token WHEN onStartEarningClick THEN the action sheet opens`() {
         // Arrange
         val joint = coin(derivationPath = Network.DerivationPath.Joint(value = "m/44'/60'/888888'/0/0"))
         val model = createModel(currency = joint)
@@ -65,7 +65,7 @@ internal class YieldSupplyPromoModelTest {
         model.onStartEarningClick()
 
         // Assert
-        assertThat(opened).isEmpty()
+        assertThat(opened).containsExactly(YieldSupplyPromoConfig.Action)
     }
 
     @Test

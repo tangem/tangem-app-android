@@ -1,5 +1,6 @@
 package com.tangem.features.yield.supply.impl.common
 
+import androidx.annotation.StringRes
 import com.tangem.common.ui.alerts.TransactionErrorDialogFactory
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -39,6 +40,34 @@ class YieldSupplyAlertFactory @Inject constructor(
                     )
                 },
                 secondActionBuilder = { cancelAction { } },
+            ),
+        )
+    }
+
+    /** A request of a joint account that was not created for a reason the user can only wait out */
+    fun getJointRequestNoticeState(@StringRes titleRes: Int, @StringRes messageRes: Int) {
+        uiMessageSender.send(
+            DialogMessage(
+                title = resourceReference(id = titleRes),
+                message = resourceReference(id = messageRes),
+                firstActionBuilder = {
+                    EventMessageAction(title = resourceReference(R.string.common_got_it), onClick = onDismissRequest)
+                },
+            ),
+        )
+    }
+
+    fun getJointRequestBlockedState(onSupportClick: () -> Unit) {
+        uiMessageSender.send(
+            DialogMessage(
+                title = resourceReference(id = R.string.joint_account_send_blocked_title),
+                message = resourceReference(id = R.string.joint_account_send_blocked_subtitle),
+                firstActionBuilder = {
+                    EventMessageAction(title = resourceReference(R.string.common_support), onClick = onSupportClick)
+                },
+                secondActionBuilder = {
+                    EventMessageAction(title = resourceReference(R.string.common_close), onClick = onDismissRequest)
+                },
             ),
         )
     }
