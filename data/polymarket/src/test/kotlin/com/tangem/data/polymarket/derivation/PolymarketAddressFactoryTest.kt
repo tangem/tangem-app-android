@@ -23,4 +23,42 @@ internal class PolymarketAddressFactoryTest {
         // Assert
         assertThat(address).isEqualTo("0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf")
     }
+
+    @Test
+    fun `GIVEN two different public keys WHEN createAddress THEN returns two different addresses`() {
+        // Arrange
+        val firstKey = extendedPublicKey(FIRST_PUBLIC_KEY)
+        val secondKey = extendedPublicKey(SECOND_PUBLIC_KEY)
+
+        // Act
+        val firstAddress = factory.createAddress(firstKey)
+        val secondAddress = factory.createAddress(secondKey)
+
+        // Assert
+        assertThat(firstAddress).isEqualTo("0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf")
+        assertThat(secondAddress).isEqualTo("0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF")
+    }
+
+    @Test
+    fun `GIVEN equal public key in a new array WHEN createAddress again THEN returns the cached address`() {
+        // Arrange
+        val first = factory.createAddress(extendedPublicKey(FIRST_PUBLIC_KEY))
+
+        // Act
+        val second = factory.createAddress(extendedPublicKey(FIRST_PUBLIC_KEY))
+
+        // Assert
+        assertThat(second).isSameInstanceAs(first)
+    }
+
+    private fun extendedPublicKey(publicKeyHex: String) = ExtendedPublicKey(
+        publicKey = publicKeyHex.hexToBytes(),
+        chainCode = ZERO_CHAIN_CODE.hexToBytes(),
+    )
+
+    private companion object {
+        const val FIRST_PUBLIC_KEY = "0279BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798"
+        const val SECOND_PUBLIC_KEY = "02C6047F9441ED7D6D3045406E95C07CD85C778E4B8CEF3CA7ABAC09B95C709EE5"
+        const val ZERO_CHAIN_CODE = "0000000000000000000000000000000000000000000000000000000000000000"
+    }
 }

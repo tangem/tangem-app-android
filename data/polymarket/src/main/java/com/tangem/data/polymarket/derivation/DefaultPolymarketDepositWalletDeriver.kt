@@ -5,6 +5,7 @@ import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.derivation.PolymarketDepositWalletDeriver
 import com.tangem.utils.extensions.hexToBytes
 import com.tangem.utils.extensions.toHexString
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
@@ -13,7 +14,12 @@ import javax.inject.Inject
  */
 internal class DefaultPolymarketDepositWalletDeriver @Inject constructor() : PolymarketDepositWalletDeriver {
 
-    override fun deriveDepositWallet(ownerAddress: String): String {
+    private val depositWalletByOwner = ConcurrentHashMap<String, String>()
+
+    override fun deriveDepositWallet(ownerAddress: String): String =
+        depositWalletByOwner.computeIfAbsent(ownerAddress, ::computeDepositWallet)
+
+    private fun computeDepositWallet(ownerAddress: String): String {
         val factory = PolymarketContracts.DW_FACTORY.hexBytes()
         val args = factory.leftPad(WORD_SIZE) + paddedOwner(ownerAddress)
         val salt = args.toKeccak()
