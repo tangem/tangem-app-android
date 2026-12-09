@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.google.common.truth.Truth.assertThat
 import com.tangem.data.txhistory.repository.converter.toHistoryIndexEntities
 import com.tangem.data.txhistory.repository.converter.toHistoryIndexEntity
+import com.tangem.data.txhistory.repository.analytics.ExpressStatusAnalyticsSender
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.grow.datasource.express.TangemExpressApi
@@ -45,13 +46,17 @@ import com.tangem.grow.datasource.express.ExpressUtils
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -72,6 +77,7 @@ internal class DefaultExpressHistoryRepositoryTest {
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
     private val manageCryptoCurrenciesUseCase: ManageCryptoCurrenciesUseCase = mockk()
+    private val statusAnalyticsSender: ExpressStatusAnalyticsSender = mockk(relaxUnitFun = true)
 
     private val database: TxHistoryDatabase = mockk()
 
@@ -88,6 +94,7 @@ internal class DefaultExpressHistoryRepositoryTest {
         getUserWalletUseCase = getUserWalletUseCase,
         singleAccountStatusListSupplier = singleAccountStatusListSupplier,
         manageCryptoCurrenciesUseCase = manageCryptoCurrenciesUseCase,
+        statusAnalyticsSender = statusAnalyticsSender,
     )
 
     @BeforeEach
@@ -104,7 +111,10 @@ internal class DefaultExpressHistoryRepositoryTest {
             getUserWalletUseCase,
             singleAccountStatusListSupplier,
             manageCryptoCurrenciesUseCase,
+            statusAnalyticsSender,
         )
+        coEvery { expressHistoryDao.getExchangeStatuses(any()) } returns emptyMap()
+        coEvery { expressHistoryDao.getOnrampStatuses(any()) } returns emptyMap()
         // Run the withTransaction block inline so the DAO writes inside it actually happen and can be verified.
         mockkStatic("androidx.room.RoomDatabaseKt")
         val block = slot<suspend () -> Any?>()
@@ -590,6 +600,193 @@ internal class DefaultExpressHistoryRepositoryTest {
         // Assert
         coVerify(exactly = 0) { expressHistoryDao.upsertExchanges(any()) }
     }
+
+    // endregion
+
+    // region status analytics
+
+    @Test
+    fun `GIVEN a stored onramp WHEN refreshActiveStatuses brings a new status THEN its change goes to analytics`() =
+        runTest {
+            // Arrange
+            val onramp = createOnrampItem(txId = ACTIVE_ONRAMP_TX_ID).copy(status = "finished")
+            val stored = mapOf(ACTIVE_ONRAMP_TX_ID to "sending")
+            stubActiveStatuses(exchangeIds = emptyList(), onrampIds = listOf(ACTIVE_ONRAMP_TX_ID))
+            stubOnrampStatus(ACTIVE_ONRAMP_TX_ID, ApiResponse.Success(onramp))
+            coEvery { expressHistoryDao.getOnrampStatuses(listOf(ACTIVE_ONRAMP_TX_ID)) } returns stored
+
+            // Act
+            repository.refreshActiveStatuses(
+                userWalletId = USER_WALLET_ID,
+                activeId = ExpressOperationId(ACTIVE_ONRAMP_TX_ID, ExpressOperationType.Onramp),
+            )
+
+            // Assert
+            coVerifyOrder {
+                expressHistoryDao.getOnrampStatuses(listOf(ACTIVE_ONRAMP_TX_ID))
+                expressHistoryDao.upsertOnramps(listOf(onramp.toEntity()))
+                statusAnalyticsSender.sendOnrampStatusChanges(
+                    previousStatuses = stored,
+                    onramps = listOf(onramp.toEntity()),
+                    isNewDealReported = true,
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN a stored onramp WHEN the delta brings a new status THEN only its change goes to analytics`() = runTest {
+        // Arrange
+        val onramp = createOnrampItem().copy(status = "finished")
+        val stored = mapOf(onramp.txId to "sending")
+        stubSyncState(HistorySyncStateEntity.Type.ONRAMP, syncState(deltaCursor = DELTA_CURSOR))
+        coEvery {
+            onrampApi.getHistoryDelta(userWalletId = USER_WALLET_ID_VALUE, cursor = DELTA_CURSOR, limit = any())
+        } returns ApiResponse.Success(
+            OnrampHistoryDeltaResponse(items = listOf(onramp), pagination = paginationDelta()),
+        )
+        coEvery { expressHistoryDao.getOnrampStatuses(listOf(onramp.txId)) } returns stored
+
+        // Act
+        repository.fetchOnrampHistoryDelta(userWalletId = USER_WALLET_ID)
+
+        // Assert
+        coVerify(exactly = 1) {
+            statusAnalyticsSender.sendOnrampStatusChanges(
+                previousStatuses = stored,
+                onramps = listOf(onramp.toEntity()),
+                isNewDealReported = false,
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN a stored swap WHEN refreshActiveStatuses brings a new status THEN its change goes to analytics`() =
+        runTest {
+            // Arrange
+            val exchange = createExchangeItem(txId = ACTIVE_EXCHANGE_TX_ID).copy(status = "finished")
+            val stored = mapOf(ACTIVE_EXCHANGE_TX_ID to "exchanging")
+            stubActiveStatuses(exchangeIds = listOf(ACTIVE_EXCHANGE_TX_ID), onrampIds = emptyList())
+            stubExchangeStatus(ACTIVE_EXCHANGE_TX_ID, ApiResponse.Success(exchange))
+            coEvery { expressHistoryDao.getExchangeStatuses(listOf(ACTIVE_EXCHANGE_TX_ID)) } returns stored
+
+            // Act
+            repository.refreshActiveStatuses(
+                userWalletId = USER_WALLET_ID,
+                activeId = ExpressOperationId(ACTIVE_EXCHANGE_TX_ID, ExpressOperationType.Swap),
+            )
+
+            // Assert
+            coVerifyOrder {
+                expressHistoryDao.getExchangeStatuses(listOf(ACTIVE_EXCHANGE_TX_ID))
+                expressHistoryDao.upsertExchanges(listOfNotNull(exchange.toEntity()))
+                statusAnalyticsSender.sendExchangeStatusChanges(
+                    previousStatuses = stored,
+                    exchanges = listOfNotNull(exchange.toEntity()),
+                    isNewDealReported = true,
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN a stored swap WHEN the delta brings a new status THEN only its change goes to analytics`() = runTest {
+        // Arrange
+        val exchange = createExchangeItem().copy(status = "finished")
+        val stored = mapOf(exchange.txId to "exchanging")
+        stubDelta(exchange)
+        coEvery { expressHistoryDao.getExchangeStatuses(listOf(exchange.txId)) } returns stored
+
+        // Act
+        repository.fetchExchangeHistoryDelta(userWalletId = USER_WALLET_ID)
+
+        // Assert
+        coVerify(exactly = 1) {
+            statusAnalyticsSender.sendExchangeStatusChanges(
+                previousStatuses = stored,
+                exchanges = listOfNotNull(exchange.toEntity()),
+                isNewDealReported = false,
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN a status read from another repository WHEN storeExchanges THEN new deals go to analytics`() = runTest {
+        // Arrange
+        val exchange = createExchangeItem(txId = ACTIVE_EXCHANGE_TX_ID).copy(status = "waiting")
+
+        // Act
+        repository.storeExchanges(items = listOf(exchange))
+
+        // Assert
+        coVerify(exactly = 1) {
+            statusAnalyticsSender.sendExchangeStatusChanges(
+                previousStatuses = emptyMap(),
+                exchanges = listOfNotNull(exchange.toEntity()),
+                isNewDealReported = true,
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN the status request fails WHEN refreshActiveStatuses THEN nothing goes to analytics`() = runTest {
+        // Arrange
+        stubActiveStatuses(exchangeIds = emptyList(), onrampIds = listOf(ACTIVE_ONRAMP_TX_ID))
+        stubOnrampStatus(ACTIVE_ONRAMP_TX_ID, ApiResponse.Error(httpError()).cast())
+
+        // Act
+        repository.refreshActiveStatuses(
+            userWalletId = USER_WALLET_ID,
+            activeId = ExpressOperationId(ACTIVE_ONRAMP_TX_ID, ExpressOperationType.Onramp),
+        )
+
+        // Assert
+        coVerify(exactly = 0) { statusAnalyticsSender.sendOnrampStatusChanges(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN onramp analytics still resolving WHEN the storing job is cancelled THEN the change is still reported`() =
+        runTest {
+            // Arrange
+            val resolved = CompletableDeferred<Unit>()
+            var isReported = false
+            coEvery { statusAnalyticsSender.sendOnrampStatusChanges(any(), any(), any()) } coAnswers {
+                resolved.await()
+                isReported = true
+            }
+            val storing = launch { repository.storeOnramps(listOf(createOnrampItem().copy(status = "finished"))) }
+            runCurrent()
+
+            // Act
+            storing.cancel()
+            resolved.complete(Unit)
+            storing.join()
+
+            // Assert
+            assertThat(isReported).isTrue()
+        }
+
+    @Test
+    fun `GIVEN swap analytics still resolving WHEN the storing job is cancelled THEN the change is still reported`() =
+        runTest {
+            // Arrange
+            val resolved = CompletableDeferred<Unit>()
+            var isReported = false
+            coEvery { statusAnalyticsSender.sendExchangeStatusChanges(any(), any(), any()) } coAnswers {
+                resolved.await()
+                isReported = true
+            }
+            val storing = launch {
+                repository.storeExchanges(listOf(createExchangeItem().copy(status = "finished")))
+            }
+            runCurrent()
+
+            // Act
+            storing.cancel()
+            resolved.complete(Unit)
+            storing.join()
+
+            // Assert
+            assertThat(isReported).isTrue()
+        }
 
     // endregion
 

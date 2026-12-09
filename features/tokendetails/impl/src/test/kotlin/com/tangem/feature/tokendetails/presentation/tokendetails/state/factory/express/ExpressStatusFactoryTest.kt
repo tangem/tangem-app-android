@@ -10,7 +10,12 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.onramp.model.OnrampStatus
+import com.tangem.feature.swap.domain.models.domain.ExchangeStatus
+import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
+import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.feature.tokendetails.presentation.tokendetails.model.ExpressTransactionsClickIntents
+import com.tangem.feature.tokendetails.presentation.tokendetails.state.components.ExchangeStatusNotification
+import com.tangem.feature.tokendetails.presentation.tokendetails.state.express.ExchangeUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.express.MockExpressTransactionFactory.createExchange
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.express.MockExpressTransactionFactory.createOnramp
 import com.tangem.features.tokendetails.ExpressTransactionsComponent
@@ -39,7 +44,7 @@ internal class ExpressStatusFactoryTest {
     private val clickIntents: ExpressTransactionsClickIntents = mockk()
     private val userWallet: UserWallet = mockk()
     private val cryptoCurrency: CryptoCurrency = mockk()
-    private val analyticsEventsHandler: AnalyticsEventHandler = mockk()
+    private val analyticsEventsHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val exchangeStatusFactoryCreator: ExchangeStatusFactory.Factory = mockk()
     private val exchangeStatusFactory: ExchangeStatusFactory = mockk()
     private val onrampStatusFactoryCreator: OnrampStatusFactory.Factory = mockk()
@@ -64,7 +69,10 @@ internal class ExpressStatusFactoryTest {
             exchangeStatusFactory,
             onrampStatusFactoryCreator,
             onrampStatusFactory,
+            cryptoCurrency,
+            analyticsEventsHandler,
         )
+        every { cryptoCurrency.symbol } returns TOKEN_SYMBOL
         every {
             exchangeStatusFactoryCreator.create(any(), any(), any(), any(), any(), any())
         } returns exchangeStatusFactory
@@ -168,8 +176,167 @@ internal class ExpressStatusFactoryTest {
         )
     }
 
-    private fun createFactory(scope: ExpressTransactionsComponent.Scope) = ExpressStatusFactory(
-        currentStateProvider = Provider { currentState },
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetStateWithExpressStatusBottomSheet {
+
+        @Test
+        fun `GIVEN swap without notification WHEN bottom sheet opened THEN swap status opened sent without long time`() {
+            // Arrange
+            val factory = createFactory()
+
+            // Act
+            factory.getStateWithExpressStatusBottomSheet(createExchange())
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventsHandler.send(
+                    TokenExchangeAnalyticsEvent.CexTxStatusOpened(token = TOKEN_SYMBOL, provider = PROVIDER_NAME),
+                )
+            }
+            verify(exactly = 0) {
+                analyticsEventsHandler.send(ofType<TokenExchangeAnalyticsEvent.LongTimeTransaction>())
+            }
+        }
+
+        @Test
+        fun `GIVEN swap with long time notification WHEN bottom sheet opened THEN swap status opened and long time sent`() {
+            // Arrange
+            val factory = createFactory()
+
+            // Act
+            factory.getStateWithExpressStatusBottomSheet(createLongTimeExchange())
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventsHandler.send(
+                    TokenExchangeAnalyticsEvent.CexTxStatusOpened(token = TOKEN_SYMBOL, provider = PROVIDER_NAME),
+                )
+            }
+            verify(exactly = 1) {
+                analyticsEventsHandler.send(
+                    TokenExchangeAnalyticsEvent.LongTimeTransaction(token = TOKEN_SYMBOL, provider = PROVIDER_NAME),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN onramp WHEN bottom sheet opened THEN onramp status opened sent`() {
+            // Arrange
+            val factory = createFactory()
+
+            // Act
+            factory.getStateWithExpressStatusBottomSheet(createOnramp())
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventsHandler.send(
+                    TokenOnrampAnalyticsEvent.OnrampStatusOpened(
+                        tokenSymbol = TOKEN_SYMBOL,
+                        provider = "Mercuryo",
+                        fiatCurrency = "USD",
+                    ),
+                )
+            }
+            verify(exactly = 1) { analyticsEventsHandler.send(any()) }
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class UpdateStateWithExpressStatusBottomSheet {
+
+        @Test
+        fun `GIVEN shown swap without notification WHEN status flips to long time THEN long time sent once`() {
+            // Arrange
+            val factory = createFactoryWithShownBottomSheet(createExchange())
+
+            // Act
+            factory.updateStateWithExpressStatusBottomSheet(createLongTimeExchange())
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventsHandler.send(
+                    TokenExchangeAnalyticsEvent.LongTimeTransaction(token = TOKEN_SYMBOL, provider = PROVIDER_NAME),
+                )
+            }
+            verify(exactly = 1) { analyticsEventsHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN shown swap already in long time WHEN updated with long time THEN nothing sent`() {
+            // Arrange
+            val factory = createFactoryWithShownBottomSheet(createLongTimeExchange())
+
+            // Act
+            factory.updateStateWithExpressStatusBottomSheet(createLongTimeExchange())
+
+            // Assert
+            verify(exactly = 0) { analyticsEventsHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN shown swap WHEN updated without long time THEN nothing sent`() {
+            // Arrange
+            val factory = createFactoryWithShownBottomSheet(createExchange())
+
+            // Act
+            factory.updateStateWithExpressStatusBottomSheet(createExchange(activeStatus = ExchangeStatus.Sending))
+
+            // Assert
+            verify(exactly = 0) { analyticsEventsHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN hidden bottom sheet WHEN status flips to long time THEN nothing sent`() {
+            // Arrange
+            val factory = createFactoryWithShownBottomSheet(createExchange(), isShown = false)
+
+            // Act
+            factory.updateStateWithExpressStatusBottomSheet(createLongTimeExchange())
+
+            // Assert
+            verify(exactly = 0) { analyticsEventsHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN no bottom sheet WHEN status flips to long time THEN nothing sent`() {
+            // Arrange
+            val factory = createFactory()
+
+            // Act
+            factory.updateStateWithExpressStatusBottomSheet(createLongTimeExchange())
+
+            // Assert
+            verify(exactly = 0) { analyticsEventsHandler.send(any()) }
+        }
+
+        private fun createFactoryWithShownBottomSheet(
+            shownTx: ExpressTransactionStateUM,
+            isShown: Boolean = true,
+        ): ExpressStatusFactory {
+            var state = currentState
+            val factory = createFactory(stateProvider = Provider { state })
+            val openedState = factory.getStateWithExpressStatusBottomSheet(shownTx)
+            val slot = requireNotNull(openedState.bottomSheetSlot)
+            state = openedState.copy(bottomSheetSlot = slot.copy(config = slot.config.copy(isShown = isShown)))
+            clearMocks(analyticsEventsHandler)
+            return factory
+        }
+    }
+
+    private fun createLongTimeExchange(): ExchangeUM = createExchange().copy(
+        notification = ExchangeStatusNotification.LongTimeExchange(
+            onGoToProviderClick = {},
+            providerName = PROVIDER_NAME,
+        ),
+    )
+
+    private fun createFactory(
+        scope: ExpressTransactionsComponent.Scope = ExpressTransactionsComponent.Scope.Currency,
+        stateProvider: Provider<ExpressTransactionsBlockState> = Provider { currentState },
+    ) = ExpressStatusFactory(
+        currentStateProvider = stateProvider,
         clickIntents = clickIntents,
         cryptoCurrency = cryptoCurrency,
         appCurrencyProvider = Provider { AppCurrency.Default },
@@ -186,4 +353,9 @@ internal class ExpressStatusFactoryTest {
         val scope: ExpressTransactionsComponent.Scope,
         val expected: List<ExpressTransactionStateUM>,
     )
+
+    private companion object {
+        const val TOKEN_SYMBOL = "BTC"
+        const val PROVIDER_NAME = "ChangeNOW"
+    }
 }

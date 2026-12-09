@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.model
 
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Amount
@@ -8,6 +9,7 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.feature.swap.analytics.SwapEvents
 import com.tangem.feature.swap.analytics.SwapEvents.FeeTokenKind
 import com.tangem.feature.swap.createHotWallet
@@ -17,6 +19,8 @@ import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
 import com.tangem.feature.swap.domain.models.domain.SwapDataModel
+import com.tangem.feature.swap.domain.fee.TransactionFeeResult
+import com.tangem.feature.swap.domain.models.ui.SwapFee
 import com.tangem.feature.swap.domain.models.ui.SwapState
 import com.tangem.feature.swap.domain.models.ui.SwapTransactionState
 import com.tangem.feature.swap.mcp.createCoin
@@ -41,7 +45,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
 
-/** Where [SwapModel] sends the max fee coverage timing events: Amount Ready and Fee Sent. */
+/** Where [SwapModel] sends the max fee coverage timing events: Amount Ready, Fee Loaded and Fee Sent. */
 internal class SwapModelTimingAnalyticsTest : SwapModelTestBase() {
 
     private val wallet = createHotWallet(walletId = userWalletId)
@@ -191,6 +195,75 @@ internal class SwapModelTimingAnalyticsTest : SwapModelTestBase() {
         val tx: ExpressTransactionModel,
         val fee: Fee,
         val expected: List<SwapEvents.FeeSent>,
+    ) {
+        override fun toString() = name
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FeeLoaded {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN amount entered WHEN the fee selector loads the coin fee THEN Fee Loaded reports the result`(
+            model: FeeLoadedModel,
+        ) = runTest {
+            // Arrange
+            val swapModel = createAmountEnteredModel()
+            swapModel.dataState = swapModel.dataState.copy(
+                lastLoadedSwapStates = mapOf(provider to quote(swapData = mockk(relaxed = true))),
+            )
+            coEvery { swapInteractor.loadSwapFee(any(), any(), any(), any(), any(), any(), any(), any()) } returns
+                if (model.isFeeLoaded) loadedSwapFee().right() else GetFeeError.UnknownError.left()
+            every { swapFeatureToggles.isMaxFeeCoverageEnabled } returns model.isTrackingEnabled
+
+            // Act
+            swapModel.feeSelectorRepository.loadFee()
+
+            // Assert
+            val actual = events.filterIsInstance<SwapEvents.FeeLoaded>().map { it.params - "Duration" }
+            assertThat(actual).containsExactlyElementsIn(model.expectedParams)
+            swapModel.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            FeeLoadedModel(
+                name = "GIVEN fee loaded THEN sent as OK",
+                isFeeLoaded = true,
+                isTrackingEnabled = true,
+                expectedParams = listOf(feeLoadedParams(result = "OK")),
+            ),
+            FeeLoadedModel(
+                name = "GIVEN fee failed THEN sent as Error",
+                isFeeLoaded = false,
+                isTrackingEnabled = true,
+                expectedParams = listOf(feeLoadedParams(result = "Error")),
+            ),
+            FeeLoadedModel(
+                name = "GIVEN max fee coverage off THEN not sent",
+                isFeeLoaded = true,
+                isTrackingEnabled = false,
+                expectedParams = emptyList(),
+            ),
+        )
+
+        private fun feeLoadedParams(result: String) = mapOf(
+            "Flow" to "Swap",
+            "Provider Type" to "DEX",
+            "Fee Token" to "Coin",
+            "Result" to result,
+        )
+
+        private fun loadedSwapFee(): SwapFee = mockk(relaxed = true) {
+            every { transactionFeeResult } returns mockk<TransactionFeeResult.Loaded>(relaxed = true)
+        }
+    }
+
+    data class FeeLoadedModel(
+        val name: String,
+        val isFeeLoaded: Boolean,
+        val isTrackingEnabled: Boolean,
+        val expectedParams: List<Map<String, String>>,
     ) {
         override fun toString() = name
     }
