@@ -6,11 +6,16 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
+import com.tangem.domain.polymarket.model.PolymarketApiCredentials
+import com.tangem.domain.polymarket.model.PolymarketClobIdentity
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PredictionOrderSessionKeyWindow
+import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
+import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessment
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliation
@@ -28,6 +33,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -59,10 +65,12 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
     private val tradingStore: PolymarketSessionKeyTradingStore = mockk {
         every { isRefused(USER_WALLET_ID, SESSION_KEY) } answers { isRefused }
     }
+    private val prepareSigning: PreparePredictionOrderSessionKeySigningUseCase = mockk()
     private val useCase = ObservePredictionOrderSessionKeyWindowUseCase(
         stateService = stateService,
         operationRunner = operationRunner,
         tradingStore = tradingStore,
+        prepareSigning = prepareSigning,
         clock = Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
@@ -72,7 +80,9 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         operations.value = PolymarketSessionKeyOperationState.IDLE
         isInFlight = false
         isRefused = false
-        clearMocks(operationRunner)
+        clearMocks(operationRunner, prepareSigning)
+        coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, any()) } returns true
+        coEvery { prepareSigning(USER_WALLET_ID, SESSION_KEY, any()) } returns null
         every { operationRunner.observe(USER_WALLET_ID) } returns operations
         coEvery { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) } answers { isInFlight }
     }
@@ -85,6 +95,75 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
 
             // Assert
             assertThat(windows).containsExactly(WINDOW)
+        }
+
+    @Test
+    fun `GIVEN the route is prepared WHEN observed THEN the window comes first and then with the prepared route`() =
+        runTest {
+            // Arrange
+            coEvery { prepareSigning(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } returns PREPARED
+
+            // Act
+            val windows = collectWithPrepared()
+
+            // Assert
+            assertThat(windows).containsExactly(
+                PredictionOrderSessionKeyWindow(window = WINDOW, prepared = null),
+                PredictionOrderSessionKeyWindow(window = WINDOW, prepared = PREPARED),
+            ).inOrder()
+        }
+
+    @Test
+    fun `GIVEN the session credentials hang WHEN observed THEN the window is emitted without a prepared route`() =
+        runTest {
+            // Arrange
+            coEvery { prepareSigning(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } coAnswers { awaitCancellation() }
+
+            // Act
+            val windows = collectWithPrepared()
+
+            // Assert
+            assertThat(windows).containsExactly(PredictionOrderSessionKeyWindow(window = WINDOW, prepared = null))
+        }
+
+    @Test
+    fun `GIVEN the route cannot be prepared WHEN observed THEN the window is kept without a prepared route`() =
+        runTest {
+            // Act
+            val windows = collectWithPrepared()
+
+            // Assert
+            assertThat(windows).containsExactly(PredictionOrderSessionKeyWindow(window = WINDOW, prepared = null))
+            coVerify(exactly = 1) { prepareSigning(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) }
+        }
+
+    @Test
+    fun `GIVEN Polymarket readiness is not recorded WHEN observed THEN no window is emitted and nothing is prepared`() =
+        runTest {
+            // Arrange
+            coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } returns false
+
+            // Act
+            val windows = collectWithPrepared()
+
+            // Assert
+            assertThat(windows).containsExactly(null)
+            coVerify(exactly = 0) { prepareSigning(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN an emitted window WHEN the readiness is forgotten and the runner re-emits THEN no window is emitted`() =
+        runTest {
+            // Arrange
+            val windows = collect()
+
+            // Act
+            coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } returns false
+            operations.value = PolymarketSessionKeyOperationState(running = REVOKING_OTHER, finished = null)
+            runCurrent()
+
+            // Assert
+            assertThat(windows).containsExactly(WINDOW, null).inOrder()
         }
 
     @Test
@@ -284,6 +363,13 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
 
     private fun TestScope.collect(): List<Duration?> {
         val windows = mutableListOf<Duration?>()
+        backgroundScope.launch { useCase(USER_WALLET_ID).collect { window -> windows.add(window?.window) } }
+        runCurrent()
+        return windows
+    }
+
+    private fun TestScope.collectWithPrepared(): List<PredictionOrderSessionKeyWindow?> {
+        val windows = mutableListOf<PredictionOrderSessionKeyWindow?>()
         backgroundScope.launch { useCase(USER_WALLET_ID).collect(windows::add) }
         runCurrent()
         return windows
@@ -298,6 +384,16 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         val SIGNING_MARGIN: Duration = Duration.ofMinutes(10)
         val VALID_UNTIL: Instant = NOW + Duration.ofDays(30)
         val WINDOW: Duration = Duration.between(NOW, VALID_UNTIL - SIGNING_MARGIN)
+        val PREPARED = PreparedSessionKeySigning(
+            userWalletId = USER_WALLET_ID,
+            route = PredictionOrderSigningRoute.Session(
+                identity = PolymarketClobIdentity.Session(
+                    address = SESSION_KEY,
+                    credentials = PolymarketApiCredentials(apiKey = "session", secret = "c2VjcmV0", passphrase = "pass"),
+                ),
+            ),
+            validUntil = VALID_UNTIL,
+        )
         val REVOKING = PolymarketSessionKeyOperation(
             id = 1L,
             request = PolymarketSessionKeyOperationRequest.Revoke(sessionKeyAddress = SESSION_KEY),

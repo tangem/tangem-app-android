@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationSto
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.sessionkey.isAuthorizationInFlight
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -44,6 +45,7 @@ class PolymarketSessionKeyOperationRunner(
     private val sessionKeyStore: PolymarketSessionKeyStore,
     private val bannerStore: PolymarketFastTradingBannerStore,
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
+    private val tradingStore: PolymarketSessionKeyTradingStore,
     private val appScope: AppCoroutineScope,
     private val clock: Clock,
 ) {
@@ -173,6 +175,10 @@ class PolymarketSessionKeyOperationRunner(
             log(operation.request, result)
             if (result.isRight() && operation.request.isAuthorization) bannerStore.clear(userWalletId)
             stateService.refreshAndAwait(userWalletId)
+            val revokedAndNotReauthorized = tracker.revokedAddress.takeIf { result.isLeft() }
+            (operation.request.disabledAddressOrNull() ?: revokedAndNotReauthorized)?.let { address ->
+                tradingStore.forgetReadyOnExchange(userWalletId, address)
+            }
             val outcome = PolymarketSessionKeyOperationOutcome(operation.id, operation.request, result)
             state.value = PolymarketSessionKeyOperationState(running = null, finished = outcome, lastOutcome = outcome)
         } finally {
@@ -282,8 +288,11 @@ class PolymarketSessionKeyOperationRunner(
         private val state: MutableStateFlow<PolymarketSessionKeyOperationState>,
     ) {
 
-        var isRevoked = false
+        var revokedAddress: String? = null
             private set
+
+        val isRevoked: Boolean
+            get() = revokedAddress != null
 
         fun target(address: String) {
             advance(stage = null, targetAddress = address)
@@ -307,7 +316,7 @@ class PolymarketSessionKeyOperationRunner(
                     stateService.refresh(userWalletId)
                 }
                 is PolymarketSessionKeyProgress.Revoked -> {
-                    isRevoked = true
+                    revokedAddress = step.sessionKey.address
                     advance(PolymarketSessionKeyOperationStage.REVOKED)
                 }
                 is PolymarketSessionKeyProgress.Authorizing -> {
@@ -360,6 +369,16 @@ private val PolymarketSessionKeyOperationRequest.isAuthorization: Boolean
 /** A request that only sends the authorization it carries leaves a renewal pair kept by another operation alone. */
 private val PolymarketSessionKeyOperationRequest.canResumeKeptAuthorization: Boolean
     get() = isAuthorization && this !is PolymarketSessionKeyOperationRequest.ActivateSigned
+
+private fun PolymarketSessionKeyOperationRequest.disabledAddressOrNull(): String? = when (this) {
+    is PolymarketSessionKeyOperationRequest.Revoke -> sessionKeyAddress
+    is PolymarketSessionKeyOperationRequest.SetEnabled -> sessionKeyAddress.takeUnless { isEnabled }
+    is PolymarketSessionKeyOperationRequest.ActivateSigned,
+    PolymarketSessionKeyOperationRequest.Activate,
+    PolymarketSessionKeyOperationRequest.Reactivate,
+    PolymarketSessionKeyOperationRequest.Extend,
+    -> null
+}
 
 private fun PolymarketSessionKeyOperationRequest.addressOrNull(): String? = when (this) {
     is PolymarketSessionKeyOperationRequest.Revoke -> sessionKeyAddress

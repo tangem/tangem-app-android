@@ -24,6 +24,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketApiCredentialsUseCase
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -33,7 +34,10 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -489,9 +493,87 @@ internal class ReconcilePolymarketSessionKeysInteractorTest {
         assertThat(actual.getOrNull()?.isTradable).isFalse()
     }
 
-    private fun givenWallet(sessionKeys: List<PolymarketSessionKey>) {
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OwnKeyOff {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a stored readiness and the own key record off WHEN reconcile THEN the readiness is forgotten`(
+            model: OwnKeyOffModel,
+        ) = runTest {
+            // Arrange
+            givenWallet(listOf(model.record))
+            coEvery { sessionKeyRepository.getSessionSigners(OWNER_IDENTITY) } returns listOf(signer(KEY)).right()
+            coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, KEY, VALID_UNTIL) } returns true
+
+            // Act
+            interactor(USER_WALLET_ID)
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, KEY) }
+            coVerify(exactly = 0) { tradingStore.restoreReadyOnExchange(any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN the own key record vanished WHEN reconcile THEN the stored readiness is forgotten`() = runTest {
+            // Arrange
+            givenWallet(emptyList())
+            coEvery { sessionKeyRepository.getSessionSigners(OWNER_IDENTITY) } returns listOf(signer(KEY)).right()
+
+            // Act
+            interactor(USER_WALLET_ID)
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, KEY) }
+            coVerify(exactly = 0) { tradingStore.restoreReadyOnExchange(any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN a wallet not ready to trade WHEN reconcile THEN the stored readiness is forgotten`() = runTest {
+            // Arrange
+            givenWallet(listOf(key()), status = PolymarketWalletStatus.APPROVALS_IN_PROGRESS)
+            coEvery { sessionKeyRepository.getSessionSigners(OWNER_IDENTITY) } returns listOf(signer(KEY)).right()
+            coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, KEY, VALID_UNTIL) } returns true
+
+            // Act
+            interactor(USER_WALLET_ID)
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, KEY) }
+            coVerify(exactly = 0) { tradingStore.restoreReadyOnExchange(any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN a listed key that may trade WHEN reconcile THEN its readiness is restored`() = runTest {
+            // Arrange
+            givenWallet(listOf(key()))
+            coEvery { sessionKeyRepository.getSessionSigners(OWNER_IDENTITY) } returns listOf(signer(KEY)).right()
+
+            // Act
+            interactor(USER_WALLET_ID)
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.restoreReadyOnExchange(USER_WALLET_ID, KEY, VALID_UNTIL) }
+            coVerify(exactly = 0) { tradingStore.forgetReadyOnExchange(any(), any()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            OwnKeyOffModel(case = "disabled", record = key(isEnabled = false)),
+            OwnKeyOffModel(case = "revoking", record = key(status = PolymarketSessionKeyStatus.REVOKING)),
+            OwnKeyOffModel(case = "revoked", record = key(status = PolymarketSessionKeyStatus.REVOKED)),
+            OwnKeyOffModel(case = "scoped beyond CLOB", record = key(scopes = listOf("CLOB", "ALL"))),
+        )
+    }
+
+    data class OwnKeyOffModel(val case: String, val record: PolymarketSessionKey)
+
+    private fun givenWallet(
+        sessionKeys: List<PolymarketSessionKey>,
+        status: PolymarketWalletStatus = PolymarketWalletStatus.READY_TO_TRADE,
+    ) {
         coEvery { polymarketRepository.getWalletStatusByWalletId(USER_WALLET_ID.stringValue) } returns
-            wallet(sessionKeys).right()
+            wallet(sessionKeys, status).right()
     }
 
     private companion object {
@@ -511,22 +593,27 @@ internal class ReconcilePolymarketSessionKeysInteractorTest {
         val OWNER_CREDENTIALS = PolymarketApiCredentials(apiKey = "owner", secret = "s", passphrase = "p")
         val OWNER_IDENTITY = PolymarketClobIdentity.Owner(address = OWNER, credentials = OWNER_CREDENTIALS)
 
-        fun wallet(sessionKeys: List<PolymarketSessionKey>) = PolymarketWalletState(
+        fun wallet(
+            sessionKeys: List<PolymarketSessionKey>,
+            status: PolymarketWalletStatus = PolymarketWalletStatus.READY_TO_TRADE,
+        ) = PolymarketWalletState(
             depositWalletAddress = DEPOSIT_WALLET,
-            status = PolymarketWalletStatus.READY_TO_TRADE,
+            status = status,
             sessionKeys = sessionKeys,
         )
 
         fun key(
             status: PolymarketSessionKeyStatus = PolymarketSessionKeyStatus.ACTIVE,
             authorizedAt: Instant = NOW.minus(Duration.ofDays(10)),
+            isEnabled: Boolean = true,
+            scopes: List<String> = listOf("CLOB"),
         ) = PolymarketSessionKey(
             address = KEY,
             deviceId = DEVICE_ID,
             deviceName = "Pixel",
-            isEnabled = true,
+            isEnabled = isEnabled,
             status = status,
-            scopes = listOf("CLOB"),
+            scopes = scopes,
             validUntil = VALID_UNTIL,
             renewAfter = null,
             authorizedAt = authorizedAt,
