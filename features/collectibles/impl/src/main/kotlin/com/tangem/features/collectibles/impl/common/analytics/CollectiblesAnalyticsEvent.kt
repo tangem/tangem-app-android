@@ -1,9 +1,7 @@
 package com.tangem.features.collectibles.impl.common.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.CATEGORY
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import java.math.BigDecimal
@@ -312,3 +310,6 @@ internal sealed class CollectiblesAnalyticsEvent(
         fun BigDecimal.toAnalyticsValue(): String = stripTrailingZeros().toPlainString()
     }
 }
+
+private const val TYPE = "Type"
+private const val CATEGORY = "Category"

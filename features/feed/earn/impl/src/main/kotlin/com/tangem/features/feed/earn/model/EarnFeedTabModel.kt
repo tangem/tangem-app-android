@@ -157,12 +157,21 @@ internal class EarnFeedTabModel @Inject constructor(
         feedEntryController.consumeFilter()
 
         val type = filter.earnType?.toEarnFilterType()
-        if (type == null && filter.sheet == null) return
+        if (type == null && filter.sheet == null && !filter.shouldResetFilters) return
         val stored = appliedFilter.filterNotNull().first()
 
-        if (type != null) {
-            selectedType.value = type
-            setEarnFilterUseCase(stored.copy(earnFilterType = type))
+        if (type != null || filter.shouldResetFilters) {
+            type?.let { selectedType.value = it }
+            setEarnFilterUseCase(
+                stored.copy(
+                    earnFilterType = type ?: stored.earnFilterType,
+                    earnFilterNetwork = if (filter.shouldResetFilters) {
+                        DEFAULT_FILTER.earnFilterNetwork
+                    } else {
+                        stored.earnFilterNetwork
+                    },
+                ),
+            )
         }
 
         modelScope.launch {

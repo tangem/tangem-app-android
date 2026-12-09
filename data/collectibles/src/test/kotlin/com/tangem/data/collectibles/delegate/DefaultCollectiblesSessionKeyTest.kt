@@ -20,6 +20,7 @@ import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
@@ -79,6 +80,50 @@ internal class DefaultCollectiblesSessionKeyTest {
             accountStore.storeSessionKey(any(), any())
         }
     }
+
+    @Test
+    fun `GIVEN stored key is unreadable WHEN provision THEN it is replaced by a new one`() = runTest {
+        // Arrange
+        coEvery { accountStore.getSessionKey(WALLET_ID) } returns STALE_RECORD
+        coEvery {
+            tangemHotSdk.derivePublicKey(match { it.walletId == STALE_HOT_WALLET_ID }, any())
+        } throws IllegalStateException("No encryption key found")
+        coEvery {
+            tangemHotSdk.derivePublicKey(match { it.walletId == HOT_WALLET_ID }, any())
+        } returns derivedResponse()
+        coEvery { tangemHotSdk.generateWallet(any(), any()) } returns HOT_WALLET_ID
+        coEvery { tangemHotSdk.delete(any()) } returns Unit
+
+        // Act
+        val actual = sessionKey.provision(ACCOUNT_ID)
+
+        // Assert
+        assertThat(actual.getOrNull()).isEqualTo(SessionKeyPublicKey(PUBLIC_KEY.encodeBase58()))
+        coVerifyOrder {
+            tangemHotSdk.delete(STALE_HOT_WALLET_ID)
+            accountStore.removeSessionKey(WALLET_ID)
+            tangemHotSdk.generateWallet(HotAuth.NoAuth, any())
+            accountStore.storeSessionKey(userWalletId = WALLET_ID, hotWalletId = HOT_WALLET_ID.value)
+        }
+    }
+
+    @Test
+    fun `GIVEN unreadable key and the record cannot be removed WHEN provision THEN fails without a new key`() =
+        runTest {
+            // Arrange
+            val cause = IllegalStateException("disk is full")
+            coEvery { accountStore.getSessionKey(WALLET_ID) } returns STALE_RECORD
+            coEvery { tangemHotSdk.derivePublicKey(any(), any()) } throws IllegalStateException()
+            coEvery { tangemHotSdk.delete(any()) } returns Unit
+            coEvery { accountStore.removeSessionKey(WALLET_ID) } throws cause
+
+            // Act
+            val actual = sessionKey.provision(ACCOUNT_ID)
+
+            // Assert
+            assertThat(actual.leftOrNull()).isEqualTo(CollectiblesAccountError.SessionKeyCreationFailed(cause))
+            coVerify(exactly = 0) { tangemHotSdk.generateWallet(any(), any()) }
+        }
 
     @Test
     fun `GIVEN the record cannot be persisted WHEN provision THEN the generated wallet is deleted`() = runTest {
@@ -308,5 +353,8 @@ internal class DefaultCollectiblesSessionKeyTest {
         val MESSAGE = ByteArray(size = 96) { it.toByte() }
 
         val RECORD = HOT_WALLET_ID.value
+
+        val STALE_HOT_WALLET_ID = HotWalletId(value = "hot-wallet-stale", authType = HotWalletId.AuthType.NoPassword)
+        val STALE_RECORD = STALE_HOT_WALLET_ID.value
     }
 }

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
+import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
 import com.tangem.core.navigation.finisher.AppFinisher
 import com.tangem.data.common.account.WalletAccountsSaver
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -41,6 +42,7 @@ internal class TesterActionsViewModel @Inject constructor(
     private val setHotWalletBalanceThresholdReachedUseCase: SetHotWalletBalanceThresholdReachedUseCase,
     private val adOfferTesterTools: AdOfferTesterTools,
     private val appsFlyerDeepLinkHandler: AppsFlyerDeepLinkHandler,
+    private val appsFlyerLinkParamsHandlers: Set<@JvmSuppressWildcards AppsFlyerLinkParamsHandler>,
 ) : ViewModel() {
 
     private val initialState: TesterActionsContentState
@@ -123,19 +125,25 @@ internal class TesterActionsViewModel @Inject constructor(
         usedeskTokenTtlManager.setTokenTtlMillis(millis)
     }
 
-    private fun sendAppsFlyerDeepLink(deepLinkValue: String, deepLinkSub1: String, deepLinkSub2: String) {
-        appsFlyerDeepLinkHandler.handle(
-            AppsFlyerDeepLink(
-                deepLinkValue = deepLinkValue.trim().ifEmpty { null },
-                afDp = null,
-                deepLinkSub1 = deepLinkSub1.trim().ifEmpty { null },
-                deepLinkSub2 = deepLinkSub2.trim().ifEmpty { null },
-                deepLinkSub3 = null,
-                deepLinkSub4 = null,
-                deepLinkSub5 = null,
-                isDeferred = true,
-            ),
+    private fun sendAppsFlyerDeepLink(
+        deepLinkValue: String,
+        deepLinkSub1: String,
+        deepLinkSub2: String,
+        deepLinkSub4: String,
+        deepLinkSub5: String,
+    ) {
+        val deepLink = AppsFlyerDeepLink(
+            deepLinkValue = deepLinkValue.trim().ifEmpty { null },
+            afDp = null,
+            deepLinkSub1 = deepLinkSub1.trim().ifEmpty { null },
+            deepLinkSub2 = deepLinkSub2.trim().ifEmpty { null },
+            deepLinkSub3 = null,
+            deepLinkSub4 = deepLinkSub4.trim().ifEmpty { null },
+            deepLinkSub5 = deepLinkSub5.trim().ifEmpty { null },
+            isDeferred = true,
         )
+        appsFlyerDeepLinkHandler.handle(deepLink)
+        appsFlyerLinkParamsHandlers.forEach { handler -> handler.handle(deepLink) }
     }
 
     private fun clearAdOfferKey() = viewModelScope.launch {

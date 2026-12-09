@@ -39,7 +39,9 @@ internal class VaultContributionProvider @Inject constructor(
         VaultSnapshot.Loading -> previous
         VaultSnapshot.Failed -> previous.mapValues { (_, position) -> position.copy(source = StatusSource.ONLY_CACHE) }
         else -> buildMap {
-            snapshot.markets.forEach { (key, state) -> contributionOf(state, previous[key])?.let { put(key, it) } }
+            (snapshot.markets + snapshot.delisted).forEach { (key, state) ->
+                contributionOf(state, previous[key])?.let { put(key, it) }
+            }
         }
     }
 

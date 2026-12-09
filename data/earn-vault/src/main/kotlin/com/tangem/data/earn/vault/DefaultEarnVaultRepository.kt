@@ -16,6 +16,7 @@ import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
 import com.tangem.data.earn.vault.converter.EarnVaultRegistrationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultTransactionConverter
 import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
+import com.tangem.data.earn.vault.converter.marketId
 import com.tangem.datasource.api.common.response.fold
 import com.tangem.domain.earn.vault.EarnVaultRepository
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
@@ -24,6 +25,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
+import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.domain.earn.vault.models.EarnVaultRegistration
 import com.tangem.domain.earn.vault.models.EarnVaultSendResult
@@ -34,6 +36,9 @@ import com.tangem.grow.datasource.earnvault.EarnVaultApi
 import com.tangem.grow.datasource.earnvault.models.EarnVaultApyPeriodDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
+import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionEntryDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultSendResultDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
@@ -53,7 +58,10 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Keeps markets and positions in memory only: the backend caches them itself and a cold start reads them anew */
+/**
+ * Keeps markets and positions in memory: the backend caches them itself and a cold start reads them anew. Only the last
+ * positions of each address go to disk: a delisted market may still hold money
+ */
 @Suppress("LongParameterList")
 @Singleton
 internal class DefaultEarnVaultRepository @Inject constructor(
@@ -66,11 +74,15 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     private val registrationConverter: EarnVaultRegistrationConverter,
     private val transactionConverter: EarnVaultTransactionConverter,
     private val errorConverter: EarnVaultErrorConverter,
+    private val heldPositionsStore: EarnVaultHeldPositionsStore,
     private val dispatchers: CoroutineDispatcherProvider,
     private val currentTimeProvider: CurrentTimeProvider,
 ) : EarnVaultRepository {
 
     private val markets = RuntimeStateStore<List<EarnVaultMarket>?>(defaultValue = null)
+
+    @Volatile
+    private var marketDtos: Map<EarnVaultMarketId, EarnVaultMarketDto> = emptyMap()
     private val positions = RuntimeStateStore<Map<PositionsKey, StoredPositions>>(defaultValue = emptyMap())
     private val positionsLocks = ConcurrentHashMap<PositionsKey, Mutex>()
 
@@ -100,7 +112,11 @@ internal class DefaultEarnVaultRepository @Inject constructor(
         return positions.get().map { stored -> stored[key]?.positions }.distinctUntilChanged { old, new -> old === new }
     }
 
+    override fun heldMarketsFlow(userWalletId: UserWalletId): Flow<List<EarnVaultMarket>> =
+        heldPositionsStore.marketsFlow(userWalletId).map { dtos -> dtos.mapNotNull(::convertMarketOrNull) }
+
     override suspend fun updatePositions(
+        userWalletId: UserWalletId,
         networkId: String,
         address: String,
         refresh: Boolean,
@@ -108,25 +124,83 @@ internal class DefaultEarnVaultRepository @Inject constructor(
         val key = positionsKey(networkId, address)
         // One read per address at a time: a cached answer started first must not overwrite a refreshed one
         positionsLocks.getOrPut(key, ::Mutex).withLock {
-            if (!refresh && key.isReadRecently()) return@withLock Unit.right()
+            if (!refresh && key.isReadRecently()) {
+                // Another wallet with this address may have made the read: this wallet keeps its own copy on disk
+                positions.get().value[key]?.let { heldPositionsStore.store(userWalletId, key, it.held) }
+                return@withLock Unit.right()
+            }
 
             either {
-                val knownMarkets = markets.getSyncOrNull() ?: run {
+                val listedMarkets = markets.getSyncOrNull() ?: run {
                     updateMarkets().bind()
                     markets.getSyncOrNull().orEmpty()
                 }
+                val listedMarketDtos = marketDtos
+                val stored = positions.get().value[key]
+                val previousHeld = stored?.held ?: heldPositionsStore.get(userWalletId, key)
+                val knownMarkets = listedMarkets + delistedMarketsOf(previousHeld, listedMarkets)
+
                 val response = bodyOf(api.getPositions(address = address, network = networkId, refresh = refresh))
                 val converted = positionsConverter.convert(EarnVaultPositionsConverter.Input(response, knownMarkets))
                 // Positions nothing could be read from must not replace the previous ones with a zero balance
                 if (response.items.isNotEmpty() && converted.items.isEmpty() && converted.unavailable.isEmpty()) {
                     raise(EarnVaultError.Parsing(IllegalStateException("No Earn vault position could be read")))
                 }
+                val previous = stored?.positions ?: previousHeld?.let { restorePositions(it, knownMarkets) }
+                val merged = converted.keepingLastKnown(previous)
+                val held = heldOf(
+                    merged = merged,
+                    converted = converted,
+                    response = response,
+                    previous = previousHeld,
+                    listedMarketDtos = listedMarketDtos,
+                )
+
                 positions.update { all ->
-                    val merged = converted.keepingLastKnown(previous = all[key]?.positions)
-                    all + (key to StoredPositions(positions = merged, readAt = currentTimeProvider.nowMillis()))
+                    all + (key to StoredPositions(merged, readAt = currentTimeProvider.nowMillis(), held = held))
                 }
+                heldPositionsStore.store(userWalletId, key, held)
             }
         }
+    }
+
+    // Only a held market tells a delisted position's decimals
+    private fun delistedMarketsOf(
+        held: EarnVaultHeldPositionsDto?,
+        listed: List<EarnVaultMarket>,
+    ): List<EarnVaultMarket> {
+        val listedIds = listed.mapTo(hashSetOf(), EarnVaultMarket::id)
+        return held?.markets.orEmpty().mapNotNull(::convertMarketOrNull).filterNot { it.id in listedIds }
+    }
+
+    private fun restorePositions(held: EarnVaultHeldPositionsDto, markets: List<EarnVaultMarket>): EarnVaultPositions {
+        val response = EarnVaultPositionsResponse(items = held.positions.map(EarnVaultPositionEntryDto::Readable))
+        return positionsConverter.convert(EarnVaultPositionsConverter.Input(response, markets))
+    }
+
+    /** A position kept from before goes to disk as it was read then, so it is marked stale again on restore */
+    private fun heldOf(
+        merged: EarnVaultPositions,
+        converted: EarnVaultPositions,
+        response: EarnVaultPositionsResponse,
+        previous: EarnVaultHeldPositionsDto?,
+        listedMarketDtos: Map<EarnVaultMarketId, EarnVaultMarketDto>,
+    ): EarnVaultHeldPositionsDto {
+        val mergedIds = merged.items.mapTo(hashSetOf(), EarnVaultPosition::marketId)
+        val readIds = converted.items.mapTo(hashSetOf(), EarnVaultPosition::marketId)
+        val read = response.items
+            .filterIsInstance<EarnVaultPositionEntryDto.Readable>()
+            .map(EarnVaultPositionEntryDto.Readable::position)
+            .filter { it.marketId() in readIds }
+        val kept = previous?.positions.orEmpty().filter { it.marketId() in mergedIds && it.marketId() !in readIds }
+        val positions = read + kept
+
+        val heldIds = positions.mapTo(hashSetOf()) { it.marketId() }
+        val heldMarkets = previous?.markets.orEmpty().associateBy { it.marketId() } + listedMarketDtos
+        return EarnVaultHeldPositionsDto(
+            positions = positions,
+            markets = heldMarkets.filterKeys { it in heldIds }.values.toList(),
+        )
     }
 
     override suspend fun getApyHistory(
@@ -282,18 +356,19 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     private suspend fun readMarkets(): Either<EarnVaultError, Unit> = either {
         val items = bodyOf(api.getMarkets()).items
         val evmMarkets = items.filterNotNull().filter { it.chainFamily == EarnVaultChainFamilyDto.EVM }
-        val converted = evmMarkets
-            .mapNotNull { dto ->
-                runCatching { marketConverter.convert(dto) }
-                    .onFailure { TangemLogger.e("Earn vault market ${dto.vaultId} is malformed and skipped", it) }
-                    .getOrNull()
-            }
+        val converted = evmMarkets.mapNotNull { dto -> convertMarketOrNull(dto)?.let { dto to it } }
         // An empty list means "no markets", so a list nothing could be read from must not replace the previous one
         if ((evmMarkets.isNotEmpty() || null in items) && converted.isEmpty()) {
             raise(EarnVaultError.Parsing(IllegalStateException("No Earn vault market could be read")))
         }
-        markets.store(converted)
+        marketDtos = converted.associate { (dto, market) -> market.id to dto }
+        markets.store(converted.map { (_, market) -> market })
     }
+
+    private fun convertMarketOrNull(dto: EarnVaultMarketDto): EarnVaultMarket? =
+        runCatching { marketConverter.convert(dto) }
+            .onFailure { TangemLogger.e("Earn vault market ${dto.vaultId} is malformed and skipped", it) }
+            .getOrNull()
 
     /**
      * Absorbs repeated requests when several readers restart at once. Kept well below the backend's 5-minute cache: its
@@ -317,10 +392,12 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     /** EVM addresses come checksummed from one source and lowercased from another */
     private fun positionsKey(networkId: String, address: String) = PositionsKey(networkId, address.lowercase())
 
-    private data class PositionsKey(val networkId: String, val address: String)
-
     /** Not a data class: two reads of equal positions must stay distinct for [positionsFlow] to emit both */
-    private class StoredPositions(val positions: EarnVaultPositions, val readAt: Long)
+    private class StoredPositions(
+        val positions: EarnVaultPositions,
+        val readAt: Long,
+        val held: EarnVaultHeldPositionsDto,
+    )
 
     private companion object {
         const val POSITIONS_REUSE_MILLIS = 60 * 1000L
@@ -341,3 +418,5 @@ private fun EarnVaultPositions.keepingLastKnown(previous: EarnVaultPositions?): 
         .map { it.copy(isStale = true, isEarnedStale = true) }
     return if (lastKnown.isEmpty()) this else copy(items = items + lastKnown)
 }
+
+internal data class PositionsKey(val networkId: String, val address: String)

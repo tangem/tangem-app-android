@@ -1,5 +1,8 @@
 package com.tangem.features.txhistory.joint.operation.converter
 
+import com.tangem.utils.StringsSigns
+import org.junit.jupiter.params.provider.MethodSource
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -303,21 +306,86 @@ internal class JointOperationUMConverterTest {
         ),
     )
 
+    @ParameterizedTest
+    @MethodSource("yieldSwitchModels")
+    fun `GIVEN an operation that switches Yield Mode WHEN converted THEN the sheet names the switch and the balance`(
+        model: YieldSwitchModel,
+    ) {
+        // Act
+        val actual = converter.convert(
+            input(
+                state = state(isSending = false, displayed = JointOperationIntent.Yield(yield = model.intent)),
+                fiatRate = BigDecimal("2"),
+                balance = BigDecimal("12.5"),
+            ),
+        )
+
+        // Assert
+        val amountIcon = actual.amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
+        assertThat(actual.header.title).isEqualTo(resourceReference(model.expectedTitle))
+        assertThat(actual.header.subtitle)
+            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_awaiting_signatures))
+        assertThat(actual.amountBlock.label).isEqualTo(resourceReference(model.expectedLabel))
+        assertThat(actual.amountBlock.amount).isEqualTo(stringReference("12.50\u00A0ETH"))
+        assertThat(actual.amountBlock.fiatAmount).isEqualTo(stringReference("$25.00"))
+        assertThat(amountIcon.leading is TxHistoryDetailsUM.AmountIconUM.Item.Resource)
+            .isEqualTo(model.isProviderLeading)
+        assertThat(actual.counterparty).isNull()
+        assertThat(actual.header.menu.map { it.title }).containsExactly(resourceReference(CoreUiR.string.common_decline))
+        assertThat(actual.cosignAction?.caption)
+            .isEqualTo(resourceReference(model.expectedCaption, wrappedList(2, 3)))
+        assertThat(actual.cosignAction?.isEnabled).isTrue()
+    }
+
+    @Test
+    fun `GIVEN own signature on a Yield Mode switch WHEN converted THEN the caption still tells what it switches`() {
+        // Act
+        val actual = converter.convert(
+            input(
+                state = state(
+                    isSending = false,
+                    ownAnswer = Answer.SIGNED,
+                    displayed = JointOperationIntent.Yield(yield = YIELD_DISABLE),
+                ),
+            ),
+        )
+
+        // Assert
+        assertThat(actual.cosignAction?.buttonText).isEqualTo(resourceReference(CoreUiR.string.joint_operation_signed))
+        assertThat(actual.cosignAction?.caption).isEqualTo(
+            resourceReference(CoreUiR.string.yield_module_joint_signatures_disable_description, wrappedList(2, 3)),
+        )
+        assertThat(actual.amountBlock.amount).isEqualTo(stringReference(StringsSigns.DASH_SIGN))
+    }
+
+    data class YieldSwitchModel(
+        val intent: JointYieldIntent,
+        val expectedTitle: Int,
+        val expectedLabel: Int,
+        val expectedCaption: Int,
+        val isProviderLeading: Boolean,
+    )
+
     private fun input(
         state: JointOperationState,
         hasAnswered: Boolean = false,
         isColdWallet: Boolean = true,
         fiatRate: BigDecimal? = null,
-        recipient: ResolvedOwner = ResolvedOwner.External(requireNotNull(state.recipient)),
+        balance: BigDecimal? = null,
+        recipient: ResolvedOwner? = state.recipient?.let(ResolvedOwner::External),
     ) = JointOperationUMConverter.Input(
         state = state,
         isSigning = false,
         isRefusing = false,
         hasAnswered = hasAnswered,
-        recipient = JointOperationRecipient(owner = recipient, canCreateContact = true),
+        recipient = recipient?.let { JointOperationRecipient(owner = it, canCreateContact = true) },
         isBalanceHidden = false,
         isColdWallet = isColdWallet,
-        fiat = JointOperationFiat(rate = fiatRate, appCurrency = AppCurrency(name = "US Dollar", code = "USD", symbol = "$")),
+        fiat = JointOperationFiat(
+            rate = fiatRate,
+            appCurrency = AppCurrency(name = "US Dollar", code = "USD", symbol = "$"),
+            balance = balance,
+        ),
     )
 
     private fun state(
@@ -326,11 +394,12 @@ internal class JointOperationUMConverterTest {
         feeAmount: BigInteger = BigInteger.ZERO,
         feeCurrency: CryptoCurrency? = this.feeCurrency,
         initiator: String = OTHER,
-    ) = JointOperationState(
-        account = MockAccounts.createJointAccount(),
-        displayed = JointOperationIntent.Transfer(
+        displayed: JointOperationIntent = JointOperationIntent.Transfer(
             transfer = JointTransferIntent.Native(recipient = OTHER, amountWei = BigInteger.TEN.pow(18)),
         ),
+    ) = JointOperationState(
+        account = MockAccounts.createJointAccount(),
+        displayed = displayed,
         feeAmount = feeAmount,
         feeCurrency = feeCurrency,
         threshold = 2,
@@ -354,6 +423,31 @@ internal class JointOperationUMConverterTest {
     private val feeCurrency = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum)
 
     private companion object {
+        val YIELD_DISABLE = JointYieldIntent.Disable(tokenContract = "0xtoken", moduleAddress = "0xmodule")
+
+        @JvmStatic
+        fun yieldSwitchModels() = listOf(
+            YieldSwitchModel(
+                intent = JointYieldIntent.Enable(
+                    tokenContract = "0xtoken",
+                    moduleAddress = "0xmodule",
+                    maxNetworkFee = BigInteger.ONE,
+                    activation = JointYieldIntent.Activation.Init,
+                ),
+                expectedTitle = CoreUiR.string.transaction_history_enabling_yield_mode,
+                expectedLabel = CoreUiR.string.yield_module_transaction_to_supply,
+                expectedCaption = CoreUiR.string.yield_module_joint_signatures_description,
+                isProviderLeading = true,
+            ),
+            YieldSwitchModel(
+                intent = YIELD_DISABLE,
+                expectedTitle = CoreUiR.string.transaction_history_disabling_yield_mode,
+                expectedLabel = CoreUiR.string.yield_module_transaction_to_return,
+                expectedCaption = CoreUiR.string.yield_module_joint_signatures_disable_description,
+                isProviderLeading = false,
+            ),
+        )
+
         const val OWN = "0xowner"
         const val OTHER = "0xother"
         const val LONG_RECIPIENT = "0xaea826671a6bd1cc5b4b8e6a7f6a0e1d015c5ebb"

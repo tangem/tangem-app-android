@@ -4,8 +4,6 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_DESCRIPTION
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PROVIDER
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RESIDENCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
@@ -245,3 +243,5 @@ sealed class OnrampAnalyticsEvent(
 }
 
 private const val PAYMENT_METHOD = "Payment Method"
+private const val PROVIDER = "Provider"
+private const val RESIDENCE = "Residence"

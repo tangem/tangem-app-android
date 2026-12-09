@@ -1,7 +1,6 @@
 package com.tangem.features.feed.components.v2.blocks.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SHTORKA_STATE
 import com.tangem.core.analytics.models.OneTimePerSessionEvent
 
 internal sealed class FeedBlocksAnalyticsEvent(
@@ -56,3 +55,4 @@ internal enum class ProductCard(val value: String) {
 }
 
 private const val PRODUCT_CARD = "Product Card"
+private const val SHTORKA_STATE = "Shtorka State"

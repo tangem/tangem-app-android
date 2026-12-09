@@ -6,6 +6,7 @@ import arrow.core.raise.either
 import arrow.core.right
 import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.common.ui.cosign.CosignRequestBannerUM
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.MerklClaimCallData
@@ -57,7 +58,11 @@ import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
 import com.tangem.features.yield.supply.impl.common.entity.transformer.YieldSupplyTransactionInProgressTransformer
 import com.tangem.features.yield.supply.impl.common.entity.transformer.YieldSupplyTransactionReadyTransformer
+import com.tangem.features.yield.supply.impl.common.createYieldSupplyFeeSelectorParams
 import com.tangem.features.yield.supply.impl.common.feeAssetType
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointRequestDelegate
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointFee
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointSwitch
 import com.tangem.features.yield.supply.impl.common.toPickedFeeCurrencyError
 import com.tangem.features.yield.supply.impl.incentives.claim.model.YieldSupplyClaimPreparer
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
@@ -74,7 +79,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import java.math.BigInteger
 import javax.inject.Inject
+import kotlinx.coroutines.currentCoroutineContext
 
 @Suppress("LongParameterList", "LargeClass")
 @ModelScoped
@@ -100,6 +107,7 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
     private val yieldSupplySmartGas: YieldSupplySmartGas,
     isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val yieldSupplyTxHistoryUpdater: YieldSupplyTxHistoryUpdater,
+    val jointRequestDelegate: YieldSupplyJointRequestDelegate,
 ) : Model(), YieldSupplyNotificationsComponent.ModelCallback {
 
     private val params: YieldSupplyStopEarningComponent.Params = paramsContainer.require()
@@ -125,6 +133,11 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
     private var feeCurrencyChoice: YieldSupplyFeeCurrencyChoice? = null
     private var nativeFeeCurrencyStatus: CryptoCurrencyStatus = feeCryptoCurrencyStatusFlow.value
     private val isSmartGasNetwork = isEvmGaslessFeeSupportedForNetwork(cryptoCurrency.network)
+
+    /** A joint account creates a request for signatures instead of sending the transaction itself */
+    val isJointRequest = jointRequestDelegate.isRequired(cryptoCurrency)
+    val jointBanner: StateFlow<CosignRequestBannerUM?> = observeJointBanner()
+    private var jointFee: YieldSupplyJointFee? = null
 
     val uiState: StateFlow<YieldSupplyActionUM>
         field: MutableStateFlow<YieldSupplyActionUM> = MutableStateFlow(
@@ -169,6 +182,17 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
     }
 
     fun createFeeSelectorParams(callback: FeeSelectorModelCallback): FeeSelectorParams.FeeSelectorDetailsParams? {
+        jointFee?.let { joint ->
+            return createYieldSupplyFeeSelectorParams(
+                userWalletId = userWallet.walletId,
+                shownFee = joint.extended,
+                nativeFee = joint.extended.nativeFee ?: joint.extended.transactionFee,
+                cryptoCurrencyStatus = cryptoCurrencyStatus,
+                nativeFeeCurrencyStatus = joint.feeCoinStatus,
+                callback = callback,
+            )
+        }
+
         return feeCurrencyChoice?.toFeeSelectorParams(
             userWalletId = userWallet.walletId,
             cryptoCurrencyStatus = cryptoCurrencyStatus,
@@ -199,6 +223,10 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
             ),
         )
         uiState.update(YieldSupplyTransactionInProgressTransformer)
+        if (isJointRequest) {
+            createJointRequest()
+            return
+        }
 
         val claimIndex = yieldSupplyFeeUM.transactionDataList.indexOfFirst {
             (it.extras as? EthereumTransactionExtras)?.callData?.unwrapYieldModuleUpgrade() is MerklClaimCallData
@@ -331,11 +359,89 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
         }
     }
 
+    private fun observeJointBanner(): StateFlow<CosignRequestBannerUM?> {
+        val token = cryptoCurrency as? CryptoCurrency.Token
+        if (token == null || !isJointRequest) return MutableStateFlow(null)
+
+        return jointRequestDelegate
+            .banner(userWalletId = userWallet.walletId, token = token, switch = YieldSupplyJointSwitch.Disable)
+            .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
+    }
+
+    private suspend fun loadJointRequestFee(load: Int, isRebuilt: Boolean = false) {
+        if (uiState.value.isTransactionSending) return
+        if (!feeLoads.takeOver(load, currentCoroutineContext().job)) return
+
+        uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Loading) }
+        val fee = jointRequestDelegate.loadFee(
+            userWalletId = userWallet.walletId,
+            switch = YieldSupplyJointSwitch.Disable,
+            tokenStatus = cryptoCurrencyStatus,
+            maxNetworkFee = BigInteger.ZERO,
+            pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
+            isRebuilt = isRebuilt,
+        )
+        jointFee = fee
+        if (fee == null) {
+            feeCryptoCurrencyStatusFlow.update { pickedFeeCurrencyStatus ?: nativeFeeCurrencyStatus }
+            uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Error) }
+            return
+        }
+
+        nativeFeeCurrencyStatus = fee.feeCoinStatus
+        updateFeeCurrencySelectable()
+        feeCryptoCurrencyStatusFlow.update { fee.feeCurrencyStatus }
+        uiState.update(
+            YieldSupplyStopEarningFeeContentTransformer(
+                cryptoCurrencyStatus = cryptoCurrencyStatus,
+                feeCryptoCurrencyStatus = fee.feeCurrencyStatus,
+                appCurrency = appCurrency,
+                transactions = emptyList(),
+                feeValue = fee.feeValue,
+                gaslessFee = fee.tokenFee,
+            ),
+        )
+    }
+
+    private fun createJointRequest() {
+        val fee = jointFee
+        if (fee == null) {
+            onJointRequestNotCreated()
+            return
+        }
+
+        jointRequestDelegate.create(
+            scope = modelScope,
+            userWallet = userWallet,
+            switch = YieldSupplyJointSwitch.Disable,
+            tokenStatus = cryptoCurrencyStatus,
+            fee = fee,
+            onCreated = params.callback::onStopEarningTransactionSent,
+            onNotCreated = ::onJointRequestNotCreated,
+            onStateMoved = ::onJointRequestStateMoved,
+        )
+    }
+
+    private fun onJointRequestStateMoved() {
+        val load = feeLoads.start()
+        modelScope.launch { loadJointRequestFee(load = load, isRebuilt = true) }
+    }
+
+    private fun onJointRequestNotCreated() {
+        uiState.update(YieldSupplyTransactionReadyTransformer)
+        params.callback.onTransactionProgress(false)
+    }
+
     private fun isHeldOutsidePortfolio(): Boolean {
         return params.account.isHeldOutsidePortfolio
     }
 
     private suspend fun onLoadFee(load: Int) = coroutineScope {
+        if (isJointRequest) {
+            loadJointRequestFee(load)
+            return@coroutineScope
+        }
+
         // The fee check of the notifications reads this status, and the balance may have moved since the last load
         val feeStatus = getFeePaidCryptoCurrencyStatusSyncUseCase(
             userWalletId = userWallet.walletId,

@@ -29,7 +29,7 @@ import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSubject
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointOperationYield
-import com.tangem.domain.jointaccount.model.JointYieldIntent
+import com.tangem.domain.jointaccount.model.isReviewable
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.network.JointNetworkReader
@@ -100,12 +100,15 @@ internal class JointOperationDelegate @Inject constructor(
     /** The rate of [currency] in the selected app currency; the rate is null while there is no quote for it */
     fun fiat(userWalletId: UserWalletId, currency: CryptoCurrency): Flow<JointOperationFiat> = combine(
         flow = singleAccountStatusListSupplier(userWalletId = userWalletId)
-            .map { statuses -> statuses.getCryptoCurrencyStatus(currency).getOrNull()?.value?.fiatRate }
+            .map { statuses -> statuses.getCryptoCurrencyStatus(currency).getOrNull()?.value }
+            .map { value -> value?.fiatRate to value?.amount }
             .distinctUntilChanged(),
         flow2 = getSelectedAppCurrencyUseCase().map { maybeAppCurrency ->
             maybeAppCurrency.getOrElse { AppCurrency.Default }
         },
-    ) { rate, appCurrency -> JointOperationFiat(rate = rate, appCurrency = appCurrency) }
+    ) { (rate, balance), appCurrency ->
+        JointOperationFiat(rate = rate, appCurrency = appCurrency, balance = balance)
+    }
 
     /**
      * The recipient as the history shows it — an own account, own wallet or saved contact by name. Creating a contact
@@ -307,10 +310,8 @@ internal class JointOperationDelegate @Inject constructor(
 
     private fun JointOperationSubject.toDisplayedIntent(): JointOperationIntent? = when (this) {
         is JointOperationTransfer -> JointOperationIntent.Transfer(transfer = intent, feeWithdraw = feeWithdraw)
-        // Only a token sent through its module has a sheet so far: it reads as a transfer. The sheets of switching
-        // the mode wait for their texts
         is JointOperationYield -> JointOperationIntent.Yield(yield = intent, feeWithdraw = feeWithdraw)
-            .takeIf { intent is JointYieldIntent.Send }
+            .takeIf { isReviewable }
     }
 
     private fun feeCurrency(account: Account.Joint, network: Network, gasToken: String): CryptoCurrency? {

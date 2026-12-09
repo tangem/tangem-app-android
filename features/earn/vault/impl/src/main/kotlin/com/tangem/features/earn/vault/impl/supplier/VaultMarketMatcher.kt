@@ -27,4 +27,9 @@ internal class VaultMarketMatcher @Inject constructor() {
     }
 }
 
-internal data class VaultMatch(val currency: CryptoCurrency, val market: EarnVaultMarket)
+/** @property isDelisted the market is gone from the market list, only a position held before keeps it */
+internal data class VaultMatch(
+    val currency: CryptoCurrency,
+    val market: EarnVaultMarket,
+    val isDelisted: Boolean = false,
+)

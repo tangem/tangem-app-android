@@ -315,6 +315,29 @@ internal class EarnFeedTabModelTest {
     }
 
     @Test
+    fun `GIVEN a type request resetting the network WHEN it lands THEN the type is set on all networks`() = runTest {
+        // Arrange
+        val stored = createEarnFilter(network = specificNetwork, type = EarnFilterType.ALL)
+        createModel(testScope = this)
+        filterFlow.emit(stored)
+        advanceUntilIdle()
+
+        // Act
+        pendingFilter.value = FeedEntryFilter(
+            tabId = FeedTabId.Earn,
+            earnType = PreselectedEarnType.Yield,
+            shouldResetFilters = true,
+        )
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) {
+            setEarnFilterUseCase(createEarnFilter(type = EarnFilterType.YIELD))
+        }
+        assertThat(pendingFilter.value).isNull()
+    }
+
+    @Test
     fun `GIVEN a deeplink type before the stored filter arrives WHEN it does THEN the network is kept`() = runTest {
         // Arrange
         pendingFilter.value = FeedEntryFilter(tabId = FeedTabId.Earn, earnType = PreselectedEarnType.Yield)

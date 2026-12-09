@@ -431,7 +431,7 @@ internal class YieldSupplyModel @Inject constructor(
     }
 
     private fun sendInfoAboutProtocolStatus(cryptoCurrencyStatus: CryptoCurrencyStatus) {
-        // Who announces the Yield Mode of a joint account to the backend, and for which wallet, is not settled yet
+        // The backend announces the Yield Mode of a joint account itself, once the operation that switches it is executed
         if (cryptoCurrency.isJoint) return
         val token = cryptoCurrency as? CryptoCurrency.Token ?: return
         val address = cryptoCurrencyStatus.value.networkAddress?.defaultAddress?.value ?: return

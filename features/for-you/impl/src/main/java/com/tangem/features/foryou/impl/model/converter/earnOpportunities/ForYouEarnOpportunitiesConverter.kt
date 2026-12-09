@@ -18,6 +18,7 @@ import com.tangem.features.foryou.impl.entity.ForYouWalletHeaderUM
 import com.tangem.features.foryou.impl.model.ForYouSelectedPortfolio
 import com.tangem.features.foryou.impl.model.converter.EarnApyInfo
 import com.tangem.features.foryou.impl.model.converter.EarnOpportunities
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.orZero
 import com.tangem.utils.isNullOrZero
@@ -46,6 +47,9 @@ internal class ForYouEarnOpportunitiesConverter(
     private val topEarnTokens: EarnTopToken?,
     private val onTokenClick: (UserWalletId?, CryptoCurrency, ForYouEarnOpportunitiesType) -> Unit,
     private val onAllEarnTokensClick: () -> Unit,
+    private val onMaxPotentialRewardsInfoClick: () -> Unit,
+    @RemoveWithToggle("AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED")
+    private val isRewardsChartEnabled: Boolean,
     private val walletHeaders: Map<UserWalletId, ForYouWalletHeaderUM>,
     private val isBalanceHidden: Boolean = false,
 ) : Converter<ForYouSelectedPortfolio, EarnOpportunitiesUM> {
@@ -111,6 +115,8 @@ internal class ForYouEarnOpportunitiesConverter(
                     expandClick = expandClick,
                     onTokenClick = onTokenClick,
                     onAllEarnTokensClick = onAllEarnTokensClick,
+                    onMaxPotentialRewardsInfoClick = onMaxPotentialRewardsInfoClick,
+                    isRewardsChartEnabled = isRewardsChartEnabled,
                     walletHeaders = walletHeaders,
                     isBalanceHidden = isBalanceHidden,
                 ).convert(data)

@@ -174,6 +174,7 @@ interface TangemSdkManager {
     suspend fun deriveWalletKeysAndProduceTangemPayData(
         userWallet: UserWallet.Cold,
         derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        isTangemPayRequired: Boolean,
     ): Either<Throwable, WalletKeysAndTangemPayData>
 
     suspend fun tangemPayProduceMoneyAccountData(

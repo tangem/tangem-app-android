@@ -15,7 +15,7 @@ import com.tangem.data.common.network.NetworkFactory
 import com.tangem.datasource.api.tangemTech.models.CoinsResponse
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.data.managetokens.testnet.models.TestnetTokensConfig
-import com.tangem.domain.card.common.extensions.canHandleToken
+import com.tangem.domain.card.common.extensions.blockchainSupport
 import com.tangem.domain.managetokens.model.ManagedCryptoCurrency
 import com.tangem.domain.managetokens.model.ManagedCryptoCurrency.SourceNetwork
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -148,7 +148,7 @@ internal class ManagedCryptoCurrencyFactory(
             blockchain = blockchain,
             extraDerivationPath = token.derivationPath,
             userWallet = userWallet,
-            canHandleTokens = userWallet.canHandleToken(blockchain, excludedBlockchains),
+            canHandleTokens = userWallet.blockchainSupport(excludedBlockchains).canHandleToken(blockchain),
             accountDerivation = accountDerivation,
         ) ?: return null
 
@@ -261,7 +261,7 @@ internal class ManagedCryptoCurrencyFactory(
             blockchain = blockchain,
             extraDerivationPath = extraDerivationPath,
             userWallet = userWallet,
-            canHandleTokens = userWallet?.canHandleToken(blockchain, excludedBlockchains) == true,
+            canHandleTokens = userWallet?.blockchainSupport(excludedBlockchains)?.canHandleToken(blockchain) == true,
             accountDerivation = accountDerivation,
         ) ?: return null
 
@@ -306,11 +306,13 @@ internal class ManagedCryptoCurrencyFactory(
                 val blockchain = Blockchain.fromNetworkId(token.networkId)
 
                 if (blockchain != null && blockchain !in excludedBlockchains) {
+                    val blockchainSupport = userWallet?.blockchainSupport(excludedBlockchains)
+
                     createNetwork(
                         blockchain = blockchain,
                         extraDerivationPath = token.derivationPath,
                         userWallet = userWallet,
-                        canHandleTokens = userWallet?.canHandleToken(blockchain, excludedBlockchains) != false,
+                        canHandleTokens = blockchainSupport?.canHandleToken(blockchain) != false,
                         accountDerivation = accountDerivation,
                     )
                 } else {

@@ -2,7 +2,6 @@ package com.tangem.features.send.subcomponents.destination.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.VALIDATION
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 
 internal sealed class SendDestinationAnalyticEvents(
@@ -38,3 +37,5 @@ internal sealed class SendDestinationAnalyticEvents(
             event = "Button - QR Code",
         )
 }
+
+private const val VALIDATION = "Validation"

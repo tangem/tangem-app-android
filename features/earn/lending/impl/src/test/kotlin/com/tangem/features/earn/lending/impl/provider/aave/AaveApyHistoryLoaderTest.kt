@@ -5,6 +5,9 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.yield.supply.models.YieldChartWindow
 import com.tangem.domain.yield.supply.models.YieldSupplyMarketChartData
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetChartUseCase
@@ -47,12 +50,16 @@ internal class AaveApyHistoryLoaderTest {
     }
 
     @Test
-    fun `GIVEN periods WHEN listed THEN 1M, 3M and 6M`() {
+    fun `GIVEN periods WHEN listed THEN 1M, 3M and 6M with short month labels`() {
         // Act
-        val actual = AaveApyPeriods.All.map(EarnPeriod::id)
+        val actual = AaveApyPeriods.All
 
         // Assert
-        assertThat(actual).containsExactly("1M", "3M", "6M").inOrder()
+        assertThat(actual).containsExactly(
+            EarnPeriod(id = "1M", label = resourceReference(R.string.earn_calculator_axis_months, wrappedList(1))),
+            EarnPeriod(id = "3M", label = resourceReference(R.string.earn_calculator_axis_months, wrappedList(3))),
+            EarnPeriod(id = "6M", label = resourceReference(R.string.earn_calculator_axis_months, wrappedList(6))),
+        ).inOrder()
     }
 
     @ParameterizedTest

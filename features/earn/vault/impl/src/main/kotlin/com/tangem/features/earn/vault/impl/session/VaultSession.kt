@@ -2,6 +2,7 @@ package com.tangem.features.earn.vault.impl.session
 
 import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
@@ -11,6 +12,7 @@ import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.TxInfo
@@ -28,6 +30,7 @@ import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
 import com.tangem.features.earn.product.api.analytics.earnTxAnalytics
 import com.tangem.features.earn.product.api.analytics.sendTxSendFailed
 import com.tangem.features.earn.product.api.analytics.sendTxSent
+import com.tangem.features.earn.product.api.analytics.sendTxSigned
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.Deposit
@@ -155,7 +158,12 @@ internal class VaultSession @AssistedInject constructor(
             PricedBatch(
                 userWallet = userWallet,
                 batch = preparation.batch,
-                levels = fees.levels(userWallet, params.currency, steps).bind(),
+                levels = fees.levels(
+                    userWallet = userWallet,
+                    currency = params.currency,
+                    steps = steps,
+                    gasMargin = if (preparation.isFor(request)) BigInteger.ZERO else ESTIMATE_GAS_MARGIN,
+                ).bind(),
             )
         }
 
@@ -274,7 +282,9 @@ internal class VaultSession @AssistedInject constructor(
             .bind()
         // Checked here, right before signing: the flow calls execute straight after verify, so execute does not recheck
         if (!isUnwrap && preparations.isQuoteValid(plan.preparedAt) && !plan.isGaslessQuoteShort) {
-            return@either EarnVerification.Verified(VaultVerifiedPlan(plan))
+            if (!plan.isFeeBelowEstimate) return@either EarnVerification.Verified(VaultVerifiedPlan(plan))
+            ensureFeeCanBeRepriced(plan)
+            return@either EarnVerification.Changed(plan)
         }
 
         val userWallet = getUserWalletUseCase(params.userWalletId).getOrElse { raise(EarnSessionError.Failed()) }
@@ -290,11 +300,20 @@ internal class VaultSession @AssistedInject constructor(
             gaslessFee = gaslessFee,
         ).bind()
         checks.ensureWorthSending(newPlan).bind()
+        if (newPlan.isFeeBelowEstimate) ensureFeeCanBeRepriced(newPlan)
         val isRepriced = isRepriced(old = plan, new = newPlan, networkId = params.currency.network.rawId)
         if (newPlan.isGaslessQuoteShort || isRepriced) {
             EarnVerification.Changed(newPlan)
         } else {
             EarnVerification.Verified(VaultVerifiedPlan(newPlan))
+        }
+    }
+
+    /** The flow keeps a custom fee across its reload, so a plan rebuilt for it would come back here again */
+    private fun Raise<EarnSessionError>.ensureFeeCanBeRepriced(plan: VaultPlan) {
+        val required = ensureNotNull(plan.totalGasLimit) { EarnSessionError.Failed() }
+        ensure(plan.feeType != AnalyticsParam.FeeType.Custom) {
+            EarnSessionError.Rejected(VaultTexts.gasLimitTooLow(required))
         }
     }
 
@@ -321,6 +340,7 @@ internal class VaultSession @AssistedInject constructor(
             return
         }
 
+        if (error.isSigned) analyticsEventHandler.sendTxSigned(vaultAnalytics(params), tx)
         if (error is VaultSendError.OutcomeUnknown) {
             // Confirming again could execute the batch twice: the flow closes and the positions show what went through
             TangemLogger.e("Vault batch ${batch.batchId} got no answer: ${error.error.getDescription()}")
@@ -414,6 +434,7 @@ internal class VaultSession @AssistedInject constructor(
 
     private companion object {
         const val TX_REF_VERSION = 1
+        val ESTIMATE_GAS_MARGIN: BigInteger = BigInteger.valueOf(1_000)
     }
 }
 
@@ -426,6 +447,7 @@ private fun isRepriced(old: VaultPlan, new: VaultPlan, networkId: String): Boole
     val oldGas = old.totalGasLimit
     val newGas = new.totalGasLimit
     return !new.hasSameCallsAs(old, networkId) ||
+        new.isFeeBelowEstimate ||
         oldGas == null ||
         newGas == null ||
         newGas > oldGas ||

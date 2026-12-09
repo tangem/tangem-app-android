@@ -8,6 +8,7 @@ import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.utils.coroutines.AppCoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +50,14 @@ class OrderPoller(
             activeOrdersRegistry.remove(orderRef)
             polling?.state?.value = OrderPollingState.Stopped
         }
+    }
+
+    suspend fun stopAndForget(orderRef: OrderRef) {
+        val polling = synchronized(lock) { pollings.remove(orderRef) }
+        polling?.job?.cancelAndJoin()
+        activeOrdersRegistry.remove(orderRef)
+        polling?.state?.value = OrderPollingState.Stopped
+        ordersStore.remove(orderRef)
     }
 
     private fun getOrStartPolling(orderRef: OrderRef, initialSnapshot: TangemPayOrder?): Polling {

@@ -5,11 +5,10 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.RequisiteUM
 import com.tangem.features.tangempay.details.impl.R
+import com.tangem.features.tangempay.withdraw.bank.form.model.IbanFormat
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-
-private const val IBAN_GROUP_SIZE = 4
 
 internal class TangemPayBankTransferOnrampRequisitesUMConverter(
     private val onCopyClick: (field: RequisiteField, value: String) -> Unit,
@@ -42,7 +41,7 @@ internal class TangemPayBankTransferOnrampRequisitesUMConverter(
             field = RequisiteField.IBAN,
             titleId = R.string.virtual_account_requisites_iban,
             value = value.iban.orEmpty(),
-            shownValue = value.iban.orEmpty().chunked(IBAN_GROUP_SIZE).joinToString(separator = " "),
+            shownValue = IbanFormat.group(value.iban.orEmpty()),
         ),
         requisite(
             field = RequisiteField.BIC,

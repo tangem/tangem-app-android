@@ -5,11 +5,8 @@ import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
-import com.tangem.features.foryou.impl.entity.EarnOpportunitiesUM
-import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
-import com.tangem.features.foryou.impl.entity.ForYouUM
-import com.tangem.features.foryou.impl.entity.PortfolioReviewUM
-import com.tangem.features.foryou.impl.entity.asSingleForYouGroup
+import com.tangem.features.foryou.impl.entity.*
+import com.tangem.features.foryou.model.ForYouPeriod
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.jupiter.api.Test
@@ -254,8 +251,11 @@ internal class ApplyExpandedAssetsTransformerTest {
             onAllEarnTokensClick = {},
         ),
         notifications = persistentListOf(),
-        periodPickerUM = persistentListOf(),
+        periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+        periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = {}),
         portfolioFilter = TangemFilterItemUM.Loading(id = "portfolio_selector"),
+        earnPortfolioFilter = TangemFilterItemUM.Loading(id = "earn_portfolio_selector"),
+        isRedesignEnabled = true,
     )
 
     private fun loadingState(
@@ -273,7 +273,10 @@ internal class ApplyExpandedAssetsTransformerTest {
             tokenList = earnItems.toPersistentList().asSingleForYouGroup(),
         ),
         notifications = persistentListOf(),
-        periodPickerUM = persistentListOf(),
+        periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+        periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = {}),
         portfolioFilter = TangemFilterItemUM.Loading(id = "portfolio_selector"),
+        earnPortfolioFilter = TangemFilterItemUM.Loading(id = "earn_portfolio_selector"),
+        isRedesignEnabled = true,
     )
 }

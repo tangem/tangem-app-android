@@ -2,11 +2,9 @@ package com.tangem.features.yield.supply.api.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACTION
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BALANCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_DESCRIPTION
-import com.tangem.core.analytics.models.AnalyticsParam.Key.REASON
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKENS_COUNT
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
@@ -287,3 +285,5 @@ private fun YieldModePromoOffer.toParams(): Map<String, String> = mapOf(
 
 private const val APY = "APY"
 private const val CLOSE_METHOD = "Close Method"
+private const val ACTION = "Action"
+private const val REASON = "Reason"

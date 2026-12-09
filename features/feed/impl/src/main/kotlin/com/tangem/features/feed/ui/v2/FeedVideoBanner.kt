@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.media.ui.VideoSurface
+import com.tangem.core.media.ui.VideoSurfaceType
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -40,7 +41,7 @@ internal fun FeedVideoBanner(state: FeedVideoBannerUM, onClick: () -> Unit, modi
             if (video == null) {
                 BannerPoster(state = state, modifier = Modifier.fillMaxSize())
             } else {
-                VideoSurface(state = video, modifier = Modifier.fillMaxSize()) {
+                VideoSurface(state = video, modifier = Modifier.fillMaxSize(), type = VideoSurfaceType.TextureView) {
                     BannerPoster(state = state, modifier = Modifier.matchParentSize())
                 }
             }

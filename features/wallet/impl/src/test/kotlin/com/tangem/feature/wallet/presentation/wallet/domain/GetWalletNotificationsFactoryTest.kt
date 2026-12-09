@@ -38,6 +38,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
+import com.tangem.domain.wallets.hot.RestoredWalletSyncStatus
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
@@ -108,6 +109,10 @@ internal class GetWalletNotificationsFactoryTest {
     private val hotWallet: UserWallet.Hot = mockk(relaxed = true)
 
     private var walletLinkProgressHolder = WalletLinkProgressHolder()
+    private val isRestoreSyncing = MutableStateFlow(false)
+    private val restoredWalletSyncStatus: RestoredWalletSyncStatus = mockk {
+        every { isSyncing(any()) } returns isRestoreSyncing
+    }
 
     private val factory get() = GetWalletNotificationsFactory(
         isDemoCardUseCase = isDemoCardUseCase,
@@ -129,6 +134,7 @@ internal class GetWalletNotificationsFactoryTest {
         isSocialBackupCompletedUseCase = isSocialBackupCompletedUseCase,
         getWalletLinkStatusUseCase = getWalletLinkStatusUseCase,
         walletLinkProgressHolder = walletLinkProgressHolder,
+        restoredWalletSyncStatus = restoredWalletSyncStatus,
     )
 
     @BeforeEach
@@ -160,6 +166,7 @@ internal class GetWalletNotificationsFactoryTest {
         )
         mockkStatic(ScanResponse::cardTypesResolver)
         walletLinkProgressHolder = WalletLinkProgressHolder()
+        isRestoreSyncing.value = false
 
         // Defaults: every notification is suppressed. Each test flips exactly one gate on.
         every { accountDependencies.singleAccountStatusListSupplier } returns singleAccountStatusListSupplier
@@ -694,6 +701,51 @@ internal class GetWalletNotificationsFactoryTest {
             val banner = result.filterIsInstance<WalletNotificationUM.MissingAddresses>().single()
             assertThat(banner.missingAddressesCount).isEqualTo(2)
         }
+
+    @Test
+    fun `GIVEN restore sync in progress WHEN create THEN missing-addresses banner is hidden`() = runTest {
+        // Arrange
+        every { hotWallet.walletId } returns WALLET_ID
+        val jointAccount = mockk<Account.Joint>()
+        stubAccountStatusList(
+            balance = LOADED_NON_ZERO,
+            currencies = listOf(missedDerivationStatus(currencyFactory.ethereum)),
+            accountStatuses = listOf(jointAccountStatus(jointAccount)),
+        )
+        coEvery { getMissingJointOwnerKeysCountUseCase(listOf(jointAccount), hotWallet) } returns 1
+        isRestoreSyncing.value = true
+
+        // Act
+        val result = factory.create(hotWallet, clickIntents).first().notifications
+
+        // Assert
+        assertThat(result.none { it is WalletNotificationUM.MissingAddresses }).isTrue()
+    }
+
+    @Test
+    fun `GIVEN restore sync in progress WHEN sync finishes THEN missing-addresses banner is shown`() = runTest {
+        // Arrange
+        every { hotWallet.walletId } returns WALLET_ID
+        stubAccountStatusList(
+            balance = LOADED_NON_ZERO,
+            currencies = listOf(missedDerivationStatus(currencyFactory.ethereum)),
+        )
+        isRestoreSyncing.value = true
+
+        factory.create(hotWallet, clickIntents).test {
+            assertThat(awaitItem().hasMissingAddressesBanner()).isFalse()
+
+            // Act
+            isRestoreSyncing.value = false
+
+            // Assert
+            assertThat(awaitItem().hasMissingAddressesBanner()).isTrue()
+        }
+    }
+
+    private fun WalletNotificationsSnapshot.hasMissingAddressesBanner(): Boolean {
+        return notifications.any { it is WalletNotificationUM.MissingAddresses }
+    }
     // endregion
 
     // region MissingBackup

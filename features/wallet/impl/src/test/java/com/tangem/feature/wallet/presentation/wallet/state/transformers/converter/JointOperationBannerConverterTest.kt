@@ -255,7 +255,7 @@ internal class JointOperationBannerConverterTest {
                 formatArgs = wrappedList("4.50%"),
             ),
         )
-        assertThat(banner.onClick).isNull()
+        assertThat(banner.onClick).isNotNull()
     }
 
     @Test
@@ -292,7 +292,7 @@ internal class JointOperationBannerConverterTest {
         )
         assertThat(banner.subtitle)
             .isEqualTo(resourceReference(CoreUiR.string.joint_operation_banner_subtitle_yield_disable))
-        assertThat(banner.onClick).isNull()
+        assertThat(banner.onClick).isNotNull()
     }
 
     @Test

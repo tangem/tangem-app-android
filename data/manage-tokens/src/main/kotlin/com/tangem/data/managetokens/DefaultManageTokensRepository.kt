@@ -301,7 +301,7 @@ internal class DefaultManageTokensRepository(
     }
 
     private fun getSupportedBlockchains(userWallet: UserWallet?): List<Blockchain> {
-        return userWallet?.supportedBlockchains(excludedBlockchains)
+        return userWallet?.blockchainSupport(excludedBlockchains)?.supportedBlockchains
             ?: Blockchain.entries.filter {
                 !it.isTestnet() && it !in excludedBlockchains
             }
@@ -340,10 +340,7 @@ internal class DefaultManageTokensRepository(
         userWallet: UserWallet,
         blockchain: Blockchain,
     ): CurrencyUnsupportedState? {
-        val canHandleBlockchain = userWallet.canHandleBlockchain(
-            blockchain = blockchain,
-            excludedBlockchains = excludedBlockchains,
-        )
+        val canHandleBlockchain = userWallet.blockchainSupport(excludedBlockchains).canHandleBlockchain(blockchain)
 
         return if (!canHandleBlockchain) {
             CurrencyUnsupportedState.UnsupportedNetwork(networkName = blockchain.fullName)
@@ -356,33 +353,14 @@ internal class DefaultManageTokensRepository(
         userWallet: UserWallet,
         blockchain: Blockchain,
     ): CurrencyUnsupportedState.Token? {
-        if (userWallet is UserWallet.Hot) {
-            return if (blockchain in hotWalletExcludedBlockchains) {
-                CurrencyUnsupportedState.Token.NetworkTokensUnsupported(networkName = blockchain.fullName)
-            } else {
-                null
-            }
-        }
-
-        if (userWallet !is UserWallet.Cold) {
-            return null
-        }
-
-        val cardTypesResolver = userWallet.scanResponse.cardTypesResolver
-        val supportedTokens = userWallet.scanResponse.card.supportedTokens(
-            cardTypesResolver,
-            excludedBlockchains,
-        )
-
-        return when {
-            // refactor this later by moving all this logic in card config
-            blockchain == Blockchain.Solana && !supportedTokens.contains(Blockchain.Solana) -> {
+        return when (userWallet.blockchainSupport(excludedBlockchains).getTokenUnsupportedReason(blockchain)) {
+            TokenUnsupportedReason.NetworkTokensUnsupported -> {
                 CurrencyUnsupportedState.Token.NetworkTokensUnsupported(networkName = blockchain.fullName)
             }
-            !userWallet.scanResponse.card.canHandleToken(supportedTokens, blockchain, cardTypesResolver) -> {
+            TokenUnsupportedReason.UnsupportedCurve -> {
                 CurrencyUnsupportedState.Token.UnsupportedCurve(networkName = blockchain.fullName)
             }
-            else -> null
+            null -> null
         }
     }
 }

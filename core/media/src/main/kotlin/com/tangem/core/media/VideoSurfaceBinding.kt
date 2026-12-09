@@ -1,6 +1,8 @@
 package com.tangem.core.media
 
 import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
 import androidx.media3.common.Player
 
 /** Binds [player] to the screen's SurfaceView and releases both off the frames of the exit transition. */
@@ -9,35 +11,44 @@ internal class VideoSurfaceBinding(
     private val teardownScheduler: VideoTeardownScheduler,
 ) {
 
-    private var attachedSurfaceView: SurfaceView? = null
+    private var attachedView: View? = null
 
     val isAttached: Boolean
-        get() = attachedSurfaceView != null
+        get() = attachedView != null
 
     var isReleased: Boolean = false
         private set
 
     /** @return `false` once released. */
-    fun attach(surfaceView: SurfaceView): Boolean {
+    fun attach(videoView: View): Boolean {
         // A screen animating away can still compose a surface, and binding it would cancel the scheduled release.
         if (isReleased) return false
         teardownScheduler.cancel()
-        attachedSurfaceView = surfaceView
-        player.setVideoSurfaceView(surfaceView)
+        attachedView = videoView
+        when (videoView) {
+            is SurfaceView -> player.setVideoSurfaceView(videoView)
+            is TextureView -> player.setVideoTextureView(videoView)
+            else -> error("Unsupported video view: ${videoView::class.java.name}")
+        }
         return true
     }
 
-    fun detach(surfaceView: SurfaceView) {
+    fun detach(videoView: View) {
         // A replacement may already be attached.
-        if (attachedSurfaceView !== surfaceView) return
-        attachedSurfaceView = null
+        if (attachedView !== videoView) return
+        attachedView = null
         // The unqualified clearVideoSurface() would drop someone else's surface.
-        teardownScheduler.schedule { player.clearVideoSurfaceView(surfaceView) }
+        teardownScheduler.schedule {
+            when (videoView) {
+                is SurfaceView -> player.clearVideoSurfaceView(videoView)
+                is TextureView -> player.clearVideoTextureView(videoView)
+            }
+        }
     }
 
     fun release() {
         isReleased = true
-        attachedSurfaceView = null
+        attachedView = null
         // The release clears the surface too.
         teardownScheduler.cancel()
         teardownScheduler.schedule { player.release() }

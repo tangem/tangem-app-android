@@ -41,8 +41,9 @@ private fun AdOfferTools(um: AdOfferToolsUM, modifier: Modifier = Modifier) {
     var deepLinkValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var deepLinkSub1 by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var deepLinkSub2 by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var deepLinkSub4 by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var deepLinkSub5 by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val activity = LocalContext.current.findActivity()
-    val clipboard = LocalClipboardManager.current
 
     Column(
         modifier = modifier
@@ -70,16 +71,45 @@ private fun AdOfferTools(um: AdOfferToolsUM, modifier: Modifier = Modifier) {
             label = "deep_link_sub2 (optional)",
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlineTextField(
+            value = deepLinkSub4,
+            onValueChange = { deepLinkSub4 = it },
+            label = "deep_link_sub4, shop extra promo code (optional)",
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlineTextField(
+            value = deepLinkSub5,
+            onValueChange = { deepLinkSub5 = it },
+            label = "deep_link_sub5, shop delivery promo code (optional)",
+            modifier = Modifier.fillMaxWidth(),
+        )
         PrimaryButton(
             text = "Send and close",
-            enabled = listOf(deepLinkValue, deepLinkSub1, deepLinkSub2).any { it.text.isNotBlank() },
+            enabled = listOf(deepLinkValue, deepLinkSub1, deepLinkSub2, deepLinkSub4, deepLinkSub5)
+                .any { it.text.isNotBlank() },
             onClick = {
-                um.onSendClick(deepLinkValue.text, deepLinkSub1.text, deepLinkSub2.text)
+                um.onSendClick(
+                    deepLinkValue.text,
+                    deepLinkSub1.text,
+                    deepLinkSub2.text,
+                    deepLinkSub4.text,
+                    deepLinkSub5.text,
+                )
                 activity.finish()
             },
             modifier = Modifier.fillMaxWidth(),
         )
         Hint(text = SEND_HINT)
+        Hint(text = SHOP_PROMO_CODES_HINT)
+        StoredKeyTools(um = um)
+    }
+}
+
+@Composable
+private fun StoredKeyTools(um: AdOfferToolsUM) {
+    val clipboard = LocalClipboardManager.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "Stored key: ${um.storedKey ?: "none"}",
             style = TangemTheme.typography.body2,
@@ -111,6 +141,10 @@ private const val SEND_HINT = "The values go through the AppsFlyer deep link han
     "the ad offer toggle was on when the app started: restart the app after turning it on. The offers live on " +
     "TangemTech DEV. Until the app data is cleared, deep_link_sub1 and deep_link_sub2 stay as referral params, " +
     "and a referral or tpay_for_… value opens its screen on every launch instead of the start screen."
+
+private const val SHOP_PROMO_CODES_HINT = "deep_link_sub4 and deep_link_sub5 are stored only while " +
+    "TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED is on. They go to the shop with the referral code until a shop page " +
+    "loads in Chrome."
 
 private const val CLEAR_HINT = "Tap the stored key above to copy it. An offer already loaded in this launch still " +
     "shows. One offer is shown per launch, and a key already taken in this launch is ignored: restart the app " +

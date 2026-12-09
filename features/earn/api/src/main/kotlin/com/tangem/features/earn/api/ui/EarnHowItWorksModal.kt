@@ -27,6 +27,7 @@ import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.extensions.resolveAnnotatedReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -61,7 +62,7 @@ fun EarnHowItWorksContent(state: EarnHowItWorksUM, onDismiss: () -> Unit, modifi
             extraTop = state.footnote?.let { footnote ->
                 {
                     Text(
-                        text = footnote.resolveReference(),
+                        text = footnote.resolveAnnotatedReference(),
                         style = TangemTheme.typography3.caption.medium,
                         color = TangemTheme.colors3.text.secondary,
                         textAlign = TextAlign.Center,
