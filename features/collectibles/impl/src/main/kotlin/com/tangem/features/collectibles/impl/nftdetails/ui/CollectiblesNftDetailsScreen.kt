@@ -58,6 +58,7 @@ import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCardTimi
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCase
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.rewardCaseCameraDistance
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.rewardCaseSize
+import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.RewardCardAccent
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.RewardCardProgress
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
 import dev.chrisbanes.haze.rememberHazeState
@@ -182,6 +183,7 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content, onCardTap: () -> Un
                 timing = RewardCardTiming.Default,
                 progress = RewardCardProgress.Settled,
                 cameraDistance = cameraDistance,
+                accent = RewardCardAccent.Violet,
                 onFrontAspectLoaded = { loadedAspect = it },
                 onTap = onCardTap,
             )
