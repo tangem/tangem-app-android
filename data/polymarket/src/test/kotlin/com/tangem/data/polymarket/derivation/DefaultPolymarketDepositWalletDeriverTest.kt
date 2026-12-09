@@ -58,12 +58,13 @@ internal class DefaultPolymarketDepositWalletDeriverTest {
     @Test
     fun `GIVEN an invalid owner WHEN deriveDepositWallet twice THEN both calls throw and a valid owner still derives`() {
         // Arrange
+        val freshDeriver = DefaultPolymarketDepositWalletDeriver()
         val invalidOwner = "0xZZ"
 
         // Act
-        val firstFailure = runCatching { deriver.deriveDepositWallet(invalidOwner) }
-        val secondFailure = runCatching { deriver.deriveDepositWallet(invalidOwner) }
-        val dw = deriver.deriveDepositWallet("0x0491eb219E3D2d05aEF0C35D1079c0a55b19bd2B")
+        val firstFailure = runCatching { freshDeriver.deriveDepositWallet(invalidOwner) }
+        val secondFailure = runCatching { freshDeriver.deriveDepositWallet(invalidOwner) }
+        val dw = freshDeriver.deriveDepositWallet("0x0491eb219E3D2d05aEF0C35D1079c0a55b19bd2B")
 
         // Assert
         assertThat(firstFailure.exceptionOrNull()).isInstanceOf(NumberFormatException::class.java)
