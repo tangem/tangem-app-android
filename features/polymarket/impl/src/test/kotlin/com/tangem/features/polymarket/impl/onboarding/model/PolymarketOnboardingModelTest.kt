@@ -142,6 +142,9 @@ internal class PolymarketOnboardingModelTest {
         userWallets.value = listOf(mockk(), mockk())
         every { userWalletsListRepository.userWallets } returns userWallets
         every { getEligibleWalletsUseCase.isEligible(any()) } returns true
+        coEvery { getEligibleWalletsUseCase() } answers {
+            userWallets.value.orEmpty().filter(getEligibleWalletsUseCase::isEligible)
+        }
         coEvery { walletLinkGate.ensureLinked(any()) } returns true
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns heroVideo
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
@@ -2040,11 +2043,34 @@ internal class PolymarketOnboardingModelTest {
             }
 
         @Test
-        fun `GIVEN only an ineligible wallet WHEN start is pressed THEN the wallet choice opens`() = runTest {
+        fun `GIVEN no eligible wallet WHEN start is pressed THEN an error is shown AND the wallet choice does not open`() =
+            runTest {
+                // Arrange
+                every { getEligibleWalletsUseCase.isEligible(any()) } returns false
+                val model = createModel(testScope = this, params = walletChoiceParams)
+                val sheet = FakeSlotHost(model.bottomSheetNavigation)
+                advanceUntilIdle()
+
+                // Act
+                model.welcome().onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(sheet.configuration).isNull()
+                assertThat(model.welcome().isInProgress).isFalse()
+                verify(exactly = 1) {
+                    messageSender.send(SnackbarMessage(resourceReference(R.string.common_something_went_wrong)))
+                }
+                coVerify(exactly = 0) { walletLinkGate.ensureLinked(any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN one of several wallets is eligible WHEN start is pressed THEN the wallet choice opens`() = runTest {
             // Arrange
-            val wallet = onlyWallet()
-            userWallets.value = listOf(wallet)
-            every { getEligibleWalletsUseCase.isEligible(wallet) } returns false
+            val ineligibleWallet: UserWallet = mockk()
+            userWallets.value = listOf(onlyWallet(), ineligibleWallet)
+            every { getEligibleWalletsUseCase.isEligible(ineligibleWallet) } returns false
             val model = createModel(testScope = this, params = walletChoiceParams)
             val sheet = FakeSlotHost(model.bottomSheetNavigation)
             advanceUntilIdle()
@@ -2073,6 +2099,7 @@ internal class PolymarketOnboardingModelTest {
                 val sheet = FakeSlotHost(model.bottomSheetNavigation)
                 advanceUntilIdle()
                 model.welcome().onActionClick()
+                advanceUntilIdle()
 
                 // Act
                 model.onWalletChoiceDismiss()

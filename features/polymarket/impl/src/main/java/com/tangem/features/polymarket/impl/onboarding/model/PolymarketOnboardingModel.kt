@@ -44,6 +44,7 @@ import com.tangem.features.polymarket.impl.onboarding.PolymarketOnboardingBottom
 import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
 import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketOnlyWalletFinder
+import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketOnlyWalletFinder.WalletOffer
 import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketWalletChoiceModel
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -143,10 +144,10 @@ internal class PolymarketOnboardingModel @Inject constructor(
 
     override fun onWalletChosen(userWalletId: UserWalletId, isAdded: Boolean) {
         bottomSheetNavigation.dismiss()
-        startWithWallet(userWalletId = userWalletId, isAdded = { isAdded })
+        startWithWallet(userWalletId = userWalletId, isAdded = isAdded)
     }
 
-    private fun startWithWallet(userWalletId: UserWalletId, isAdded: suspend () -> Boolean) {
+    private fun startWithWallet(userWalletId: UserWalletId, isAdded: Boolean) {
         val current = uiState.value as? PolymarketOnboardingUM.Action ?: return
         if (current.isInProgress) return
 
@@ -161,7 +162,7 @@ internal class PolymarketOnboardingModel @Inject constructor(
 
             // "Added" is this device's record only: the BFF may have demoted the account or a 401 dropped the
             // credentials since, so the wallet passes the gate's own resolution rather than going straight to Main
-            if (isAdded()) {
+            if (isAdded) {
                 resolveEntry(userWalletId)
             } else {
                 params.walletContextActivator.activateWalletContext(userWalletId)
@@ -184,11 +185,12 @@ internal class PolymarketOnboardingModel @Inject constructor(
         val current = uiState.value as? PolymarketOnboardingUM.Action ?: return
         if (current.isInProgress) return
 
-        val onlyWalletId = onlyWalletFinder.find()
-        if (onlyWalletId == null) {
-            bottomSheetNavigation.activate(PolymarketOnboardingBottomSheetConfig.WalletChoice)
-        } else {
-            startWithWallet(userWalletId = onlyWalletId, isAdded = { onlyWalletFinder.isAdded(onlyWalletId) })
+        modelScope.launch {
+            when (val offer = onlyWalletFinder.find()) {
+                WalletOffer.None -> reportFailure()
+                is WalletOffer.Only -> startWithWallet(userWalletId = offer.userWalletId, isAdded = offer.isAdded)
+                WalletOffer.Choice -> bottomSheetNavigation.activate(PolymarketOnboardingBottomSheetConfig.WalletChoice)
+            }
         }
     }
 
