@@ -7,4 +7,7 @@ internal sealed interface CollectiblesOnboardingBottomSheetConfig {
 
     @Serializable
     data class RegionRestricted(val countryCode: String?) : CollectiblesOnboardingBottomSheetConfig
+
+    @Serializable
+    data object WalletSelector : CollectiblesOnboardingBottomSheetConfig
 }

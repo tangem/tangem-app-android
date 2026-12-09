@@ -150,6 +150,15 @@ picked wallet. The region is not checked here — onboarding and main do it.
 Why there and not here: `CollectiblesFeatureEntry` is a full-screen entry of the root stack, and `Children`
 draws only the active child, so a modal sheet raised inside this feature scrims an empty screen.
 
+**All Services opens the onboarding with no wallet** — `CollectiblesChooseWalletFeatureEntry(source)` starts on
+`Onboarding(userWalletId = null)`, on every entry, account or not. "Create account" (a plain tap button: no
+wallet, nothing signed yet) raises the `PortfolioSelectorComponent` in the onboarding's own slot — here it sits over
+the onboarding, not an empty screen. Unlocked multi-currency wallets are enabled except `MissedDerivation`;
+`isAccountCreated` puts an "Added" badge. Once its status is read (never on `Loading`), an added wallet → `replaceAll(Main(id))`; any other runs the usual
+creation for it. The screens above Main take the wallet from the Main below them (`activeWalletId` in
+`DefaultCollectiblesEntryComponent`), never from the entry. Other features gate their entry point on
+`CollectiblesFeatureToggles.isCollectiblesEnabled`.
+
 Reached from three places: the feed tile (shown only while some `isEligible` wallet is not `MissedDerivation`, so locked-only or single-currency users never see it; visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
 via `CollectiblesBlockModel.isVisible`); the `tangem://collectibles[?user_wallet_id=…]` deeplink
 (`impl/deeplink/CollectiblesDeepLinkHandler`, enabled by the same toggle), which pops to the wallet screen, runs the same use

@@ -113,11 +113,46 @@ internal class ReferralBlockModelTest {
     }
 
     @Test
-    fun `GIVEN one of two wallets has joined WHEN the model is created THEN the invitation is still shown`() =
+    fun `GIVEN one of two wallets has joined WHEN the model is created THEN the invitation is hidden`() = runTest {
+        // Arrange
+        wallets.value = listOf(hotWallet(walletAId), hotWallet(walletBId))
+        coEvery { referralRepository.getReferralStatus(walletBId.stringValue) } returns
+            referralStatus(isActive = true)
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.isVisible.value).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the first wallet has joined WHEN the model is created THEN the others are not asked`() = runTest {
+        // Arrange
+        wallets.value = listOf(hotWallet(walletAId), hotWallet(walletBId))
+        coEvery { referralRepository.getReferralStatus(walletAId.stringValue) } returns
+            referralStatus(isActive = true)
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.isVisible.value).isFalse()
+        coVerify(exactly = 0) { referralRepository.getReferralStatus(walletBId.stringValue) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN one status cannot be read AND another wallet has joined WHEN the model is created THEN it is hidden`() =
         runTest {
             // Arrange
             wallets.value = listOf(hotWallet(walletAId), hotWallet(walletBId))
-            coEvery { referralRepository.getReferralStatus(walletAId.stringValue) } returns
+            coEvery { referralRepository.getReferralStatus(walletAId.stringValue) } throws
+                IllegalStateException("network down")
+            coEvery { referralRepository.getReferralStatus(walletBId.stringValue) } returns
                 referralStatus(isActive = true)
 
             // Act
@@ -125,7 +160,7 @@ internal class ReferralBlockModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.isVisible.value).isTrue()
+            assertThat(model.isVisible.value).isFalse()
             model.onDestroy()
         }
 
@@ -340,65 +375,29 @@ internal class ReferralBlockModelTest {
     }
 
     @Test
-    fun `GIVEN one of two wallets joined WHEN returning THEN it is offered as a disabled row`() = runTest {
-        // Arrange
-        val walletA = hotWallet(walletAId)
-        val walletB = hotWallet(walletBId)
-        wallets.value = listOf(walletA, walletB)
-        val model = createModel(testScope = this)
-        val openedSheets = model.bottomSheetNavigation.trackSlot()
-        advanceUntilIdle()
-        model.onClick()
-        selection.value = walletA to accountStatus
-        advanceUntilIdle()
-        model.onWalletSheetClosed(walletAId)
-        advanceUntilIdle()
-        coEvery { referralRepository.getReferralStatus(walletAId.stringValue) } returns
-            referralStatus(isActive = true)
+    fun `GIVEN the chooser opened one of two wallets WHEN it joined THEN the invitation hides on return`() =
+        runTest {
+            // Arrange
+            val walletA = hotWallet(walletAId)
+            wallets.value = listOf(walletA, hotWallet(walletBId))
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.onClick()
+            selection.value = walletA to accountStatus
+            advanceUntilIdle()
+            model.onWalletSheetClosed(walletAId)
+            advanceUntilIdle()
+            coEvery { referralRepository.getReferralStatus(walletAId.stringValue) } returns
+                referralStatus(isActive = true)
 
-        // Act — back from A's referral screen, where it joined
-        model.onResume()
-        advanceUntilIdle()
-        model.onClick()
-        advanceUntilIdle()
+            // Act — back from A's referral screen, where it joined
+            model.onResume()
+            advanceUntilIdle()
 
-        // Assert
-        assertThat(model.isVisible.value).isTrue()
-        assertThat(isWalletEnabled.value(walletA, accountStatus)).isFalse()
-        assertThat(isWalletEnabled.value(walletB, accountStatus)).isTrue()
-        assertThat(openedSheets)
-            .containsExactly(
-                ReferralBlockComponent.WalletSelectorConfig,
-                null,
-                ReferralBlockComponent.WalletSelectorConfig,
-            )
-            .inOrder()
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN one of two wallets has joined WHEN the block is tapped THEN the joined one opens disabled`() = runTest {
-        // Arrange
-        val walletA = hotWallet(walletAId)
-        val walletB = hotWallet(walletBId)
-        wallets.value = listOf(walletA, walletB)
-        coEvery { referralRepository.getReferralStatus(walletBId.stringValue) } returns
-            referralStatus(isActive = true)
-        val model = createModel(testScope = this)
-        val openedSheets = model.bottomSheetNavigation.trackSlot()
-        advanceUntilIdle()
-
-        // Act
-        model.onClick()
-        advanceUntilIdle()
-
-        // Assert
-        assertThat(openedSheets).containsExactly(ReferralBlockComponent.WalletSelectorConfig)
-        assertThat(isWalletEnabled.value(walletA, accountStatus)).isTrue()
-        assertThat(isWalletEnabled.value(walletB, accountStatus)).isFalse()
-        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
-        model.onDestroy()
-    }
+            // Assert
+            assertThat(model.isVisible.value).isFalse()
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN the join statuses are still being read WHEN the card is built THEN it shows as a skeleton`() = runTest {
