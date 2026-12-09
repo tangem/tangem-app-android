@@ -149,7 +149,9 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
         order = order,
         result = PredictionsAnalytics.OrderResult.Processing,
     )
-    is PredictionPlaceOrderError.Rejected -> PredictionsAnalyticsEvent.OrderResult(
+    is PredictionPlaceOrderError.Rejected,
+    is PredictionPlaceOrderError.InsufficientBalance,
+    -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
         result = PredictionsAnalytics.OrderResult.Failed,
         errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
@@ -163,7 +165,6 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
     )
     is PredictionPlaceOrderError.Unauthorized,
     is PredictionPlaceOrderError.SessionKeyRefused,
-    is PredictionPlaceOrderError.InsufficientBalance,
     PredictionPlaceOrderError.MarketClosed,
     -> PredictionsAnalyticsEvent.OrderResult(
         order = order,

@@ -530,7 +530,7 @@ internal class PredictionsAnalyticsMappingTest {
                 ),
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
-                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Unknown"),
+                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Rejected"),
                 ),
             )
         }

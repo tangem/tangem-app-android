@@ -45,10 +45,10 @@ internal class PredictionPlaceOrderErrorResolver @Inject constructor() {
                 reason = sessionKeyRefusal,
             )
             isNoMatchForFillAndKill() -> PredictionPlaceOrderError.NoLiquidity(detail = errorBody)
-            code == Code.BAD_REQUEST && errorBody.saysTheBalanceIsShort() ->
-                PredictionPlaceOrderError.InsufficientBalance(detail = errorBody)
             code == Code.BAD_REQUEST && errorBody.saysTheOrderIsHeld() ->
                 PredictionPlaceOrderError.Ambiguous(detail = errorBody, orderHash = orderHash)
+            code == Code.BAD_REQUEST && errorBody.saysTheBalanceIsShort() ->
+                PredictionPlaceOrderError.InsufficientBalance(detail = errorBody)
             code.numericCode in CLIENT_ERROR_CODES || isRefusalOnServerError() ->
                 PredictionPlaceOrderError.Rejected(detail = errorBody)
             else -> PredictionPlaceOrderError.Ambiguous(detail = errorBody, orderHash = orderHash)

@@ -57,6 +57,14 @@ internal class PredictionPlaceOrderErrorResolverTest {
             expected = PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
         ),
         UnplacedModel(
+            name = "a held order is looked up even when the balance is short",
+            message = "order match delayed due to market conditions, not enough balance / allowance",
+            expected = PredictionPlaceOrderError.Ambiguous(
+                detail = "order match delayed due to market conditions, not enough balance / allowance",
+                orderHash = ORDER_HASH,
+            ),
+        ),
+        UnplacedModel(
             name = "a short balance in any case is an insufficient balance",
             message = "Not Enough Balance / Allowance",
             expected = PredictionPlaceOrderError.InsufficientBalance(detail = "Not Enough Balance / Allowance"),
@@ -140,6 +148,15 @@ internal class PredictionPlaceOrderErrorResolverTest {
             ),
             identity = SESSION,
             expected = PredictionPlaceOrderError.InsufficientBalance(detail = NOT_ENOUGH_BALANCE),
+        ),
+        ResolveModel(
+            name = "a held order on a 400 is looked up even when the balance is short",
+            error = ApiResponseError.HttpException(
+                code = Code.BAD_REQUEST,
+                message = null,
+                errorBody = HELD_AND_SHORT,
+            ),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = HELD_AND_SHORT, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a short balance on a 5xx is no verdict on the order",
@@ -367,6 +384,8 @@ internal class PredictionPlaceOrderErrorResolverTest {
 
     private companion object {
         const val NOT_ENOUGH_BALANCE = "{\"error\":\"not enough balance / allowance\"}"
+        const val HELD_AND_SHORT =
+            "{\"error\":\"order 0x310aecad is invalid. Duplicated. not enough balance / allowance\"}"
         const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
         const val INVALID_SIGNATURE = "{\"error\":\"invalid signature\"}"
         const val SIGNER_REFUSED = "{\"error\":\"the order signer address has to be the address of the API KEY\"}"

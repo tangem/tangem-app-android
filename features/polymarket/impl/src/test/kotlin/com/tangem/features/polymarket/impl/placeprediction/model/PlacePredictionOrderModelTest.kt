@@ -12,6 +12,8 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.model.PolymarketAuthError
+import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
@@ -31,6 +33,7 @@ import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
@@ -47,6 +50,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.balance
 import com.tangem.features.polymarket.impl.placeprediction.entity.canShowFeeBreakdown
 import com.tangem.features.polymarket.impl.placeprediction.entity.enteredAmount
 import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
@@ -216,11 +220,15 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN the exchange finds the balance short WHEN place clicked THEN returns to idle without a dialog`() =
+        fun `GIVEN the exchange finds the balance short AND a re-read confirms it WHEN place clicked THEN returns to idle without a dialog`() =
             runOrderTest {
                 // Arrange
-                coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                    PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance").left()
+                var balance = BigDecimal("100")
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers { balanceAllowance(balance).right() }
+                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
+                    balance = BigDecimal("5")
+                    INSUFFICIENT_BALANCE.left()
+                }
                 val model = createQuotedModel()
 
                 // Act
@@ -229,9 +237,85 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                assertThat(model.uiState.value.order.balance).isEqualTo(BigDecimal("5"))
+                assertThat(model.uiState.value.isPlaceButtonEnabled).isFalse()
                 verify(exactly = 0) { messageSender.send(any()) }
                 verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(BUY_PARAMS)) }
                 verify(exactly = 0) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
+            }
+
+        @Test
+        fun `GIVEN the exchange finds the balance short AND a re-read finds it sufficient WHEN place clicked THEN the failure dialog is shown`() =
+            runOrderTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns INSUFFICIENT_BALANCE.left()
+                val model = createQuotedModel()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                coVerify(exactly = 2) { getBalanceInteractor(addresses = ADDRESSES) }
+                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(BUY_PARAMS)) }
+            }
+
+        @Test
+        fun `GIVEN the exchange finds the balance short AND the re-read fails WHEN place clicked THEN the failure dialog is shown`() =
+            runOrderTest {
+                // Arrange
+                var isPlaced = false
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers {
+                    if (isPlaced) PolymarketAuthError.Network.left() else balanceAllowance(BigDecimal("100")).right()
+                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
+                    isPlaced = true
+                    INSUFFICIENT_BALANCE.left()
+                }
+                val model = createQuotedModel()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(BUY_PARAMS)) }
+            }
+
+        @Test
+        fun `GIVEN the exchange finds the shares short on a sell WHEN place clicked THEN the position is re-read and the failure dialog is shown`() =
+            runOrderTest {
+                // Arrange
+                var held = HELD
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    createSellQuote(shares = HELD).right()
+                coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } answers {
+                    createPosition(size = held).right()
+                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
+                    held = BigDecimal("20")
+                    INSUFFICIENT_BALANCE.left()
+                }
+                val model = createQuotedModel(params = SELL_PARAMS)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                val order = model.uiState.value.order as OrderSideUM.Sell
+                assertThat(order.position).isEqualTo(SellPositionUM.Held(available = BigDecimal("20")))
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
             }
 
         @Test
@@ -2474,8 +2558,18 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         TangemTerms(apply = PlacePredictionOrderModel::onTangemTermsClick),
     }
 
+    private fun balanceAllowance(balance: BigDecimal) =
+        PolymarketBalanceAllowance(balance = balance, allowances = mapOf("0xspender" to BigDecimal("1000")))
+
+    private fun balanceRefusalEvent(params: PlacePredictionComponent.Params) = PredictionsAnalyticsEvent.OrderResult(
+        order = params.analyticsOrder,
+        result = PredictionsAnalytics.OrderResult.Failed,
+        errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+    )
+
     private companion object {
         val HELD = BigDecimal("51.234567")
+        val INSUFFICIENT_BALANCE = PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance")
         const val SIGNING_MILLIS = 1_000L
         const val SESSION_KEY_LOOKUP_MILLIS = 5_000L
         const val QUOTE_MILLIS = 1_000L

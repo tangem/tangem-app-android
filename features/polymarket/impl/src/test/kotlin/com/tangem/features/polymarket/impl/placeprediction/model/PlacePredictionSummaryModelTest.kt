@@ -31,6 +31,8 @@ import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.DEFAULT_SLIPPAGE_PERCENT
@@ -44,6 +46,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.balance
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PredictionFeeSheetUMConverter
 import io.mockk.clearMocks
@@ -529,6 +532,47 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 // Assert
                 coVerify(exactly = 1) {
                     sendFeedbackEmailUseCase(type = FeedbackEmailType.DirectUserRequest(walletMetaInfo = walletMetaInfo))
+                }
+
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the exchange finds the balance short AND a re-read confirms it WHEN place clicked THEN summary shows the new balance without a dialog`() =
+            runTest {
+                // Arrange
+                var balance = BigDecimal("100")
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers {
+                    PolymarketBalanceAllowance(balance = balance, allowances = emptyMap()).right()
+                }
+                val amountModel = createAmountModel(testScope = this)
+                advanceUntilIdle()
+                amountModel.onResume()
+                amountModel.onAmountChange(value = "10")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                val model = createSummaryModel(testScope = this, amountModel = amountModel)
+                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
+                    balance = BigDecimal("5")
+                    PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance").left()
+                }
+
+                // Act
+                model.tapPlace()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                assertThat(model.uiState.value.order.balance).isEqualTo(BigDecimal("5"))
+                verify(exactly = 0) { messageSender.send(any()) }
+                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.OrderResult(
+                            order = BUY_PARAMS.analyticsOrder,
+                            result = PredictionsAnalytics.OrderResult.Failed,
+                            errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+                        ),
+                    )
                 }
 
                 model.onDestroy()

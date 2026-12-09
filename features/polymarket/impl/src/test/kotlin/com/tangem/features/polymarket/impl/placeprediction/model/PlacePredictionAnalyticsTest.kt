@@ -665,7 +665,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             ),
             Arguments.of(
                 PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
-                PredictionsAnalytics.OrderErrorCode.Unknown,
+                PredictionsAnalytics.OrderErrorCode.Rejected,
             ),
         )
     }

@@ -192,7 +192,11 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             onSignFailure(failure = error.failure)
             null
         }
-        is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error, prepared = prepared)
+        is PredictionSubmitOrderError.NotPlaced -> onPlaceError(
+            error = error.error,
+            addresses = addresses,
+            prepared = prepared,
+        )
         PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
         PredictionSubmitOrderError.MarketClosed -> {
             error.toOrderResultAnalyticsEvent(order = params.analyticsOrder)?.let(analyticsEventHandler::send)
@@ -308,7 +312,11 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         }
     }
 
-    private fun onPlaceError(error: PredictionPlaceOrderError, prepared: PreparedPrediction): PlaceResultUM? {
+    private suspend fun onPlaceError(
+        error: PredictionPlaceOrderError,
+        addresses: PolymarketAddresses,
+        prepared: PreparedPrediction,
+    ): PlaceResultUM? {
         when (error) {
             is PredictionPlaceOrderError.NoLiquidity -> {
                 logger.e("The exchange found no match for the order: $error")
@@ -323,9 +331,8 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 returnToIdle()
             }
             is PredictionPlaceOrderError.InsufficientBalance -> {
-                logger.e("The exchange refused the order for the balance: $error")
                 analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
-                returnToIdle()
+                onBalanceRefusal(error = error, addresses = addresses, frozen = prepared.quote)
             }
             else -> {
                 analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
@@ -333,6 +340,19 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             }
         }
         return null
+    }
+
+    private suspend fun onBalanceRefusal(
+        error: PredictionPlaceOrderError.InsufficientBalance,
+        addresses: PolymarketAddresses,
+        frozen: SignableQuoteUM,
+    ) {
+        if (spendingPower(addresses = addresses, frozen = frozen) is SpendingPower.Insufficient) {
+            logger.e("The exchange refused the order for the balance, which is short now: $error")
+            returnToIdle()
+        } else {
+            showPlaceFailure(reason = "Order refused for the balance: $error", reportAnalytics = false)
+        }
     }
 
     private suspend fun onPlaceOutcome(
