@@ -9,9 +9,7 @@ import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.Timeouts
 import com.tangem.datasource.BuildConfig
-import com.tangem.core.remote.auth.SessionAuthAuthenticator
-import com.tangem.core.remote.auth.SessionAuthInterceptor
-import com.tangem.core.remote.auth.ServerTimeInterceptor
+import com.tangem.core.remote.auth.SessionAuthInstaller
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.config.ApiConfigs
 import com.tangem.core.remote.config.ApiEnvironmentConfig
@@ -33,7 +31,6 @@ import com.tangem.utils.JsonStringValuesExtractor
 import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.Json
-import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -44,7 +41,6 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
-import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -70,9 +66,7 @@ internal class DefaultRetrofitFactory @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appLogsStore: AppLogsStore,
     private val environmentConfig: EnvironmentConfig,
-    @SessionAuthInterceptor private val sessionAuthInterceptor: Provider<Interceptor>,
-    @SessionAuthAuthenticator private val sessionAuthenticator: Provider<Authenticator>,
-    @ServerTimeInterceptor private val serverTimeInterceptor: Interceptor,
+    private val sessionAuthInstaller: SessionAuthInstaller,
 ) : RetrofitFactory {
 
     private val configsBaseUrls: Map<ApiConfig.ID, Set<String>> = getConfigsBaseUrls()
@@ -121,7 +115,6 @@ internal class DefaultRetrofitFactory @Inject constructor(
                 OkHttpClient.Builder()
                     .applyApiConfig(apiConfigId = apiConfigId, environmentConfig = environmentConfig)
                     .applyWireMockRedirect()
-                    .addNetworkInterceptor(serverTimeInterceptor)
                     .applySessionAuth(sessionAuth)
                     .let {
                         if (applyTimeoutAnnotations) it.applyTimeoutAnnotations() else it
@@ -145,15 +138,7 @@ internal class DefaultRetrofitFactory @Inject constructor(
     }
 
     private fun OkHttpClient.Builder.applySessionAuth(condition: Boolean): OkHttpClient.Builder {
-        if (condition) {
-            // Resolve the providers lazily, at request time, instead of eagerly here. The session
-            // authenticator depends (via SessionTokenRefresher) back on AuthApi, so calling `.get()`
-            // while AuthApi is still being built would recurse into provideAuthApi → applySessionAuth
-            // → `.get()` → … and overflow the stack. Deferring `.get()` to the first HTTP call lets
-            // AuthApi finish constructing (and get cached) first, breaking the cycle.
-            addInterceptor(Interceptor { chain -> sessionAuthInterceptor.get().intercept(chain) })
-            authenticator { route, response -> sessionAuthenticator.get().authenticate(route, response) }
-        }
+        if (condition) sessionAuthInstaller.install(this)
 
         return this
     }

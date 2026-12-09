@@ -14,9 +14,7 @@ import com.tangem.lib.auth.api.config.AuthServiceConfig
 import com.tangem.core.remote.ApiSerialization
 import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
-import com.tangem.core.remote.auth.SessionAuthAuthenticator
-import com.tangem.core.remote.auth.SessionAuthInterceptor
-import com.tangem.core.remote.auth.ServerTimeInterceptor
+import com.tangem.core.remote.auth.SessionAuthInstaller
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.ApiConfig
@@ -32,6 +30,7 @@ import com.tangem.lib.auth.devicekey.internal.DefaultDeviceKeyManager
 import com.tangem.lib.auth.devicekey.internal.DisabledDeviceKeyManager
 import com.tangem.lib.auth.dpop.DpopProofFactory
 import com.tangem.lib.auth.dpop.internal.DefaultDpopProofFactory
+import com.tangem.lib.auth.http.DefaultSessionAuthInstaller
 import com.tangem.lib.auth.http.DpopAuthorizationInterceptor
 import com.tangem.lib.auth.http.SessionAuthenticator
 import com.tangem.lib.auth.http.StaleWalletLinkCleaner
@@ -70,8 +69,6 @@ import dagger.multibindings.StringKey
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
-import okhttp3.Authenticator
-import okhttp3.Interceptor
 import java.security.KeyStore
 import javax.inject.Singleton
 
@@ -179,13 +176,6 @@ internal object AuthModule {
             elapsedRealtimeMillis = SystemClock::elapsedRealtime,
             authFeatureToggles = DefaultAuthFeatureToggles(featureTogglesManager),
         )
-    }
-
-    @Provides
-    @Singleton
-    @ServerTimeInterceptor
-    fun provideServerTimeInterceptor(serverClock: ServerClock): Interceptor {
-        return ServerClockSyncInterceptor(serverClock)
     }
 
     @Provides
@@ -312,8 +302,20 @@ internal object AuthModule {
     }
 
     @Provides
+    fun provideSessionAuthInstaller(
+        serverClock: ServerClock,
+        authorizationInterceptor: Lazy<DpopAuthorizationInterceptor>,
+        sessionAuthenticator: Lazy<SessionAuthenticator>,
+    ): SessionAuthInstaller {
+        return DefaultSessionAuthInstaller(
+            serverClockSyncInterceptor = ServerClockSyncInterceptor(serverClock),
+            authorizationInterceptor = authorizationInterceptor,
+            sessionAuthenticator = sessionAuthenticator,
+        )
+    }
+
+    @Provides
     @Singleton
-    @SessionAuthInterceptor
     fun provideDpopAuthorizationInterceptor(
         store: SessionTokensStore,
         proofFactory: DpopProofFactory,
@@ -321,7 +323,7 @@ internal object AuthModule {
         walletNotAuthorizedErrorParser: WalletNotAuthorizedErrorParser,
         walletRegistrar: Lazy<WalletRegistrar>,
         appScope: AppCoroutineScope,
-    ): Interceptor {
+    ): DpopAuthorizationInterceptor {
         return DpopAuthorizationInterceptor(
             store = store,
             proofFactory = proofFactory,
@@ -336,8 +338,10 @@ internal object AuthModule {
 
     @Provides
     @Singleton
-    @SessionAuthAuthenticator
-    fun provideSessionAuthenticator(refresher: SessionTokenRefresher, proofFactory: DpopProofFactory): Authenticator {
+    fun provideSessionAuthenticator(
+        refresher: SessionTokenRefresher,
+        proofFactory: DpopProofFactory,
+    ): SessionAuthenticator {
         return SessionAuthenticator(refresher, proofFactory)
     }
 }

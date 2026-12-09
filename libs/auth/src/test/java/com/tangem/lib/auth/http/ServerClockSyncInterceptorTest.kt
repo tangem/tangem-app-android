@@ -2,7 +2,6 @@ package com.tangem.lib.auth.http
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.lib.auth.clock.ServerClock
-import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -15,7 +14,6 @@ import okhttp3.Response
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class ServerClockSyncInterceptorTest {
@@ -29,23 +27,22 @@ internal class ServerClockSyncInterceptorTest {
         clearMocks(serverClock)
     }
 
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN answer with date WHEN intercepted THEN only a Tangem host moves the clock`(model: HostModel) {
+    @Test
+    fun `GIVEN answer with date WHEN intercepted THEN clock follows it`() {
         // Arrange
-        val chain = chain(url = "https://${model.host}/v1/foo", date = DATE_HEADER)
+        val chain = chain(response(date = DATE_HEADER))
 
         // Act
         interceptor.intercept(chain)
 
         // Assert
-        verify(exactly = if (model.isTangemHost) 1 else 0) { serverClock.sync(DATE) }
+        verify(exactly = 1) { serverClock.sync(DATE) }
     }
 
     @Test
     fun `GIVEN answer without date WHEN intercepted THEN clock not moved`() {
         // Arrange
-        val chain = chain(url = "https://api.tangem.org/v1/foo", date = null)
+        val chain = chain(response(date = null))
 
         // Act
         interceptor.intercept(chain)
@@ -57,7 +54,7 @@ internal class ServerClockSyncInterceptorTest {
     @Test
     fun `GIVEN any answer WHEN intercepted THEN returns it unchanged`() {
         // Arrange
-        val response = response(url = "https://api.tangem.org/v1/foo", date = DATE_HEADER)
+        val response = response(date = DATE_HEADER)
 
         // Act
         val actual = interceptor.intercept(chain(response))
@@ -66,8 +63,6 @@ internal class ServerClockSyncInterceptorTest {
         assertThat(actual).isSameInstanceAs(response)
     }
 
-    private fun chain(url: String, date: String?): Interceptor.Chain = chain(response(url, date))
-
     private fun chain(response: Response): Interceptor.Chain {
         val chain = mockk<Interceptor.Chain>()
         every { chain.request() } returns response.request
@@ -75,28 +70,13 @@ internal class ServerClockSyncInterceptorTest {
         return chain
     }
 
-    private fun response(url: String, date: String?): Response = Response.Builder()
-        .request(Request.Builder().url(url).build())
+    private fun response(date: String?): Response = Response.Builder()
+        .request(Request.Builder().url("https://api.tangem.org/v1/foo").build())
         .protocol(Protocol.HTTP_1_1)
         .code(401)
         .message("Unauthorized")
         .apply { if (date != null) header("Date", date) }
         .build()
-
-    private fun provideTestModels() = listOf(
-        HostModel(host = "api.tangem.org", isTangemHost = true),
-        HostModel(host = "yield.tangem.org", isTangemHost = true),
-        HostModel(host = "express.tangem.com", isTangemHost = true),
-        HostModel(host = "tangem.com", isTangemHost = true),
-        HostModel(host = "api.tests-d.com", isTangemHost = true),
-        HostModel(host = "yield.tests-s.com", isTangemHost = true),
-        HostModel(host = "clob.polymarket.com", isTangemHost = false),
-        HostModel(host = "api.moonpay.com", isTangemHost = false),
-        HostModel(host = "nottangem.com", isTangemHost = false),
-        HostModel(host = "tangem.com.example.io", isTangemHost = false),
-    )
-
-    data class HostModel(val host: String, val isTangemHost: Boolean)
 
     private companion object {
         const val DATE_HEADER = "Wed, 09 Dec 2026 10:00:00 GMT"
