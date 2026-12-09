@@ -33,7 +33,6 @@ dependencies {
     implementation(projects.libs.blockchainSdk)
     implementation(projects.libs.crypto)
     implementation(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.domain.express.models)
     implementation(projects.domain.jointAccount)
     implementation(projects.domain.collectibles)

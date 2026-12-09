@@ -67,7 +67,6 @@ dependencies {
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.feedback)
     implementation(projects.domain.account.status)
-    implementation(projects.core.analytics.models)
 
     /** Compose */
     implementation(deps.compose.foundation)

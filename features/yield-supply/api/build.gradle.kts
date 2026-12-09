@@ -14,7 +14,7 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
 
     /** Routing */
 

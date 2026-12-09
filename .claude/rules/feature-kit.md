@@ -110,7 +110,7 @@ internal interface XModelModule {
 - Re-derive another feature's rule in a host ("can buy", "earn rate", "is enabled"). Ask its Kind 6 supplier; if none exists, add one **to that feature**.
 - Build another feature's UM in a host converter, or put another feature's UI in your parent screen.
 - Read another feature's `XFeatureToggles`, or assemble its availability from raw data at an entry point.
-- Put feature UI in `core:ui` / `common:ui`, or feature analytics in `core/analytics/models`.
+- Put feature UI in `core:ui` / `common:ui`, or feature analytics in `core:analytics`.
 - Depend on another feature's `domain:x`, `data:x` or `impl`, or `api(...)`-re-export them through a third module.
 - Add feature DI to `:app/tap/di`, a legacy `XDeepLinkHandler.Factory`, or a `PushDeeplinkPolicy` entry.
 - Add a `when(type)` branch to a host for a new contributor. If the host has no contract, add one.

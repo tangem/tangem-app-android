@@ -14,7 +14,6 @@ dependencies {
     api(projects.features.callProtection.api)
 
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.res)

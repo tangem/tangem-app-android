@@ -49,7 +49,6 @@ dependencies {
     implementation(projects.core.local)
     implementation(projects.core.remote)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     // endregion
 
     // region Project - Data
