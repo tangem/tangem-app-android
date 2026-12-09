@@ -447,7 +447,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN the region check fails WHEN buyback tapped THEN the sale starts`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
             coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
             val model = startModel()
 

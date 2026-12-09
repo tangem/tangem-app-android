@@ -13,7 +13,7 @@ class GetCollectiblesRegionStatusUseCase @Inject constructor(private val reposit
         return runSuspendCatching { repository.getRegionStatus(userWalletId = userWalletId, skipCache = skipCache) }
             .getOrElse { error ->
                 TangemLogger.e("Collectibles: region check failed", error)
-                CollectiblesRegionStatus.Unknown
+                CollectiblesRegionStatus.Unknown(lastKnown = repository.getCachedRegionStatus())
             }
     }
 }
