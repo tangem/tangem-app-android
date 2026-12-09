@@ -18,6 +18,7 @@ import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.model.bankofframp.toMoonpayOfframpState
 import com.tangem.domain.tangempay.order.OrderLaunch
+import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrderPollingState
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
@@ -33,8 +34,10 @@ import com.tangem.utils.time.CurrentTimeProvider
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
 import java.util.UUID
@@ -47,6 +50,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     @Assisted onNetworkFeeChanged: (BigDecimal) -> Unit,
     @Assisted private val newRecipientListener: NewRecipientListener,
     private val startOrderUseCase: StartOrderUseCase,
+    private val orderPoller: OrderPoller,
     private val orders: MoonpayWithdrawOrders,
     bankWithdrawTransfer: BankWithdrawTransfer,
     private val currentTimeProvider: CurrentTimeProvider,
@@ -144,18 +148,22 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             return
         }
         var isOrderAccepted = current.withdrawDraft != null
-        val outcome = withTimeoutOrNull(RECIPIENT_CHECK_WAIT) {
-            runningOrder.state.mapNotNull { pollingState ->
-                val order = (pollingState as? OrderPollingState.Loaded)?.order
-                when {
-                    order != null && !order.isFor(request, productInstanceId) -> CheckOutcome.Foreign(order.id)
-                    order != null && !isOrderAccepted -> {
-                        isOrderAccepted = true
-                        acceptOrder(orderId = order.id, request = request) ?: pollingState.toCheckOutcome()
+        val outcome = try {
+            withTimeoutOrNull(RECIPIENT_CHECK_WAIT) {
+                runningOrder.state.mapNotNull { pollingState ->
+                    val order = (pollingState as? OrderPollingState.Loaded)?.order
+                    when {
+                        order != null && !order.isFor(request, productInstanceId) -> CheckOutcome.Foreign(order.id)
+                        order != null && !isOrderAccepted -> {
+                            isOrderAccepted = true
+                            acceptOrder(orderId = order.id, request = request) ?: pollingState.toCheckOutcome()
+                        }
+                        else -> pollingState.toCheckOutcome()
                     }
-                    else -> pollingState.toCheckOutcome()
-                }
-            }.first()
+                }.first()
+            }
+        } finally {
+            withContext(NonCancellable) { orderPoller.stopAndForget(runningOrder.ref) }
         }
         onCheckOutcome(outcome = outcome, request = request, onState = onState)
     }

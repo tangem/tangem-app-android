@@ -23,6 +23,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.order.OrderLaunch
+import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrderPollingState
 import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.order.RunningOrder
@@ -59,9 +60,12 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -79,6 +83,7 @@ internal class MoonpayBankWithdrawCompletionTest {
 
     private val userWalletId = UserWalletId("011")
     private val startOrderUseCase: StartOrderUseCase = mockk()
+    private val orderPoller: OrderPoller = mockk(relaxed = true)
     private val orderRepository: TangemPayOrderRepository = mockk()
     private val bankOfframpOrderRepository: BankOfframpOrderRepository = mockk()
     private val moneyAccountTransfer: MoneyAccountTransfer = mockk()
@@ -123,6 +128,7 @@ internal class MoonpayBankWithdrawCompletionTest {
     fun resetMocks() {
         clearMocks(
             startOrderUseCase,
+            orderPoller,
             orderRepository,
             bankOfframpOrderRepository,
             moneyAccountTransfer,
@@ -503,6 +509,39 @@ internal class MoonpayBankWithdrawCompletionTest {
                 .inOrder()
             assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("providePollingStopModels")
+        fun `GIVEN recipient check ends WHEN prepare THEN the order polling stopped and forgotten`(
+            model: PollingStopModel,
+        ) = runTest {
+            // Arrange
+            val orderRef = OrderRef(userWalletId = userWalletId, id = ORDER_ID)
+            stubStartOrder(RunningOrder(ref = orderRef, state = model.states))
+            val completion = createCompletion()
+
+            // Act
+            val check = launch { completion.prepare(draft, states::add) }
+            model.leaveAfterMillis?.let { millis ->
+                advanceTimeBy(millis)
+                check.cancel()
+            }
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { orderPoller.stopAndForget(orderRef) }
+        }
+
+        private fun providePollingStopModels() = listOf(
+            PollingStopModel(name = "order ready", states = flowOf(awaitingTransfer()), leaveAfterMillis = null),
+            PollingStopModel(name = "check outlasts the wait", states = checkingRecipient(), leaveAfterMillis = null),
+            PollingStopModel(name = "screen left mid-check", states = checkingRecipient(), leaveAfterMillis = 5_000L),
+        )
+
+        private fun checkingRecipient() = flow {
+            emit(OrderPollingState.Loaded(order(step = OrderStep.BANK_ACCOUNT_REGISTRATION)))
+            awaitCancellation()
         }
 
         @ParameterizedTest
@@ -1150,6 +1189,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             onNetworkFeeChanged = onNetworkFeeChanged,
             newRecipientListener = newRecipientListener,
             startOrderUseCase = startOrderUseCase,
+            orderPoller = orderPoller,
             orders = MoonpayWithdrawOrders(
                 orderRepository = orderRepository,
                 bankOfframpOrderRepository = bankOfframpOrderRepository,
@@ -1244,6 +1284,14 @@ internal class MoonpayBankWithdrawCompletionTest {
     }
 
     internal data class CanceledModel(val errorCode: String?)
+
+    internal data class PollingStopModel(
+        val name: String,
+        val states: Flow<OrderPollingState>,
+        val leaveAfterMillis: Long?,
+    ) {
+        override fun toString(): String = name
+    }
 
     internal data class ForeignOrderModel(val name: String, val order: TangemPayOrder) {
         override fun toString(): String = name
