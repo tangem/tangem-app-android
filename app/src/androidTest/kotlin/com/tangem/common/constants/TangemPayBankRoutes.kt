@@ -29,4 +29,11 @@ object TangemPayBankRoutes {
         fee = "$15",
         etaRes = CoreResR.string.tangempay_withdraw_bank_eta_same_business_day,
     )
+
+    val SPEI = TangemPayBankRoute(
+        rail = "SPEI",
+        title = "SPEI",
+        fee = "$1",
+        etaRes = CoreResR.string.tangempay_withdraw_bank_eta_within_minutes,
+    )
 }

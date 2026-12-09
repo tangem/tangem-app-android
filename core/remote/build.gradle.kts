@@ -13,6 +13,7 @@ dependencies {
     api(deps.moshi)
     api(deps.moshi.adapters)
     api(deps.hilt.core)
+    api(deps.okHttp)
 
     testImplementation(deps.moshi.kotlin)
     testImplementation(deps.test.junit5)

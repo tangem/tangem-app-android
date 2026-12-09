@@ -88,6 +88,13 @@ class TangemPayBankWithdrawAmountPageObject(semanticsProvider: SemanticsNodeInte
         useUnmergedTree = true
     }
 
+    fun routeRowWithTitle(title: String): KNode = child {
+        hasTestTag(TangemPayTestTags.BANK_WITHDRAW_ROUTE_ROW)
+        hasAnyAncestor(withTestTag(TangemPayTestTags.BANK_WITHDRAW_AMOUNT_SCREEN))
+        hasAnyDescendant(withText(title))
+        useUnmergedTree = true
+    }
+
     fun routeOption(route: TangemPayBankRoute): KNode = child {
         hasTestTag(TangemPayTestTags.BANK_WITHDRAW_ROUTE_OPTION)
         hasAnyDescendant(withText(route.title))

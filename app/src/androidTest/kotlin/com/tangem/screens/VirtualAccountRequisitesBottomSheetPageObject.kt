@@ -1,5 +1,8 @@
 package com.tangem.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
@@ -59,6 +62,11 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
         useUnmergedTree = true
     }
 
+    fun tab(currency: String): KNode = child {
+        hasText(currency)
+        addSemanticsMatcher(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+    }
+
     fun textContaining(text: String): KNode = child {
         hasText(text, substring = true)
         useUnmergedTree = true
@@ -92,6 +100,7 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
         const val BANK_ADDRESS = "Bank address"
         const val ACCOUNT_NUMBER = "Account number"
         const val ROUTING_NUMBER = "Routing number"
+        const val CLABE = "CLABE"
     }
 }
 

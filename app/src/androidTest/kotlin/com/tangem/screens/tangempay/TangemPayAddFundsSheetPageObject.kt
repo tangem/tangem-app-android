@@ -32,6 +32,11 @@ class TangemPayAddFundsSheetPageObject(semanticsProvider: SemanticsNodeInteracti
         useUnmergedTree = true
     }
 
+    val bankTransferAchAndSpeiDescription: KNode = child {
+        hasText(getResourceString(CoreResR.string.money_account_add_funds_bank_description))
+        useUnmergedTree = true
+    }
+
     val title: KNode = child {
         hasText(getResourceString(CoreResR.string.tangempay_card_details_add_funds))
         useUnmergedTree = true

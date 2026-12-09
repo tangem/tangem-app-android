@@ -15,6 +15,7 @@ import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.test.PredictionTestTags
 import com.tangem.core.ui.utils.zoomTransitionSource
+import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
 import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
@@ -34,6 +35,7 @@ internal class PredictionsBlockComponent(
     shtorkaExpansion: StateFlow<ShtorkaExpansion>,
     isOnScreen: Flow<Boolean>,
     isRowSettled: Flow<Boolean>,
+    private val blocksAnalytics: FeedBlocksAnalytics,
 ) : FeedBlockComponent(context = context, key = KEY) {
 
     private val model: PredictionsBlockModel = getOrCreateModel()
@@ -50,7 +52,7 @@ internal class PredictionsBlockComponent(
             shtorkaExpansion = shtorkaExpansion,
             isOnScreen = isOnScreen,
             isRowSettled = isRowSettled,
-            onClick = model::onClick,
+            onClick = ::onClick,
         )
     } else {
         null
@@ -80,11 +82,15 @@ internal class PredictionsBlockComponent(
                 title = stringResourceSafe(R.string.prediction_main_title),
                 description = stringResourceSafe(R.string.prediction_account_subtitle),
                 ambientVariant = TangemAmbientBackground.Variant.Violet,
-                onClick = model::onClick,
+                onClick = ::onClick,
                 modifier = cardModifier,
                 icon = { PredictionsIcon() },
             )
         }
+    }
+
+    private fun onClick() {
+        blocksAnalytics.onProductCardClick(blockKey = KEY, open = model::onClick)
     }
 
     companion object {

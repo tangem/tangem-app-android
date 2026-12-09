@@ -14,13 +14,11 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
 import com.tangem.features.feed.components.v2.blocks.model.TangemPayBlockModel
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedPromoCard
-import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import kotlinx.coroutines.flow.StateFlow
 
 /** Tangem Pay pitch, offered while the user has no spending account — see [TangemPayBlockModel]. */
@@ -32,8 +30,6 @@ internal class TangemPayBlockComponent(
     private val model: TangemPayBlockModel = getOrCreateModel()
 
     override val size: FeedBlock.Size = FeedBlock.Size.Large
-
-    override val productCard: ProductCard = ProductCard.TangemPay
 
     override val isVisible: StateFlow<Boolean> = model.isVisible
 
@@ -50,12 +46,10 @@ internal class TangemPayBlockComponent(
     }
 
     private fun onClick() {
-        val mode = model.onboardingMode.value ?: return
-        blocksAnalytics.onProductCardClicked(productCard)
-        router.pushZooming(
-            route = TangemPayOnboardingFeatureEntry.TangemPayOnboarding(mode = mode),
-            sourceKey = SHARED_TRANSITION_KEY,
-        )
+        val route = model.route.value ?: return
+        blocksAnalytics.onProductCardClick(blockKey = KEY) {
+            router.pushZooming(route = route, sourceKey = SHARED_TRANSITION_KEY)
+        }
     }
 
     companion object {

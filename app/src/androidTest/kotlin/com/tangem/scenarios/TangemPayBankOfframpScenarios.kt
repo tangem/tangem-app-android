@@ -7,6 +7,7 @@ import com.tangem.common.constants.TangemPayBankOfframpOrder
 import com.tangem.common.constants.TangemPayBankRecipient
 import com.tangem.common.constants.TangemPayBankRoute
 import com.tangem.common.constants.TangemPayBankRoutes
+import com.tangem.common.constants.TangemPaySpeiRecipient
 import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_CHANNELS_SCENARIO
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.clickWithAssertion
@@ -109,6 +110,19 @@ fun BaseTestCase.assertTangemPayRecentRecipientDisplayed(recipient: TangemPayBan
 fun BaseTestCase.openTangemPayRecentRecipient(recipient: TangemPayBankRecipient) {
     step("Assert recent recipient '${recipient.shortName}' is displayed") {
         assertTangemPayRecentRecipientDisplayed(recipient)
+    }
+    step("Click on recent recipient '${recipient.shortName}'") {
+        onTangemPayWithdrawHubScreen { recentRecipientWithName(recipient.shortName).performClick() }
+    }
+    step("Assert 'Amount' screen for '${recipient.fullName}' is displayed") {
+        awaitSuccess { onTangemPayBankWithdrawAmountScreen { headerTitle(recipient.fullName).assertIsDisplayed() } }
+    }
+}
+
+fun BaseTestCase.openTangemPayRecentRecipient(recipient: TangemPaySpeiRecipient) {
+    step("Assert recent recipient '${recipient.shortName}' is displayed") {
+        awaitSuccess { onTangemPayWithdrawHubScreen { scrollToRecentRecipient(recipient.shortName) } }
+        onTangemPayWithdrawHubScreen { recentRecipientWithName(recipient.shortName).assertIsDisplayed() }
     }
     step("Click on recent recipient '${recipient.shortName}'") {
         onTangemPayWithdrawHubScreen { recentRecipientWithName(recipient.shortName).performClick() }
