@@ -339,7 +339,9 @@
   <string name="collectibles_activity_log_refunded_message">購入代金は返金されました</string>
   <string name="collectibles_activity_log_refunded_pack">パック購入代金の返金</string>
   <string name="collectibles_add_funds_receive_description">SolanaネットワークでUSDCをアカウントのアドレスに送金</string>
+  <string name="collectibles_add_funds_receive_title">別のウォレットまたは取引所から</string>
   <string name="collectibles_add_funds_swap_description">ウォレットの暗号資産を使ってPacksアカウントに入金</string>
+  <string name="collectibles_add_funds_swap_title">Tangemウォレットから</string>
   <string name="collectibles_auto_buyback_message">コモンカードが即時に買い戻され、%sが残高に反映されました。</string>
   <string name="collectibles_auto_buyback_open_again_button">%sでもう一度開封</string>
   <string name="collectibles_auto_buyback_title">買い戻し完了</string>
@@ -1797,9 +1799,12 @@
   <string name="mcp_swap_intent_processed_subtitle">%1$sを%2$sにスワップ</string>
   <string name="mobile_wallet_requires_min_os_warning_body">モバイルウォレットを作成するには、%1$sにアップデートする必要があります</string>
   <string name="mobile_wallet_requires_min_os_warning_title">モバイルウォレットを使用するには、%1$s以降が必要です</string>
-  <string name="money_account_add_funds_bank_description">米国からACHでUSD、メキシコからSPEIでMXN</string>
-  <string name="money_account_add_funds_receive_description">Polygon の USDC を口座アドレスに送金</string>
-  <string name="money_account_add_funds_swap_description">ウォレットの暗号資産でUSD口座に入金</string>
+  <string name="money_account_add_funds_bank_description">ACH経由でUSD、SPEI経由でMXNを受け取る</string>
+  <string name="money_account_add_funds_eur_bank_description">SEPA経由でご自身の銀行口座からEURを受け取る</string>
+  <string name="money_account_add_funds_eur_receive_description">BaseのEURCを口座アドレスに送金</string>
+  <string name="money_account_add_funds_eur_swap_description">ウォレットの暗号資産で入金</string>
+  <string name="money_account_add_funds_receive_description">PolygonのUSDCを口座アドレスに送金</string>
+  <string name="money_account_add_funds_swap_description">ウォレットの暗号資産で入金</string>
   <string name="money_account_balance_unavailable_description">残高の読み込みに問題が発生しています。しばらくしてから再試行してください。</string>
   <string name="money_account_balance_unavailable_title">残高を取得できません</string>
   <string name="money_account_close_account">口座を解約</string>
@@ -3580,9 +3585,9 @@
   <string name="tangempay_title">Tangem Pay</string>
   <string name="tangempay_topup_bank_transfer_body">ACH経由で米国の銀行口座からUSDを受け取る</string>
   <string name="tangempay_topup_bank_transfer_pending_body">口座情報を作成中...</string>
-  <string name="tangempay_topup_bank_transfer_title">銀行口座から</string>
+  <string name="tangempay_topup_bank_transfer_title">銀行口座</string>
   <string name="tangempay_topup_receive_body_multichain">USDCまたはUSDTをアカウントのアドレスに送金してください</string>
-  <string name="tangempay_topup_receive_title">別のウォレットまたは取引所から</string>
+  <string name="tangempay_topup_receive_title">他のウォレットや取引所</string>
   <string name="tangempay_topup_swap_body">ウォレットの暗号資産を使って、決済アカウントにチャージできます</string>
   <string name="tangempay_topup_swap_title">Tangem Walletから</string>
   <string name="tangempay_transaction_history_empty">まだ取引はありません</string>

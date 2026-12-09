@@ -28,6 +28,7 @@ import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
 import com.tangem.features.earn.product.api.analytics.earnTxAnalytics
 import com.tangem.features.earn.product.api.analytics.sendTxSendFailed
 import com.tangem.features.earn.product.api.analytics.sendTxSent
+import com.tangem.features.earn.product.api.analytics.sendTxSigned
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.Deposit
@@ -155,7 +156,12 @@ internal class VaultSession @AssistedInject constructor(
             PricedBatch(
                 userWallet = userWallet,
                 batch = preparation.batch,
-                levels = fees.levels(userWallet, params.currency, steps).bind(),
+                levels = fees.levels(
+                    userWallet = userWallet,
+                    currency = params.currency,
+                    steps = steps,
+                    gasMargin = if (preparation.isFor(request)) BigInteger.ZERO else ESTIMATE_GAS_MARGIN,
+                ).bind(),
             )
         }
 
@@ -321,6 +327,7 @@ internal class VaultSession @AssistedInject constructor(
             return
         }
 
+        if (error.isSigned) analyticsEventHandler.sendTxSigned(vaultAnalytics(params), tx)
         if (error is VaultSendError.OutcomeUnknown) {
             // Confirming again could execute the batch twice: the flow closes and the positions show what went through
             TangemLogger.e("Vault batch ${batch.batchId} got no answer: ${error.error.getDescription()}")
@@ -414,6 +421,7 @@ internal class VaultSession @AssistedInject constructor(
 
     private companion object {
         const val TX_REF_VERSION = 1
+        val ESTIMATE_GAS_MARGIN: BigInteger = BigInteger.valueOf(1_000)
     }
 }
 

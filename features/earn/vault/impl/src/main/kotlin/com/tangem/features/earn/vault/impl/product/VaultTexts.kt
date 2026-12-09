@@ -45,12 +45,9 @@ internal object VaultTexts {
 
     val withdrawalFailedTitle: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_title)
 
-    val outcomeUnknownMessage: TextReference = stringReference(
-        "We couldn't confirm your transaction. Check your balance in a few minutes before trying again.",
-    )
+    val outcomeUnknownMessage: TextReference = resourceReference(R.string.earn_vault_outcome_unknown_message)
 
-    // Temporary: Figma and PRD disagree on the wording; replace with a resource once product picks one
-    val depositFailedMessage: TextReference = stringReference("We couldn't deposit your assets. Please try again.")
+    val depositFailedMessage: TextReference = resourceReference(R.string.lending_deposit_failed_message)
 
     val withdrawalFailedMessage: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_message)
 
