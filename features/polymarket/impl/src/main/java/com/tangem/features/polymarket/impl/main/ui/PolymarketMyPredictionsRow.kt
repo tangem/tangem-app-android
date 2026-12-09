@@ -5,12 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
@@ -19,6 +22,7 @@ import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
+import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.orMaskWithStars
@@ -35,6 +39,22 @@ import com.tangem.utils.StringsSigns.DASH_SIGN
 
 @Composable
 internal fun PolymarketMyPredictionsRow(
+    state: PolymarketMyPredictionsRowUM,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isLoading = state.subtitle == Subtitle.Loading || state.value == Value.Loading
+    if (isLoading) {
+        ProvideTangemShimmer {
+            MyPredictionsRowCard(state = state, onClick = onClick, modifier = modifier)
+        }
+    } else {
+        MyPredictionsRowCard(state = state, onClick = onClick, modifier = modifier)
+    }
+}
+
+@Composable
+private fun MyPredictionsRowCard(
     state: PolymarketMyPredictionsRowUM,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -81,9 +101,9 @@ internal fun PolymarketMyPredictionsRow(
 @Composable
 private fun SubtitleContent(subtitle: Subtitle) {
     when (subtitle) {
-        Subtitle.Loading -> TangemShimmer(
+        Subtitle.Loading -> TextSkeleton(
             style = TangemTheme.typography3.caption.medium,
-            modifier = Modifier.width(SubtitleSkeletonWidth),
+            width = SubtitleSkeletonWidth,
         )
         Subtitle.Empty -> TangemRowText(
             modifier = Modifier.padding(end = 8.dp),
@@ -113,10 +133,9 @@ private fun SubtitleContent(subtitle: Subtitle) {
 @Composable
 private fun ValueContent(value: Value, isBalanceHidden: Boolean) {
     when (value) {
-        Value.Loading -> TangemShimmer(
+        Value.Loading -> TextSkeleton(
             style = TangemTheme.typography3.body.medium,
-            modifier = Modifier.width(ValueSkeletonWidth),
-            textAlign = TextAlign.End,
+            width = ValueSkeletonWidth,
         )
         Value.Unavailable -> TangemRowText(
             text = DASH_SIGN,
@@ -129,9 +148,22 @@ private fun ValueContent(value: Value, isBalanceHidden: Boolean) {
     }
 }
 
+@Composable
+private fun TextSkeleton(style: TextStyle, width: Dp) {
+    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+    TangemShimmer(
+        modifier = Modifier
+            .width(width)
+            .height(lineHeight)
+            .padding(vertical = 2.dp),
+        radius = SkeletonRadius,
+    )
+}
+
 private const val COUNTS_SEPARATOR = " • "
 private val SubtitleSkeletonWidth = 96.dp
 private val ValueSkeletonWidth = 64.dp
+private val SkeletonRadius = 8.dp
 
 @Preview(name = "Light", showBackground = true, widthDp = 360)
 @Preview(name = "Dark", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
