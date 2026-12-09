@@ -291,6 +291,30 @@ internal class PolymarketSportsUMConverterTest {
     }
 
     @Test
+    fun `GIVEN away leading non soccer live card WHEN outcomes tapped THEN presentation follows reversed team order`() {
+        // Arrange
+        val picks = mutableListOf<Pair<String, PolymarketOutcomePresentation>>()
+        val event = createEvent().copy(eventType = "american_football")
+        val game = createGame()
+        val converter = PolymarketEventUMConverter(
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
+            isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
+            onGameOutcomeClick = { _, _, _, assetId, presentation -> picks += assetId to presentation },
+        )
+
+        // Act
+        converter.convert(event, game).rows.single().outcomes.forEach { it.onClick() }
+
+        // Assert
+        assertThat(picks).containsExactly(
+            "away" to PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Info),
+            "home" to PolymarketOutcomePresentation(stringReference("SAO1"), PolymarketOutcomeAccent.Error),
+        ).inOrder()
+    }
+
+    @Test
     fun `GIVEN a three-way live score card WHEN outcomes tapped THEN each click gets its picked title and accent`() {
         // Arrange
         val picks = mutableListOf<Pair<String, PolymarketOutcomePresentation>>()

@@ -10,6 +10,7 @@ import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.matchPickPresentation
 import com.tangem.features.polymarket.impl.common.showsLiveBadge
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeButtonTitle
 import com.tangem.features.polymarket.impl.common.PolymarketTeamMatcher
@@ -78,7 +79,7 @@ internal class PolymarketSportsUMConverter(
                             game,
                             choice.marketId,
                             choice.assetId,
-                            PolymarketOutcomePresentation(title = title, accent = accent),
+                            matchPickPresentation(title = title, accent = accent),
                         )
                     },
                 )
