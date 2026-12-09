@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -121,10 +126,23 @@ private fun OrderBody(
 ) {
     val isIdle = state.submit is SubmitUM.Idle
     val isAdjustable = isIdle && state.isTradable()
+    val focusManager = LocalFocusManager.current
+    val dismissKeyboardOnDrag = remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    focusManager.clearFocus()
+                }
+                return Offset.Zero
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
+            .fillMaxSize()
             .imePadding()
+            .nestedScroll(dismissKeyboardOnDrag)
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
@@ -171,9 +189,13 @@ private fun OrderBody(
                 onLiveMarketClick = intents::onLiveMarketClick.takeIf { state.liveWindowEventId != null },
             )
         }
-        Spacer(modifier = Modifier.height(with(LocalDensity.current) { footerHeight.toDp() }))
+        Spacer(
+            modifier = Modifier.height(with(LocalDensity.current) { footerHeight.toDp() } + FOOTER_FADE_HEIGHT),
+        )
     }
 }
+
+private val FOOTER_FADE_HEIGHT = 16.dp
 
 internal fun PlacePredictionUM.isTotalLoading(): Boolean =
     quote is QuoteUM.Loading || (order as? OrderSideUM.Sell)?.position is SellPositionUM.Loading
