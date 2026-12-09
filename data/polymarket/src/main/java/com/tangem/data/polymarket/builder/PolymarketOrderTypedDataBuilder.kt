@@ -37,7 +37,7 @@ object PolymarketOrderTypedDataBuilder {
 
     fun domainSeparator(domain: PolymarketExchangeDomain): ByteArray = cachedDomainSeparator(domain).copyOf()
 
-    private fun cachedDomainSeparator(domain: PolymarketExchangeDomain): ByteArray =
+    internal fun cachedDomainSeparator(domain: PolymarketExchangeDomain): ByteArray =
         domainSeparators.getOrPut(domain) { computeDomainSeparator(domain) }
 
     private fun computeDomainSeparator(domain: PolymarketExchangeDomain): ByteArray = concat(

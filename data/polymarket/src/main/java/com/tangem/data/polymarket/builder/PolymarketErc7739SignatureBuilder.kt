@@ -42,7 +42,7 @@ internal object PolymarketErc7739SignatureBuilder {
 
         return concat(
             EIP191_PREFIX,
-            PolymarketOrderTypedDataBuilder.domainSeparator(domain),
+            PolymarketOrderTypedDataBuilder.cachedDomainSeparator(domain),
             parent,
         ).toKeccak()
     }
@@ -53,7 +53,7 @@ internal object PolymarketErc7739SignatureBuilder {
         return (
             innerSignature.removePrefix(PolymarketContracts.HEX_PREFIX).lowercase() +
                 concat(
-                    PolymarketOrderTypedDataBuilder.domainSeparator(domain),
+                    PolymarketOrderTypedDataBuilder.cachedDomainSeparator(domain),
                     structHash,
                     description,
                     lengthSuffix(description.size),
