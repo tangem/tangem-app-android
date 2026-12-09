@@ -10,18 +10,20 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
-import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
+import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_20
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesMessageBanner
 import com.tangem.features.collectibles.impl.inventory.ui.preview.CollectiblesInventoryPreviewData
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ItemUM
 
 @Composable
 internal fun CollectiblesInventoryInfoBanner(state: ItemUM.Info, modifier: Modifier = Modifier) {
-    TangemMessageBanner(
+    CollectiblesMessageBanner(
         title = state.text,
+        glow = TangemGlowRing.Variant.Info,
         modifier = modifier.fillMaxWidth(),
         slotEnd = {
             TangemIcon(

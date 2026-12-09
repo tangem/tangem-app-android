@@ -58,6 +58,7 @@ import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCardTimi
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCase
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.rewardCaseCameraDistance
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.rewardCaseSize
+import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.RewardCardAccent
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.RewardCardProgress
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
 import dev.chrisbanes.haze.rememberHazeState
@@ -178,9 +179,11 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content, onCardTap: () -> Un
             RewardCase(
                 frontImageUrl = state.frontImageUrl,
                 backImageUrl = state.backImageUrl,
+                frontPlaceholderUrl = state.thumbnailUrl,
                 timing = RewardCardTiming.Default,
                 progress = RewardCardProgress.Settled,
                 cameraDistance = cameraDistance,
+                accent = RewardCardAccent.Violet,
                 onFrontAspectLoaded = { loadedAspect = it },
                 onTap = onCardTap,
             )
@@ -299,6 +302,7 @@ private fun CollectiblesNftDetailsScreenPreview() {
             state = CollectiblesNftDetailsUM.Content(
                 frontImageUrl = null,
                 backImageUrl = null,
+                thumbnailUrl = null,
                 title = "2000 #236 Tom Brady",
                 subtitle = "PSA 9 • $11,000.00",
                 details = persistentListOf(

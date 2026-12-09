@@ -2815,6 +2815,7 @@
   <string name="prediction_positions_quantity">Qty of Tokens</string>
   <string name="prediction_positions_realized_description">Profit or loss that\'s already finalized. It comes from shares you\'ve sold (partially or fully) &amp; from positions which resolved as won/lost or split. Realized P&amp;L includes all fees and commissions.</string>
   <string name="prediction_positions_realized_pnl">Realized P&amp;L</string>
+  <string name="prediction_positions_resolved_count">%s resolved</string>
   <string name="prediction_positions_result_amount">%1$s %2$s</string>
   <string name="prediction_positions_split">Split</string>
   <string name="prediction_positions_status">Status</string>
