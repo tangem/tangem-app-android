@@ -192,6 +192,27 @@ internal class YieldSupplyStopEarningModelJointTest : YieldSupplyStopEarningMode
             model.onDestroy()
         }
 
+    @Test
+    fun `GIVEN the picked token cannot cover the fee WHEN the button is tapped THEN the fee is shown and no request`() =
+        runTest {
+            // Arrange
+            stubJointFee(fee = jointFee(feeCurrencyStatus = cryptoCurrencyStatus, isCovered = false))
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            model.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            val content = model.uiState.value.yieldSupplyFeeUM as YieldSupplyFeeUM.Content
+            assertThat(content.feeCurrency).isEqualTo(token)
+            verify(exactly = 0) {
+                jointRequestDelegate.create(any(), any(), any(), any(), any(), any(), any(), any())
+            }
+            model.onDestroy()
+        }
+
     private fun stubJointFee(fee: YieldSupplyJointFee?) {
         coEvery {
             jointRequestDelegate.loadFee(
@@ -204,7 +225,7 @@ internal class YieldSupplyStopEarningModelJointTest : YieldSupplyStopEarningMode
         } returns (fee?.right() ?: GetFeeError.UnknownError.left())
     }
 
-    private fun jointFee(feeCurrencyStatus: CryptoCurrencyStatus): YieldSupplyJointFee {
+    private fun jointFee(feeCurrencyStatus: CryptoCurrencyStatus, isCovered: Boolean = true): YieldSupplyJointFee {
         val transactionFee = transactionFee(value = FEE_VALUE)
         return YieldSupplyJointFee(
             fee = YieldSupplyJointOperations.Fee(
@@ -215,6 +236,7 @@ internal class YieldSupplyStopEarningModelJointTest : YieldSupplyStopEarningMode
                 ),
                 feeCurrencyStatus = feeCurrencyStatus,
                 feeCoinStatus = coinStatus,
+                isCovered = isCovered,
             ),
             maxNetworkFee = BigInteger.ZERO,
         )

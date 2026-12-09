@@ -336,6 +336,59 @@ internal class EstimateJointOperationFeeUseCaseTest {
             coVerify(exactly = 0) { gasBuilder.buildWithFeeWithdraw(any(), any(), any(), any(), any()) }
         }
 
+        @Test
+        fun `GIVEN token balance below the token fee WHEN priced THEN the fee is priced and not covered`() = runTest {
+            // Arrange
+            stubCoinSafeTx(createSafeTx())
+            coEvery { gasTokenResolver.resolve(any(), any(), any()) } returns USDC_GAS_TOKEN.right()
+
+            // Act
+            val actual = priced(feeCurrencyStatus = usdcStatus(balance = BigDecimal("10")))
+
+            // Assert
+            val priced = actual.getOrNull()!!
+            assertThat(priced.isCovered).isFalse()
+            assertThat(priced.fee.feeTokenId).isEqualTo(usdc.id)
+            // The fee of the fixture is 10.4 USDC
+            assertThat(priced.fee.transactionFee.normal.amount.value).isEqualTo(BigDecimal("10.400000"))
+        }
+
+        @Test
+        fun `GIVEN token balance covers the token fee WHEN priced THEN the fee is covered`() = runTest {
+            // Arrange
+            stubCoinSafeTx(createSafeTx())
+            coEvery { gasTokenResolver.resolve(any(), any(), any()) } returns USDC_GAS_TOKEN.right()
+
+            // Act
+            val actual = priced(feeCurrencyStatus = usdcStatus(balance = BigDecimal("100")))
+
+            // Assert
+            assertThat(actual.getOrNull()?.isCovered).isTrue()
+        }
+
+        @Test
+        fun `GIVEN the coin picked and too little coin WHEN priced THEN the coin fee is left to the screen to weigh`() =
+            runTest {
+                // Arrange
+                val safeTx = createSafeTx()
+                stubCoinSafeTx(safeTx)
+
+                // Act
+                val actual = priced(feeCurrencyStatus = coinStatus(BigDecimal.ZERO), coinBalance = BigDecimal.ZERO)
+
+                // Assert
+                val nativeFee = JointOperationFeeConverter(network = network).convert(safeTx)
+                val expected = PricedFee(
+                    fee = TransactionFeeExtended(
+                        transactionFee = nativeFee,
+                        feeTokenId = coin.id,
+                        nativeFee = nativeFee,
+                    ),
+                    isCovered = true,
+                )
+                assertThat(actual).isEqualTo(expected.right())
+            }
+
         @ParameterizedTest
         @ProvideTestModels
         fun `GIVEN the token entering Yield Mode pays WHEN invoke THEN a unit is left to be supplied`(
@@ -390,6 +443,19 @@ internal class EstimateJointOperationFeeUseCaseTest {
             feeCoinStatus = coinStatus(coinBalance),
             pickedFeeCurrencyStatus = feeCurrencyStatus,
             yieldSwitch = yieldSwitch,
+        )
+
+        private suspend fun priced(
+            feeCurrencyStatus: CryptoCurrencyStatus?,
+            coinBalance: BigDecimal = BigDecimal("1000"),
+        ) = useCase.priced(
+            userWalletId = userWalletId,
+            account = stubJointAccount(),
+            network = network,
+            calls = listOf(call),
+            isGasSimulated = false,
+            feeCoinStatus = coinStatus(coinBalance),
+            pickedFeeCurrencyStatus = feeCurrencyStatus,
         )
     }
 

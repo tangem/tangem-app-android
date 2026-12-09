@@ -264,6 +264,28 @@ internal class YieldSupplyJointRequestDelegateTest {
         }
 
         @Test
+        fun `GIVEN a fee its token cannot cover WHEN notifyAboutFee THEN the notifications get both`() = runTest {
+            // Arrange
+            val fee = YieldSupplyJointFee(
+                fee = fee(feeCurrencyStatus = tokenStatus, isCovered = false),
+                maxNetworkFee = MAX_NETWORK_FEE,
+            )
+
+            // Act
+            request.notifyAboutFee(fee = fee.right())
+
+            // Assert
+            coVerify(exactly = 1) {
+                notificationsUpdateTrigger.triggerUpdate(
+                    YieldSupplyNotificationData(
+                        feeValue = FEE_VALUE,
+                        feeError = GetFeeError.GaslessError.NotEnoughFunds,
+                    ),
+                )
+            }
+        }
+
+        @Test
         fun `GIVEN no fee WHEN notifyAboutFee THEN the notifications get the error and no high fee`() = runTest {
             // Arrange
             val error = GetFeeError.UnknownError
@@ -470,7 +492,10 @@ internal class YieldSupplyJointRequestDelegateTest {
         }
     }
 
-    private fun fee(feeCurrencyStatus: CryptoCurrencyStatus): YieldSupplyJointOperations.Fee {
+    private fun fee(
+        feeCurrencyStatus: CryptoCurrencyStatus,
+        isCovered: Boolean = true,
+    ): YieldSupplyJointOperations.Fee {
         val transactionFee: TransactionFee = mockk {
             every { normal } returns mockk { every { amount } returns mockk { every { value } returns FEE_VALUE } }
         }
@@ -482,6 +507,7 @@ internal class YieldSupplyJointRequestDelegateTest {
             ),
             feeCurrencyStatus = feeCurrencyStatus,
             feeCoinStatus = coinStatus,
+            isCovered = isCovered,
         )
     }
 

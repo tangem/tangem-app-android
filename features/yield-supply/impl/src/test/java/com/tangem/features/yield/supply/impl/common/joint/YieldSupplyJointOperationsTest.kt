@@ -32,6 +32,7 @@ import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.models.YieldModuleSameTokenRule
 import com.tangem.domain.transaction.usecase.joint.EstimateJointOperationFeeUseCase
+import com.tangem.domain.transaction.usecase.joint.PricedFee
 import com.tangem.domain.transaction.usecase.joint.JointYieldSwitchFee
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
 import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointOperations.Owner
@@ -197,6 +198,26 @@ internal class YieldSupplyJointOperationsTest {
         }
 
         @Test
+        fun `GIVEN a picked token short of the fee WHEN loadFee THEN the fee is kept as not covered`() = runTest {
+            // Arrange
+            val fee = fee(feeTokenId = tokenId)
+            stubEstimate(
+                rule = YieldModuleSameTokenRule.Enter,
+                picked = tokenStatus,
+                result = fee,
+                isCovered = false,
+            )
+
+            // Act
+            val actual = loadFee(pickedFeeCurrencyStatus = tokenStatus)
+
+            // Assert
+            val loaded = actual.getOrNull()!!
+            assertThat(loaded.fee).isEqualTo(fee)
+            assertThat(loaded.isCovered).isFalse()
+        }
+
+        @Test
         fun `GIVEN the estimate switched to another token WHEN loadFee THEN its status is read from the account`() =
             runTest {
                 // Arrange
@@ -227,7 +248,7 @@ internal class YieldSupplyJointOperationsTest {
             // Assert
             assertThat(actual.leftOrNull()).isInstanceOf(GetFeeError.DataError::class.java)
             coVerify(exactly = 0) {
-                estimateJointOperationFeeUseCase(any(), any(), any(), any(), any(), any(), any(), any())
+                estimateJointOperationFeeUseCase.priced(any(), any(), any(), any(), any(), any(), any(), any())
             }
         }
 
@@ -247,7 +268,7 @@ internal class YieldSupplyJointOperationsTest {
         fun `GIVEN the estimate fails WHEN loadFee THEN its error is returned`() = runTest {
             // Arrange
             coEvery {
-                estimateJointOperationFeeUseCase(any(), any(), any(), any(), any(), any(), any(), any())
+                estimateJointOperationFeeUseCase.priced(any(), any(), any(), any(), any(), any(), any(), any())
             } returns GetFeeError.GaslessError.NotEnoughFunds.left()
 
             // Act
@@ -272,9 +293,10 @@ internal class YieldSupplyJointOperationsTest {
             rule: YieldModuleSameTokenRule,
             picked: CryptoCurrencyStatus?,
             result: TransactionFeeExtended,
+            isCovered: Boolean = true,
         ) {
             coEvery {
-                estimateJointOperationFeeUseCase(
+                estimateJointOperationFeeUseCase.priced(
                     userWalletId = userWalletId,
                     account = account,
                     network = network,
@@ -284,7 +306,7 @@ internal class YieldSupplyJointOperationsTest {
                     pickedFeeCurrencyStatus = picked,
                     yieldSwitch = JointYieldSwitchFee(tokenId = tokenId, rule = rule),
                 )
-            } returns result.right()
+            } returns PricedFee(fee = result, isCovered = isCovered).right()
         }
 
         private fun verifyIntent(switch: YieldSupplyJointSwitch) {

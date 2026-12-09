@@ -97,7 +97,10 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
         notificationsUpdateTrigger.triggerUpdate(
             data = YieldSupplyNotificationData(
                 feeValue = fee.getOrNull()?.feeValue,
-                feeError = fee.leftOrNull(),
+                feeError = fee.fold(
+                    ifLeft = { it },
+                    ifRight = { GetFeeError.GaslessError.NotEnoughFunds.takeUnless { _ -> it.isCovered } },
+                ),
                 shouldShowHighFeeNotification = fee.isRight() && isProcessorFeeHigh,
             ),
         )
@@ -355,6 +358,9 @@ internal class YieldSupplyJointFee(
     val extended: TransactionFeeExtended get() = fee.fee
     val feeCurrencyStatus: CryptoCurrencyStatus get() = fee.feeCurrencyStatus
     val feeCoinStatus: CryptoCurrencyStatus get() = fee.feeCoinStatus
+
+    /** `false` when the fee is priced in a token whose balance falls short of it: such a fee is shown, not paid */
+    val isCovered: Boolean get() = fee.isCovered
     val feeValue: BigDecimal
         get() {
             val amount = extended.transactionFee.normal.amount

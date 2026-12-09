@@ -817,7 +817,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
     }
 
     private fun createJointRequest() {
-        val fee = jointFee
+        val fee = jointFee?.takeIf(YieldSupplyJointFee::isCovered)
         if (fee == null) {
             uiState.update(YieldSupplyTransactionReadyTransformer)
             return
