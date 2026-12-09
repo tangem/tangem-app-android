@@ -18,6 +18,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.usecase.CheckPredictionBalanceRefusalUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
@@ -337,7 +338,6 @@ internal abstract class PlacePredictionModelTestBase {
             messageSender = messageSender,
             dispatchers = dispatchers,
             derivePolymarketAddressesUseCase = deriveAddressesUseCase,
-            getPolymarketBalanceInteractor = getBalanceInteractor,
             submitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
                 signOrder = signOrderInteractor,
                 placeOrder = placeOrderUseCase,
@@ -346,7 +346,10 @@ internal abstract class PlacePredictionModelTestBase {
                 clock = { serverNowMillis() },
             ),
             awaitDelayedPredictionOrderUseCase = awaitDelayedOrderUseCase,
-            positionsRepository = positionsRepository,
+            checkPredictionBalanceRefusalUseCase = CheckPredictionBalanceRefusalUseCase(
+                getBalance = getBalanceInteractor,
+                positionsRepository = positionsRepository,
+            ),
             predictionFundingWindow = fundingWindow,
             reportPolymarketOrderUseCase = reportOrderUseCase,
             analyticsEventHandler = analyticsEventHandler,

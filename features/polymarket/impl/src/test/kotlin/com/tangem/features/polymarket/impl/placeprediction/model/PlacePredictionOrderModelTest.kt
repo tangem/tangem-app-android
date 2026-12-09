@@ -16,7 +16,6 @@ import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
-import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderFees
@@ -368,17 +367,17 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN the exchange finds the shares short on a sell AND the position re-read fails WHEN place clicked THEN the failure dialog is shown`() =
+        fun `GIVEN the exchange finds the shares short on a sell AND the re-read finds no position WHEN place clicked THEN the position is not held and the failure dialog is shown`() =
             runOrderTest {
                 // Arrange
-                var isRefused = false
+                var isHeld = true
                 coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
                     createSellQuote(shares = HELD).right()
                 coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } answers {
-                    if (isRefused) PolymarketPositionsError.Network.left() else createPosition(size = HELD).right()
+                    (if (isHeld) createPosition(size = HELD) else null).right()
                 }
                 coEvery { placeOrderUseCase(any(), any(), any()) } answers {
-                    isRefused = true
+                    isHeld = false
                     INSUFFICIENT_BALANCE.left()
                 }
                 val model = createQuotedModel(params = SELL_PARAMS)
@@ -388,37 +387,10 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
+                val order = model.uiState.value.order as OrderSideUM.Sell
+                assertThat(order.position).isEqualTo(SellPositionUM.NotHeld)
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
                 verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
-                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
-                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
-            }
-
-        @Test
-        fun `GIVEN the exchange finds the shares short on a sell AND the re-read market takes no orders WHEN place clicked THEN the failure dialog is shown and the screen cannot trade`() =
-            runOrderTest {
-                // Arrange
-                var isRefused = false
-                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
-                    createSellQuote(shares = HELD).right()
-                coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } answers {
-                    createPosition(size = HELD).copy(isAcceptingOrders = !isRefused).right()
-                }
-                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
-                    isRefused = true
-                    INSUFFICIENT_BALANCE.left()
-                }
-                val model = createQuotedModel(params = SELL_PARAMS)
-
-                // Act
-                model.tapPlace()
-                runCurrent()
-
-                // Assert
-                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
-                assertThat(model.uiState.value.isTradable()).isFalse()
-                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
-                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
             }
 

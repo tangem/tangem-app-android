@@ -45,6 +45,7 @@ import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionBalanceRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketPositionsSessionUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
@@ -553,6 +554,16 @@ internal object PolymarketDomainModule {
         deriveAddresses = deriveAddresses,
         requisitesStore = requisitesStore,
         depositAddressWriter = depositAddressWriter,
+    )
+
+    @Provides
+    @Singleton
+    fun provideCheckPredictionBalanceRefusalUseCase(
+        getBalance: GetPolymarketBalanceInteractor,
+        positionsRepository: PolymarketPositionsRepository,
+    ): CheckPredictionBalanceRefusalUseCase = CheckPredictionBalanceRefusalUseCase(
+        getBalance = getBalance,
+        positionsRepository = positionsRepository,
     )
 
     @Provides
