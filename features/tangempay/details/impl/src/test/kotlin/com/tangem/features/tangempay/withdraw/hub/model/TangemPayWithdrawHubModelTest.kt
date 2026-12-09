@@ -1019,13 +1019,13 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         }
 
         @Test
-        fun `GIVEN EUR account WHEN model created THEN SEPA recipients requested and only own account transfer shown`() {
+        fun `GIVEN EUR account WHEN model created THEN SEPA recipients requested and business transfer disabled`() {
             // Act
             val model = createModel(sourceAccount = eurSourceAccount)
 
             // Assert
             coVerify(exactly = 1) { getRecentBankAccountsUseCase(userWalletId, true, BankRail.SEPA) }
-            assertThat(model.bankContent().toBusinessAccount).isNull()
+            assertThat(model.bankContent().toBusinessAccount?.isEnabled).isFalse()
             assertThat((model.recents() as RecentsUM.Content).recipients.map { it.id }).containsExactly("iban-1")
             model.onDestroy()
         }
