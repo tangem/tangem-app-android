@@ -21,6 +21,8 @@ import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningPreferenceUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.approval.PolymarketContracts
@@ -52,7 +54,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderResult
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.domain.polymarket.model.PredictionSignedOrder
-import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
@@ -116,7 +118,8 @@ internal abstract class PlacePredictionModelTestBase {
     protected val signOrderInteractor: SignPredictionOrderInteractor = mockk()
     protected val placeOrderUseCase: PlacePredictionOrderUseCase = mockk()
     protected val awaitDelayedOrderUseCase: AwaitDelayedPredictionOrderUseCase = mockk()
-    protected val signingRouter: PolymarketOrderSigningRouter = mockk(relaxUnitFun = true)
+    protected val getSigningRoute: GetPredictionOrderSigningRouteUseCase = mockk()
+    protected val operationRunner: PolymarketSessionKeyOperationRunner = mockk()
     protected val featureToggles: PolymarketFeatureToggles = mockk()
     protected val sessionKeyWindow = MutableStateFlow<Duration?>(null)
     protected val observeSessionKeyWindowUseCase: ObservePredictionOrderSessionKeyWindowUseCase = mockk()
@@ -167,7 +170,8 @@ internal abstract class PlacePredictionModelTestBase {
             signOrderInteractor,
             placeOrderUseCase,
             awaitDelayedOrderUseCase,
-            signingRouter,
+            getSigningRoute,
+            operationRunner,
             featureToggles,
             positionsRepository,
             fundingWindow,
@@ -202,7 +206,7 @@ internal abstract class PlacePredictionModelTestBase {
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false
         every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns sessionKeyWindow
-        coEvery { signingRouter.isOperationInFlight(userWalletId = any(), sessionKeyAddress = any()) } returns false
+        coEvery { operationRunner.isInFlight(userWalletId = any(), sessionKeyAddress = any()) } returns false
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
             createPosition().right()
     }
@@ -342,8 +346,9 @@ internal abstract class PlacePredictionModelTestBase {
             submitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
                 signOrder = signOrderInteractor,
                 placeOrder = placeOrderUseCase,
-                router = signingRouter,
-                stateService = mockk(relaxed = true),
+                getSigningRoute = getSigningRoute,
+                reportSessionKeyRefused = mockk(relaxUnitFun = true),
+                operationRunner = operationRunner,
                 clock = { serverNowMillis() },
             ),
             awaitDelayedPredictionOrderUseCase = awaitDelayedOrderUseCase,
@@ -354,6 +359,8 @@ internal abstract class PlacePredictionModelTestBase {
             predictionFundingWindow = fundingWindow,
             reportPolymarketOrderUseCase = reportOrderUseCase,
             analyticsEventHandler = analyticsEventHandler,
+            featureToggles = featureToggles,
+            getPredictionOrderSigningPreferenceUseCase = GetPredictionOrderSigningPreferenceUseCase(),
         )
     }
 

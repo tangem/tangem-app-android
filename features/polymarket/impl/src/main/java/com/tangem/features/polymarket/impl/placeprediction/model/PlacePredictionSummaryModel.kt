@@ -92,7 +92,7 @@ internal class PlacePredictionSummaryModel @Inject constructor(
         modelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val result = orderSubmitter.submit(
                 prepared = order,
-                preference = buttonStyle.signingPreference(confirmedWith = confirmedWith),
+                confirmedWith = confirmedWith,
                 onKeyLost = buttonStyle::onSessionKeyLost,
             )
             if (result == null) {

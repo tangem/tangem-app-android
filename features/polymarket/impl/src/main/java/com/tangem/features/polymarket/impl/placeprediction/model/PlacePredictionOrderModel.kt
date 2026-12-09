@@ -209,7 +209,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
             quoteEngine.holdDuring {
                 val result = orderSubmitter.submit(
                     prepared = prepared,
-                    preference = buttonStyle.signingPreference(confirmedWith = confirmedWith),
+                    confirmedWith = confirmedWith,
                     onKeyLost = buttonStyle::onSessionKeyLost,
                 )
                 if (result == null) {
