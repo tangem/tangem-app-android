@@ -1116,17 +1116,25 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
-    fun `GIVEN an order that cannot be hashed WHEN placeOrder THEN nothing is sent`() = runTest {
-        // Act
-        val result = repository.placeOrder(
-            identity = OWNER_IDENTITY,
-            signedOrder = signedOrder().let { it.copy(order = it.order.copy(maker = "0xMaker")) },
-        )
+    fun `GIVEN a signed order carrying its hash WHEN placeOrder times out THEN the carried hash is reported`() =
+        runTest {
+            // Arrange
+            coEvery { clobApi.placeOrder(any(), any()) } returns timeoutError()
 
-        // Assert
-        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.NotSent::class.java)
-        coVerify(exactly = 0) { clobApi.placeOrder(any(), any()) }
-    }
+            // Act
+            val result = repository.placeOrder(
+                identity = OWNER_IDENTITY,
+                signedOrder = signedOrder(orderHash = CARRIED_ORDER_HASH),
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(
+                PredictionPlaceOrderError.Ambiguous(
+                    detail = ApiResponseError.TimeoutException().message,
+                    orderHash = CARRIED_ORDER_HASH,
+                ).left(),
+            )
+        }
 
     @Test
     fun `GIVEN an order signed for the other exchange WHEN placeOrder THEN nothing is sent`() = runTest {
@@ -1970,6 +1978,7 @@ internal class DefaultPolymarketRepositoryTest {
             signature: String = standardExchangeSignature(),
             salt: Long = 1_234_567_890L,
             domain: PolymarketExchangeDomain = PolymarketExchangeDomain.CTF,
+            orderHash: String = SDK_ORDER_HASH,
         ): PredictionSignedOrder =
             PredictionSignedOrder(
             order = PredictionOrder(
@@ -1987,6 +1996,7 @@ internal class DefaultPolymarketRepositoryTest {
             ),
             signature = signature,
             domain = domain,
+            orderHash = orderHash,
         )
 
         fun placeOrderResponse(
@@ -2006,6 +2016,7 @@ internal class DefaultPolymarketRepositoryTest {
         )
 
         const val SDK_ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
+        const val CARRIED_ORDER_HASH = "0x00000000000000000000000000000000000000000000000000000000000000cc"
 
         val SYNC_CREDENTIALS = PolymarketApiCredentials(
             apiKey = "k",

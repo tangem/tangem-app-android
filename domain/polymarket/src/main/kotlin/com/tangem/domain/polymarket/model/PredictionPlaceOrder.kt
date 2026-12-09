@@ -6,6 +6,7 @@ data class PredictionSignedOrder(
     val order: PredictionOrder,
     val signature: String,
     val domain: PolymarketExchangeDomain,
+    val orderHash: String,
 )
 
 data class PredictionPlaceOrderResult(

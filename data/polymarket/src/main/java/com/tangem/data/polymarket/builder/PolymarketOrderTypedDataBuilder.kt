@@ -10,6 +10,7 @@ import com.tangem.utils.extensions.toHexString
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigInteger
+import java.util.concurrent.ConcurrentHashMap
 
 object PolymarketOrderTypedDataBuilder {
 
@@ -25,12 +26,22 @@ object PolymarketOrderTypedDataBuilder {
 
     private val EIP191_PREFIX = byteArrayOf(0x19, 0x01)
 
+    private val ORDER_TYPE_HASH: ByteArray = ORDER_TYPE.toByteArray().toKeccak()
+    private val DOMAIN_TYPE_HASH: ByteArray = DOMAIN_TYPE.toByteArray().toKeccak()
+
+    private val domainSeparators = ConcurrentHashMap<PolymarketExchangeDomain, ByteArray>()
+
     fun orderTypeString(): String = ORDER_TYPE
 
-    fun orderTypeHash(): ByteArray = ORDER_TYPE.toByteArray().toKeccak()
+    fun orderTypeHash(): ByteArray = ORDER_TYPE_HASH.copyOf()
 
-    fun domainSeparator(domain: PolymarketExchangeDomain): ByteArray = concat(
-        DOMAIN_TYPE.toByteArray().toKeccak(),
+    fun domainSeparator(domain: PolymarketExchangeDomain): ByteArray = cachedDomainSeparator(domain).copyOf()
+
+    private fun cachedDomainSeparator(domain: PolymarketExchangeDomain): ByteArray =
+        domainSeparators.getOrPut(domain) { computeDomainSeparator(domain) }
+
+    private fun computeDomainSeparator(domain: PolymarketExchangeDomain): ByteArray = concat(
+        DOMAIN_TYPE_HASH,
         PolymarketContracts.EXCHANGE_DOMAIN_NAME.toByteArray().toKeccak(),
         domain.version.toByteArray().toKeccak(),
         word(BigInteger.valueOf(PolymarketContracts.CHAIN_ID)),
@@ -44,7 +55,7 @@ object PolymarketOrderTypedDataBuilder {
      * [buildOrderJson] keeps the JSON path alive purely so the test can cross-check the two.
      */
     fun hashStruct(order: PredictionOrder): ByteArray = concat(
-        orderTypeHash(),
+        ORDER_TYPE_HASH,
         word(BigInteger.valueOf(order.salt)),
         addressWord(order.maker),
         addressWord(order.signer),
@@ -59,10 +70,16 @@ object PolymarketOrderTypedDataBuilder {
     ).toKeccak()
 
     fun digest(order: PredictionOrder, domain: PolymarketExchangeDomain): ByteArray =
-        concat(EIP191_PREFIX, domainSeparator(domain), hashStruct(order)).toKeccak()
+        digest(structHash = hashStruct(order), domain = domain)
+
+    fun digest(structHash: ByteArray, domain: PolymarketExchangeDomain): ByteArray =
+        concat(EIP191_PREFIX, cachedDomainSeparator(domain), structHash).toKeccak()
 
     fun orderHash(order: PredictionOrder, domain: PolymarketExchangeDomain): String =
-        digest(order = order, domain = domain).toHexString().lowercase().addHexPrefix()
+        orderHash(structHash = hashStruct(order), domain = domain)
+
+    fun orderHash(structHash: ByteArray, domain: PolymarketExchangeDomain): String =
+        digest(structHash = structHash, domain = domain).toHexString().lowercase().addHexPrefix()
 
     /** Only for the digest cross-check in tests: production hashes the struct directly. */
     fun buildOrderJson(order: PredictionOrder, domain: PolymarketExchangeDomain): String = JSONObject().apply {

@@ -363,6 +363,7 @@ internal class PlacePredictionOrderUseCaseTest {
         ),
         signature = "0xsig",
         domain = PolymarketExchangeDomain.CTF,
+        orderHash = "0xhash",
     )
 
     data class SellSyncTestModel(val version: PolymarketMarketVersion, val expectedAsset: PolymarketClobAsset)

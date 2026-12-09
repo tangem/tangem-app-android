@@ -226,6 +226,7 @@ internal class ValidatePredictionOrderUseCaseTest {
             order = input.order,
             signature = input.signature,
             domain = input.signedDomain,
+            orderHash = "0xhash",
         ),
         draft = input.draft,
         depositWalletAddress = input.depositWalletAddress,

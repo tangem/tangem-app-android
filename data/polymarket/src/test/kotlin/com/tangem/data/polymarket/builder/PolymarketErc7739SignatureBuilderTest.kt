@@ -15,7 +15,7 @@ internal class PolymarketErc7739SignatureBuilderTest {
     fun `GIVEN an order WHEN the nested digest is built THEN it matches the independent vector`() {
         // Act
         val actual = PolymarketErc7739SignatureBuilder.digest(
-            order = createOrder(),
+            structHash = PolymarketOrderTypedDataBuilder.hashStruct(createOrder()),
             domain = PolymarketExchangeDomain.CTF,
             depositWalletAddress = DEPOSIT_WALLET,
         )
@@ -29,7 +29,7 @@ internal class PolymarketErc7739SignatureBuilderTest {
     fun `GIVEN a neg-risk market WHEN the nested digest is built THEN only the outer domain changes it`() {
         // Act
         val actual = PolymarketErc7739SignatureBuilder.digest(
-            order = createOrder(),
+            structHash = PolymarketOrderTypedDataBuilder.hashStruct(createOrder()),
             domain = PolymarketExchangeDomain.NEG_RISK_CTF,
             depositWalletAddress = DEPOSIT_WALLET,
         )
@@ -43,7 +43,7 @@ internal class PolymarketErc7739SignatureBuilderTest {
     fun `GIVEN a deposit wallet order on the V3 exchange WHEN the nested digest is built THEN it matches the SDK`() {
         // Act
         val actual = PolymarketErc7739SignatureBuilder.digest(
-            order = createOrder(signer = DEPOSIT_WALLET),
+            structHash = PolymarketOrderTypedDataBuilder.hashStruct(createOrder(signer = DEPOSIT_WALLET)),
             domain = PolymarketExchangeDomain.EXCHANGE_V3,
             depositWalletAddress = DEPOSIT_WALLET,
         )
@@ -58,7 +58,7 @@ internal class PolymarketErc7739SignatureBuilderTest {
         // Act
         val actual = PolymarketErc7739SignatureBuilder.wrap(
             innerSignature = SDK_V3_INNER_SIGNATURE,
-            order = createOrder(signer = DEPOSIT_WALLET),
+            structHash = PolymarketOrderTypedDataBuilder.hashStruct(createOrder(signer = DEPOSIT_WALLET)),
             domain = PolymarketExchangeDomain.EXCHANGE_V3,
         )
 
@@ -71,7 +71,7 @@ internal class PolymarketErc7739SignatureBuilderTest {
         // Act
         val actual = PolymarketErc7739SignatureBuilder.wrap(
             innerSignature = INNER_SIGNATURE,
-            order = createOrder(),
+            structHash = PolymarketOrderTypedDataBuilder.hashStruct(createOrder()),
             domain = PolymarketExchangeDomain.CTF,
         )
 
@@ -88,7 +88,7 @@ internal class PolymarketErc7739SignatureBuilderTest {
         // Act
         val actual = PolymarketErc7739SignatureBuilder.wrap(
             innerSignature = INNER_SIGNATURE,
-            order = createOrder(),
+            structHash = PolymarketOrderTypedDataBuilder.hashStruct(createOrder()),
             domain = PolymarketExchangeDomain.CTF,
         )
 
@@ -103,7 +103,7 @@ internal class PolymarketErc7739SignatureBuilderTest {
         // Act
         val actual = PolymarketErc7739SignatureBuilder.wrap(
             innerSignature = INNER_SIGNATURE,
-            order = createOrder(),
+            structHash = PolymarketOrderTypedDataBuilder.hashStruct(createOrder()),
             domain = PolymarketExchangeDomain.CTF,
         )
 

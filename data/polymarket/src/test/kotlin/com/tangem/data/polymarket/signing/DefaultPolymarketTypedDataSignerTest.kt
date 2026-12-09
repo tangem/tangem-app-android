@@ -13,6 +13,7 @@ import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.data.polymarket.builder.PolymarketErc7739SignatureBuilder
+import com.tangem.data.polymarket.builder.PolymarketOrderTypedDataBuilder
 import com.tangem.data.polymarket.builder.PolymarketTypedDataBuilder
 import com.tangem.data.polymarket.derivation.PolymarketAddressFactory
 import com.tangem.data.wallets.hot.TangemHotWalletSigner
@@ -337,7 +338,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
 
             // Assert
             val expectedDigest = PolymarketErc7739SignatureBuilder.digest(
-                order = result.getOrNull()!!.order,
+                structHash = PolymarketOrderTypedDataBuilder.hashStruct(result.getOrNull()!!.order),
                 domain = PolymarketExchangeDomain.CTF,
                 depositWalletAddress = DEPOSIT_WALLET,
             )
@@ -381,12 +382,31 @@ internal class DefaultPolymarketTypedDataSignerTest {
                 val inner = PolymarketSignatureFormatter().format(sign(digest), digest, publicKey.captured)
                 val expected = PolymarketErc7739SignatureBuilder.wrap(
                     innerSignature = inner,
-                    order = result.getOrNull()!!.order,
+                    structHash = PolymarketOrderTypedDataBuilder.hashStruct(result.getOrNull()!!.order),
                     domain = PolymarketExchangeDomain.CTF,
                 )
                 assertThat(result.getOrNull()!!.signature).isEqualTo(expected)
                 assertThat(result.getOrNull()!!.signature).isNotEqualTo(inner)
             }
+
+        @Test
+        fun `GIVEN an order payload WHEN signOrder THEN the signed order carries its EIP-712 hash`() = runTest {
+            // Arrange
+            arrangeSigning()
+            stubSuccessfulSigning()
+
+            // Act
+            val result = signer.signOrder(userWalletId, orderPayload())
+
+            // Assert
+            val signedOrder = result.getOrNull()!!
+            assertThat(signedOrder.orderHash).isEqualTo(
+                PolymarketOrderTypedDataBuilder.orderHash(
+                    order = signedOrder.order,
+                    domain = PolymarketExchangeDomain.CTF,
+                ),
+            )
+        }
 
         @Test
         fun `GIVEN a millisecond timestamp WHEN signOrder THEN the order carries it without rescaling`() = runTest {
@@ -492,7 +512,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
                 // Assert
                 val order = result.getOrNull()!!.order
                 val expectedDigest = PolymarketErc7739SignatureBuilder.digest(
-                    order = order,
+                    structHash = PolymarketOrderTypedDataBuilder.hashStruct(order),
                     domain = PolymarketExchangeDomain.CTF,
                     depositWalletAddress = DEPOSIT_WALLET,
                 )
@@ -516,13 +536,32 @@ internal class DefaultPolymarketTypedDataSignerTest {
                 val signedOrder = result.getOrNull()!!
                 val wrapped = PolymarketErc7739SignatureBuilder.wrap(
                     innerSignature = "0x" + "11".repeat(n = 65),
-                    order = signedOrder.order,
+                    structHash = PolymarketOrderTypedDataBuilder.hashStruct(signedOrder.order),
                     domain = PolymarketExchangeDomain.CTF,
                 )
                 val expected = PolymarketSessionKeyEnvelope
                     .wrap(depositWalletSignature = wrapped, sessionKeyAddress = SESSION_KEY)
                     .getOrNull()
                 assertThat(signedOrder.signature).isEqualTo(expected)
+            }
+
+        @Test
+        fun `GIVEN the held session key WHEN signOrderWithSessionKey THEN the signed order carries its EIP-712 hash`() =
+            runTest {
+                // Arrange
+                coEvery { sessionKeyStore.sign(userWalletId, SESSION_KEY, any()) } returns SESSION_SIGNATURE.right()
+
+                // Act
+                val result = signer.signOrderWithSessionKey(userWalletId, SESSION_KEY, sessionOrderPayload())
+
+                // Assert
+                val signedOrder = result.getOrNull()!!
+                assertThat(signedOrder.orderHash).isEqualTo(
+                    PolymarketOrderTypedDataBuilder.orderHash(
+                        order = signedOrder.order,
+                        domain = PolymarketExchangeDomain.CTF,
+                    ),
+                )
             }
 
         @Test
