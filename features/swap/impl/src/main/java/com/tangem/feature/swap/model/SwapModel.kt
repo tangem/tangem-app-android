@@ -2239,7 +2239,13 @@ internal class SwapModel @Inject constructor(
         txHash: String,
     ) {
         val cexTransaction = swapTransactionState.cexTransaction
-        val txUrl = cexTransaction.externalTxUrl
+        val explorerUrl = getExplorerTransactionUrlUseCase(
+            txHash = txHash,
+            currency = fromSwapCurrencyStatus.currency,
+        ).getOrElse {
+            TangemLogger.i("onSwapClick: collectibles withdrawal tx hash explore not supported")
+            ""
+        }
 
         swapInteractor.notifyExchangeSent(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -2253,7 +2259,7 @@ internal class SwapModel @Inject constructor(
             amount = swapTransactionState.amount,
             swapProvider = provider,
             swapDataModel = swapTransactionState.swapData,
-            txExternalUrl = txUrl,
+            txExternalUrl = cexTransaction.externalTxUrl,
             timestamp = System.currentTimeMillis(),
             txExternalId = cexTransaction.externalTxId,
             averageDuration = null,
@@ -2265,8 +2271,9 @@ internal class SwapModel @Inject constructor(
             uiState = uiState,
             swapTransactionState = swapTransactionState,
             dataState = dataState,
-            txUrl = txUrl,
-            onExploreClick = { urlOpener.openUrl(txUrl) },
+            txUrl = explorerUrl,
+            onExploreClick = { urlOpener.openUrl(explorerUrl) },
+            onStatusClick = { urlOpener.openUrl(cexTransaction.externalTxUrl) },
         )
 
         notifySwapExecuted(fromSwapCurrencyStatus.userWalletId, cexTransaction.txId)

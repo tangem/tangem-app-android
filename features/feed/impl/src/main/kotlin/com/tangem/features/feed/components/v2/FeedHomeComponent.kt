@@ -50,7 +50,7 @@ internal class FeedHomeComponent(
     addAccountTypeComponentFactory: AddAccountTypeComponent.Factory,
     analyticsEventHandler: AnalyticsEventHandler,
     blocksAnalytics: FeedBlocksAnalytics,
-    requestedTab: Flow<FeedTabId>,
+    requestedTab: Flow<FeedTabRequest>,
     onContentUsed: () -> Unit,
 ) : FeedScreenComponent, AppComponentContext by context {
 
@@ -86,7 +86,13 @@ internal class FeedHomeComponent(
 
     init {
         requestedTab
-            .onEach(model::selectSection)
+            .onEach { request ->
+                model.selectSection(
+                    id = request.id,
+                    source = request.source,
+                    shouldCollapseTopBlocks = request.shouldCollapseTopBlocks,
+                )
+            }
             .launchIn(componentScope)
 
         sheetState

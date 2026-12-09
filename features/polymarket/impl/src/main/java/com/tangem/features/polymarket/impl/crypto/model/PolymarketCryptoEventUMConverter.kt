@@ -58,6 +58,7 @@ internal class PolymarketCryptoEventUMConverter(
         state: PolymarketCryptoEventState.Content,
         isDescriptionExpanded: Boolean,
         quickBetAssetId: String? = null,
+        isBalanceHidden: Boolean = false,
     ): PolymarketCryptoEventUM.Content {
         val event = state.windows.shown
         val window = state.windows.window
@@ -94,7 +95,7 @@ internal class PolymarketCryptoEventUMConverter(
             footer = PolymarketCryptoFooterUM(
                 result = result?.title.takeIf { resultInBody == null },
                 liveLink = convertLiveLink(state),
-                outcomes = convertOutcomes(state, quickBetAssetId),
+                outcomes = convertOutcomes(state, quickBetAssetId, isBalanceHidden),
             ),
             description = event.description.takeIf(String::isNotBlank)?.let(::stringReference),
             isDescriptionExpanded = isDescriptionExpanded,
@@ -259,6 +260,7 @@ internal class PolymarketCryptoEventUMConverter(
     private fun convertOutcomes(
         state: PolymarketCryptoEventState.Content,
         quickBetAssetId: String?,
+        isBalanceHidden: Boolean,
     ): ImmutableList<PolymarketCryptoOutcomeUM> {
         val market = state.windows.shown.markets.firstOrNull()
             ?.takeIf { state.phase != PolymarketCryptoWindowPhase.ENDED }
@@ -274,7 +276,8 @@ internal class PolymarketCryptoEventUMConverter(
                 accent = polymarketOutcomeAccent(outcomeIndex = index, outcome = outcome.title),
                 isEnabled = options.isNotEmpty() && !isMenuOpen,
                 hasPrediction = state.hasPrediction(assetId = outcome.assetId),
-                quickBet = options.takeIf { isMenuOpen }?.let(PolymarketCryptoQuickBetUMConverter::convert),
+                quickBet = options.takeIf { isMenuOpen }
+                    ?.let { PolymarketCryptoQuickBetUMConverter.convert(it, isBalanceHidden) },
             )
         }.toImmutableList()
     }

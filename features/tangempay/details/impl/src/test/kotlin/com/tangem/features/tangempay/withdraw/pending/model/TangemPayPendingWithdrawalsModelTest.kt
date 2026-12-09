@@ -325,6 +325,41 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN recipient of another device order not saved WHEN orders read again THEN saved recipients read once`() =
+        runTest {
+            // Arrange
+            stubPayoutsDuringCheck()
+            val model = createModel()
+
+            // Act
+            model.onVisibilityChanged(isVisible = true)
+            runCurrent()
+            advanceTimeBy(POLL_INTERVAL_MILLIS * 3 + 1)
+            model.onVisibilityChanged(isVisible = false)
+
+            // Assert
+            coVerify(exactly = 4) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+            coVerify(exactly = 1) { getBankAccountsUseCase(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN saved recipients cannot be read WHEN orders read again THEN they are read again`() = runTest {
+        // Arrange
+        stubPayoutsDuringCheck()
+        coEvery { getBankAccountsUseCase(any(), any(), any()) } returns BankOfframpError.Unknown(null).left()
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        runCurrent()
+        advanceTimeBy(POLL_INTERVAL_MILLIS + 1)
+        model.onVisibilityChanged(isVisible = false)
+
+        // Assert
+        coVerify(exactly = 2) { getBankAccountsUseCase(any(), any(), any()) }
+    }
+
+    @Test
     fun `GIVEN canceled order with unsigned draft WHEN loaded THEN its draft is discarded`() = runTest {
         // Arrange
         stubPayouts(
@@ -341,6 +376,13 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
 
     private fun stubPayouts(vararg payouts: MoonpayPayout) {
         coEvery { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) } returns payouts.toList()
+    }
+
+    private fun stubPayoutsDuringCheck() {
+        stubPayouts(
+            MoonpayPayout(order = order(step = OrderStep.ROUTE_ISSUE), draft = draft()),
+            MoonpayPayout(order = order(id = SECOND_ORDER_ID), draft = null),
+        )
     }
 
     private fun clickCancelTransfer() {

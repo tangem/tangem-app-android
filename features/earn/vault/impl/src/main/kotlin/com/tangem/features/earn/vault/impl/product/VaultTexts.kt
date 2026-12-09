@@ -1,18 +1,24 @@
 package com.tangem.features.earn.vault.impl.product
 
+import androidx.compose.ui.text.SpanStyle
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.SpanStyleReference
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.styledStringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 
 @Suppress("TooManyFunctions")
 internal object VaultTexts {
 
     val curator: TextReference = resourceReference(R.string.earn_product_details_curator)
+
+    val curatorNameStyle = SpanStyleReference { SpanStyle(color = TangemTheme.colors3.text.primary) }
 
     val depositsPaused: TextReference = resourceReference(R.string.earn_vault_deposits_paused)
 
@@ -98,8 +104,10 @@ internal object VaultTexts {
     fun curatedText(curator: String, symbol: String): TextReference =
         resourceReference(R.string.earn_vault_how_it_works_curated_text, wrappedList(curator, symbol))
 
-    fun curatedFootnote(curator: String): TextReference =
-        resourceReference(R.string.earn_vault_how_it_works_curated_by, wrappedList(curator))
+    fun curatedFootnote(curator: String): TextReference = resourceReference(
+        id = R.string.earn_vault_how_it_works_curated_by,
+        formatArgs = wrappedList(styledStringReference(value = curator, spanStyleReference = curatorNameStyle)),
+    )
 
     fun feesText(performanceFee: String): TextReference =
         resourceReference(R.string.earn_vault_how_it_works_fee_text, wrappedList(performanceFee))

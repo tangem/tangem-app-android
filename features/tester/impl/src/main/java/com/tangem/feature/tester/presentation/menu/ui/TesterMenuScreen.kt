@@ -18,7 +18,6 @@ import com.tangem.core.ui.components.appbar.AppBarWithBackButton
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.feature.tester.impl.R
 import com.tangem.feature.tester.presentation.menu.state.TesterMenuUM
 import com.tangem.feature.tester.presentation.menu.state.TesterMenuUM.ButtonUM
 import kotlinx.collections.immutable.persistentSetOf
@@ -42,7 +41,7 @@ internal fun TesterMenuScreen(state: TesterMenuUM, modifier: Modifier = Modifier
         stickyHeader {
             AppBarWithBackButton(
                 onBackClick = state.onBackClick,
-                text = stringResourceSafe(id = R.string.tester_menu),
+                text = stringResourceSafe(id = state.titleResId),
                 containerColor = TangemTheme.colors3.bg.primary,
             )
         }

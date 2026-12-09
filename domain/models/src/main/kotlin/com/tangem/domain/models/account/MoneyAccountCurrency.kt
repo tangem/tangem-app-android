@@ -11,3 +11,9 @@ enum class MoneyAccountCurrency {
     @SerialName("eur")
     EUR,
 }
+
+val MoneyAccountCurrency.fiatCurrencyCode: String
+    get() = when (this) {
+        MoneyAccountCurrency.USD -> "USD"
+        MoneyAccountCurrency.EUR -> "EUR"
+    }

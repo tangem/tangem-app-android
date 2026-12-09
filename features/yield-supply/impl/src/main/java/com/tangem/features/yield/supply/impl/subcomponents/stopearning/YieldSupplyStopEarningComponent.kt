@@ -19,6 +19,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.arkivanov.decompose.router.slot.childSlot
+import com.tangem.common.ui.blockaid.BlockaidBottomSheetComponent
+import com.tangem.common.ui.cosign.CosignRequestBanner
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
@@ -36,6 +40,7 @@ import com.tangem.core.ui.test.YieldSupplyTestTags
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.features.yield.supply.impl.R
+import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.common.ui.YieldSupplyActionContent
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import com.tangem.features.yield.supply.impl.subcomponents.stopearning.model.YieldSupplyStopEarningModel
@@ -67,6 +72,16 @@ internal class YieldSupplyStopEarningComponent(
         onPicked = model::onFeeCurrencyPicked,
     )
 
+    private val jointBlockaidSlot = childSlot(
+        key = "yieldSupplyJointBlockaid",
+        source = model.jointRequestDelegate.blockaidNavigation,
+        serializer = null,
+        handleBackButton = false,
+        childFactory = { sheet, _ ->
+            BlockaidBottomSheetComponent(state = model.jointRequestDelegate.blockaidSheetUM(sheet))
+        },
+    )
+
     override fun dismiss() {
         params.callback.onDismissClick()
     }
@@ -74,6 +89,11 @@ internal class YieldSupplyStopEarningComponent(
     @Composable
     override fun BottomSheet() {
         val state by model.uiState.collectAsStateWithLifecycle()
+        val jointBanner by model.jointBanner.collectAsStateWithLifecycle()
+        val jointBlockaid by jointBlockaidSlot.subscribeAsState()
+        val buttonText = stringResourceSafe(
+            if (model.isJointRequest) R.string.joint_account_send_create_request else R.string.common_confirm,
+        )
         val config = remember {
             TangemBottomSheetConfig(
                 isShown = true,
@@ -91,37 +111,14 @@ internal class YieldSupplyStopEarningComponent(
                     onEndClick = params.callback::onDismissClick,
                 )
             },
-            footer = {
-                val modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .testTag(YieldSupplyTestTags.STOP_EARNING_CONFIRM_BUTTON)
-
-                if (state.isHoldToConfirmEnabled) {
-                    HoldToConfirmButton(
-                        text = stringResourceSafe(R.string.common_confirm),
-                        onConfirm = model::onClick,
-                        enabled = state.isPrimaryButtonEnabled,
-                        isLoading = state.isTransactionSending,
-                        modifier = modifier,
-                    )
-                } else {
-                    PrimaryButtonIconEnd(
-                        text = stringResourceSafe(R.string.common_confirm),
-                        onClick = model::onClick,
-                        iconResId = walletInterationIcon(params.userWallet),
-                        enabled = state.isPrimaryButtonEnabled,
-                        showProgress = state.isTransactionSending,
-                        modifier = modifier,
-                    )
-                }
-            },
+            footer = { Footer(state = state, text = buttonText) },
             content = {
                 YieldSupplyActionContent(
                     yieldSupplyActionUM = state,
                     onFooterClick = model::onReadMoreClick,
                     yieldSupplyNotificationsComponent = yieldSupplyNotificationsComponent,
                     onFeeClick = feeCurrencySelector::show,
+                    banner = jointBanner?.let { bannerUM -> { CosignRequestBanner(state = bannerUM) } },
                 ) {
                     Box(
                         modifier = Modifier
@@ -141,6 +138,34 @@ internal class YieldSupplyStopEarningComponent(
             },
         )
         feeCurrencySelector.BottomSheet()
+        jointBlockaid.child?.instance?.BottomSheet()
+    }
+
+    @Composable
+    private fun Footer(state: YieldSupplyActionUM, text: String) {
+        val modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .testTag(YieldSupplyTestTags.STOP_EARNING_CONFIRM_BUTTON)
+
+        if (state.isHoldToConfirmEnabled) {
+            HoldToConfirmButton(
+                text = text,
+                onConfirm = model::onClick,
+                enabled = state.isPrimaryButtonEnabled,
+                isLoading = state.isTransactionSending,
+                modifier = modifier,
+            )
+        } else {
+            PrimaryButtonIconEnd(
+                text = text,
+                onClick = model::onClick,
+                iconResId = walletInterationIcon(params.userWallet),
+                enabled = state.isPrimaryButtonEnabled,
+                showProgress = state.isTransactionSending,
+                modifier = modifier,
+            )
+        }
     }
 
     data class Params(
