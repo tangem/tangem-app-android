@@ -1,7 +1,6 @@
 package com.tangem.domain.tangempay
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
@@ -111,12 +110,12 @@ internal class TangemPayOfframpAnalyticsEventsTest {
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.PersonalAccountTypeContinueClicked(isThirdParty = true),
             expectedId = "[$CATEGORY] Personal Account Type Continue Clicked",
-            expectedParams = mapOf(AnalyticsParam.Key.TYPE to "3rd party"),
+            expectedParams = mapOf("Type" to "3rd party"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.PersonalAccountTypeContinueClicked(isThirdParty = false),
             expectedId = "[$CATEGORY] Personal Account Type Continue Clicked",
-            expectedParams = mapOf(AnalyticsParam.Key.TYPE to "1st party"),
+            expectedParams = mapOf("Type" to "1st party"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.RecipientDetailsScreenOpened(),
@@ -196,12 +195,12 @@ internal class TangemPayOfframpAnalyticsEventsTest {
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.SendSuccessScreenShowed(rail = BankRail.ACH),
             expectedId = "[$CATEGORY] Send Success Screen Showed",
-            expectedParams = mapOf(AnalyticsParam.Key.TYPE to "ACH"),
+            expectedParams = mapOf("Type" to "ACH"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.SendSuccessScreenShowed(rail = BankRail.WIRE),
             expectedId = "[$CATEGORY] Send Success Screen Showed",
-            expectedParams = mapOf(AnalyticsParam.Key.TYPE to "Wire"),
+            expectedParams = mapOf("Type" to "Wire"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.Offramp.SendSuccessScreenShowed(rail = BankRail.SPEI),

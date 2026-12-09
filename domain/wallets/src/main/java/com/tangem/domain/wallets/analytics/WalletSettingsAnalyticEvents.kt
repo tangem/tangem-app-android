@@ -2,8 +2,6 @@ package com.tangem.domain.wallets.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACTION
-import com.tangem.core.analytics.models.AnalyticsParam.Key.STATUS
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.TrackingContextExcludedEvent
 import com.tangem.domain.sociallogin.models.SocialLoginError
@@ -39,7 +37,7 @@ sealed class WalletSettingsAnalyticEvents(
         event = "Button - Add Account",
         params = buildMap {
             put(AnalyticsParam.SOURCE, source.value)
-            shtorkaState?.let { put(AnalyticsParam.SHTORKA_STATE, it.value) }
+            shtorkaState?.let { put(SHTORKA_STATE, it.value) }
         },
     ) {
         enum class ShtorkaState(val value: String) {
@@ -75,7 +73,7 @@ sealed class WalletSettingsAnalyticEvents(
         event = "Backup Screen Opened",
         params = buildMap {
             put(MANUAL_BACKUP, isBackedUp.toYesNo())
-            cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
+            cloudBackupState?.let { put(CLOUD_BACKUP, it.value) }
         },
     )
 
@@ -91,7 +89,7 @@ sealed class WalletSettingsAnalyticEvents(
         val errorMessage: String,
     ) : WalletSettingsAnalyticEvents(
         event = "Cloud Backup Creation Error",
-        params = mapOf(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+        params = mapOf(ERROR_MESSAGE to errorMessage),
     )
 
     class CloudBackupScreenClosed : WalletSettingsAnalyticEvents(
@@ -122,7 +120,7 @@ sealed class WalletSettingsAnalyticEvents(
         val error: SocialLoginError,
     ) : WalletSettingsAnalyticEvents(
         event = "Social Recovery Deletion Error",
-        params = mobileWalletParams(AnalyticsParam.ERROR_MESSAGE to error.deletionMessage()),
+        params = mobileWalletParams(ERROR_MESSAGE to error.deletionMessage()),
     ),
         TrackingContextExcludedEvent
 
@@ -130,7 +128,7 @@ sealed class WalletSettingsAnalyticEvents(
         val errorMessage: String,
     ) : WalletSettingsAnalyticEvents(
         event = "Cloud Backup Deletion Error",
-        params = mapOf(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+        params = mapOf(ERROR_MESSAGE to errorMessage),
     )
 
     data class ForgetWalletRequest(
@@ -142,7 +140,7 @@ sealed class WalletSettingsAnalyticEvents(
         params = buildMap {
             put(AnalyticsParam.SOURCE, source)
             put(MANUAL_BACKUP, isBackedUp.toYesNo())
-            cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
+            cloudBackupState?.let { put(CLOUD_BACKUP, it.value) }
         },
     )
 
@@ -178,7 +176,7 @@ sealed class WalletSettingsAnalyticEvents(
         val errorMessage: String,
     ) : WalletSettingsAnalyticEvents(
         event = "Delete Wallet Error",
-        params = mobileWalletParams(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+        params = mobileWalletParams(ERROR_MESSAGE to errorMessage),
     ),
         TrackingContextExcludedEvent {
 
@@ -204,7 +202,7 @@ sealed class WalletSettingsAnalyticEvents(
         params = buildMap {
             put(AnalyticsParam.SOURCE, source)
             put(ACTION, action.value)
-            cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
+            cloudBackupState?.let { put(CLOUD_BACKUP, it.value) }
             isBackedUp?.let { put(MANUAL_BACKUP, it.toYesNo()) }
             isSocialBackedUp?.let { put(SOCIAL_BACKUP, it.toYesNo()) }
         },
@@ -283,7 +281,7 @@ sealed class WalletSettingsAnalyticEvents(
         params = buildMap {
             put(AnalyticsParam.SOURCE, source)
             put(ACTION, action)
-            backupType?.let { put(AnalyticsParam.BACKUP_TYPE, it.value) }
+            backupType?.let { put(BACKUP_TYPE, it.value) }
         },
     )
 
@@ -367,3 +365,9 @@ private fun SocialLoginError.deletionMessage(): String = when (this) {
 
 private const val MANUAL_BACKUP = "Manual Backup"
 private const val SOCIAL_BACKUP = "Social Backup"
+private const val SHTORKA_STATE = "Shtorka State"
+private const val ERROR_MESSAGE = "Error Message"
+private const val STATUS = "Status"
+private const val ACTION = "Action"
+private const val CLOUD_BACKUP = "Cloud Backup"
+private const val BACKUP_TYPE = "Backup Type"

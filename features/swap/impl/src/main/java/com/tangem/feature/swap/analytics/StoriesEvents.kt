@@ -2,7 +2,6 @@ package com.tangem.feature.swap.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.WATCHED
 
 sealed class StoriesEvents(
     event: String,
@@ -25,7 +24,10 @@ sealed class StoriesEvents(
     ) : StoriesEvents(
         event = "Error",
         params = mapOf(
-            AnalyticsParam.TYPE to type,
+            TYPE to type,
         ),
     )
 }
+
+private const val TYPE = "Type"
+private const val WATCHED = "Watched"

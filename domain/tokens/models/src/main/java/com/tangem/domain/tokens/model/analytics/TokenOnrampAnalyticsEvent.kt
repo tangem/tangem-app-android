@@ -1,8 +1,6 @@
 package com.tangem.domain.tokens.model.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PROVIDER
-import com.tangem.core.analytics.models.AnalyticsParam.Key.STATUS
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 
 sealed class TokenOnrampAnalyticsEvent(
@@ -48,3 +46,6 @@ sealed class TokenOnrampAnalyticsEvent(
         ),
     )
 }
+
+private const val STATUS = "Status"
+private const val PROVIDER = "Provider"
