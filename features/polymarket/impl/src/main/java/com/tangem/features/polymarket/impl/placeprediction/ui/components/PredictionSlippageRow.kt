@@ -5,13 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -22,16 +23,15 @@ import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.surface.TangemSurface
-import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_double_vertical_16
+import com.tangem.features.polymarket.impl.common.formatSlippagePercent
+import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.features.polymarket.impl.placeprediction.entity.DEFAULT_SLIPPAGE_PERCENT
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.label
 import java.math.BigDecimal
 
 /**
@@ -58,18 +58,11 @@ internal fun PredictionSlippageRow(
         },
         valueSlot = {
             Row(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.spacedBy(space = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    modifier = Modifier.weight(weight = 1f, fill = false),
-                    text = slippage.label().resolveReference(),
-                    style = TangemTheme.typography3.body.medium,
-                    color = TangemTheme.colors3.text.secondary,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                SlippageValue(slippage = slippage)
                 if (onClick != null) {
                     Icon(
                         imageVector = Icons.ic_chevron_double_vertical_16,
@@ -83,6 +76,55 @@ internal fun PredictionSlippageRow(
     )
 }
 
+@Composable
+private fun RowScope.SlippageValue(slippage: SlippageUM) {
+    val formattedPercent = slippage.percent.formatSlippagePercent()
+    val style = TangemTheme.typography3.body.medium
+    val color = TangemTheme.colors3.text.secondary
+
+    if (slippage.isDefault) {
+        val template = stringResourceSafe(R.string.prediction_place_slippage_default, PERCENT_PLACEHOLDER)
+        val prefix = template.substringBefore(PERCENT_PLACEHOLDER).trim()
+        val suffix = template.substringAfter(PERCENT_PLACEHOLDER, missingDelimiterValue = "").trim()
+
+        if (prefix.isNotEmpty()) {
+            Text(
+                modifier = Modifier.weight(weight = 1f, fill = false),
+                text = prefix,
+                style = style,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = formattedPercent,
+            style = style,
+            color = color,
+            maxLines = 1,
+        )
+        if (suffix.isNotEmpty()) {
+            Text(
+                modifier = Modifier.weight(weight = 1f, fill = false),
+                text = suffix,
+                style = style,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        Text(
+            text = formattedPercent,
+            style = style,
+            color = color,
+            maxLines = 1,
+        )
+    }
+}
+
+private const val PERCENT_PLACEHOLDER = "\uFFFC"
+
 @Preview(name = "Light", showBackground = true, widthDp = 360)
 @Preview(name = "Dark", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(
@@ -90,6 +132,22 @@ internal fun PredictionSlippageRow(
     showBackground = true,
     widthDp = 360,
     locale = "ru",
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Preview(
+    name = "Dark (ru, 1.5x)",
+    showBackground = true,
+    widthDp = 360,
+    locale = "ru",
+    fontScale = 1.5f,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Preview(
+    name = "Dark (de, 1.5x)",
+    showBackground = true,
+    widthDp = 360,
+    locale = "de",
+    fontScale = 1.5f,
     uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable

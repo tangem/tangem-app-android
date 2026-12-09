@@ -28,10 +28,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.components.ClearFocusOnKeyboardHidden
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.extensions.copy
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
@@ -72,6 +74,8 @@ internal fun PlacePredictionOrderContent(
     var footerHeight by remember { mutableIntStateOf(0) }
     val isIdle = state.submit is SubmitUM.Idle
     val focusManager = LocalFocusManager.current
+
+    ClearFocusOnKeyboardHidden()
 
     TangemTopBarScaffold(
         modifier = modifier,
@@ -144,7 +148,7 @@ private fun OrderBody(
             .imePadding()
             .nestedScroll(dismissKeyboardOnDrag)
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(contentPadding.copy(bottom = 0.dp)),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
