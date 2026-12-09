@@ -16,6 +16,7 @@ import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderFees
@@ -39,6 +40,7 @@ import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionCompon
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.DEFAULT_SLIPPAGE_PERCENT
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.PaymentAmountErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
@@ -51,6 +53,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceeds
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.balance
+import com.tangem.features.polymarket.impl.placeprediction.entity.balanceShortfall
 import com.tangem.features.polymarket.impl.placeprediction.entity.canShowFeeBreakdown
 import com.tangem.features.polymarket.impl.placeprediction.entity.enteredAmount
 import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
@@ -290,6 +293,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
                 assertThat(model.uiState.value.order.balance).isEqualTo(BigDecimal("5"))
                 assertThat(model.uiState.value.isPlaceButtonEnabled).isFalse()
+                assertThat(model.uiState.value.balanceShortfall).isEqualTo(PaymentAmountErrorUM.NotEnoughForBet)
                 verify(exactly = 0) { messageSender.send(any()) }
                 verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(BUY_PARAMS)) }
@@ -358,6 +362,61 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 val order = model.uiState.value.order as OrderSideUM.Sell
                 assertThat(order.position).isEqualTo(SellPositionUM.Held(available = BigDecimal("20")))
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
+            }
+
+        @Test
+        fun `GIVEN the exchange finds the shares short on a sell AND the position re-read fails WHEN place clicked THEN the failure dialog is shown`() =
+            runOrderTest {
+                // Arrange
+                var isRefused = false
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    createSellQuote(shares = HELD).right()
+                coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } answers {
+                    if (isRefused) PolymarketPositionsError.Network.left() else createPosition(size = HELD).right()
+                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
+                    isRefused = true
+                    INSUFFICIENT_BALANCE.left()
+                }
+                val model = createQuotedModel(params = SELL_PARAMS)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
+            }
+
+        @Test
+        fun `GIVEN the exchange finds the shares short on a sell AND the re-read market takes no orders WHEN place clicked THEN the failure dialog is shown and the screen cannot trade`() =
+            runOrderTest {
+                // Arrange
+                var isRefused = false
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    createSellQuote(shares = HELD).right()
+                coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } answers {
+                    createPosition(size = HELD).copy(isAcceptingOrders = !isRefused).right()
+                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
+                    isRefused = true
+                    INSUFFICIENT_BALANCE.left()
+                }
+                val model = createQuotedModel(params = SELL_PARAMS)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                assertThat(model.uiState.value.isTradable()).isFalse()
                 verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
