@@ -231,26 +231,13 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         uiState.update(SetSubmitTransformer(submit = submit))
     }
 
-    private suspend fun isShortAfterReread(addresses: PolymarketAddresses, frozen: SignableQuoteUM): Boolean =
-        when (val params = params) {
-            is PlacePredictionComponent.Params.Buy -> isCollateralShort(
-                addresses = addresses,
-                required = frozen.quote.total,
-            )
-            is PlacePredictionComponent.Params.Sell -> {
-                rereadSellPosition(
-                    addresses = addresses,
-                    positionId = params.positionId,
-                    required = frozen.quote.shares,
-                )
-                false
-            }
-        }
-
     private suspend fun isCollateralShort(addresses: PolymarketAddresses, required: BigDecimal): Boolean {
         val balance = withContext(dispatchers.default) {
-            getPolymarketBalanceInteractor(addresses = addresses).getOrNull()
-        } ?: return false
+            getPolymarketBalanceInteractor(addresses = addresses)
+        }.getOrElse { error ->
+            logger.e("The balance could not be re-read after a refusal: $error")
+            return false
+        }
 
         uiState.update(SetBalanceTransformer(balance = balance.balance))
 
@@ -264,7 +251,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     ) {
         val position = withContext(dispatchers.default) {
             positionsRepository.getPosition(addresses = addresses, id = positionId)
-        }.getOrElse { return }
+        }.getOrElse { error ->
+            logger.e("The position being sold could not be re-read after a refusal: $error")
+            return
+        }
 
         if (position == null) {
             logger.e("The position being sold is no longer held")
@@ -330,11 +320,24 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         addresses: PolymarketAddresses,
         frozen: SignableQuoteUM,
     ) {
-        if (isShortAfterReread(addresses = addresses, frozen = frozen)) {
-            logger.e("The exchange refused the order for the balance, which is short now: $error")
-            returnToIdle()
-        } else {
-            showPlaceFailure(reason = "Order refused for the balance: $error", reportAnalytics = false)
+        val failureReason = "Order refused for the balance: $error"
+        when (val params = params) {
+            is PlacePredictionComponent.Params.Buy -> {
+                if (isCollateralShort(addresses = addresses, required = frozen.quote.total)) {
+                    logger.e("The exchange refused the order for the balance, which is short now: $error")
+                    returnToIdle()
+                } else {
+                    showPlaceFailure(reason = failureReason, reportAnalytics = false)
+                }
+            }
+            is PlacePredictionComponent.Params.Sell -> {
+                rereadSellPosition(
+                    addresses = addresses,
+                    positionId = params.positionId,
+                    required = frozen.quote.shares,
+                )
+                showPlaceFailure(reason = failureReason, reportAnalytics = false)
+            }
         }
     }
 

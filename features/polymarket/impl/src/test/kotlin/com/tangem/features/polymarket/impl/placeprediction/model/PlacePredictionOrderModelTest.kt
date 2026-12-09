@@ -278,12 +278,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN the exchange finds the balance short AND a re-read confirms it WHEN place clicked THEN returns to idle without a dialog`() =
             runOrderTest {
                 // Arrange
-                var balance = BigDecimal("100")
-                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers { balanceAllowance(balance).right() }
-                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
-                    balance = BigDecimal("5")
-                    INSUFFICIENT_BALANCE.left()
-                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns INSUFFICIENT_BALANCE.left()
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns balanceAllowance(BigDecimal("5")).right()
                 val model = createQuotedModel()
 
                 // Act
@@ -323,14 +319,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN the exchange finds the balance short AND the re-read fails WHEN place clicked THEN the failure dialog is shown`() =
             runOrderTest {
                 // Arrange
-                var isPlaced = false
-                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers {
-                    if (isPlaced) PolymarketAuthError.Network.left() else balanceAllowance(BigDecimal("100")).right()
-                }
-                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
-                    isPlaced = true
-                    INSUFFICIENT_BALANCE.left()
-                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns INSUFFICIENT_BALANCE.left()
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns PolymarketAuthError.Network.left()
                 val model = createQuotedModel()
 
                 // Act

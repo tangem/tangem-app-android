@@ -541,20 +541,16 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         fun `GIVEN the exchange finds the balance short AND a re-read confirms it WHEN place clicked THEN summary shows the new balance without a dialog`() =
             runTest {
                 // Arrange
-                var balance = BigDecimal("100")
-                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers {
-                    PolymarketBalanceAllowance(balance = balance, allowances = emptyMap()).right()
-                }
                 val amountModel = createAmountModel(testScope = this)
                 advanceUntilIdle()
                 amountModel.onResume()
                 amountModel.onAmountChange(value = "10")
                 advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
                 val model = createSummaryModel(testScope = this, amountModel = amountModel)
-                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
-                    balance = BigDecimal("5")
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
                     PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance").left()
-                }
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns
+                    PolymarketBalanceAllowance(balance = BigDecimal("5"), allowances = emptyMap()).right()
 
                 // Act
                 model.tapPlace()
