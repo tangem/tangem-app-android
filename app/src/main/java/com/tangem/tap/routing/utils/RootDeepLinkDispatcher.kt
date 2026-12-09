@@ -83,7 +83,7 @@ internal class RootDeepLinkDispatcher @Inject constructor(
         handler.handle(
             request = DeepLinkRequest(
                 uri = deepLink.uri,
-                queryParams = getQueryParams(deepLink.uri),
+                queryParams = deepLink.uri.validatedQueryParams(),
                 scope = deepLink.scope,
                 isFromOnNewIntent = deepLink.isFromOnNewIntent,
                 router = router,
@@ -128,23 +128,6 @@ internal class RootDeepLinkDispatcher @Inject constructor(
         else -> true
     }
 
-    private fun getQueryParams(uri: Uri): Map<String, String> {
-        // An opaque URI such as `wc:…` has no query: `queryParameterNames` throws for it
-        if (uri.isOpaque) return emptyMap()
-
-        val params = mutableMapOf<String, String>()
-
-        uri.queryParameterNames.forEach { paramName ->
-            val paramValue = uri.getQueryParameter(paramName)
-
-            if (paramName.uriValidate() && paramValue?.uriValidate() == true) {
-                params[paramName] = paramValue
-            }
-        }
-
-        return params
-    }
-
     private companion object {
 
         /**
@@ -153,4 +136,22 @@ internal class RootDeepLinkDispatcher @Inject constructor(
          */
         val APPSFLYER_ONELINK_HOSTS = setOf("tangem.onelink.me", "join.tangem.com")
     }
+}
+
+/** Query parameters of a deep link; a parameter whose name or value fails [uriValidate] is dropped. */
+internal fun Uri.validatedQueryParams(): Map<String, String> {
+    // An opaque URI such as `wc:…` has no query: `queryParameterNames` throws for it
+    if (isOpaque) return emptyMap()
+
+    val params = mutableMapOf<String, String>()
+
+    queryParameterNames.forEach { paramName ->
+        val paramValue = getQueryParameter(paramName)
+
+        if (paramName.uriValidate() && paramValue?.uriValidate() == true) {
+            params[paramName] = paramValue
+        }
+    }
+
+    return params
 }
