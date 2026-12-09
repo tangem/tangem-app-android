@@ -3,7 +3,6 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.
 import com.tangem.common.ui.expressStatus.ExpressStatusBottomSheetConfig
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionsBlockState
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.feature.tokendetails.store.SwapTransactionStatusStore
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.account.status.usecase.ManageCryptoCurrenciesUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -15,8 +14,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
-import com.tangem.domain.tokens.model.analytics.ExpressAnalyticsStatus
-import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.swap.domain.SwapTransactionRepository
 import com.tangem.feature.swap.domain.api.SwapRepository
@@ -43,7 +40,6 @@ internal class ExchangeStatusFactory @AssistedInject constructor(
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
     private val manageCryptoCurrenciesUseCase: ManageCryptoCurrenciesUseCase,
-    private val swapTransactionStatusStore: SwapTransactionStatusStore,
     private val analyticsEventsHandler: AnalyticsEventHandler,
     private val getUserWalletUseCase: GetUserWalletUseCase,
     @Assisted private val clickIntents: ExpressTransactionsClickIntents,
@@ -140,8 +136,6 @@ internal class ExchangeStatusFactory @AssistedInject constructor(
             .fold(
                 ifLeft = { null },
                 ifRight = { statusModel ->
-                    sendStatusUpdateAnalytics(statusModel, provider)
-
                     val refundAccountWithCurrency = addRefundCurrencyIfNeeded(
                         userWalletId = fromUserWalletId,
                         status = statusModel,
@@ -156,19 +150,6 @@ internal class ExchangeStatusFactory @AssistedInject constructor(
                     statusModel.copy(refundCurrency = refundAccountWithCurrency?.second)
                 },
             )
-    }
-
-    private suspend fun sendStatusUpdateAnalytics(statusModel: ExchangeStatusModel, provider: SwapProvider) {
-        val txId = statusModel.txId ?: return
-        val status = toAnalyticStatus(statusModel.status) ?: return
-        val savedStatus = swapTransactionStatusStore.getTransactionStatus(txId)
-
-        if (savedStatus != status) {
-            analyticsEventsHandler.send(
-                TokenExchangeAnalyticsEvent.CexTxStatusChanged(cryptoCurrency.symbol, status, provider.name),
-            )
-            swapTransactionStatusStore.setTransactionStatus(txId, status)
-        }
     }
 
     private suspend fun addRefundCurrencyIfNeeded(
@@ -216,26 +197,6 @@ internal class ExchangeStatusFactory @AssistedInject constructor(
             savedTransactions = savedTransactions,
             accountStatuses = accountStatuses,
         )
-    }
-
-    private fun toAnalyticStatus(status: ExchangeStatus?): ExpressAnalyticsStatus? {
-        return when (status) {
-            ExchangeStatus.New,
-            ExchangeStatus.Waiting,
-            ExchangeStatus.Sending,
-            ExchangeStatus.Confirming,
-            ExchangeStatus.Exchanging,
-            -> ExpressAnalyticsStatus.InProgress
-            ExchangeStatus.WaitingTxHash -> ExpressAnalyticsStatus.WaitingTxHash
-            ExchangeStatus.Verifying -> ExpressAnalyticsStatus.KYC
-            ExchangeStatus.Failed -> ExpressAnalyticsStatus.Fail
-            ExchangeStatus.TxFailed -> ExpressAnalyticsStatus.FailTx
-            ExchangeStatus.Finished -> ExpressAnalyticsStatus.Done
-            ExchangeStatus.Refunded -> ExpressAnalyticsStatus.Refunded
-            ExchangeStatus.Cancelled -> ExpressAnalyticsStatus.Cancelled
-            ExchangeStatus.Unknown -> ExpressAnalyticsStatus.Unknown
-            else -> null
-        }
     }
 
     private suspend fun Set<Pair<Account?, CryptoCurrency>>.getStatuses(): Map<Account, List<CryptoCurrencyStatus>> {
