@@ -163,6 +163,7 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
     )
     is PredictionPlaceOrderError.Unauthorized,
     is PredictionPlaceOrderError.SessionKeyRefused,
+    is PredictionPlaceOrderError.InsufficientBalance,
     PredictionPlaceOrderError.MarketClosed,
     -> PredictionsAnalyticsEvent.OrderResult(
         order = order,

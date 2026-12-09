@@ -48,8 +48,18 @@ internal class PredictionPlaceOrderErrorResolverTest {
     private fun provideUnplacedModels() = listOf(
         UnplacedModel(
             name = "a refusal is a rejection",
+            message = "invalid amount for a marketable BUY order",
+            expected = PredictionPlaceOrderError.Rejected(detail = "invalid amount for a marketable BUY order"),
+        ),
+        UnplacedModel(
+            name = "a short balance is an insufficient balance",
             message = "not enough balance / allowance",
-            expected = PredictionPlaceOrderError.Rejected(detail = "not enough balance / allowance"),
+            expected = PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
+        ),
+        UnplacedModel(
+            name = "a short balance in any case is an insufficient balance",
+            message = "Not Enough Balance / Allowance",
+            expected = PredictionPlaceOrderError.InsufficientBalance(detail = "Not Enough Balance / Allowance"),
         ),
         UnplacedModel(
             name = "no message is a rejection still",
@@ -111,6 +121,34 @@ internal class PredictionPlaceOrderErrorResolverTest {
             name = "a fill-and-kill order that found no match is a market without liquidity",
             error = ApiResponseError.HttpException(code = Code.BAD_REQUEST, message = null, errorBody = FAK_NO_MATCH),
             expected = PredictionPlaceOrderError.NoLiquidity(detail = FAK_NO_MATCH),
+        ),
+        ResolveModel(
+            name = "a short balance on a 400 is an insufficient balance",
+            error = ApiResponseError.HttpException(
+                code = Code.BAD_REQUEST,
+                message = null,
+                errorBody = NOT_ENOUGH_BALANCE,
+            ),
+            expected = PredictionPlaceOrderError.InsufficientBalance(detail = NOT_ENOUGH_BALANCE),
+        ),
+        ResolveModel(
+            name = "a short balance on a session order is no refusal of the session key",
+            error = ApiResponseError.HttpException(
+                code = Code.BAD_REQUEST,
+                message = null,
+                errorBody = NOT_ENOUGH_BALANCE,
+            ),
+            identity = SESSION,
+            expected = PredictionPlaceOrderError.InsufficientBalance(detail = NOT_ENOUGH_BALANCE),
+        ),
+        ResolveModel(
+            name = "a short balance on a 5xx is no verdict on the order",
+            error = ApiResponseError.HttpException(
+                code = Code.INTERNAL_SERVER_ERROR,
+                message = null,
+                errorBody = NOT_ENOUGH_BALANCE,
+            ),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = NOT_ENOUGH_BALANCE, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a duplicate means an earlier copy of the order reached the exchange: its outcome is unknown",
@@ -328,6 +366,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
     )
 
     private companion object {
+        const val NOT_ENOUGH_BALANCE = "{\"error\":\"not enough balance / allowance\"}"
         const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
         const val INVALID_SIGNATURE = "{\"error\":\"invalid signature\"}"
         const val SIGNER_REFUSED = "{\"error\":\"the order signer address has to be the address of the API KEY\"}"

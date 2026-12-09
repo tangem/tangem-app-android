@@ -1151,7 +1151,7 @@ internal class DefaultPolymarketRepositoryTest {
     fun `GIVEN a refusal inside a 2xx WHEN placeOrder THEN it is a rejection and not a result`() = runTest {
         // Arrange
         coEvery { clobApi.placeOrder(any(), any()) } returns ApiResponse.Success(
-            placeOrderResponse(isSuccess = false, errorMessage = "not enough balance"),
+            placeOrderResponse(isSuccess = false, errorMessage = "invalid amount"),
         )
 
         // Act
@@ -1162,7 +1162,7 @@ internal class DefaultPolymarketRepositoryTest {
 
         // Assert
         assertThat(result.leftOrNull())
-            .isEqualTo(PredictionPlaceOrderError.Rejected(detail = "not enough balance"))
+            .isEqualTo(PredictionPlaceOrderError.Rejected(detail = "invalid amount"))
     }
 
     @Test

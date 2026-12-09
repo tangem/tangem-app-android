@@ -528,6 +528,10 @@ internal class PredictionsAnalyticsMappingTest {
                     error = PredictionPlaceOrderError.MarketClosed,
                     expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Unknown"),
                 ),
+                PlaceOrderErrorModel(
+                    error = PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
+                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Unknown"),
+                ),
             )
         }
     }

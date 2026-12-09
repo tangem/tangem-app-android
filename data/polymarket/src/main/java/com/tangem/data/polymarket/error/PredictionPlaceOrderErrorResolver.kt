@@ -25,12 +25,11 @@ internal class PredictionPlaceOrderErrorResolver @Inject constructor() {
     }
 
     /** @param message what a `2xx` answer without success says of the order */
-    fun resolveUnplaced(message: String?, orderHash: String): PredictionPlaceOrderError =
-        if (message.saysTheOrderIsHeld()) {
-            PredictionPlaceOrderError.Ambiguous(detail = message, orderHash = orderHash)
-        } else {
-            PredictionPlaceOrderError.Rejected(detail = message)
-        }
+    fun resolveUnplaced(message: String?, orderHash: String): PredictionPlaceOrderError = when {
+        message.saysTheOrderIsHeld() -> PredictionPlaceOrderError.Ambiguous(detail = message, orderHash = orderHash)
+        message.saysTheBalanceIsShort() -> PredictionPlaceOrderError.InsufficientBalance(detail = message)
+        else -> PredictionPlaceOrderError.Rejected(detail = message)
+    }
 
     private fun ApiResponseError.HttpException.toPlaceOrderError(
         identity: PolymarketClobIdentity,
@@ -46,6 +45,8 @@ internal class PredictionPlaceOrderErrorResolver @Inject constructor() {
                 reason = sessionKeyRefusal,
             )
             isNoMatchForFillAndKill() -> PredictionPlaceOrderError.NoLiquidity(detail = errorBody)
+            code == Code.BAD_REQUEST && errorBody.saysTheBalanceIsShort() ->
+                PredictionPlaceOrderError.InsufficientBalance(detail = errorBody)
             code == Code.BAD_REQUEST && errorBody.saysTheOrderIsHeld() ->
                 PredictionPlaceOrderError.Ambiguous(detail = errorBody, orderHash = orderHash)
             code.numericCode in CLIENT_ERROR_CODES || isRefusalOnServerError() ->
@@ -61,6 +62,9 @@ internal class PredictionPlaceOrderErrorResolver @Inject constructor() {
     private fun String?.saysTheOrderIsHeld(): Boolean =
         this != null && HELD_ORDER_MARKERS.any { marker -> contains(other = marker, ignoreCase = true) }
 
+    private fun String?.saysTheBalanceIsShort(): Boolean =
+        this?.contains(other = INSUFFICIENT_BALANCE_MARKER, ignoreCase = true) == true
+
     /** A trading pause, or an order dropped before the book: the only `5xx` answers that say the order is not live. */
     private fun ApiResponseError.HttpException.isRefusalOnServerError(): Boolean {
         val body = errorBody ?: return false
@@ -70,6 +74,7 @@ internal class PredictionPlaceOrderErrorResolver @Inject constructor() {
 
     private companion object {
         const val NO_MATCH_MARKER = "no orders found to match"
+        const val INSUFFICIENT_BALANCE_MARKER = "not enough balance"
         val HELD_ORDER_MARKERS = listOf("duplicated", "order match delayed")
         val SERVER_REFUSAL_MARKERS = mapOf(
             Code.SERVICE_UNAVAILABLE to listOf("cancel-only", "post-only", "trading is currently disabled"),

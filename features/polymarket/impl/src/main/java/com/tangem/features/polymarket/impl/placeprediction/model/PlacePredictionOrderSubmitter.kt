@@ -322,6 +322,11 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
                 returnToIdle()
             }
+            is PredictionPlaceOrderError.InsufficientBalance -> {
+                logger.e("The exchange refused the order for the balance: $error")
+                analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
+                returnToIdle()
+            }
             else -> {
                 analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
                 showPlaceFailure(reason = "Order refused: $error", reportAnalytics = false)
