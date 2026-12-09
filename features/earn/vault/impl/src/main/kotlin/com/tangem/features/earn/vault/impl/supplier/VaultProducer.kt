@@ -142,7 +142,7 @@ internal class DefaultVaultProducer @AssistedInject constructor(
                 markets = listedStates.associateBy(VaultMarketState::key),
                 source = listedStates.map(VaultMarketState::source).getResultStatusSource(),
                 delisted = delisted
-                    .map { (_, state) -> state }
+                    .map { (_, state) -> state.copy(source = StatusSource.ONLY_CACHE) }
                     .filter { it.position.mayHoldMoney() }
                     .associateBy(VaultMarketState::key),
             )

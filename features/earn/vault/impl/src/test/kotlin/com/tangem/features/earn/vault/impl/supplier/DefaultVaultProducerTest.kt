@@ -226,6 +226,29 @@ internal class DefaultVaultProducerTest {
     }
 
     @Test
+    fun `GIVEN market delisted WHEN backend still reports the position THEN it stays in delisted marked stale`() =
+        runTest {
+            // Arrange
+            val position = createPosition()
+            repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+            val snapshots = collectSnapshots()
+            settle()
+
+            // Act
+            repository.markets.value = emptyList()
+            settle()
+
+            // Assert
+            assertThat(snapshots.last()).isEqualTo(
+                VaultSnapshot(
+                    markets = emptyMap(),
+                    source = StatusSource.ACTUAL,
+                    delisted = ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ONLY_CACHE).markets,
+                ),
+            )
+        }
+
+    @Test
     fun `GIVEN delisted market WHEN backend reports no position there THEN it leaves the snapshot`() = runTest {
         // Arrange
         repository.positionsOnUpdate = mapOf(ADDRESS to positions(createPosition()))
