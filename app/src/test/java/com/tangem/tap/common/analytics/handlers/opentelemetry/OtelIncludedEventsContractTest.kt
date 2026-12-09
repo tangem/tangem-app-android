@@ -89,7 +89,7 @@ internal class OtelIncludedEventsContractTest {
                 isCustomToken = false,
                 isCustomFeeToken = false,
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.BLOCKCHAIN, AnalyticsParam.MEMO),
+            expectedDroppedParams = setOf("Blockchain", "Memo"),
         ),
         ContractModel(
             event = Basic.TransactionSent(
@@ -104,10 +104,10 @@ internal class OtelIncludedEventsContractTest {
                 isCustomToken = true,
                 isCustomFeeToken = true,
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.BLOCKCHAIN, AnalyticsParam.MEMO),
+            expectedDroppedParams = setOf("Blockchain", "Memo"),
             expectedParamOverrides = mapOf(
-                AnalyticsParam.TOKEN_PARAM to OtelIncludedEvent.CUSTOM_TOKEN,
-                AnalyticsParam.FEE_TOKEN to OtelIncludedEvent.CUSTOM_TOKEN,
+                "Token" to OtelIncludedEvent.CUSTOM_TOKEN,
+                "Fee Token" to OtelIncludedEvent.CUSTOM_TOKEN,
             ),
         ),
         ContractModel(
@@ -125,14 +125,14 @@ internal class OtelIncludedEventsContractTest {
                 "Mobile Wallet",
                 "Accounts Count",
                 "App Theme",
-                AnalyticsParam.WALLET_TYPE,
+                "Wallet Type",
                 "App Currency",
-                AnalyticsParam.BACKUPED,
-                AnalyticsParam.COMPLETED_BACKUPS,
-                AnalyticsParam.REFERRAL,
-                AnalyticsParam.REFERRAL_ID,
+                "Backuped",
+                "Completed Backups",
+                "Referral",
+                "Referral_ID",
             ),
-            expectedInterceptorParams = setOf(AnalyticsParam.PRODUCT_TYPE),
+            expectedInterceptorParams = setOf("Product Type"),
         ),
         ContractModel(
             event = SwapEvents.SwapInProgressScreen(
@@ -156,10 +156,10 @@ internal class OtelIncludedEventsContractTest {
                 "Receive Blockchain",
                 "Account Derivation (from)",
                 "Account Derivation (to)",
-                AnalyticsParam.FEE_TOKEN,
-                AnalyticsParam.FEE_ASSET_TYPE,
-                AnalyticsParam.REFERRAL,
-                AnalyticsParam.REFERRAL_ID,
+                "Fee Token",
+                "Fee Asset Type",
+                "Referral",
+                "Referral_ID",
             ),
         ),
         ContractModel(
@@ -184,7 +184,7 @@ internal class OtelIncludedEventsContractTest {
                 residence = "Germany",
                 paymentMethod = "Card",
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.TOKEN_PARAM, "Residence", "Currency Type"),
+            expectedDroppedParams = setOf("Token", "Residence", "Currency Type"),
         ),
         ContractModel(
             event = OnrampAnalyticsEvent.Errors(
@@ -196,12 +196,12 @@ internal class OtelIncludedEventsContractTest {
         ),
         ContractModel(
             event = StakingAnalyticsEvent.TransactionError(errorCode = "42"),
-            expectedInterceptorParams = setOf(AnalyticsParam.TOKEN_PARAM),
+            expectedInterceptorParams = setOf("Token"),
         ),
         ContractModel(
             event = StakingAnalyticsEvent.DomainError(StakingError.DomainError(message = "boom")),
-            expectedDroppedParams = setOf(AnalyticsParam.ERROR_DESCRIPTION),
-            expectedInterceptorParams = setOf(AnalyticsParam.TOKEN_PARAM),
+            expectedDroppedParams = setOf("Error Description"),
+            expectedInterceptorParams = setOf("Token"),
         ),
         ContractModel(
             event = MarketsDataAnalyticsEvent.List.Error(
@@ -220,8 +220,8 @@ internal class OtelIncludedEventsContractTest {
                 errorMessage = "boom",
             ),
             expectedDroppedParams = setOf(
-                AnalyticsParam.SOURCE,
-                AnalyticsParam.TOKEN_PARAM,
+                "Source",
+                "Token",
                 "Error Type",
                 "Error Message",
             ),
@@ -257,9 +257,9 @@ internal class OtelIncludedEventsContractTest {
                 "DApp Name",
                 "DApp Url",
                 "Method Name",
-                AnalyticsParam.BLOCKCHAIN,
-                AnalyticsParam.ERROR_CODE,
-                AnalyticsParam.ERROR_DESCRIPTION,
+                "Blockchain",
+                "Error Code",
+                "Error Description",
                 "Account Derivation",
             ),
         ),

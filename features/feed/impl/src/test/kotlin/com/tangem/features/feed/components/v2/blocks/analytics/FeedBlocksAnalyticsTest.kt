@@ -3,7 +3,6 @@ package com.tangem.features.feed.components.v2.blocks.analytics
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -47,7 +46,9 @@ internal class FeedBlocksAnalyticsTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN shtorka expansion WHEN add account clicked THEN its state reported`(model: ShtorkaStateModel) {
+    fun `GIVEN shtorka expansion WHEN add account clicked THEN markets source and state reported`(
+        model: ShtorkaStateModel,
+    ) {
         // Arrange
         shtorkaExpansion.value = model.expansion
 
@@ -55,8 +56,10 @@ internal class FeedBlocksAnalyticsTest {
         analytics.onAddAccountClicked()
 
         // Assert
-        assertThat(capturedEvent().params).containsExactly(
-            AnalyticsParam.SOURCE, "Markets",
+        val event = capturedEvent()
+        assertThat(event.id).isEqualTo("[Settings / Wallet Settings] Button - Add Account")
+        assertThat(event.params).containsExactly(
+            "Source", "Markets",
             "Shtorka State", model.expectedState,
         )
     }
@@ -138,21 +141,6 @@ internal class FeedBlocksAnalyticsTest {
         val event = capturedEvent()
         assertThat(event.event).isEqualTo("For You Clicked")
         assertThat(event.params).containsExactly("Shtorka State", "Full")
-    }
-
-    @Test
-    fun `GIVEN full shtorka WHEN add account clicked THEN markets source reported`() {
-        // Act
-        analytics.onAddAccountClicked()
-
-        // Assert
-        val event = capturedEvent()
-        assertThat(event.category).isEqualTo("Settings / Wallet Settings")
-        assertThat(event.event).isEqualTo("Button - Add Account")
-        assertThat(event.params).containsExactly(
-            AnalyticsParam.SOURCE, "Markets",
-            "Shtorka State", "Full",
-        )
     }
 
     @Test

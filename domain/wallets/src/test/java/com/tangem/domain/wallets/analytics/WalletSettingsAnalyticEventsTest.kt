@@ -22,7 +22,7 @@ internal class WalletSettingsAnalyticEventsTest {
         // Assert
         assertThat(event).isInstanceOf(TrackingContextExcludedEvent::class.java)
         assertThat(event.params).containsEntry(
-            AnalyticsParam.PRODUCT_TYPE,
+            "Product Type",
             AnalyticsParam.ProductType.MobileWallet.value,
         )
     }
