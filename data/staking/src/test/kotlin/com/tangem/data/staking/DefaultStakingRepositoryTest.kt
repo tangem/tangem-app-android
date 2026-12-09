@@ -182,6 +182,61 @@ internal class DefaultStakingRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OrLoading {
+
+        @Test
+        fun `GIVEN the pool is still loading WHEN getStakingAvailabilityOrLoading THEN null then the answer`() = runTest {
+            // Arrange
+            stubEnabledIntegrationsAndWallet()
+            every { p2pEthPoolRepository.getStakingAvailabilityOrLoading() } returns flowOf(null, P2P_AVAILABLE)
+
+            // Act
+            val actual = repository.getStakingAvailabilityOrLoading(WALLET_ID, ethereum).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(null, P2P_AVAILABLE).inOrder()
+        }
+
+        @Test
+        fun `GIVEN a StakeKit coin WHEN getStakingAvailabilityOrLoading THEN its provider flow forwarded`() = runTest {
+            // Arrange
+            stubEnabledIntegrationsAndWallet()
+
+            // Act
+            val actual = repository.getStakingAvailabilityOrLoading(WALLET_ID, solana).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(SK_AVAILABLE)
+            verify(exactly = 0) { p2pEthPoolRepository.getStakingAvailabilityOrLoading() }
+        }
+
+        @Test
+        fun `GIVEN joint account coin WHEN getStakingAvailabilityOrLoading THEN unavailable without asking the pool`() =
+            runTest {
+                // Act
+                val actual = repository.getStakingAvailabilityOrLoading(WALLET_ID, jointEthereum).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(StakingAvailability.Unavailable)
+                verify(exactly = 0) { p2pEthPoolRepository.getStakingAvailabilityOrLoading() }
+            }
+
+        @Test
+        fun `GIVEN the pool integration disabled WHEN getStakingAvailabilityOrLoading THEN unavailable`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isIntegrationEnabled(any()) } returns false
+
+            // Act
+            val actual = repository.getStakingAvailabilityOrLoading(WALLET_ID, ethereum).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(StakingAvailability.Unavailable)
+            verify(exactly = 0) { p2pEthPoolRepository.getStakingAvailabilityOrLoading() }
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Routing {
 
         @ParameterizedTest

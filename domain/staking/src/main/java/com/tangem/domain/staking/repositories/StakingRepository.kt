@@ -9,6 +9,11 @@ interface StakingRepository {
 
     fun getStakingAvailability(userWalletId: UserWalletId, cryptoCurrency: CryptoCurrency): Flow<StakingAvailability>
 
+    fun getStakingAvailabilityOrLoading(
+        userWalletId: UserWalletId,
+        cryptoCurrency: CryptoCurrency,
+    ): Flow<StakingAvailability?>
+
     suspend fun getStakingAvailabilitySync(
         userWalletId: UserWalletId,
         cryptoCurrency: CryptoCurrency,

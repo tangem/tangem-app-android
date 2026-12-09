@@ -13,6 +13,11 @@ import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolNetworkDTO
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolResponse
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolVaultsResponse
 import com.tangem.datasource.api.tangemTech.TangemTechApi
+import com.tangem.datasource.api.tangemTech.models.CoinsSettingsResponse
+import com.tangem.datasource.api.tangemTech.models.StakingSettingsDTO
+import com.tangem.datasource.api.tangemTech.models.VaultSettingsDTO
+import com.tangem.data.staking.store.P2PEthPoolFetchState
+import com.tangem.data.staking.store.P2PEthPoolFetchStateStore
 import com.tangem.data.staking.store.P2PEthPoolRegionBlockedStore
 import com.tangem.datasource.local.token.DefaultP2PEthPoolVaultsStore
 import com.tangem.data.staking.store.P2PVaultLimitsStore
@@ -32,6 +37,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -51,6 +57,7 @@ internal class DefaultP2PEthPoolRepositoryAvailabilityTest {
     private val tangemTechApi: TangemTechApi = mockk()
     private val featureToggles: StakingFeatureToggles = mockk()
     private val regionBlockedStore = P2PEthPoolRegionBlockedStore()
+    private val fetchStateStore = P2PEthPoolFetchStateStore()
     private val vaultDao: P2PEthPoolVaultDao = mockk()
 
     private val repository = DefaultP2PEthPoolRepository(
@@ -62,6 +69,7 @@ internal class DefaultP2PEthPoolRepositoryAvailabilityTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         stakingFeatureToggles = featureToggles,
         p2pEthPoolRegionBlockedStore = regionBlockedStore,
+        p2pEthPoolFetchStateStore = fetchStateStore,
     )
 
     @BeforeEach
@@ -69,6 +77,7 @@ internal class DefaultP2PEthPoolRepositoryAvailabilityTest {
         clearMocks(api, tangemTechApi, featureToggles, vaultDao)
         limitsStore.clear()
         regionBlockedStore.clear()
+        fetchStateStore.clear()
         runBlocking { vaultsStore.store(emptyList()) }
         coEvery { vaultDao.upsert(any()) } just Runs
     }
@@ -500,6 +509,170 @@ internal class DefaultP2PEthPoolRepositoryAvailabilityTest {
             // Assert
             assertThat(result).isEqualTo(StakingAvailability.TemporaryUnavailable)
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AvailabilityOrLoading {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN stored data and answers WHEN getStakingAvailabilityOrLoading THEN loading only without both`(
+            model: LoadingModel,
+        ) = runTest {
+            // Arrange
+            seedAvailability(vaults = model.vaults, limits = model.limits, regionBlocked = model.isRegionBlocked)
+            fetchStateStore.store(model.answers)
+
+            // Act
+            val actual = repository.getStakingAvailabilityOrLoading().first()
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        @Test
+        fun `GIVEN both requests succeed WHEN fetched THEN loading ends with Available`() = runTest {
+            // Arrange
+            every { featureToggles.isIntegrationEnabled(any()) } returns true
+            coEvery { api.getVaults(any()) } returns vaultsOk(vaultDTO(address = "0xABC"))
+            coEvery { tangemTechApi.getCoinsSettings() } returns coinsSettings(limit = "1000")
+
+            // Act
+            val before = repository.getStakingAvailabilityOrLoading().first()
+            repository.fetchVaults()
+            repository.fetchVaultLimits()
+            val after = repository.getStakingAvailabilityOrLoading().first()
+
+            // Assert
+            assertThat(before).isNull()
+            assertThat(after).isInstanceOf(StakingAvailability.Available::class.java)
+        }
+
+        @Test
+        fun `GIVEN both requests fail WHEN fetched THEN loading ends with TemporaryUnavailable`() = runTest {
+            // Arrange
+            every { featureToggles.isIntegrationEnabled(any()) } returns true
+            coEvery { api.getVaults(any()) } returns apiError(ApiResponseError.NetworkException())
+            coEvery { tangemTechApi.getCoinsSettings() } returns apiError(ApiResponseError.NetworkException())
+
+            // Act
+            repository.fetchVaults()
+            repository.fetchVaultLimits()
+            val actual = repository.getStakingAvailabilityOrLoading().first()
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingAvailability.TemporaryUnavailable)
+        }
+
+        @Test
+        fun `GIVEN only the vaults answered WHEN getStakingAvailabilityOrLoading THEN still loading`() = runTest {
+            // Arrange
+            every { featureToggles.isIntegrationEnabled(any()) } returns true
+            coEvery { api.getVaults(any()) } returns vaultsOk(vaultDTO(address = "0xABC"))
+
+            // Act
+            repository.fetchVaults()
+            val actual = repository.getStakingAvailabilityOrLoading().first()
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        @Test
+        fun `GIVEN the integration is disabled WHEN fetchVaults THEN the vaults count as answered`() = runTest {
+            // Arrange
+            every { featureToggles.isIntegrationEnabled(StakingIntegrationID.P2PEthPool) } returns false
+            coEvery { tangemTechApi.getCoinsSettings() } returns coinsSettings(limit = "1000")
+
+            // Act
+            repository.fetchVaults()
+            repository.fetchVaultLimits()
+            val actual = repository.getStakingAvailabilityOrLoading().first()
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingAvailability.TemporaryUnavailable)
+        }
+
+        @Test
+        fun `GIVEN the limits request is cancelled WHEN getStakingAvailabilityOrLoading THEN still loading`() = runTest {
+            // Arrange
+            every { featureToggles.isIntegrationEnabled(any()) } returns true
+            coEvery { api.getVaults(any()) } returns vaultsOk(vaultDTO(address = "0xABC"))
+            coEvery { tangemTechApi.getCoinsSettings() } throws CancellationException("cancelled")
+            repository.fetchVaults()
+
+            // Act
+            runCatching { repository.fetchVaultLimits() }
+            val actual = repository.getStakingAvailabilityOrLoading().first()
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        private fun vaultsOk(vararg dtos: P2PEthPoolVaultDTO): ApiResponse<P2PEthPoolResponse<P2PEthPoolVaultsResponse>> =
+            ApiResponse.Success(
+                P2PEthPoolResponse(
+                    error = null,
+                    result = P2PEthPoolVaultsResponse(network = P2PEthPoolNetworkDTO.MAINNET, vaults = dtos.toList()),
+                ),
+            )
+
+        private fun coinsSettings(limit: String) = ApiResponse.Success(
+            CoinsSettingsResponse(
+                StakingSettingsDTO(
+                    listOf(VaultSettingsDTO(vaultAddress = "0xABC", limit = BigDecimal(limit), coefficient = null)),
+                ),
+            ),
+        )
+
+        private fun provideTestModels(): List<LoadingModel> {
+            val vaults = listOf(buildVault("0xABC", totalAssets = "100"))
+            val limits = limits("0xABC", limit = "1000")
+            val available = StakingAvailability.Available(p2pOption(totalAssets = "100"))
+            val none = P2PEthPoolFetchState()
+            val both = P2PEthPoolFetchState(isVaultsAnswered = true, isLimitsAnswered = true)
+            return listOf(
+                LoadingModel("nothing stored or answered", emptyList(), null, none, expected = null),
+                LoadingModel("cached vaults, limits not answered", vaults, null, none, expected = null),
+                LoadingModel(
+                    name = "limits stored, empty vaults not answered",
+                    vaults = emptyList(),
+                    limits = limits,
+                    answers = P2PEthPoolFetchState(isLimitsAnswered = true),
+                    expected = null,
+                ),
+                LoadingModel(
+                    name = "cached vaults, limits failed",
+                    vaults = vaults,
+                    limits = null,
+                    answers = P2PEthPoolFetchState(isLimitsAnswered = true),
+                    expected = StakingAvailability.TemporaryUnavailable,
+                ),
+                LoadingModel("both answered, no vaults", emptyList(), limits, both, StakingAvailability.TemporaryUnavailable),
+                LoadingModel("both answered, no limits", vaults, null, both, StakingAvailability.TemporaryUnavailable),
+                LoadingModel("cached vaults and stored limits", vaults, limits, none, expected = available),
+                LoadingModel(
+                    name = "region blocked",
+                    vaults = emptyList(),
+                    limits = null,
+                    answers = none,
+                    expected = StakingAvailability.RegionUnavailable,
+                    isRegionBlocked = true,
+                ),
+            )
+        }
+    }
+
+    internal data class LoadingModel(
+        val name: String,
+        val vaults: List<P2PEthPoolVault>,
+        val limits: Map<String, VaultLimitInfo>?,
+        val answers: P2PEthPoolFetchState,
+        val expected: StakingAvailability?,
+        val isRegionBlocked: Boolean = false,
+    ) {
+        override fun toString(): String = name
     }
 
     internal data class VaultsFailureModel(
