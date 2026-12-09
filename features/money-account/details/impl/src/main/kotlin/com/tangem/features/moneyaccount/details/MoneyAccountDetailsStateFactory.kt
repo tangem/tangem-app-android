@@ -17,6 +17,7 @@ import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
+import com.tangem.features.tangempay.common.session.createRenewSessionBannerState
 import kotlinx.collections.immutable.persistentListOf
 
 @Suppress("LongParameterList")
@@ -114,7 +115,10 @@ internal class MoneyAccountDetailsStateFactory(
             isAddFundsEnabled = isActionAvailable,
             isSendEnabled = isActionAvailable,
             messageBanner = when {
-                account.error == MoneyAccountStatusValue.Error.NotSynced -> createRenewSessionBanner()
+                account.error == MoneyAccountStatusValue.Error.NotSynced -> createRenewSessionBannerState(
+                    onRenewClick = onRenewSession,
+                    isColdWallet = isColdWallet,
+                )
                 account.hasBalanceUnavailableBanner -> createBalanceUnavailableBanner()
                 else -> null
             },
@@ -122,20 +126,6 @@ internal class MoneyAccountDetailsStateFactory(
                 .takeIf { account.isKycAdditionalInfoRequired },
         )
     }
-
-    private fun createRenewSessionBanner() = TangemMessageBanner.State(
-        title = resourceReference(R.string.tangempay_sync_needed_title),
-        variant = TangemMessageBanner.Variant.Error,
-        description = resourceReference(R.string.tangempay_sync_needed_body),
-        secondaryButton = TangemMessageBanner.Button(
-            text = resourceReference(R.string.tangempay_sync_needed_button),
-            onClick = onRenewSession,
-            iconEnd = TangemIconUM.Icon(
-                iconRes = R.drawable.ic_tangem_24,
-                tintReference = { TangemTheme.colors3.icon.primary },
-            ).takeIf { isColdWallet },
-        ),
-    )
 
     private fun createBalanceUnavailableBanner() = TangemMessageBanner.State(
         title = resourceReference(R.string.money_account_balance_unavailable_title),
