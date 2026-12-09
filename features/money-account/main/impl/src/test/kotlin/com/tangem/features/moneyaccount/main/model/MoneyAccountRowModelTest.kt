@@ -20,6 +20,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_clock_28
 import com.tangem.core.ui.res.generated.icons.ic_lightning_28
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
@@ -231,6 +232,32 @@ internal class MoneyAccountRowModelTest {
                     formatArgs = wrappedList("USD"),
                 ),
             )
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN verification step WHEN verification clicked THEN verification modal sent`() = runTest {
+        // Arrange
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountVerificationClicked()
+
+        // Assert
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val modal = (message.captured as ModalMessage).messageModalUM
+        assertThat(modal.content).isEqualTo(
+            TangemModalContentUM.Status(
+                variant = TangemModalStatus.Variant.Info,
+                title = resourceReference(R.string.money_account_main_status_dialog_verification_title),
+                description = resourceReference(R.string.money_account_main_status_dialog_verification_description),
+                asset = TangemModalContentUM.Status.Asset.Glyph(Icons.ic_clock_28),
+            ),
+        )
+        assertThat(modal.buttons.map { it.text to it.variant }).containsExactly(
+            resourceReference(R.string.common_got_it) to TangemButton.Variant.Secondary,
+        )
         model.onDestroy()
     }
 
