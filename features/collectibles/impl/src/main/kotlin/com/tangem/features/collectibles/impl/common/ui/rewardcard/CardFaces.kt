@@ -68,7 +68,7 @@ private fun isBackFacing(angle: Float): Boolean = cos(Math.toRadians(angle.toDou
  *
  * @param angle the card's own turn, e.g. the spin it lands with
  * @param isInteractive a tap turns a card with a back face over, also before that face has loaded; a hold tilts
- * it toward the finger under a glare, except on a face that failed to load
+ * it toward the finger under a glare
  */
 @Suppress("LongParameterList")
 @Composable
@@ -86,21 +86,11 @@ internal fun CardFaces(
     val hapticManager = LocalHapticManager.current
     var turns by remember { mutableIntStateOf(0) }
     val tilt = rememberCardTiltState()
-    val flipAngle by animateFloatAsState(
-        targetValue = turns * FLIP_DEGREES,
-        animationSpec = tween(durationMillis = FLIP_DURATION_MS, easing = EaseInOut),
-        label = "cardFlip",
-    )
-    val shownAngle = angle + flipAngle
-    var isFrontFailed by remember(frontImageUrl) { mutableStateOf(false) }
-    var isBackFailed by remember(backImageUrl) { mutableStateOf(false) }
-    val isShownFaceFailed = if (isBackFacing(shownAngle)) isBackFailed else isFrontFailed
-    val isHoldEnabled = isInteractive && !isShownFaceFailed
 
     Box(
         modifier = modifier.cardGestures(
             isTapEnabled = isInteractive && backImageUrl != null,
-            isHoldEnabled = isHoldEnabled,
+            isHoldEnabled = isInteractive,
             onTap = {
                 turns++
                 hapticManager.perform(TangemHapticEffect.View.SegmentTick)
@@ -114,18 +104,17 @@ internal fun CardFaces(
         ),
     ) {
         TurningCard(
-            shownAngle = shownAngle,
+            angle = angle,
+            turns = turns,
             tilt = tilt,
             cameraDistance = cameraDistance,
             frontImageUrl = frontImageUrl,
             frontPlaceholderUrl = frontPlaceholderUrl,
             backImageUrl = backImageUrl,
             onFrontAspectLoaded = onFrontAspectLoaded,
-            onFrontLoadFail = { isFrontFailed = true },
-            onBackLoadFail = { isBackFailed = true },
         )
 
-        if (isHoldEnabled) {
+        if (isInteractive) {
             CardGlare(tilt = tilt, cameraDistance = cameraDistance)
         }
     }
@@ -134,16 +123,22 @@ internal fun CardFaces(
 @Suppress("LongParameterList")
 @Composable
 private fun BoxScope.TurningCard(
-    shownAngle: Float,
+    angle: Float,
+    turns: Int,
     tilt: CardTiltState,
     cameraDistance: Float,
     frontImageUrl: String?,
     frontPlaceholderUrl: String?,
     backImageUrl: String?,
     onFrontAspectLoaded: ((Float) -> Unit)?,
-    onFrontLoadFail: () -> Unit,
-    onBackLoadFail: () -> Unit,
 ) {
+    val flipAngle by animateFloatAsState(
+        targetValue = turns * FLIP_DEGREES,
+        animationSpec = tween(durationMillis = FLIP_DURATION_MS, easing = EaseInOut),
+        label = "cardFlip",
+    )
+    val shownAngle = angle + flipAngle
+
     Box(
         modifier = Modifier
             .matchParentSize()
@@ -158,7 +153,6 @@ private fun BoxScope.TurningCard(
             CardFace(
                 imageUrl = backImageUrl,
                 error = CardFaceErrorUM.create(side = CardSide.Back, hasOtherSide = frontImageUrl != null),
-                onLoadFail = onBackLoadFail,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { rotationY = BACK_FACE_COUNTER_ROTATION },
@@ -167,7 +161,6 @@ private fun BoxScope.TurningCard(
             CardFace(
                 imageUrl = frontImageUrl,
                 error = CardFaceErrorUM.create(side = CardSide.Front, hasOtherSide = backImageUrl != null),
-                onLoadFail = onFrontLoadFail,
                 placeholderUrl = frontPlaceholderUrl,
                 onAspectLoaded = onFrontAspectLoaded,
                 modifier = Modifier.fillMaxSize(),
@@ -201,15 +194,10 @@ private fun BoxScope.CardGlare(tilt: CardTiltState, cameraDistance: Float) {
     )
 }
 
-/**
- * A face whose image is missing or still on its way shimmers in its place, unless the image at [placeholderUrl] is
- * already in the memory cache: then that one stands in until the face loads. A face that failed to load says so.
- */
 @Composable
 private fun CardFace(
     imageUrl: String?,
     error: CardFaceErrorUM,
-    onLoadFail: () -> Unit,
     modifier: Modifier = Modifier,
     placeholderUrl: String? = null,
     onAspectLoaded: ((Float) -> Unit)? = null,
@@ -249,7 +237,6 @@ private fun CardFace(
                 onError = {
                     isLoading = false
                     isFailed = true
-                    onLoadFail()
                 },
                 modifier = Modifier.matchParentSize(),
             )
