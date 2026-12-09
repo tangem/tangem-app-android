@@ -14,6 +14,8 @@ internal interface ForYouFeatureToggles {
 
     /** "Go to token summary" button on the token outlook and the direct jump to Market data for tokens without one. */
     val isTokenSummaryButtonEnabled: Boolean
+
+    val isEarnOpportunitiesChartEnabled: Boolean
 }
 
 internal class DefaultForYouFeatureToggles @Inject constructor(
@@ -28,4 +30,7 @@ internal class DefaultForYouFeatureToggles @Inject constructor(
 
     override val isTokenSummaryButtonEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19865_TOKEN_SUMMARY_BUTTON_ENABLED)
+
+    override val isEarnOpportunitiesChartEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19862_EARN_OPPORTUNITIES_CHART_ENABLED)
 }
