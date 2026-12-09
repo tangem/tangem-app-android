@@ -134,23 +134,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             return null
         }
 
-        when (val power = spendingPower(addresses = addresses, frozen = frozen)) {
-            is SpendingPower.Sufficient -> Unit
-            is SpendingPower.Insufficient -> {
-                reportOrderFailure(errorCode = PredictionsAnalytics.OrderErrorCode.Unknown)
-                returnToIdle()
-                return null
-            }
-            is SpendingPower.Refused -> {
-                showPlaceFailure(reason = power.reason)
-                return null
-            }
-            is SpendingPower.Unknown -> {
-                showPlaceFailure(reason = "Spending power could not be read")
-                return null
-            }
-        }
-
         val submitted = withContext(dispatchers.default) {
             submitPredictionOrderInteractor(
                 request = PredictionSignRequest(
@@ -283,7 +266,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             ifRight = { position ->
                 position ?: run {
                     uiState.update(SetSellPositionStateTransformer(position = SellPositionUM.NotHeld))
-                    return SpendingPower.Refused(reason = "Position is no longer held")
+                    return SpendingPower.Refused
                 }
             },
         )
@@ -291,14 +274,14 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         uiState.update(SetPositionTransformer(position = position))
 
         if (!position.isAcceptingOrders) {
-            return SpendingPower.Refused(reason = "Market stopped accepting orders before signing")
+            return SpendingPower.Refused
         }
 
         val available = SharesCalculator.available(held = position.size)
         return if (available >= required) {
             SpendingPower.Sufficient
         } else {
-            SpendingPower.Refused(reason = "Position holds $available shares, the quote was for $required")
+            SpendingPower.Refused
         }
     }
 
@@ -524,8 +507,7 @@ private sealed interface SpendingPower {
 
     data object Insufficient : SpendingPower
 
-    /** @property reason what the exported log says when the order is turned away before a signature */
-    data class Refused(val reason: String) : SpendingPower
+    data object Refused : SpendingPower
 
     data object Unknown : SpendingPower
 }

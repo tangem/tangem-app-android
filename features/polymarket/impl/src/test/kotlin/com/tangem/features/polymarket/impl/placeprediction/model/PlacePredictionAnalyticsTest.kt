@@ -466,63 +466,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN insufficient balance on submit WHEN placed THEN sends OrderResult Failed Unknown`() =
-            runAnalyticsTest {
-                // Arrange
-                val model = createQuotedOrderModel()
-                coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns
-                    PolymarketBalanceAllowance(balance = BigDecimal("1"), allowances = emptyMap()).right()
-
-                // Act
-                model.tapPlace()
-                runCurrent()
-
-                // Assert
-                verifyOrderResult(
-                    result = PredictionsAnalytics.OrderResult.Failed,
-                    errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
-                )
-            }
-
-        @Test
-        fun `GIVEN balance read error on submit WHEN placed THEN sends OrderResult Failed Unknown`() = runAnalyticsTest {
-            // Arrange
-            val model = createQuotedOrderModel()
-            coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns PolymarketAuthError.Network.left()
-
-            // Act
-            model.tapPlace()
-            runCurrent()
-
-            // Assert
-            verifyOrderResult(
-                result = PredictionsAnalytics.OrderResult.Failed,
-                errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
-            )
-        }
-
-        @Test
-        fun `GIVEN sell position no longer held on submit WHEN placed THEN sends OrderResult Failed Unknown`() =
-            runAnalyticsTest {
-                // Arrange
-                coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
-                val model = createQuotedOrderModel(params = SELL_PARAMS)
-                coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
-                    null.right()
-
-                // Act
-                model.tapPlace()
-                runCurrent()
-
-                // Assert
-                verifyOrderResult(
-                    order = SELL_PARAMS.analyticsOrder,
-                    result = PredictionsAnalytics.OrderResult.Failed,
-                    errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
-                )
-            }
-
-        @Test
         fun `GIVEN missing stored addresses WHEN placed THEN sends OrderResult Failed Unknown`() = runAnalyticsTest {
             // Arrange
             val model = createQuotedOrderModel()

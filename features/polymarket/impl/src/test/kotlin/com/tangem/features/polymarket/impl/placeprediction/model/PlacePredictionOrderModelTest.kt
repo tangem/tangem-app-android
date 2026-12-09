@@ -58,6 +58,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PredictionFeeSheetUMConverter
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -121,6 +122,60 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 router.replaceAll(match<PlacePredictionRoute.Status> { it.side == BUY_PARAMS.side }, onComplete = any())
             }
         }
+
+        @Test
+        fun `GIVEN a priced buy WHEN place clicked THEN neither the balance nor the position is read before submitting`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotedModel()
+                clearMocks(getBalanceInteractor, positionsRepository, answers = false)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
+                coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
+                coVerify(exactly = 0) { positionsRepository.getPosition(addresses = any(), id = any()) }
+            }
+
+        @Test
+        fun `GIVEN a priced sell WHEN place clicked THEN neither the balance nor the position is read before submitting`() =
+            runOrderTest {
+                // Arrange
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns createSellQuote().right()
+                val model = createQuotedModel(params = SELL_PARAMS)
+                clearMocks(getBalanceInteractor, positionsRepository, answers = false)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
+                coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
+                coVerify(exactly = 0) { positionsRepository.getPosition(addresses = any(), id = any()) }
+            }
+
+        @Test
+        fun `GIVEN the polled balance no longer covers the order WHEN place clicked THEN nothing is signed or read`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotedModel()
+                statusFlow.value = activeStatus(balance = BigDecimal("1"))
+                runCurrent()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                coVerify(exactly = 0) { signOrderInteractor(request = any()) }
+                coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any()) }
+                coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
+            }
 
         @Test
         fun `GIVEN a delayed order the book never settles WHEN place clicked THEN the still-processing result replaces the stack`() =
@@ -258,7 +313,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
-                coVerify(exactly = 2) { getBalanceInteractor(addresses = ADDRESSES) }
+                coVerify(exactly = 1) { getBalanceInteractor(addresses = ADDRESSES) }
                 verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(BUY_PARAMS)) }
