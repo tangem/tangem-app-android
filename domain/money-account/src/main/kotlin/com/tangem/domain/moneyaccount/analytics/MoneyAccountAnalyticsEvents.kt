@@ -2,6 +2,9 @@ package com.tangem.domain.moneyaccount.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.OneTimeAnalyticsEvent
+import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.models.account.TangemPayTariffPlan
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.ProductSet
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -32,6 +35,41 @@ sealed class MoneyAccountAnalyticsEvents(
             currency?.let { put("currency", it) }
             put("additional_verification_notice", additionalVerificationNotice.value)
         },
+    )
+
+    data class OpenAccountScreenOpened(
+        val currency: MoneyAccountCurrency,
+        val plan: TangemPayTariffPlan?,
+        val products: ProductSet?,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Open Account Screen Opened",
+        params = buildMap {
+            putAll(accountCurrencyParams(currency))
+            plan?.let { put("plan", if (it.isBasicTier) "basic" else "plus") }
+            products?.let { put("products", it.value) }
+        },
+    )
+
+    data class AccountTermsScreenOpened(val currency: MoneyAccountCurrency) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Account Terms Screen Opened",
+        params = accountCurrencyParams(currency),
+    )
+
+    data class AccountActionRequiredShown(
+        val currency: MoneyAccountCurrency,
+        val kind: ActionRequiredKind,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Account Action Required Shown",
+        params = accountCurrencyParams(currency) + ("kind" to kind.value),
+    )
+
+    data class AccountVerifiedScreenOpened(val currency: MoneyAccountCurrency) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Account Verified Screen Opened",
+        params = accountCurrencyParams(currency),
     )
 
     class AddFundsClicked : MoneyAccountAnalyticsEvents(
@@ -266,6 +304,11 @@ sealed class MoneyAccountAnalyticsEvents(
         }
     }
 
+    enum class ActionRequiredKind(val value: String) {
+        INFORMATION("information"),
+        ADDRESS_PROOF("address_proof"),
+    }
+
     enum class AddFundsMethod(val value: String) {
         WALLET("wallet"),
         EXTERNAL_WALLET("external_wallet"),
@@ -392,6 +435,13 @@ sealed class MoneyAccountAnalyticsEvents(
     private companion object {
         const val CASH_ACCOUNT_CATEGORY = "Cash Account"
         const val TRANSFER_CATEGORY = "VA Transfer"
+
+        fun accountCurrencyParams(currency: MoneyAccountCurrency): Map<String, String> = mapOf(
+            "currency" to when (currency) {
+                MoneyAccountCurrency.USD -> "usd"
+                MoneyAccountCurrency.EUR -> "eur"
+            },
+        )
 
         fun currencyParams(currency: DepositCurrency?): Map<String, String> =
             currency?.let { mapOf("currency" to it.value) }.orEmpty()

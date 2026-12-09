@@ -65,7 +65,7 @@ class StartTangemPayOnboardingUseCase(
             .bind()
 
         val tracker = ProductActivationTracker(
-            orderedProducts = availableProducts,
+            orderedProducts = availableProducts - TangemPayProduct.BANKING_ACCOUNT_EUR,
             plan = tariffPlanTransition?.plan,
             orderedAt = timeSource.markNow(),
         )

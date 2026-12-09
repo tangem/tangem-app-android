@@ -371,6 +371,7 @@ sealed class TangemPayAnalyticsEvents(
         failureReason: ActivationFailureReason?,
         sinceOrder: Duration,
         plan: TangemPayTariffPlan?,
+        isEurAccount: Boolean = false,
     ) : TangemPayAnalyticsEvents(
         categoryName = "Visa Onboarding",
         event = "Product Activation Finished",
@@ -380,6 +381,7 @@ sealed class TangemPayAnalyticsEvents(
             failureReason?.let { put("failure_reason", it.value) }
             put("minutes_since_order", sinceOrder.toMinutesBand())
             plan?.let { put("plan", it.toPlanValue()) }
+            if (isEurAccount) put("currency", "eur")
         },
     )
 
@@ -1256,6 +1258,8 @@ sealed class TangemPayAnalyticsEvents(
     enum class ActivationFailureReason(val value: String) {
         ISSUER_REJECTED("issuer_rejected"),
         PLUS_DEPOSIT_TIMEOUT("plus_deposit_timeout"),
+        PROVIDER_DECLINED("provider_declined"),
+        UNAVAILABLE("unavailable"),
         OTHER("other"),
     }
 

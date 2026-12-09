@@ -534,6 +534,43 @@ internal class TangemPayAnalyticsEventsTest {
             ),
         ),
         EventModel(
+            event = TangemPayAnalyticsEvents.ProductActivationFinished(
+                product = TangemPayAnalyticsEvents.Product.ACCOUNT,
+                result = TangemPayAnalyticsEvents.ActivationResult.FAILED,
+                failureReason = TangemPayAnalyticsEvents.ActivationFailureReason.PROVIDER_DECLINED,
+                sinceOrder = 2.minutes,
+                plan = tariffPlan(isBasicTier = true),
+                isEurAccount = true,
+            ),
+            expectedId = "[Visa Onboarding] Product Activation Finished",
+            expectedParams = mapOf(
+                "product" to "account",
+                "result" to "failed",
+                "failure_reason" to "provider_declined",
+                "minutes_since_order" to "1-5",
+                "plan" to "basic",
+                "currency" to "eur",
+            ),
+        ),
+        EventModel(
+            event = TangemPayAnalyticsEvents.ProductActivationFinished(
+                product = TangemPayAnalyticsEvents.Product.ACCOUNT,
+                result = TangemPayAnalyticsEvents.ActivationResult.FAILED,
+                failureReason = TangemPayAnalyticsEvents.ActivationFailureReason.UNAVAILABLE,
+                sinceOrder = 30.seconds,
+                plan = null,
+                isEurAccount = true,
+            ),
+            expectedId = "[Visa Onboarding] Product Activation Finished",
+            expectedParams = mapOf(
+                "product" to "account",
+                "result" to "failed",
+                "failure_reason" to "unavailable",
+                "minutes_since_order" to "<1",
+                "currency" to "eur",
+            ),
+        ),
+        EventModel(
             event = TangemPayAnalyticsEvents.OnboardingOrderFailed(
                 error = TangemPayApiError.CardIssueActiveOrderExists,
                 availableProducts = setOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT),

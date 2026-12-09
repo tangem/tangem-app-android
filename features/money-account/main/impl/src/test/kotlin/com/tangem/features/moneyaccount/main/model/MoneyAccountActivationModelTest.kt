@@ -16,6 +16,7 @@ import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountOfferAnalyticsSender
 import com.tangem.domain.moneyaccount.model.IssueMoneyAccountError
 import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
@@ -53,6 +54,7 @@ internal class MoneyAccountActivationModelTest {
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val callback: MoneyAccountActivationComponent.ModelCallback = mockk(relaxed = true)
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val offerAnalyticsSender: MoneyAccountOfferAnalyticsSender = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
@@ -64,6 +66,7 @@ internal class MoneyAccountActivationModelTest {
             urlOpener,
             callback,
             moneyAccountFeatureToggles,
+            offerAnalyticsSender,
         )
         every { getUserWalletUseCase(USER_WALLET_ID) } returns mockk<UserWallet.Cold>().right()
         every { moneyAccountFeatureToggles.isEurEnabled } returns true
@@ -102,6 +105,22 @@ internal class MoneyAccountActivationModelTest {
             // Assert
             assertThat(activationModel.uiState.value.header).isEqualTo(model.expectedHeader)
             assertThat(activationModel.uiState.value.activateButtonText).isEqualTo(model.expectedButtonText)
+            activationModel.onDestroy()
+        }
+
+        @ParameterizedTest
+        @EnumSource(MoneyAccountCurrency::class)
+        fun `GIVEN currency offer WHEN model created THEN offer opened analytics sent`(
+            currency: MoneyAccountCurrency,
+        ) = runTest {
+            // Act
+            val activationModel = createModel(currency = currency)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                offerAnalyticsSender.onOfferOpened(userWalletId = USER_WALLET_ID, currency = currency)
+            }
             activationModel.onDestroy()
         }
 
@@ -367,6 +386,7 @@ internal class MoneyAccountActivationModelTest {
         uiMessageSender = uiMessageSender,
         urlOpener = urlOpener,
         moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+        offerAnalyticsSender = offerAnalyticsSender,
     )
 
     private companion object {

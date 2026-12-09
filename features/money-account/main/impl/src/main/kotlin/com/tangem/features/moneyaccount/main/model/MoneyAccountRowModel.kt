@@ -28,12 +28,15 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument
 import com.tangem.domain.models.account.fiatCurrencyCode
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.ActionRequiredKind
 import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
@@ -144,6 +147,7 @@ internal class MoneyAccountRowModel @Inject constructor(
         verificationUrl: String,
     ) {
         showActionRequiredModal(
+            kind = ActionRequiredKind.INFORMATION,
             onProvideInformationClick = {
                 completeVerification(userWalletId = userWalletId, orderId = orderId, verificationUrl = verificationUrl)
             },
@@ -161,6 +165,7 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     override fun onMoneyAccountCompleteAdditionalKycClicked(userWalletId: UserWalletId) {
         showActionRequiredModal(
+            kind = ActionRequiredKind.ADDRESS_PROOF,
             onProvideInformationClick = {
                 router.push(
                     KycFeatureEntry(
@@ -172,10 +177,16 @@ internal class MoneyAccountRowModel @Inject constructor(
         )
     }
 
-    private fun showActionRequiredModal(onProvideInformationClick: () -> Unit) {
+    private fun showActionRequiredModal(kind: ActionRequiredKind, onProvideInformationClick: () -> Unit) {
         if (!moneyAccountFeatureToggles.isEurEnabled) {
             onMoneyAccountActivatingClicked()
             return
+        }
+
+        if (params.currency == MoneyAccountCurrency.EUR) {
+            analyticsEventHandler.send(
+                MoneyAccountAnalyticsEvents.AccountActionRequiredShown(currency = params.currency, kind = kind),
+            )
         }
 
         val modal = modalMessage {

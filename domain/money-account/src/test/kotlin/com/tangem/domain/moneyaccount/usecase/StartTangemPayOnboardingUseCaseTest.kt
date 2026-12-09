@@ -233,6 +233,49 @@ internal class StartTangemPayOnboardingUseCaseTest {
         }
 
     @Test
+    fun `GIVEN eur account available WHEN polling ends THEN eur account not reported`() = runTest {
+        // Arrange
+        coEvery { activateMoneyAccountUseCase(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns CREDENTIALS.right()
+        coEvery { createOnboardingOrderUseCase(any(), any(), any()) } returns Unit.right()
+        every { pollTangemPayAccountStatusesUseCase(USER_WALLET_ID) } returns flow {
+            emit(accounts(paymentAccount = CARD_ISSUING, moneyAccount = MoneyAccountActivationState.Completed))
+        }
+        val useCase = createUseCase()
+
+        // Act
+        useCase(
+            userWalletId = USER_WALLET_ID,
+            tariffPlanTransition = TRANSITION,
+            availableProducts = setOf(
+                TangemPayProduct.PAYMENT_ACCOUNT,
+                TangemPayProduct.BANKING_ACCOUNT,
+                TangemPayProduct.BANKING_ACCOUNT_EUR,
+            ),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(sentEvents.filterIsInstance<TangemPayAnalyticsEvents.ProductActivationFinished>())
+            .containsExactly(
+                TangemPayAnalyticsEvents.ProductActivationFinished(
+                    product = TangemPayAnalyticsEvents.Product.ACCOUNT,
+                    result = ActivationResult.ACTIVE,
+                    failureReason = null,
+                    sinceOrder = 0.seconds,
+                    plan = TRANSITION.plan,
+                ),
+                TangemPayAnalyticsEvents.ProductActivationFinished(
+                    product = TangemPayAnalyticsEvents.Product.CARD,
+                    result = ActivationResult.POLLING_STOPPED,
+                    failureReason = null,
+                    sinceOrder = 0.seconds,
+                    plan = TRANSITION.plan,
+                ),
+            )
+            .inOrder()
+    }
+
+    @Test
     fun `GIVEN account active after 40 minutes WHEN polling ends THEN late result kept and card polling stopped`() =
         runTest {
             // Arrange

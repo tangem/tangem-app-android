@@ -4,6 +4,7 @@ import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.model.MoneyAccountActivationState
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -16,7 +17,7 @@ internal class ProductActivationTracker(
     private val plan: TangemPayTariffPlan?,
     private val orderedAt: TimeMark,
 ) {
-    private val unfinished = orderedProducts.mapNotNullTo(mutableSetOf()) { product -> product.toAnalyticsProduct() }
+    private val unfinished = orderedProducts.toMutableSet()
 
     fun onState(state: TangemPayCustomerState): List<TangemPayAnalyticsEvents.ProductActivationFinished> {
         val finished = unfinished.mapNotNull { product ->
@@ -32,18 +33,18 @@ internal class ProductActivationTracker(
         return stopped
     }
 
-    private fun event(product: TangemPayAnalyticsEvents.Product, outcome: Outcome) =
-        TangemPayAnalyticsEvents.ProductActivationFinished(
-            product = product,
-            result = outcome.result,
-            failureReason = outcome.failureReason,
-            sinceOrder = orderedAt.elapsedNow(),
-            plan = plan,
-        )
+    private fun event(product: TangemPayProduct, outcome: Outcome) = TangemPayAnalyticsEvents.ProductActivationFinished(
+        product = product.toAnalyticsProduct(),
+        result = outcome.result,
+        failureReason = outcome.failureReason,
+        sinceOrder = orderedAt.elapsedNow(),
+        plan = plan,
+        isEurAccount = product == TangemPayProduct.BANKING_ACCOUNT_EUR,
+    )
 
-    private fun TangemPayCustomerState.outcomeOf(product: TangemPayAnalyticsEvents.Product): Outcome? = when (this) {
-        is TangemPayCustomerState.Accounts -> product.outcomeIn(paymentAccount, moneyAccountUsd)
-        is TangemPayCustomerState.Former -> product.outcomeIn(paymentAccount, moneyAccountUsd)
+    private fun TangemPayCustomerState.outcomeOf(product: TangemPayProduct): Outcome? = when (this) {
+        is TangemPayCustomerState.Accounts -> product.outcomeIn(paymentAccount, moneyAccountUsd, moneyAccountEur)
+        is TangemPayCustomerState.Former -> product.outcomeIn(paymentAccount, moneyAccountUsd, moneyAccountEur)
         TangemPayCustomerState.Blocked,
         TangemPayCustomerState.KycDeclined,
         -> failedForOtherReason()
@@ -53,12 +54,14 @@ internal class ProductActivationTracker(
         -> null
     }
 
-    private fun TangemPayAnalyticsEvents.Product.outcomeIn(
+    private fun TangemPayProduct.outcomeIn(
         paymentAccount: PaymentAccountActivationState,
-        moneyAccount: MoneyAccountActivationState,
+        moneyAccountUsd: MoneyAccountActivationState,
+        moneyAccountEur: MoneyAccountEurActivationState?,
     ): Outcome? = when (this) {
-        TangemPayAnalyticsEvents.Product.CARD -> paymentAccount.toOutcome()
-        TangemPayAnalyticsEvents.Product.ACCOUNT -> moneyAccount.toOutcome()
+        TangemPayProduct.PAYMENT_ACCOUNT -> paymentAccount.toOutcome()
+        TangemPayProduct.BANKING_ACCOUNT -> moneyAccountUsd.toOutcome()
+        TangemPayProduct.BANKING_ACCOUNT_EUR -> moneyAccountEur?.toOutcome()
     }
 
     private fun PaymentAccountActivationState.toOutcome(): Outcome? = when (this) {
@@ -96,6 +99,29 @@ internal class ProductActivationTracker(
         -> null
     }
 
+    private fun MoneyAccountEurActivationState.toOutcome(): Outcome? = when (this) {
+        MoneyAccountEurActivationState.Completed -> Outcome(result = ActivationResult.ACTIVE)
+        is MoneyAccountEurActivationState.Failed -> when (reason) {
+            CustomerSummary.MoneyAccountEur.Activation.FailureReason.MOONPAY_REJECTED -> Outcome(
+                result = ActivationResult.FAILED,
+                failureReason = ActivationFailureReason.PROVIDER_DECLINED,
+            )
+            CustomerSummary.MoneyAccountEur.Activation.FailureReason.EXPIRED,
+            CustomerSummary.MoneyAccountEur.Activation.FailureReason.TECHNICAL,
+            CustomerSummary.MoneyAccountEur.Activation.FailureReason.UNKNOWN,
+            -> failedForOtherReason()
+        }
+        MoneyAccountEurActivationState.Unavailable -> Outcome(
+            result = ActivationResult.FAILED,
+            failureReason = ActivationFailureReason.UNAVAILABLE,
+        )
+        is MoneyAccountEurActivationState.AwaitingKyc -> kycStatus.toOutcome()
+        MoneyAccountEurActivationState.NotStarted,
+        is MoneyAccountEurActivationState.Issuing,
+        MoneyAccountEurActivationState.Deactivated,
+        -> null
+    }
+
     private fun CustomerSummary.KycStatus.toOutcome(): Outcome? =
         if (this == CustomerSummary.KycStatus.DECLINED) failedForOtherReason() else null
 
@@ -109,10 +135,11 @@ internal class ProductActivationTracker(
         failureReason = ActivationFailureReason.OTHER,
     )
 
-    private fun TangemPayProduct.toAnalyticsProduct(): TangemPayAnalyticsEvents.Product? = when (this) {
+    private fun TangemPayProduct.toAnalyticsProduct(): TangemPayAnalyticsEvents.Product = when (this) {
         TangemPayProduct.PAYMENT_ACCOUNT -> TangemPayAnalyticsEvents.Product.CARD
-        TangemPayProduct.BANKING_ACCOUNT -> TangemPayAnalyticsEvents.Product.ACCOUNT
-        TangemPayProduct.BANKING_ACCOUNT_EUR -> null
+        TangemPayProduct.BANKING_ACCOUNT,
+        TangemPayProduct.BANKING_ACCOUNT_EUR,
+        -> TangemPayAnalyticsEvents.Product.ACCOUNT
     }
 
     private data class Outcome(

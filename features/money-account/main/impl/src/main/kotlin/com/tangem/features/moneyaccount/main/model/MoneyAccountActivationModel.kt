@@ -15,6 +15,7 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountOfferAnalyticsSender
 import com.tangem.domain.moneyaccount.model.IssueMoneyAccountError
 import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -44,6 +45,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
     private val uiMessageSender: UiMessageSender,
     private val urlOpener: UrlOpener,
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+    private val offerAnalyticsSender: MoneyAccountOfferAnalyticsSender,
 ) : Model() {
 
     private val params = paramsContainer.require<MoneyAccountActivationComponent.Params>()
@@ -61,6 +63,12 @@ internal class MoneyAccountActivationModel @Inject constructor(
                 onDismiss = ::onDismiss,
             ),
         )
+
+    init {
+        modelScope.launch {
+            offerAnalyticsSender.onOfferOpened(userWalletId = params.userWalletId, currency = params.currency)
+        }
+    }
 
     fun onDismiss() {
         params.callback.onActivationDismiss()
