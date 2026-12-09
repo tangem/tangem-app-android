@@ -102,6 +102,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
                     currency = params.currency,
                 ),
                 resumeOrderId = config.resumeOrderId,
+                rejectedOrderId = config.rejectedOrderId,
             ),
         )
     }

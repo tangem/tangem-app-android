@@ -42,6 +42,40 @@ internal class BankWithdrawFlowTest {
     }
 
     @Test
+    fun `GIVEN refusal reopened from the account WHEN initialStack THEN it opens over the recipient form`() {
+        // Arrange
+        val entry = BankWithdrawEntry.RejectedRecipient(orderId = "order-1")
+
+        // Act
+        val actual = BankWithdrawFlow.initialStack(entry)
+
+        // Assert
+        assertThat(actual).containsExactly(
+            TangemPayBankWithdrawInnerRoute.Amount,
+            TangemPayBankWithdrawInnerRoute.RecipientDetails,
+            TangemPayBankWithdrawInnerRoute.Preview,
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN refusal reopened from the account WHEN recipient form opened THEN counted two of two`() {
+        // Arrange
+        val draft = BankWithdrawDraft(
+            entry = BankWithdrawEntry.RejectedRecipient(orderId = "order-1"),
+            destination = offrampDestination(rail = BankRail.SEPA),
+        )
+
+        // Act
+        val actual = BankWithdrawFlow.stepCounter(
+            draft = draft,
+            step = TangemPayBankWithdrawInnerRoute.Edit(BankWithdrawEditTarget.RecipientDetails),
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(BankWithdrawFlow.StepCounter(current = 2, total = 2))
+    }
+
+    @Test
     fun `GIVEN new personal entry WHEN nextStep from amount THEN transfer type`() {
         // Act
         val actual = BankWithdrawFlow.nextStep(

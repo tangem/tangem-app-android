@@ -125,6 +125,10 @@ internal class MoonpayBankWithdrawCompletionTest {
         ),
     )
 
+    private val reopenedRefusalDraft = newRecipientDraft.copy(
+        entry = BankWithdrawEntry.RejectedRecipient(orderId = ORDER_ID),
+    )
+
     @BeforeEach
     fun resetMocks() {
         clearMocks(
@@ -722,6 +726,68 @@ internal class MoonpayBankWithdrawCompletionTest {
             }
 
         @Test
+        fun `GIVEN new recipient WHEN order accepted THEN its draft keeps the typed recipient`() = runTest {
+            // Act
+            createCompletion().prepare(newRecipientDraft, states::add)
+
+            // Assert
+            assertThat(draftStore.drafts.single().recipient).isEqualTo(newRecipientDraft.toNewBankAccountDetails())
+        }
+
+        @Test
+        fun `GIVEN refusal reopened from the account WHEN prepare THEN rejected without an order or a report`() =
+            runTest {
+                // Arrange
+                draftStore.drafts += storedDraft()
+
+                // Act
+                createCompletion().prepare(reopenedRefusalDraft, states::add)
+
+                // Assert
+                assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.RecipientRejected))
+                assertThat(launches).isEmpty()
+                assertThat(draftStore.drafts).containsExactly(storedDraft())
+                verify(exactly = 0) { newRecipientListener.onRejected(any(), any()) }
+                verify(exactly = 0) { analyticsEventHandler.send(any()) }
+            }
+
+        @Test
+        fun `GIVEN refusal reopened from the account WHEN prepared again THEN new order checked and the refusal dropped`() =
+            runTest {
+                // Arrange
+                draftStore.drafts += storedDraft()
+                stubStartOrder(runningOrder(awaitingTransfer(id = SECOND_ORDER_ID), id = SECOND_ORDER_ID))
+                val completion = createCompletion()
+                completion.prepare(reopenedRefusalDraft, states::add)
+                states.clear()
+
+                // Act
+                completion.prepare(reopenedRefusalDraft, states::add)
+
+                // Assert
+                assertThat(launches.single()).isInstanceOf(OrderLaunch.Create::class.java)
+                assertThat(states).containsExactly(CompletionState.CheckingRecipient, CompletionState.Idle).inOrder()
+                assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(SECOND_ORDER_ID)
+            }
+
+        @Test
+        fun `GIVEN recipient rejected WHEN a new order accepted THEN the rejected order's draft dropped`() = runTest {
+            // Arrange
+            stubStartOrder(
+                runningOrder(OrderPollingState.Loaded(order(status = TangemPayOrder.Status.CANCELED))),
+            )
+            val completion = createCompletion()
+            completion.prepare(newRecipientDraft, states::add)
+            stubStartOrder(runningOrder(awaitingTransfer(id = SECOND_ORDER_ID), id = SECOND_ORDER_ID))
+
+            // Act
+            completion.complete(newRecipientDraft, states::add)
+
+            // Assert
+            assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(SECOND_ORDER_ID)
+        }
+
+        @Test
         fun `GIVEN resumed order WHEN prepare for a new recipient THEN a new order is created`() = runTest {
             // Act
             createCompletion().prepare(newRecipientDraft.copy(entry = resumedDraft.entry), states::add)
@@ -1280,22 +1346,39 @@ internal class MoonpayBankWithdrawCompletionTest {
         }
 
         @Test
-        fun `GIVEN new order after a rejected one WHEN cancelOrder THEN new order canceled and rejected draft kept`() =
+        fun `GIVEN new order after a rejected one WHEN cancelOrder THEN only the new order canceled`() = runTest {
+            // Arrange
+            stubStartOrder(runningOrder(rejectedRecipient()))
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            stubStartOrder(runningOrder(awaitingTransfer(id = SECOND_ORDER_ID), id = SECOND_ORDER_ID))
+            completion.prepare(draft, states::add)
+
+            // Act
+            val actual = completion.cancelOrder()
+
+            // Assert
+            assertThat(actual).isTrue()
+            coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, SECOND_ORDER_ID) }
+            coVerify(exactly = 0) { bankOfframpOrderRepository.cancelOrder(userWalletId, ORDER_ID) }
+        }
+
+        @Test
+        fun `GIVEN refusal reopened from the account WHEN cancelOrder THEN its draft dropped without a request`() =
             runTest {
                 // Arrange
-                stubStartOrder(runningOrder(rejectedRecipient()))
+                draftStore.drafts += storedDraft()
                 val completion = createCompletion()
-                completion.prepare(draft, states::add)
-                stubStartOrder(runningOrder(awaitingTransfer(id = SECOND_ORDER_ID), id = SECOND_ORDER_ID))
-                completion.prepare(draft, states::add)
+                completion.prepare(reopenedRefusalDraft, states::add)
 
                 // Act
                 val actual = completion.cancelOrder()
 
                 // Assert
                 assertThat(actual).isTrue()
-                coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, SECOND_ORDER_ID) }
-                assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
+                assertThat(launches).isEmpty()
+                coVerify(exactly = 0) { bankOfframpOrderRepository.cancelOrder(any(), any()) }
+                assertThat(draftStore.drafts).isEmpty()
             }
 
         private fun rejectedRecipient() = OrderPollingState.Loaded(

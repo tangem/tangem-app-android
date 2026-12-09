@@ -19,6 +19,7 @@ import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.TangemPayBankWithdrawComponent
+import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
@@ -193,14 +194,22 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         return options.destinations.singleOrNull()
     }
 
-    private fun resumedOrderId(): String? = (params.entry as? BankWithdrawEntry.Saved)?.resumedOrderId
+    private fun resumedOrderId(): String? = when (val entry = params.entry) {
+        is BankWithdrawEntry.Saved -> entry.resumedOrderId
+        is BankWithdrawEntry.RejectedRecipient -> entry.orderId
+        BankWithdrawEntry.NewPersonal,
+        BankWithdrawEntry.NewBusiness,
+        BankWithdrawEntry.SeeAll,
+        -> null
+    }
 
     private fun restoreResumedOrder() {
         val orderId = resumedOrderId() ?: return
         modelScope.launch {
             val kept = moonpayWithdrawOrders.findDraft(userWalletId = params.userWalletId, orderId = orderId)
             if (kept != null) {
-                draft.update { it.restoredFrom(kept) }
+                val recipient = kept.recipient?.let { restoredRecipient(it) }
+                draft.update { it.restoredFrom(kept = kept, recipient = recipient) }
                 isSavedAccountsLoaded.first { isLoaded -> isLoaded }
             }
             resumeState.value = if (kept != null && draft.value.isCoveredByBalance()) {
@@ -212,16 +221,34 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         }.saveIn(resumeJobHolder)
     }
 
-    private fun BankWithdrawDraft.restoredFrom(kept: MoonpayWithdrawDraft): BankWithdrawDraft = copy(
+    private fun BankWithdrawDraft.restoredFrom(
+        kept: MoonpayWithdrawDraft,
+        recipient: NewRecipientDraft?,
+    ): BankWithdrawDraft = copy(
+        newRecipient = recipient ?: newRecipient,
         amount = kept.amount,
         source = params.options.value.sources.firstOrNull(BankWithdrawSource::isAvailable),
         networkFee = kept.networkFee,
     )
 
+    private suspend fun restoredRecipient(details: BankAccountDetails): NewRecipientDraft {
+        val fields = details.toFormValues()
+        val countryCode = fields[BankWithdrawFormField.Country]
+        val countryName = getTangemPayCountriesUseCase().getOrNull()
+            ?.firstOrNull { country -> country.code.equals(countryCode, ignoreCase = true) }
+            ?.name
+        return NewRecipientDraft(
+            fields = fields,
+            displayNames = fields.mapValues { (field, _) ->
+                countryName.takeIf { field == BankWithdrawFormField.Country }.orEmpty()
+            },
+        )
+    }
+
     private fun BankWithdrawDraft.isCoveredByBalance(): Boolean {
         val total = scheduledCharge()?.total(networkFee) ?: return false
         val balance = source?.fiatBalance ?: return false
-        return recipient != null && total <= balance
+        return recipientDetails() != null && total <= balance
     }
 
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */

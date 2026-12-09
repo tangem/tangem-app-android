@@ -20,5 +20,8 @@ internal sealed class BankWithdrawEntry {
     data class Saved(val bankAccountId: String, val resumedOrderId: String? = null) : BankWithdrawEntry()
 
     @Serializable
+    data class RejectedRecipient(val orderId: String) : BankWithdrawEntry()
+
+    @Serializable
     data object SeeAll : BankWithdrawEntry()
 }

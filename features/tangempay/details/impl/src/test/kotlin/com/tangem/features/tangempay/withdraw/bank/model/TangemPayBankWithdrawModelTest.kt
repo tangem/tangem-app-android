@@ -11,14 +11,17 @@ import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
+import com.tangem.domain.tangempay.model.bankofframp.PostalAddress
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
@@ -179,6 +182,66 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
                 networkFee = BigDecimal("0.01"),
             ),
         )
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN refusal reopened with its typed recipient WHEN model created THEN form, amount and fees restored`() {
+        // Arrange
+        val germany = TangemPayCountry(
+            code = "DE",
+            name = "Germany",
+            flagUrl = null,
+            isSuggested = false,
+            hasRegions = false,
+        )
+        coEvery { getBankAccountsUseCase(userWalletId, any(), any()) } returns emptyList<BankAccount>().right()
+        coEvery { getTangemPayCountriesUseCase() } returns listOf(germany).right()
+        coEvery { moonpayWithdrawOrders.findDraft(userWalletId, RESUMED_ORDER_ID) } returns
+            keptDraft().copy(recipient = TYPED_SEPA_RECIPIENT)
+
+        // Act
+        val model = createModel(
+            entry = REJECTED_ENTRY,
+            sourceAccount = EUR_ACCOUNT,
+            options = bankWithdrawOptions(destinations = listOf(SEPA), currency = Currency.getInstance("EUR")),
+        )
+
+        // Assert
+        assertThat(model.draft.value).isEqualTo(
+            BankWithdrawDraft(
+                entry = REJECTED_ENTRY,
+                newRecipient = NewRecipientDraft(
+                    fields = mapOf(
+                        BankWithdrawFormField.Iban to "DE89370400440532013000",
+                        BankWithdrawFormField.BankName to "Commerzbank",
+                        BankWithdrawFormField.FirstName to "Anna",
+                        BankWithdrawFormField.LastName to "Schmidt",
+                        BankWithdrawFormField.Country to "DE",
+                        BankWithdrawFormField.Region to "Berlin",
+                        BankWithdrawFormField.City to "Berlin",
+                        BankWithdrawFormField.AddressLine1 to "Unter den Linden 1",
+                        BankWithdrawFormField.PostalCode to "10117",
+                    ),
+                    displayNames = mapOf(
+                        BankWithdrawFormField.Iban to "",
+                        BankWithdrawFormField.BankName to "",
+                        BankWithdrawFormField.FirstName to "",
+                        BankWithdrawFormField.LastName to "",
+                        BankWithdrawFormField.Country to "Germany",
+                        BankWithdrawFormField.Region to "",
+                        BankWithdrawFormField.City to "",
+                        BankWithdrawFormField.AddressLine1 to "",
+                        BankWithdrawFormField.PostalCode to "",
+                    ),
+                ),
+                amount = BigDecimal("500.00"),
+                source = bankWithdrawSource(),
+                destination = SEPA,
+                networkFee = BigDecimal("0.01"),
+            ),
+        )
+        assertThat(model.resumeState.value).isEqualTo(ResumeState.READY)
         model.onDestroy()
     }
 
@@ -1152,6 +1215,26 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     private companion object {
         const val RESUMED_ORDER_ID = "order-1"
         val RESUMED_ENTRY = BankWithdrawEntry.Saved(bankAccountId = "acc-2", resumedOrderId = RESUMED_ORDER_ID)
+        val REJECTED_ENTRY = BankWithdrawEntry.RejectedRecipient(orderId = RESUMED_ORDER_ID)
+        val TYPED_SEPA_RECIPIENT = BankAccountDetails(
+            currency = "EUR",
+            rail = BankRail.SEPA,
+            isThirdParty = false,
+            beneficiary = Beneficiary.Individual(firstName = "Anna", lastName = "Schmidt"),
+            beneficiaryAddress = PostalAddress(
+                line1 = "Unter den Linden 1",
+                line2 = null,
+                city = "Berlin",
+                region = "Berlin",
+                postalCode = "10117",
+                countryCode = "DE",
+            ),
+            bankName = "Commerzbank",
+            bankAddress = null,
+            accountNumber = "DE89370400440532013000",
+            routingNumber = null,
+            accountType = null,
+        )
         val SEPA = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
         val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
             UserWalletId("011"),

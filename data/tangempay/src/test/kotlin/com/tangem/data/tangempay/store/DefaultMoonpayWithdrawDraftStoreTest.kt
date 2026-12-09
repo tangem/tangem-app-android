@@ -7,7 +7,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
+import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
+import com.tangem.domain.tangempay.model.bankofframp.PostalAddress
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
@@ -15,6 +20,8 @@ import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 internal class DefaultMoonpayWithdrawDraftStoreTest {
@@ -44,6 +51,41 @@ internal class DefaultMoonpayWithdrawDraftStoreTest {
 
         // Assert
         assertThat(actual).containsExactly(draft(), signed).inOrder()
+    }
+
+    @ParameterizedTest
+    @MethodSource("typedRecipients")
+    fun `GIVEN draft with a typed recipient WHEN read by a new store THEN the recipient is restored`(
+        recipient: BankAccountDetails,
+    ) = runTest {
+        // Arrange
+        val withRecipient = draft().copy(recipient = recipient)
+        store.save(WALLET_A, withRecipient)
+
+        // Act
+        val actual = createStore(preferencesDataStore).getAll(WALLET_A)
+
+        // Assert
+        assertThat(actual).containsExactly(withRecipient)
+    }
+
+    @Test
+    fun `GIVEN stored recipient without a beneficiary WHEN getAll THEN the draft is read without it`() = runTest {
+        // Arrange
+        storeRaw(
+            WALLET_A,
+            value = "[{\"order_id\":\"order-1\",\"product_instance_id\":\"pi-eur\",\"amount\":\"500.00\"," +
+                "\"rail_fee\":\"1.00\",\"network_fee\":\"0.01\",\"currency\":\"EUR\"," +
+                "\"recipient_name\":\"Jane Doe\",\"account_number_tail\":\"3000\",\"created_at_millis\":1000," +
+                "\"transfer_report_key\":\"report-1\",\"recipient\":{\"is_third_party\":false," +
+                "\"account_number\":\"DE89370400440532013000\"}}]",
+        )
+
+        // Act
+        val actual = store.getAll(WALLET_A)
+
+        // Assert
+        assertThat(actual).containsExactly(draft())
     }
 
     @Test
@@ -160,5 +202,54 @@ internal class DefaultMoonpayWithdrawDraftStoreTest {
     private companion object {
         val WALLET_A = UserWalletId("011")
         val WALLET_B = UserWalletId("022")
+
+        @JvmStatic
+        fun typedRecipients() = listOf(
+            BankAccountDetails(
+                currency = "EUR",
+                rail = BankRail.SEPA,
+                isThirdParty = false,
+                beneficiary = Beneficiary.Individual(firstName = "Jane", lastName = "Doe"),
+                beneficiaryAddress = PostalAddress(
+                    line1 = "Unter den Linden 1",
+                    line2 = null,
+                    city = "Berlin",
+                    region = "Berlin",
+                    postalCode = "10117",
+                    countryCode = "DE",
+                ),
+                bankName = "Commerzbank",
+                bankAddress = null,
+                accountNumber = "DE89370400440532013000",
+                routingNumber = null,
+                accountType = null,
+            ),
+            BankAccountDetails(
+                currency = "USD",
+                rail = BankRail.ACH,
+                isThirdParty = true,
+                beneficiary = Beneficiary.Business(name = "Acme Inc"),
+                beneficiaryAddress = PostalAddress(
+                    line1 = "1 Main St",
+                    line2 = "Suite 2",
+                    city = "Austin",
+                    region = "TX",
+                    postalCode = "73301",
+                    countryCode = "US",
+                ),
+                bankName = "Chase",
+                bankAddress = PostalAddress(
+                    line1 = "270 Park Ave",
+                    line2 = null,
+                    city = "New York",
+                    region = "NY",
+                    postalCode = "10017",
+                    countryCode = "US",
+                ),
+                accountNumber = "123456789",
+                routingNumber = "021000021",
+                accountType = BankAccountType.CHECKING,
+            ),
+        )
     }
 }
