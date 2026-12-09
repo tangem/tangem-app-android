@@ -9,7 +9,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_dot_12_filled
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
-import com.tangem.features.polymarket.impl.common.positions.PolymarketBets
+import com.tangem.features.polymarket.impl.common.positions.PolymarketPredictions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -186,7 +186,7 @@ internal fun PolymarketSoccerMyBetsGroups(
     ) {
         groups.forEach { group ->
             key(group.id) {
-                PolymarketBets(
+                PolymarketPredictions(
                     modifier = Modifier.padding(top = 16.dp),
                     title = group.title,
                     bets = group.bets,
