@@ -108,27 +108,19 @@ internal class MoneyAccountActivationModelTest {
             activationModel.onDestroy()
         }
 
-        @Test
-        fun `GIVEN eur offer WHEN model created THEN offer opened analytics sent`() = runTest {
+        @ParameterizedTest
+        @EnumSource(MoneyAccountCurrency::class)
+        fun `GIVEN currency offer WHEN model created THEN offer opened analytics sent`(
+            currency: MoneyAccountCurrency,
+        ) = runTest {
             // Act
-            val activationModel = createModel(currency = MoneyAccountCurrency.EUR)
+            val activationModel = createModel(currency = currency)
             advanceUntilIdle()
 
             // Assert
             coVerify(exactly = 1) {
-                offerAnalyticsSender.onOfferOpened(userWalletId = USER_WALLET_ID, currency = MoneyAccountCurrency.EUR)
+                offerAnalyticsSender.onOfferOpened(userWalletId = USER_WALLET_ID, currency = currency)
             }
-            activationModel.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN usd offer WHEN model created THEN offer opened analytics not sent`() = runTest {
-            // Act
-            val activationModel = createModel(currency = MoneyAccountCurrency.USD)
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 0) { offerAnalyticsSender.onOfferOpened(any(), any()) }
             activationModel.onDestroy()
         }
 

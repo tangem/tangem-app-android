@@ -133,6 +133,19 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("currency" to "eur"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.USD,
+                    plan = tariffPlan(isBasicTier = true),
+                    products = ProductSet.CARD,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf(
+                    "currency" to "usd",
+                    "plan" to "basic",
+                    "products" to "card",
+                ),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.AccountTermsScreenOpened(currency = MoneyAccountCurrency.EUR),
                 expectedId = "[Cash Account] Account Terms Screen Opened",
                 expectedParams = mapOf("currency" to "eur"),

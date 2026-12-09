@@ -65,10 +65,8 @@ internal class MoneyAccountActivationModel @Inject constructor(
         )
 
     init {
-        if (params.currency == MoneyAccountCurrency.EUR) {
-            modelScope.launch {
-                offerAnalyticsSender.onOfferOpened(userWalletId = params.userWalletId, currency = params.currency)
-            }
+        modelScope.launch {
+            offerAnalyticsSender.onOfferOpened(userWalletId = params.userWalletId, currency = params.currency)
         }
     }
 
