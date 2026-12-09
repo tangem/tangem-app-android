@@ -214,6 +214,7 @@ internal class SubmitPredictionOrderInteractorTest {
     private fun provideTestModels() = listOf(
         PlacementModel(error = PredictionPlaceOrderError.Rejected(detail = "invalid amount")),
         PlacementModel(error = PredictionPlaceOrderError.NoLiquidity(detail = "no orders found to match")),
+        PlacementModel(error = PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance")),
         PlacementModel(error = PredictionPlaceOrderError.NoConnection),
     )
 

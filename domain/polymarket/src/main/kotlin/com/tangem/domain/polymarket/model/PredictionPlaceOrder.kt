@@ -24,6 +24,8 @@ sealed interface PredictionPlaceOrderError : PolymarketError {
 
     data class NoLiquidity(val detail: String?) : PredictionPlaceOrderError
 
+    data class InsufficientBalance(val detail: String?) : PredictionPlaceOrderError
+
     data class Unauthorized(val detail: String?) : PredictionPlaceOrderError
 
     /**

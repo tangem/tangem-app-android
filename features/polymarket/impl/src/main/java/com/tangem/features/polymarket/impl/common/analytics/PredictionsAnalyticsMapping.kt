@@ -149,7 +149,9 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
         order = order,
         result = PredictionsAnalytics.OrderResult.Processing,
     )
-    is PredictionPlaceOrderError.Rejected -> PredictionsAnalyticsEvent.OrderResult(
+    is PredictionPlaceOrderError.Rejected,
+    is PredictionPlaceOrderError.InsufficientBalance,
+    -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
         result = PredictionsAnalytics.OrderResult.Failed,
         errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,

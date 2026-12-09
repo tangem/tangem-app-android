@@ -663,6 +663,10 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 PredictionPlaceOrderError.MarketClosed,
                 PredictionsAnalytics.OrderErrorCode.Unknown,
             ),
+            Arguments.of(
+                PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
+                PredictionsAnalytics.OrderErrorCode.Rejected,
+            ),
         )
     }
 
