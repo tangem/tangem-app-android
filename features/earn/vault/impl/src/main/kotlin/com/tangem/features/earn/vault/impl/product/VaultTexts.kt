@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.styledStringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
+import java.math.BigInteger
 
 @Suppress("TooManyFunctions")
 internal object VaultTexts {
@@ -76,6 +77,9 @@ internal object VaultTexts {
 
     fun withdrawalReturned(amount: String, vaultName: String): TextReference =
         resourceReference(R.string.earn_vault_withdrawal_returned_message, wrappedList(amount, vaultTitle(vaultName)))
+
+    fun gasLimitTooLow(required: BigInteger): TextReference =
+        resourceReference(R.string.lending_error_gas_limit_too_low, wrappedList(required.toString()))
 
     fun withdrawAfterDeposit(lock: String): TextReference =
         resourceReference(R.string.earn_vault_withdraw_after_deposit, wrappedList(lock))
