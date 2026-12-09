@@ -72,13 +72,13 @@ object PolymarketOrderTypedDataBuilder {
     fun digest(order: PredictionOrder, domain: PolymarketExchangeDomain): ByteArray =
         digest(structHash = hashStruct(order), domain = domain)
 
-    fun digest(structHash: ByteArray, domain: PolymarketExchangeDomain): ByteArray =
+    internal fun digest(structHash: ByteArray, domain: PolymarketExchangeDomain): ByteArray =
         concat(EIP191_PREFIX, cachedDomainSeparator(domain), structHash).toKeccak()
 
     fun orderHash(order: PredictionOrder, domain: PolymarketExchangeDomain): String =
         orderHash(structHash = hashStruct(order), domain = domain)
 
-    fun orderHash(structHash: ByteArray, domain: PolymarketExchangeDomain): String =
+    internal fun orderHash(structHash: ByteArray, domain: PolymarketExchangeDomain): String =
         digest(structHash = structHash, domain = domain).toHexString().lowercase().addHexPrefix()
 
     /** Only for the digest cross-check in tests: production hashes the struct directly. */

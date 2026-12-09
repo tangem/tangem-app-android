@@ -169,6 +169,23 @@ internal class PolymarketOrderDigestTest {
     }
 
     @Test
+    fun `GIVEN the returned hashes are mutated WHEN hashed again THEN the digest is unchanged`() {
+        // Arrange
+        PolymarketOrderTypedDataBuilder.domainSeparator(PolymarketExchangeDomain.CTF).fill(0)
+        PolymarketOrderTypedDataBuilder.orderTypeHash().fill(0)
+
+        // Act
+        val actual = PolymarketOrderTypedDataBuilder.digest(
+            order = createOrder(),
+            domain = PolymarketExchangeDomain.CTF,
+        )
+
+        // Assert
+        assertThat(actual.toHexString().lowercase().let { "0x$it" })
+            .isEqualTo("0xb47422d962a0c68eb293d767622ba49f81ef26ae12ed4c42881b8cb0c068e098")
+    }
+
+    @Test
     fun `GIVEN a sell order WHEN hashed THEN the side changes the digest`() {
         // Act
         val buy = PolymarketOrderTypedDataBuilder.digest(order = createOrder(), domain = PolymarketExchangeDomain.CTF)

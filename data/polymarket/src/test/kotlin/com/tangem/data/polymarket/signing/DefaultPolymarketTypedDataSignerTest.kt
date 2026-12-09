@@ -56,6 +56,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.web3j.crypto.ECKeyPair
 import org.web3j.crypto.Sign
 import java.math.BigDecimal
@@ -322,6 +323,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class SignOrder {
 
         @Test
@@ -389,24 +391,26 @@ internal class DefaultPolymarketTypedDataSignerTest {
                 assertThat(result.getOrNull()!!.signature).isNotEqualTo(inner)
             }
 
-        @Test
-        fun `GIVEN an order payload WHEN signOrder THEN the signed order carries its EIP-712 hash`() = runTest {
+        @ParameterizedTest
+        @MethodSource("provideExchangeDomains")
+        fun `GIVEN an order payload WHEN signOrder THEN the signed order carries its EIP-712 hash`(
+            domain: PolymarketExchangeDomain,
+        ) = runTest {
             // Arrange
             arrangeSigning()
             stubSuccessfulSigning()
 
             // Act
-            val result = signer.signOrder(userWalletId, orderPayload())
+            val result = signer.signOrder(userWalletId, orderPayload(domain))
 
             // Assert
             val signedOrder = result.getOrNull()!!
             assertThat(signedOrder.orderHash).isEqualTo(
-                PolymarketOrderTypedDataBuilder.orderHash(
-                    order = signedOrder.order,
-                    domain = PolymarketExchangeDomain.CTF,
-                ),
+                PolymarketOrderTypedDataBuilder.orderHash(order = signedOrder.order, domain = domain),
             )
         }
+
+        private fun provideExchangeDomains(): List<PolymarketExchangeDomain> = EXCHANGE_DOMAINS
 
         @Test
         fun `GIVEN a millisecond timestamp WHEN signOrder THEN the order carries it without rescaling`() = runTest {
@@ -478,10 +482,12 @@ internal class DefaultPolymarketTypedDataSignerTest {
             }
         }
 
-        private fun orderPayload(): PredictionOrderPayload = PredictionOrderPayload(
+        private fun orderPayload(
+            domain: PolymarketExchangeDomain = PolymarketExchangeDomain.CTF,
+        ): PredictionOrderPayload = PredictionOrderPayload(
             draft = PredictionOrderDraft(
                 tokenId = "1116017998421700000000000000000000000000000000000000000000000000047",
-                domain = PolymarketExchangeDomain.CTF,
+                domain = domain,
                 side = PredictionOrderSide.BUY,
                 makerAmount = BigInteger("72000000"),
                 takerAmount = BigInteger("97959180"),
@@ -496,6 +502,7 @@ internal class DefaultPolymarketTypedDataSignerTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class SignOrderWithSessionKey {
 
         @Test
@@ -545,24 +552,25 @@ internal class DefaultPolymarketTypedDataSignerTest {
                 assertThat(signedOrder.signature).isEqualTo(expected)
             }
 
-        @Test
-        fun `GIVEN the held session key WHEN signOrderWithSessionKey THEN the signed order carries its EIP-712 hash`() =
-            runTest {
-                // Arrange
-                coEvery { sessionKeyStore.sign(userWalletId, SESSION_KEY, any()) } returns SESSION_SIGNATURE.right()
+        @ParameterizedTest
+        @MethodSource("provideExchangeDomains")
+        fun `GIVEN the held session key WHEN signOrderWithSessionKey THEN the signed order carries its EIP-712 hash`(
+            domain: PolymarketExchangeDomain,
+        ) = runTest {
+            // Arrange
+            coEvery { sessionKeyStore.sign(userWalletId, SESSION_KEY, any()) } returns SESSION_SIGNATURE.right()
 
-                // Act
-                val result = signer.signOrderWithSessionKey(userWalletId, SESSION_KEY, sessionOrderPayload())
+            // Act
+            val result = signer.signOrderWithSessionKey(userWalletId, SESSION_KEY, sessionOrderPayload(domain))
 
-                // Assert
-                val signedOrder = result.getOrNull()!!
-                assertThat(signedOrder.orderHash).isEqualTo(
-                    PolymarketOrderTypedDataBuilder.orderHash(
-                        order = signedOrder.order,
-                        domain = PolymarketExchangeDomain.CTF,
-                    ),
-                )
-            }
+            // Assert
+            val signedOrder = result.getOrNull()!!
+            assertThat(signedOrder.orderHash).isEqualTo(
+                PolymarketOrderTypedDataBuilder.orderHash(order = signedOrder.order, domain = domain),
+            )
+        }
+
+        private fun provideExchangeDomains(): List<PolymarketExchangeDomain> = EXCHANGE_DOMAINS
 
         @Test
         fun `GIVEN another key is held WHEN signOrderWithSessionKey THEN the store refuses and reports KeyMissing`() =
@@ -594,10 +602,12 @@ internal class DefaultPolymarketTypedDataSignerTest {
             assertThat(result).isEqualTo(PolymarketSigningError.SessionKey(error).left())
         }
 
-        private fun sessionOrderPayload(): PredictionOrderPayload = PredictionOrderPayload(
+        private fun sessionOrderPayload(
+            domain: PolymarketExchangeDomain = PolymarketExchangeDomain.CTF,
+        ): PredictionOrderPayload = PredictionOrderPayload(
             draft = PredictionOrderDraft(
                 tokenId = "1116017998421700000000000000000000000000000000000000000000000000047",
-                domain = PolymarketExchangeDomain.CTF,
+                domain = domain,
                 side = PredictionOrderSide.BUY,
                 makerAmount = BigInteger("72000000"),
                 takerAmount = BigInteger("97959180"),
@@ -618,6 +628,12 @@ internal class DefaultPolymarketTypedDataSignerTest {
     )
 
     private companion object {
+        val EXCHANGE_DOMAINS = listOf(
+            PolymarketExchangeDomain.CTF,
+            PolymarketExchangeDomain.NEG_RISK_CTF,
+            PolymarketExchangeDomain.EXCHANGE_V3,
+        )
+
         const val CHAIN_CODE_SIZE = 32
         const val TIMESTAMP_MILLIS = 1_787_300_000_000L
         const val DEPOSIT_WALLET = "0x5A057dc6394196fBa51D84457DA3FB8FA241Fc20"
