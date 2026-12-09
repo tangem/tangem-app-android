@@ -32,6 +32,7 @@ import com.tangem.features.polymarket.impl.positions.model.createHeldShares
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.impl.R
@@ -54,6 +55,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.onCompletion
@@ -1202,6 +1204,87 @@ internal class PolymarketEventDetailsModelTest {
         // Arrange
         coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().copy(isLive = true).right()
         val model = createModel(testScope = this, sportsEnabled = true, soccerMatchEnabled = true)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event WHEN paused before load finishes THEN quotes are not observed`() = runTest {
+        // Arrange
+        val deferred = CompletableDeferred<PolymarketEvent>()
+        coEvery { getEventUseCase(any(), any()) } coAnswers { deferred.await().right() }
+        val model = createModel(testScope = this, sportsEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.onPause()
+        deferred.complete(createLiveEvent(restPrice = BigDecimal("0.50")))
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event WHEN REST refresh closes one market THEN quotes switch to remaining tradable assets`() =
+        runTest {
+            // Arrange
+            val market1 = createPolymarketMarket(
+                id = "m1",
+                eventId = "event-1",
+                outcomes = listOf(createPolymarketOutcome(assetId = "a1", probability = BigDecimal("0.40"))),
+            )
+            val market2 = createPolymarketMarket(
+                id = "m2",
+                eventId = "event-1",
+                outcomes = listOf(createPolymarketOutcome(assetId = "a2", probability = BigDecimal("0.60"))),
+            )
+            val twoMarkets = createPolymarketEvent(isLive = true, markets = listOf(market1, market2))
+            val oneClosed = twoMarkets.copy(markets = listOf(market1, market2.copy(status = PolymarketStatus.CLOSED)))
+            val reducedQuotes = MutableStateFlow(
+                mapOf(
+                    "a1" to PolymarketLiveQuote(
+                        assetId = "a1",
+                        bestBid = BigDecimal("0.45"),
+                        bestAsk = BigDecimal("0.47"),
+                        lastTradePrice = null,
+                        updatedAtMillis = 2L,
+                        status = PolymarketLiveQuote.Status.LIVE,
+                    ),
+                ),
+            )
+            every { observeQuotes(setOf("a1", "a2")) } returns MutableStateFlow(emptyMap())
+            every { observeQuotes(setOf("a1")) } returns reducedQuotes
+            coEvery { getEventUseCase(any(), any()) } returnsMany listOf(twoMarkets.right(), oneClosed.right())
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(POLL_INTERVAL_MILLIS)
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) { observeQuotes(setOf("a1", "a2")) }
+            verify(exactly = 1) { observeQuotes(setOf("a1")) }
+            assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("47¢"))
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN live crypto window event with crypto toggle off WHEN resumed THEN quotes are not observed`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createCryptoEvent(index = 0).copy(isLive = true).right()
+        val model = createModel(testScope = this, sportsEnabled = true, cryptoUpDownEnabled = false)
 
         // Act
         model.onResume()
