@@ -63,18 +63,6 @@ class DefaultNotificationsRepository @Inject constructor(
             it.key
         }
 
-    override suspend fun setNotificationsWasEnabledAutomatically(userWalletId: String) {
-        appPreferencesStore.editData { preferences ->
-            preferences.setObjectMap(
-                key = storePreferencesKeys.notificationsAutomaticallyEnabledStatesKey,
-                value = preferences.getObjectMap<Boolean>(
-                    storePreferencesKeys.notificationsAutomaticallyEnabledStatesKey,
-                )
-                    .plus(userWalletId to true),
-            )
-        }
-    }
-
     override suspend fun shouldAskNotificationPermissionsViaBs(): Boolean {
         return appPreferencesStore.getSyncOrDefault(
             storePreferencesKeys.getShouldShowAskNotificationPermissionViaBs(),

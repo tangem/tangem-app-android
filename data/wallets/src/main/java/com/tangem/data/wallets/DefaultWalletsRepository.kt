@@ -169,10 +169,6 @@ internal class DefaultWalletsRepository(
         }
     }
 
-    override fun notificationsEnabledStatus(userWalletId: UserWalletId): Flow<Boolean> = appPreferencesStore
-        .getObjectMap<Boolean>(storePreferencesKeys.notificationsEnabledStatesKey)
-        .map { it[userWalletId.stringValue] == true }
-
     override suspend fun isNotificationsEnabled(userWalletId: UserWalletId): Boolean =
         appPreferencesStore.getObjectMap<Boolean>(storePreferencesKeys.notificationsEnabledStatesKey)
             .map { it[userWalletId.stringValue] == true }
@@ -215,12 +211,6 @@ internal class DefaultWalletsRepository(
             walletId = walletId.stringValue,
             body = WalletBody(name = userWallet.name, type = WalletType.from(userWallet)),
         ).getOrThrow()
-    }
-
-    override suspend fun getWalletInfo(walletId: UserWalletId): UserWalletRemoteInfo = withContext(dispatchers.io) {
-        UserWalletRemoteInfoConverter.convert(
-            value = tangemTechApi.getWalletById(walletId.stringValue).getOrThrow(),
-        )
     }
 
     override suspend fun getWalletsInfo(applicationId: String, updateCache: Boolean): List<UserWalletRemoteInfo> =

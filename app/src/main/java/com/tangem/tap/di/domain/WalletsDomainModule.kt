@@ -352,26 +352,6 @@ internal object WalletsDomainModule {
 
     @Provides
     @Singleton
-    fun providesGetWalletNotificationsEnabledUseCase(
-        walletsRepository: WalletsRepository,
-    ): GetWalletNotificationsEnabledUseCase {
-        return GetWalletNotificationsEnabledUseCase(
-            walletsRepository = walletsRepository,
-        )
-    }
-
-    @Provides
-    @Singleton
-    fun providesGetIsNotificationsEnabledUseCase(
-        walletsRepository: WalletsRepository,
-    ): GetIsNotificationsEnabledUseCase {
-        return GetIsNotificationsEnabledUseCase(
-            walletsRepository = walletsRepository,
-        )
-    }
-
-    @Provides
-    @Singleton
     fun providesUnlockHotWalletContextualUseCase(
         hotWalletAccessor: HotWalletAccessor,
     ): UnlockHotWalletContextualUseCase {
@@ -443,18 +423,6 @@ internal object WalletsDomainModule {
     fun provideYieldSupplyApyUpdateUseCase(yieldSupplyRepository: YieldSupplyRepository): YieldSupplyApyUpdateUseCase {
         return YieldSupplyApyUpdateUseCase(
             yieldSupplyRepository = yieldSupplyRepository,
-        )
-    }
-
-    @Provides
-    @Singleton
-    fun provideGetWalletsForAutomaticallyPushEnablingUseCase(
-        userWalletsListRepository: UserWalletsListRepository,
-        dispatcherProvider: CoroutineDispatcherProvider,
-    ): GetWalletsForAutomaticallyPushEnablingUseCase {
-        return GetWalletsForAutomaticallyPushEnablingUseCase(
-            userWalletsListRepository = userWalletsListRepository,
-            dispatchers = dispatcherProvider,
         )
     }
 

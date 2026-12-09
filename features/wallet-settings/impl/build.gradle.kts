@@ -19,7 +19,6 @@ dependencies {
     api(projects.features.wallet.api)
     api(projects.features.walletSettings.api)
     implementation(projects.features.hotWallet.api)
-    implementation(projects.features.pushNotifications.api)
     implementation(projects.features.account.api)
     implementation(projects.features.introduction.api)
     implementation(projects.features.manageTokens.api)

@@ -11,8 +11,4 @@ internal sealed interface WalletSettingsBSConfig {
         val isCryptoAccountEnabled: Boolean,
         val isJointAccountEnabled: Boolean,
     ) : WalletSettingsBSConfig
-
-    /** List of networks that support notifications */
-    @Serializable
-    data object NetworksAvailableForNotifications : WalletSettingsBSConfig
 }

@@ -32,7 +32,6 @@ internal class WalletClickIntents @Inject constructor(
     private val warningsClickIntentsImplementer: WalletWarningsClickIntentsImplementor,
     private val currencyActionsClickIntentsImplementor: WalletCurrencyActionsClickIntentsImplementor,
     private val contentClickIntentsImplementor: WalletContentClickIntentsImplementor,
-    private val pushPermissionClickIntentsImplementor: WalletPushPermissionClickIntentsImplementor,
     private val stateController: WalletStateController,
     private val walletScreenContentLoader: WalletScreenContentLoader,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
@@ -50,7 +49,6 @@ internal class WalletClickIntents @Inject constructor(
     WalletWarningsClickIntents by warningsClickIntentsImplementer,
     WalletCurrencyActionsClickIntents by currencyActionsClickIntentsImplementor,
     WalletContentClickIntents by contentClickIntentsImplementor,
-    WalletPushPermissionClickIntents by pushPermissionClickIntentsImplementor,
     TangemPayIntents by tangemPayIntents,
     MoneyAccountIntents by moneyAccountIntents {
 
@@ -61,7 +59,6 @@ internal class WalletClickIntents @Inject constructor(
         warningsClickIntentsImplementer.initialize(router, coroutineScope)
         currencyActionsClickIntentsImplementor.initialize(router, coroutineScope)
         contentClickIntentsImplementor.initialize(router, coroutineScope)
-        pushPermissionClickIntentsImplementor.initialize(router, coroutineScope)
         tangemPayIntents.initialize(router, coroutineScope)
         moneyAccountIntents.initialize(router, coroutineScope)
     }
