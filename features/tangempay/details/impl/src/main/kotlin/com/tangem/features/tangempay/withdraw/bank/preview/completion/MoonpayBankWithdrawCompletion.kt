@@ -119,7 +119,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     }
 
     override suspend fun cancelOrder(): Boolean {
-        val orderId = attempt?.orderId ?: blockingOrder?.orderId ?: return true
+        val orderId = attempt?.orderId ?: blockingOrder?.orderId ?: return cancellation.discardRejected()
         return cancellation.cancel(orderId = orderId, isAddressIssued = isAddressIssued(orderId)).also { isCanceled ->
             if (isCanceled) {
                 attempt = null
@@ -285,6 +285,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
                     request = request,
                 )
                 attempt = null
+                cancellation.rejectedOrderId = outcome.orderId
                 request.newRecipientDetails?.let { newRecipientListener.onRejected(it, errorCode = null) }
                 onState(CompletionState.Failed(PreviewFailure.RecipientRejected))
             }
@@ -451,6 +452,15 @@ private class MoonpayOrderCancellation(
     private val startOrderUseCase: StartOrderUseCase,
     private val orders: MoonpayWithdrawOrders,
 ) {
+
+    var rejectedOrderId: String? = null
+
+    /** The partner has already canceled a rejected order: only its draft is left, and it keeps the account's banner. */
+    suspend fun discardRejected(): Boolean {
+        rejectedOrderId?.let { orderId -> orders.discardDraft(userWalletId = userWalletId, orderId = orderId) }
+        rejectedOrderId = null
+        return true
+    }
 
     suspend fun cancel(orderId: String, isAddressIssued: Boolean): Boolean {
         val checkEnd = if (isAddressIssued) CheckEnd.ADDRESS_ISSUED else awaitCheckEnd(orderId)

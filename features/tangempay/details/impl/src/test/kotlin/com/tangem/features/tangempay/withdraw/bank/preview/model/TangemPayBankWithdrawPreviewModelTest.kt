@@ -1191,6 +1191,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 isCancelled = false,
                 cancelTransfer = { requireNotNull(summary(it).deleteOrder) },
             ),
+            CancelTransferModel(
+                name = "recipient rejected, cancelled",
+                preparation = listOf(CompletionState.Failed(PreviewFailure.RecipientRejected)),
+                isCancelled = true,
+                cancelTransfer = { requireNotNull((it.uiState.value as Failed).cancelTransfer) },
+            ),
         )
 
         @Test

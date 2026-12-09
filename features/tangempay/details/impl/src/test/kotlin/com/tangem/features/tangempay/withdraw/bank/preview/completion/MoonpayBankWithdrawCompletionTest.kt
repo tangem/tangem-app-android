@@ -1263,6 +1263,50 @@ internal class MoonpayBankWithdrawCompletionTest {
         }
 
         @Test
+        fun `GIVEN recipient rejected WHEN cancelOrder THEN its draft dropped without a request`() = runTest {
+            // Arrange
+            stubStartOrder(runningOrder(rejectedRecipient()))
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+
+            // Act
+            val actual = completion.cancelOrder()
+
+            // Assert
+            assertThat(actual).isTrue()
+            assertThat(launches).hasSize(1)
+            coVerify(exactly = 0) { bankOfframpOrderRepository.cancelOrder(any(), any()) }
+            assertThat(draftStore.drafts).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN new order after a rejected one WHEN cancelOrder THEN new order canceled and rejected draft kept`() =
+            runTest {
+                // Arrange
+                stubStartOrder(runningOrder(rejectedRecipient()))
+                val completion = createCompletion()
+                completion.prepare(draft, states::add)
+                stubStartOrder(runningOrder(awaitingTransfer(id = SECOND_ORDER_ID), id = SECOND_ORDER_ID))
+                completion.prepare(draft, states::add)
+
+                // Act
+                val actual = completion.cancelOrder()
+
+                // Assert
+                assertThat(actual).isTrue()
+                coVerify(exactly = 1) { bankOfframpOrderRepository.cancelOrder(userWalletId, SECOND_ORDER_ID) }
+                assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
+            }
+
+        private fun rejectedRecipient() = OrderPollingState.Loaded(
+            order(
+                status = TangemPayOrder.Status.CANCELED,
+                step = OrderStep.BANK_ACCOUNT_REGISTRATION,
+                errorCode = "ROUTE_REJECTED",
+            ),
+        )
+
+        @Test
         fun `GIVEN no order WHEN cancelOrder THEN nothing to cancel`() = runTest {
             // Act
             val actual = createCompletion().cancelOrder()
