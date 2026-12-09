@@ -3,6 +3,7 @@ package com.tangem.domain.moneyaccount.usecase
 import arrow.core.Either
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.account.fiatCurrencyCode
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.NetworkStatus
 import com.tangem.domain.models.quote.QuoteStatus
@@ -45,7 +46,7 @@ class GetMoneyAccountBalanceUseCase(
             MoneyAccountStatusValue.Balance(
                 cryptoAmount = amount.value,
                 depositAddress = verified.address.defaultAddress.value,
-                currencyCode = currency.code(),
+                currencyCode = currency.fiatCurrencyCode,
                 fiatRate = quoteData?.fiatRate,
                 fiatRateUSD = quoteData?.fiatRateUSD,
             )
@@ -83,10 +84,5 @@ class GetMoneyAccountBalanceUseCase(
         )
 
         return quoteStatus?.value as? QuoteStatus.Data
-    }
-
-    private fun MoneyAccountCurrency.code(): String = when (this) {
-        MoneyAccountCurrency.USD -> "USD"
-        MoneyAccountCurrency.EUR -> "EUR"
     }
 }
