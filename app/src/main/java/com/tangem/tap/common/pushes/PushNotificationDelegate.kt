@@ -116,7 +116,7 @@ class PushNotificationDelegate @Inject constructor(
         ).drawable?.toBitmap()
     }
 
-    private companion object {
-        private const val OPENED_FROM_GCM_PUSH = "google.sent_time" // every bundle from FCM contains this key
+    internal companion object {
+        const val OPENED_FROM_GCM_PUSH = "google.sent_time" // every bundle from FCM contains this key
     }
 }
