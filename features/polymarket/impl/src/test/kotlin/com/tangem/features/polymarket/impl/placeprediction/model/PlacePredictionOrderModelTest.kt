@@ -22,6 +22,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderFees
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
+import com.tangem.domain.polymarket.model.PredictionOrderSessionKeyWindow
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionOrderState
@@ -72,6 +73,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -869,7 +871,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
                 model.tapPlace()
@@ -952,7 +956,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Arrange
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
 
@@ -972,7 +978,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns null
                 val snackbar = slot<SnackbarMessage>()
                 every { messageSender.send(capture(snackbar)) } returns Unit
                 val model = createQuotedModel()
@@ -996,7 +1004,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
                 model.tapPlace()
@@ -1018,7 +1028,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Arrange
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
                 model.tapPlace()
@@ -1039,7 +1051,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Arrange
                 every { getUserWalletUseCase(any()) } returns hotWallet().right()
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns SESSION_ROUTE
                 coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
                     PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key").left()
                 val model = createQuotedModel()
@@ -1062,7 +1076,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns SESSION_ROUTE
                 coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
                     PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key").left()
                 val model = createQuotedModel()
@@ -1222,7 +1238,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returnsMany
-                    listOf(flowOf(SIGNING_WINDOW), flowOf(null))
+                    listOf(MutableStateFlow(SIGNING_WINDOW), MutableStateFlow(null))
                 coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 coEvery { signOrderInteractor(request = any()) } returns
                     PredictionOrderFailure.Signing(error = PolymarketSigningError.UserCancelled).left()
@@ -1322,6 +1338,69 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
             }
 
+        @Test
+        fun `GIVEN a prepared session key signing WHEN the plain button is tapped THEN the prepared signing is confirmed`() =
+            runOrderTest {
+                // Arrange
+                sessionKeyWindow.value = SIGNING_WINDOW
+                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
+                coEvery {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                } returns SESSION_ROUTE
+                val model = createQuotedModel()
+                runCurrent()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+                }
+                coVerify(exactly = 0) { getSigningRoute(addresses = any()) }
+                coVerify(exactly = 1) { signOrderInteractor(request = match { it.route == SESSION_ROUTE }) }
+            }
+
+        @Test
+        fun `GIVEN the session key checks stopped WHEN the plain button is tapped THEN no prepared signing is passed`() =
+            runOrderTest {
+                // Arrange
+                sessionKeyWindow.value = SIGNING_WINDOW
+                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
+                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
+                val model = createQuotedModel()
+                runCurrent()
+                model.onPause()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 0) { confirmPreparedSigning(prepared = any(), addresses = any()) }
+                coVerify(exactly = 1) { getSigningRoute(addresses = ADDRESSES) }
+            }
+
+        @Test
+        fun `GIVEN a signing window without a prepared signing WHEN the plain button is tapped THEN the route is resolved anew`() =
+            runOrderTest {
+                // Arrange
+                sessionKeyWindow.value = PredictionOrderSessionKeyWindow(window = SIGNING_WINDOW.window, prepared = null)
+                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
+                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
+                val model = createQuotedModel()
+                runCurrent()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 0) { confirmPreparedSigning(prepared = any(), addresses = any()) }
+                coVerify(exactly = 1) { getSigningRoute(addresses = ADDRESSES) }
+            }
+
         private fun TestScope.openOrderModel(): PlacePredictionOrderModel {
             val model = createOrderModel(testScope = this)
             runCurrent()
@@ -1398,7 +1477,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN the submitter refuses the order WHEN place clicked THEN the hold button is reset`() = runOrderTest {
             // Arrange
             val refusingSubmitter = mockk<PlacePredictionOrderSubmitter> {
-                coEvery { submit(prepared = any(), confirmedWith = any(), onKeyLost = any()) } returns null
+                coEvery {
+                    submit(prepared = any(), confirmedWith = any(), sessionKeySigning = any(), onKeyLost = any())
+                } returns null
                 every { isSubmitting() } returns false
             }
             val model = createOrderModel(
@@ -1417,7 +1498,12 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
             // Assert
             coVerify(exactly = 1) {
-                refusingSubmitter.submit(prepared = any(), confirmedWith = any(), onKeyLost = any())
+                refusingSubmitter.submit(
+                    prepared = any(),
+                    confirmedWith = any(),
+                    sessionKeySigning = any(),
+                    onKeyLost = any(),
+                )
             }
             assertThat(model.uiState.value.holdResetKey).isEqualTo(before + 1)
         }
