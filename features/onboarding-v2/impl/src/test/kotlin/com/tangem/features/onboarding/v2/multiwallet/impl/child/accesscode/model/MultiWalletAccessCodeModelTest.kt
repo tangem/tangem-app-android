@@ -120,26 +120,30 @@ internal class MultiWalletAccessCodeModelTest {
     }
 
     @Test
-    fun `GIVEN edge spaces toggle off WHEN code with edge spaces set THEN trimmed code is set`() = runTest {
-        // Arrange
-        val model = createModel()
+    fun `GIVEN edge spaces toggle off WHEN code with edge spaces set THEN code is set as typed without warning`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            val code = " $FIRST_CODE "
 
-        // Act
-        model.enterFirstCode(" $FIRST_CODE ")
-        model.confirmCode(FIRST_CODE)
+            // Act
+            model.enterFirstCode(code)
+            val hasWarning = model.uiState.value.hasEdgeSpacesWarning
+            model.confirmCode(code)
 
-        // Assert
-        verify { backupService.setAccessCode(FIRST_CODE) }
-        assertThat(multiWalletStateFlow.value.accessCode?.accessCode).isEqualTo(FIRST_CODE)
-    }
+            // Assert
+            assertThat(hasWarning).isFalse()
+            verify { backupService.setAccessCode(code) }
+            assertThat(multiWalletStateFlow.value.accessCode?.accessCode).isEqualTo(code)
+        }
 
     @Test
-    fun `GIVEN edge spaces toggle off WHEN code is short without edge spaces THEN too short error`() = runTest {
+    fun `GIVEN edge spaces toggle off WHEN code of spaces only THEN too short error`() = runTest {
         // Arrange
         val model = createModel()
 
         // Act
-        model.enterFirstCode(" 123 ")
+        model.enterFirstCode("    ")
 
         // Assert
         assertThat(model.uiState.value.step).isEqualTo(Step.AccessCode)
