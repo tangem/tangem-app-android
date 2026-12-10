@@ -15,23 +15,16 @@ import com.tangem.domain.polymarket.model.PolymarketClobIdentity
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.utils.logging.TangemLogger
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.mockkObject
-import io.mockk.unmockkObject
-import io.mockk.verify
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import java.io.IOException
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SyncPredictionSharesBalanceUseCaseTest {
@@ -51,11 +44,6 @@ internal class SyncPredictionSharesBalanceUseCaseTest {
 
         coEvery { credentialsStore.get(USER_WALLET_ID) } returns OWNER_CREDENTIALS
         coEvery { repository.syncBalanceAllowance(any(), any(), any()) } returns Unit.right()
-    }
-
-    @AfterEach
-    fun unmockLogger() {
-        unmockkObject(TangemLogger)
     }
 
     @ParameterizedTest
@@ -121,77 +109,6 @@ internal class SyncPredictionSharesBalanceUseCaseTest {
             coVerify(exactly = 1) { repository.syncBalanceAllowance(any(), any(), any()) }
             coVerify(exactly = 0) { credentialsStore.clear(any()) }
         }
-
-    @ParameterizedTest
-    @MethodSource("provideThrowingSyncs")
-    fun `GIVEN reading or syncing throws WHEN invoke THEN it returns normally and logs the error`(
-        model: ThrowingSyncModel,
-    ) = runTest {
-        // Arrange
-        mockkObject(TangemLogger)
-        coEvery { credentialsStore.get(USER_WALLET_ID) } throws model.credentialsError
-        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } throws model.syncError
-
-        // Act
-        val actual = runCatching {
-            useCase(
-                addresses = ADDRESSES,
-                route = model.route,
-                tokenId = TOKEN_ID,
-                version = PolymarketMarketVersion.V1,
-            )
-        }.exceptionOrNull()
-
-        // Assert
-        assertThat(actual).isNull()
-        verify(exactly = 1) { TangemLogger.e(any(), model.expectedLogged, any()) }
-    }
-
-    @Test
-    fun `GIVEN the sync is cancelled WHEN invoke THEN the cancellation propagates`() = runTest {
-        // Arrange
-        val cancellation = CancellationException("left the screen")
-        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } throws cancellation
-
-        // Act
-        val actual = runCatching {
-            useCase(
-                addresses = ADDRESSES,
-                route = SESSION_ROUTE,
-                tokenId = TOKEN_ID,
-                version = PolymarketMarketVersion.V1,
-            )
-        }.exceptionOrNull()
-
-        // Assert
-        assertThat(actual).isSameInstanceAs(cancellation)
-    }
-
-    data class ThrowingSyncModel(
-        val route: PredictionOrderSigningRoute,
-        val credentialsError: Throwable,
-        val syncError: Throwable,
-        val expectedLogged: Throwable,
-    )
-
-    private fun provideThrowingSyncs(): List<ThrowingSyncModel> {
-        val credentialsError = IOException("keystore")
-        val syncError = IllegalStateException("socket")
-        return listOf(
-            ThrowingSyncModel(
-                route = PredictionOrderSigningRoute.Owner,
-                credentialsError = credentialsError,
-                syncError = syncError,
-                expectedLogged = credentialsError,
-            ),
-            ThrowingSyncModel(
-                route = SESSION_ROUTE,
-                credentialsError = credentialsError,
-                syncError = syncError,
-                expectedLogged = syncError,
-            ),
-        )
-    }
 
     data class SyncTestModel(
         val route: PredictionOrderSigningRoute,

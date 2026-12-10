@@ -128,8 +128,8 @@ class SubmitPredictionOrderInteractor(
         onStep(PredictionOrderSubmitStep.SIGNING)
         val signedOrder = signOrder(request = routedRequest)
             .getOrElse { failure -> return PredictionSubmitOrderError.NotSigned(failure).left() }
-        syncSharesOfSell(request = routedRequest)
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
+        syncSharesOfSell(request = routedRequest)
 
         onStep(PredictionOrderSubmitStep.POSTING)
         return placeOrder(

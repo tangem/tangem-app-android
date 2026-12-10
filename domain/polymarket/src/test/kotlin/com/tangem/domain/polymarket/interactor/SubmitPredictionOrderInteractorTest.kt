@@ -49,7 +49,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
-import java.io.IOException
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -610,31 +609,51 @@ internal class SubmitPredictionOrderInteractorTest {
             }
         }
 
-    @ParameterizedTest
-    @MethodSource("provideSellRoutes")
-    fun `GIVEN the deadline comes while the shares of a SELL are synced WHEN invoke THEN the order is not sent`(
-        model: SellRouteModel,
-    ) = runTest {
+    @Test
+    fun `GIVEN the deadline comes while the shares of a session SELL are synced WHEN invoke THEN the order is not sent`() =
+        runTest {
+            // Arrange
+            nowMillis = DEADLINE_MILLIS - 1
+            coEvery { signOrder(any()) } coAnswers {
+                delay(SIGNING_MILLIS)
+                ownerOrder.right()
+            }
+            coEvery { syncShares(any(), any(), any(), any()) } coAnswers {
+                delay(SLOW_SYNC_MILLIS)
+                nowMillis = DEADLINE_MILLIS
+            }
+
+            // Act
+            val actual = interactor(
+                request = sellRequest.copy(closesAtMillis = DEADLINE_MILLIS),
+                preference = PredictionOrderSigningPreference.SESSION_KEY_ONLY,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionSubmitOrderError.MarketClosed.left())
+            coVerify(exactly = 1) { syncShares(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { placeOrder(any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the deadline comes while an owner SELL is signed WHEN invoke THEN the shares are not synced`() = runTest {
         // Arrange
         nowMillis = DEADLINE_MILLIS - 1
         coEvery { signOrder(any()) } coAnswers {
             delay(SIGNING_MILLIS)
-            ownerOrder.right()
-        }
-        coEvery { syncShares(any(), any(), any(), any()) } coAnswers {
-            delay(SLOW_SYNC_MILLIS)
             nowMillis = DEADLINE_MILLIS
+            ownerOrder.right()
         }
 
         // Act
         val actual = interactor(
             request = sellRequest.copy(closesAtMillis = DEADLINE_MILLIS),
-            preference = model.preference,
+            preference = PredictionOrderSigningPreference.OWNER_ONLY,
         )
 
         // Assert
         assertThat(actual).isEqualTo(PredictionSubmitOrderError.MarketClosed.left())
-        coVerify(exactly = 1) { syncShares(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { syncShares(any(), any(), any(), any()) }
         coVerify(exactly = 0) { placeOrder(any(), any(), any(), any()) }
     }
 
@@ -767,32 +786,6 @@ internal class SubmitPredictionOrderInteractorTest {
             coVerify(exactly = 1) { repository.syncBalanceAllowance(any(), any(), any()) }
             coVerify(exactly = 1) { placeOrder(ADDRESSES, ownerOrder, model.route, null) }
         }
-
-    @ParameterizedTest
-    @MethodSource("provideSellRoutes")
-    fun `GIVEN the shares sync of a SELL throws WHEN invoke THEN the order is signed and sent anyway`(
-        model: SellRouteModel,
-    ) = runTest {
-        // Arrange
-        val repository: PolymarketRepository = mockk()
-        val credentialsStore: PolymarketCredentialsStore = mockk()
-        val interactorWithThrowingSync = interactorWithRealSync(repository, credentialsStore)
-        coEvery { credentialsStore.get(ADDRESSES.userWalletId) } throws IOException("keystore")
-        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } throws IOException("socket")
-        coEvery { signOrder(any()) } coAnswers {
-            delay(SIGNING_MILLIS)
-            ownerOrder.right()
-        }
-        coEvery { placeOrder(any(), any(), any(), any()) } returns RESULT.right()
-
-        // Act
-        val actual = interactorWithThrowingSync(request = sellRequest, preference = model.preference)
-
-        // Assert
-        assertThat(actual).isEqualTo(PredictionSubmittedOrder(result = RESULT, route = model.route).right())
-        coVerify(exactly = 1) { signOrder(any()) }
-        coVerify(exactly = 1) { placeOrder(ADDRESSES, ownerOrder, model.route, null) }
-    }
 
     @ParameterizedTest
     @EnumSource(PredictionOrderSigningPreference::class)

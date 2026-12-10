@@ -7,7 +7,6 @@ import com.tangem.domain.polymarket.model.PolymarketClobAsset
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
-import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 
 class SyncPredictionSharesBalanceUseCase(
@@ -22,18 +21,14 @@ class SyncPredictionSharesBalanceUseCase(
         tokenId: String,
         version: PolymarketMarketVersion,
     ) {
-        runSuspendCatching {
-            val identity = identity(addresses = addresses, route = route) ?: return@runSuspendCatching
+        val identity = identity(addresses = addresses, route = route) ?: return
 
-            polymarketRepository.syncBalanceAllowance(
-                ownerAddress = identity.address,
-                credentials = identity.credentials,
-                asset = PolymarketClobAsset.Shares(tokenId = tokenId, version = version),
-            ).onLeft { error ->
-                TangemLogger.e("Polymarket shares balance sync before SELL failed, sending the order anyway: $error")
-            }
-        }.onFailure { error ->
-            TangemLogger.e("Polymarket shares balance sync before SELL threw, sending the order anyway", error)
+        polymarketRepository.syncBalanceAllowance(
+            ownerAddress = identity.address,
+            credentials = identity.credentials,
+            asset = PolymarketClobAsset.Shares(tokenId = tokenId, version = version),
+        ).onLeft { error ->
+            TangemLogger.e("Polymarket shares balance sync before SELL failed, sending the order anyway: $error")
         }
     }
 
