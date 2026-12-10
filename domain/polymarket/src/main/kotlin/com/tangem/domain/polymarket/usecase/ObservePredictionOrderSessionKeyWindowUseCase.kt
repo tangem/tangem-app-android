@@ -70,10 +70,11 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
             emit(null)
             return
         }
-        emit(PredictionOrderSessionKeyWindow(prepared = null))
+        val closesAt = validUntil - PolymarketSessionKeyAssessor.SIGNING_EXPIRY_MARGIN
+        emit(PredictionOrderSessionKeyWindow(prepared = null, closesAt = closesAt))
         withTimeoutOrNull(window.toKotlinDuration()) {
             prepare(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress, validUntil = validUntil)
-        }?.let { prepared -> emit(PredictionOrderSessionKeyWindow(prepared = prepared)) }
+        }?.let { prepared -> emit(PredictionOrderSessionKeyWindow(prepared = prepared, closesAt = closesAt)) }
         signingWindow(validUntil)?.let { remaining -> delay(remaining.toKotlinDuration()) }
         emit(null)
     }

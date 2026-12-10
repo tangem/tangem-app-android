@@ -9,4 +9,5 @@ data class PreparedSessionKeySigning(
 
 data class PredictionOrderSessionKeyWindow(
     val prepared: PreparedSessionKeySigning?,
+    val closesAt: Instant,
 )

@@ -1388,7 +1388,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN a signing window without a prepared signing WHEN the plain button is tapped THEN the route is resolved anew`() =
             runOrderTest {
                 // Arrange
-                sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null)
+                sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null, closesAt = SIGNING_CLOSES_AT)
                 coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
                 coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createQuotedModel()

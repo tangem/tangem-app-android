@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import com.tangem.utils.transformer.update
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -90,7 +91,7 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
     fun `GIVEN a signing window without a prepared signing WHEN started THEN the plain style comes without a prepared signing`() =
         runTest {
             // Arrange
-            sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null)
+            sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null, closesAt = SIGNING_CLOSES_AT)
             val signing = createSigning()
 
             // Act
@@ -106,7 +107,7 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
     fun `GIVEN a window without a prepared signing WHEN the prepared one follows THEN the prepared signing is kept`() =
         runTest {
             // Arrange
-            sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null)
+            sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null, closesAt = SIGNING_CLOSES_AT)
             val signing = createSigning()
             signing.start()
             runCurrent()
@@ -130,7 +131,7 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
         val newPrepared = PREPARED_SIGNING.copy(validUntil = PREPARED_SIGNING.validUntil + Duration.ofMinutes(1))
 
         // Act
-        sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = newPrepared)
+        sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = newPrepared, closesAt = SIGNING_CLOSES_AT)
         runCurrent()
 
         // Assert
@@ -226,7 +227,7 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
             runCurrent()
 
             // Act
-            sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null)
+            sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null, closesAt = SIGNING_CLOSES_AT)
             runCurrent()
 
             // Assert
@@ -350,6 +351,116 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
             assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
         }
 
+    @Test
+    fun `GIVEN a plain button WHEN the window closed while stopped THEN the start shows the card before the lookup answers`() =
+        runTest {
+            // Arrange
+            sessionKeyWindow.value = SIGNING_WINDOW
+            val signing = createSigning()
+            signing.start()
+            runCurrent()
+            signing.stop()
+            serverNowMillis = { SIGNING_CLOSES_AT.toEpochMilli() }
+            every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow { awaitCancellation() }
+
+            // Act
+            signing.start()
+            runCurrent()
+
+            // Assert
+            assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+            assertThat(uiState.value.isSignerKnown).isTrue()
+            assertThat(signing.sessionKeySigning).isNull()
+        }
+
+    @Test
+    fun `GIVEN a restarted lookup that hangs WHEN the last window closes THEN the card is shown`() = runTest {
+        // Arrange
+        serverNowMillis = { SIGNING_CLOSES_AT.toEpochMilli() - REMAINING_WINDOW_MILLIS + testScheduler.currentTime }
+        sessionKeyWindow.value = SIGNING_WINDOW
+        val signing = createSigning()
+        signing.start()
+        runCurrent()
+        signing.stop()
+        every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow { awaitCancellation() }
+        signing.start()
+        runCurrent()
+
+        // Act
+        advanceTimeBy(delayTimeMillis = REMAINING_WINDOW_MILLIS - 1)
+        val beforeClose = uiState.value.placeButtonStyle
+        advanceTimeBy(delayTimeMillis = 2)
+
+        // Assert
+        assertThat(beforeClose).isEqualTo(PlaceButtonStyleUM.PLAIN)
+        assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+    }
+
+    @Test
+    fun `GIVEN a restarted lookup WHEN it answers before the last window closes THEN the new window stays open`() =
+        runTest {
+            // Arrange
+            serverNowMillis = { SIGNING_CLOSES_AT.toEpochMilli() - REMAINING_WINDOW_MILLIS + testScheduler.currentTime }
+            sessionKeyWindow.value = SIGNING_WINDOW
+            val signing = createSigning()
+            signing.start()
+            runCurrent()
+            signing.stop()
+            sessionKeyWindow.value = SIGNING_WINDOW.copy(closesAt = SIGNING_CLOSES_AT + Duration.ofHours(1))
+            signing.start()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(delayTimeMillis = REMAINING_WINDOW_MILLIS + 1)
+
+            // Assert
+            assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            assertThat(signing.sessionKeySigning).isSameInstanceAs(PREPARED_SIGNING)
+        }
+
+    @Test
+    fun `GIVEN a prepared signing WHEN started again without a stop THEN no prepared signing is held before the new lookup answers`() =
+        runTest {
+            // Arrange
+            sessionKeyWindow.value = SIGNING_WINDOW
+            val signing = createSigning()
+            signing.start()
+            runCurrent()
+            every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow { awaitCancellation() }
+
+            // Act
+            signing.start()
+            runCurrent()
+
+            // Assert
+            assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            assertThat(signing.sessionKeySigning).isNull()
+        }
+
+    @Test
+    fun `GIVEN a submit in progress WHEN the placement fails THEN the button is disabled only once the submit ends`() =
+        runTest {
+            // Arrange
+            sessionKeyWindow.value = SIGNING_WINDOW
+            val signing = createSigning()
+            signing.start()
+            runCurrent()
+            every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow { awaitCancellation() }
+            uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
+            runCurrent()
+
+            // Act
+            signing.recheck()
+            runCurrent()
+            val knownWhileSubmitting = uiState.value.isSignerKnown
+            uiState.update(SetSubmitTransformer(submit = SubmitUM.Idle))
+            runCurrent()
+
+            // Assert
+            assertThat(knownWhileSubmitting).isTrue()
+            assertThat(uiState.value.isSignerKnown).isFalse()
+        }
+
     private fun provideTestModels() = listOf(
         DropModel(case = "the signing window closes") {
             sessionKeyWindow.value = null
@@ -369,5 +480,9 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
         val drop: TestScope.(PlacePredictionSigning) -> Unit,
     ) {
         override fun toString(): String = case
+    }
+
+    private companion object {
+        const val REMAINING_WINDOW_MILLIS = 60_000L
     }
 }

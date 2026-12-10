@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -17,12 +18,17 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
+import kotlin.time.toKotlinDuration
 
 internal sealed interface PlacePredictionSigner {
 
@@ -32,7 +38,7 @@ internal sealed interface PlacePredictionSigner {
 
     data class Owner(override val style: PlaceButtonStyleUM) : PlacePredictionSigner
 
-    data class SessionKey(val prepared: PreparedSessionKeySigning?) : PlacePredictionSigner {
+    data class SessionKey(val prepared: PreparedSessionKeySigning?, val closesAt: Instant) : PlacePredictionSigner {
         override val style: PlaceButtonStyleUM = PlaceButtonStyleUM.PLAIN
     }
 }
@@ -45,6 +51,7 @@ internal class PlacePredictionSigning @AssistedInject constructor(
     getUserWalletUseCase: GetUserWalletUseCase,
     private val featureToggles: PolymarketFeatureToggles,
     private val observePredictionOrderSessionKeyWindowUseCase: ObservePredictionOrderSessionKeyWindowUseCase,
+    private val serverClock: PolymarketServerClock,
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
@@ -76,16 +83,34 @@ internal class PlacePredictionSigning @AssistedInject constructor(
             set(owner)
             return
         }
-        lookup = observePredictionOrderSessionKeyWindowUseCase(userWalletId = userWalletId)
-            .map { window -> window?.let { PlacePredictionSigner.SessionKey(prepared = it.prepared) } ?: owner }
-            .flowOn(dispatchers.io)
-            .onEach(::set)
-            .launchIn(scope)
+        val untilLastWindowCloses = (signer as? PlacePredictionSigner.SessionKey)?.let { last ->
+            signer = last.copy(prepared = null)
+            Duration.between(Instant.ofEpochMilli(serverClock.nowMillis()), last.closesAt)
+        }
+        if (untilLastWindowCloses != null && untilLastWindowCloses <= Duration.ZERO) set(owner)
+        lookup = scope.launch {
+            val lastWindowClosing = untilLastWindowCloses?.takeIf { it > Duration.ZERO }?.let { remaining ->
+                launch {
+                    delay(remaining.toKotlinDuration())
+                    set(owner)
+                }
+            }
+            observePredictionOrderSessionKeyWindowUseCase(userWalletId = userWalletId)
+                .map { window ->
+                    window?.let { PlacePredictionSigner.SessionKey(prepared = it.prepared, closesAt = it.closesAt) }
+                        ?: owner
+                }
+                .flowOn(dispatchers.io)
+                .collect { signer ->
+                    lastWindowClosing?.cancel()
+                    set(signer)
+                }
+        }
     }
 
     fun stop() {
         lookup?.cancel()
-        if (signer is PlacePredictionSigner.SessionKey) signer = PlacePredictionSigner.SessionKey(prepared = null)
+        (signer as? PlacePredictionSigner.SessionKey)?.let { last -> signer = last.copy(prepared = null) }
     }
 
     fun recheck() {

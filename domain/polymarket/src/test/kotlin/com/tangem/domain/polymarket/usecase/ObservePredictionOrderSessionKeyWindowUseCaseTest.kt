@@ -107,7 +107,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             // Assert
             assertThat(windows).containsExactly(
                 OPEN,
-                PredictionOrderSessionKeyWindow(prepared = PREPARED),
+                PredictionOrderSessionKeyWindow(prepared = PREPARED, closesAt = CLOSES_AT),
             ).inOrder()
         }
 
@@ -145,7 +145,25 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         advanceTimeBy(delayTimeMillis = WINDOW.toMillis() + 1)
 
         // Assert
-        assertThat(windows).containsExactly(OPEN, PredictionOrderSessionKeyWindow(prepared = PREPARED), null).inOrder()
+        assertThat(windows).containsExactly(OPEN, PredictionOrderSessionKeyWindow(prepared = PREPARED, closesAt = CLOSES_AT), null).inOrder()
+    }
+
+    @Test
+    fun `GIVEN an open window WHEN the key is extended before the margin THEN only the new window closes`() = runTest {
+        // Arrange
+        val extendedUntil = VALID_UNTIL + Duration.ofDays(1)
+        val windows = collect(useCase = createUseCase(clock = virtualClock()))
+
+        // Act
+        overview.value = tradableOverview(validUntil = extendedUntil).right()
+        runCurrent()
+        advanceTimeBy(delayTimeMillis = WINDOW.toMillis() + 1)
+
+        // Assert
+        assertThat(windows).containsExactly(
+            OPEN,
+            PredictionOrderSessionKeyWindow(prepared = null, closesAt = extendedUntil - SIGNING_MARGIN),
+        ).inOrder()
     }
 
     @Test
@@ -470,8 +488,9 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         val NOW: Instant = Instant.ofEpochSecond(1_790_000_000)
         val SIGNING_MARGIN: Duration = Duration.ofMinutes(10)
         val VALID_UNTIL: Instant = NOW + Duration.ofDays(30)
-        val WINDOW: Duration = Duration.between(NOW, VALID_UNTIL - SIGNING_MARGIN)
-        val OPEN = PredictionOrderSessionKeyWindow(prepared = null)
+        val CLOSES_AT: Instant = VALID_UNTIL - SIGNING_MARGIN
+        val WINDOW: Duration = Duration.between(NOW, CLOSES_AT)
+        val OPEN = PredictionOrderSessionKeyWindow(prepared = null, closesAt = CLOSES_AT)
         val SESSION_IDENTITY = PolymarketClobIdentity.Session(
             address = SESSION_KEY,
             credentials = PolymarketApiCredentials(apiKey = "session", secret = "c2VjcmV0", passphrase = "pass"),

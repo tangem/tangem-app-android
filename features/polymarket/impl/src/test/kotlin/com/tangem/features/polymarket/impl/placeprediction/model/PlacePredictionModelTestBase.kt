@@ -409,6 +409,7 @@ internal abstract class PlacePredictionModelTestBase {
                 getUserWalletUseCase = getUserWalletUseCase,
                 featureToggles = featureToggles,
                 observePredictionOrderSessionKeyWindowUseCase = observeSessionKeyWindowUseCase,
+                serverClock = { serverNowMillis() },
                 dispatchers = dispatchers,
             )
         }
@@ -569,7 +570,8 @@ internal abstract class PlacePredictionModelTestBase {
             route = SESSION_ROUTE,
             validUntil = Instant.ofEpochMilli(START_MILLIS) + Duration.ofHours(1) + Duration.ofMinutes(10),
         )
-        val SIGNING_WINDOW = PredictionOrderSessionKeyWindow(prepared = PREPARED_SIGNING)
+        val SIGNING_CLOSES_AT: Instant = PREPARED_SIGNING.validUntil - Duration.ofMinutes(10)
+        val SIGNING_WINDOW = PredictionOrderSessionKeyWindow(prepared = PREPARED_SIGNING, closesAt = SIGNING_CLOSES_AT)
 
         const val ORDER_ID = "0x6b2e"
         const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
