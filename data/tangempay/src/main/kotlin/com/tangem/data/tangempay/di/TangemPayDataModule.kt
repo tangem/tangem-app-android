@@ -65,6 +65,7 @@ import com.tangem.domain.tangempay.usecase.order.ApplyActiveOrdersUseCase
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
+import com.tangem.domain.tangempay.usecase.order.CancelOrderUseCase
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import dagger.Binds
@@ -435,6 +436,17 @@ internal interface TangemPayDataModule {
             return StartOrderUseCase(
                 orderRepository = orderRepository,
                 orderPoller = orderPoller,
+            )
+        }
+
+        @Provides
+        fun provideCancelOrderUseCase(
+            orderRepository: TangemPayOrderRepository,
+            startOrderUseCase: StartOrderUseCase,
+        ): CancelOrderUseCase {
+            return CancelOrderUseCase(
+                orderRepository = orderRepository,
+                startOrderUseCase = startOrderUseCase,
             )
         }
 

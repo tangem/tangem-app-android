@@ -10,10 +10,10 @@ import com.tangem.domain.moneyaccount.model.AccountIssueWalletSignResult
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.domain.tangempay.repository.CustomerOrderRepository
+import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 
 class SignAccountIssueWalletMessageUseCase(
-    private val repository: CustomerOrderRepository,
+    private val repository: TangemPayOrderRepository,
     private val authDataSource: TangemPayAuthDataSource,
     private val userWalletsListRepository: UserWalletsListRepository,
 ) {
