@@ -25,11 +25,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningReduce
+import java.math.BigDecimal
 import java.time.Duration
 import javax.inject.Inject
 
@@ -73,6 +75,7 @@ class CollectiblesActivityLogManager internal constructor(
         }
         emitAll(
             transfersBatchFlow.state
+                .map(::dropDust)
                 .onEach(::loadMoreUntilScrollable)
                 .mapLatest(::buildState),
         )
@@ -111,6 +114,15 @@ class CollectiblesActivityLogManager internal constructor(
             loadMoreLock.unlock()
         }
     }
+
+    private fun dropDust(batchState: CollectibleVaultTransfersBatchListState): CollectibleVaultTransfersBatchListState =
+        batchState.copy(
+            data = batchState.data.map { batch ->
+                batch.copy(data = batch.data.filterNot { transfer -> transfer.isDust() })
+            },
+        )
+
+    private fun CollectibleVaultTransfer.isDust(): Boolean = !isOutgoing && amount < DUST_THRESHOLD_USDC
 
     private suspend fun loadMoreUntilScrollable(batchState: CollectibleVaultTransfersBatchListState) {
         val status = batchState.status as? PaginationStatus.Paginating ?: return
@@ -222,6 +234,8 @@ class CollectiblesActivityLogManager internal constructor(
 
         /** Number of loaded transfers considered enough to make the list scrollable. */
         const val AUTO_LOAD_MORE_TARGET_COUNT = 20
+
+        val DUST_THRESHOLD_USDC: BigDecimal = BigDecimal("0.01")
 
         /** The backend may date an event before its block, so its window reaches a little past the oldest transfer. */
         val HISTORY_EVENT_SKEW: Duration = Duration.ofHours(1)

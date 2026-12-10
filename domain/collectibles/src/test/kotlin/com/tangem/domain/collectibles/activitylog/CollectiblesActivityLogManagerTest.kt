@@ -356,6 +356,48 @@ internal class CollectiblesActivityLogManagerTest {
         }
 
     @Test
+    fun `GIVEN transfers of various amounts WHEN loaded THEN only incoming ones under a cent are hidden`() = runTest {
+        // Arrange
+        val repository = FakeRepository(
+            firstPages = listOf(
+                lastPage(
+                    createTransfer(txHash = "zero", amount = BigDecimal.ZERO),
+                    createTransfer(txHash = "dust", minutesAgo = 1, amount = BigDecimal("0.009999")),
+                    createTransfer(txHash = "cent", minutesAgo = 2, amount = BigDecimal("0.01")),
+                    createTransfer(txHash = "deposit", minutesAgo = 3, amount = BigDecimal("5")),
+                    createTransfer(txHash = "tinyOut", minutesAgo = 4, amount = BigDecimal("0.000001"), isOutgoing = true),
+                ),
+            ),
+        )
+
+        // Act
+        val states = collectStates(repository)
+
+        // Assert
+        val last = states.last() as CollectiblesActivityLogState.Content
+        assertThat(last.events.map(CollectibleActivityEvent::id)).containsExactly("cent", "deposit", "tinyOut").inOrder()
+    }
+
+    @Test
+    fun `GIVEN a first page of dust WHEN it loads THEN the next page loads to fill the screen`() = runTest {
+        // Arrange
+        val dust = List(AUTO_LOAD_MORE_TARGET_COUNT) { index ->
+            createTransfer(txHash = "dust$index", minutesAgo = index.toLong(), amount = BigDecimal("0.001"))
+        }
+        val repository = FakeRepository(
+            firstPages = listOf(BatchFetchResult.Success(dust, isEmpty = false, isLast = false)),
+            nextPages = listOf(lastPage(createTransfer(txHash = "older", minutesAgo = 60))),
+        )
+
+        // Act
+        val states = collectStates(repository)
+
+        // Assert
+        val last = states.last() as CollectiblesActivityLogState.Content
+        assertThat(last.events.map(CollectibleActivityEvent::id)).containsExactly("older")
+    }
+
+    @Test
     fun `GIVEN a stored vault WHEN refreshed THEN its history is read for that vault`() = runTest {
         // Arrange
         val repository = FakeRepository(firstPages = listOf(lastPage()))
@@ -419,11 +461,16 @@ internal class CollectiblesActivityLogManagerTest {
         nextPage = NextPage.Idle,
     )
 
-    private fun createTransfer(txHash: String, minutesAgo: Long = 0) = CollectibleVaultTransfer(
+    private fun createTransfer(
+        txHash: String,
+        minutesAgo: Long = 0,
+        amount: BigDecimal = BigDecimal("10"),
+        isOutgoing: Boolean = false,
+    ) = CollectibleVaultTransfer(
         txHash = txHash,
         occurredAt = NOW.minus(Duration.ofMinutes(minutesAgo)),
-        isOutgoing = false,
-        amount = BigDecimal("10"),
+        isOutgoing = isOutgoing,
+        amount = amount,
         counterpartyAddress = "sender",
     )
 
