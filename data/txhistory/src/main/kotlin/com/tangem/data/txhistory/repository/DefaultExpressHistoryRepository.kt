@@ -3,6 +3,7 @@ package com.tangem.data.txhistory.repository
 import androidx.room.withTransaction
 import com.tangem.data.common.converter.ExpressProviderConverter
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
+import com.tangem.data.txhistory.repository.analytics.ExpressStatusAnalyticsSender
 import com.tangem.data.txhistory.repository.converter.ExpressStatusMapper
 import com.tangem.data.txhistory.repository.converter.toHistoryIndexEntities
 import com.tangem.data.txhistory.repository.converter.toHistoryIndexEntity
@@ -59,6 +60,7 @@ internal class DefaultExpressHistoryRepository @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
     private val manageCryptoCurrenciesUseCase: ManageCryptoCurrenciesUseCase,
+    private val statusAnalyticsSender: ExpressStatusAnalyticsSender,
 ) : ExpressHistoryRepository {
 
     private val expressProviderConverter = ExpressProviderConverter()
@@ -72,7 +74,7 @@ internal class DefaultExpressHistoryRepository @Inject constructor(
             limit = limit,
         ).getOrThrow()
 
-        storeExchanges(items = response.items)
+        storeExchanges(items = response.items, isNewDealReported = false)
         persistHistoryState(
             type = HistorySyncStateEntity.Type.EXCHANGE,
             userWalletId = userWalletId,
@@ -96,7 +98,7 @@ internal class DefaultExpressHistoryRepository @Inject constructor(
 
         val newlyRefunded = findNewlyRefunded(items = response.items)
 
-        storeExchanges(items = response.items)
+        storeExchanges(items = response.items, isNewDealReported = false)
         newlyRefunded.forEach { item -> addRefundCurrencyIfNeeded(userWalletId = userWalletId, response = item) }
 
         persistDeltaState(
@@ -133,7 +135,7 @@ internal class DefaultExpressHistoryRepository @Inject constructor(
             limit = limit,
         ).getOrThrow()
 
-        storeOnramps(items = response.items)
+        storeOnramps(items = response.items, isNewDealReported = false)
         persistHistoryState(
             type = HistorySyncStateEntity.Type.ONRAMP,
             userWalletId = userWalletId,
@@ -155,7 +157,7 @@ internal class DefaultExpressHistoryRepository @Inject constructor(
             limit = limit,
         ).getOrThrow()
 
-        storeOnramps(items = response.items)
+        storeOnramps(items = response.items, isNewDealReported = false)
         persistDeltaState(
             type = HistorySyncStateEntity.Type.ONRAMP,
             userWalletId = userWalletId,
@@ -325,12 +327,33 @@ internal class DefaultExpressHistoryRepository @Inject constructor(
         return (walletAddresses + dynamicAddresses).distinct()
     }
 
+    /** A status read of one deal by its id, so a deal stored for the first time reports its first status. */
     override suspend fun storeExchanges(items: List<ExchangeItemResponse>) {
+        storeExchanges(items = items, isNewDealReported = true)
+    }
+
+    /** A status read of one deal by its id, so a deal stored for the first time reports its first status. */
+    override suspend fun storeOnramps(items: List<OnrampItemResponse>) {
+        storeOnramps(items = items, isNewDealReported = true)
+    }
+
+    private suspend fun storeExchanges(items: List<ExchangeItemResponse>, isNewDealReported: Boolean) {
         val entities = items.mapNotNull { it.toEntity() }
         if (entities.isEmpty()) return
-        database.withTransaction {
+        // Read inside the write transaction: two writers polling one deal would otherwise both see the old status.
+        val previousStatuses = database.withTransaction {
+            val previous = expressHistoryDao.getExchangeStatuses(entities.map { it.txId })
             expressHistoryDao.upsertExchanges(entities)
             historyIndexDao.upsert(entities.flatMap { it.toHistoryIndexEntities() })
+            previous
+        }
+        // A terminal status drops the deal out of the polled set, which cancels the poll job this runs in.
+        withContext(NonCancellable) {
+            statusAnalyticsSender.sendExchangeStatusChanges(
+                previousStatuses = previousStatuses,
+                exchanges = entities,
+                isNewDealReported = isNewDealReported,
+            )
         }
         tokenInfoRepository.fetchMissing(
             buildSet {
@@ -342,12 +365,23 @@ internal class DefaultExpressHistoryRepository @Inject constructor(
         )
     }
 
-    override suspend fun storeOnramps(items: List<OnrampItemResponse>) {
+    private suspend fun storeOnramps(items: List<OnrampItemResponse>, isNewDealReported: Boolean) {
         if (items.isEmpty()) return
         val entities = items.map { it.toEntity() }
-        database.withTransaction {
+        // Read inside the write transaction: two writers polling one deal would otherwise both see the old status.
+        val previousStatuses = database.withTransaction {
+            val previous = expressHistoryDao.getOnrampStatuses(entities.map { it.txId })
             expressHistoryDao.upsertOnramps(entities)
             historyIndexDao.upsert(entities.map { it.toHistoryIndexEntity() })
+            previous
+        }
+        // A terminal status drops the deal out of the polled set, which cancels the poll job this runs in.
+        withContext(NonCancellable) {
+            statusAnalyticsSender.sendOnrampStatusChanges(
+                previousStatuses = previousStatuses,
+                onramps = entities,
+                isNewDealReported = isNewDealReported,
+            )
         }
         tokenInfoRepository.fetchMissing(entities.mapTo(mutableSetOf()) { it.to.toAssetId() })
     }

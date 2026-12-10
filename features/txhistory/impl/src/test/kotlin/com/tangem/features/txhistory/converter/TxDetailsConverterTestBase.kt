@@ -261,12 +261,13 @@ internal open class TxDetailsConverterTestBase {
         externalTxId: String? = null,
         payoutAddress: String = PAYOUT_ADDRESS,
         fiatCurrency: OnrampCurrency? = null,
+        provider: ExpressProvider? = null,
     ): ExpressTx.Onramp = ExpressTx.Onramp(
         tx = OnrampTransaction(
             txId = "onramp-1",
             status = status,
             createdAtMillis = TIMESTAMP,
-            provider = null,
+            provider = provider,
             payoutHash = null,
             payoutAddress = payoutAddress,
             externalTxUrl = externalTxUrl,

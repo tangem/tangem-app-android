@@ -110,6 +110,100 @@ internal class OnrampSelectCountryModelTest : OnrampModelTestBase() {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN residence sheet WHEN model created THEN select residence opened sent`() = runTest {
+        // Arrange
+        every { getCountries() } returns emptyFlow()
+        coEvery { fetchCountries(wallet) } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.SelectResidenceOpened()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN loaded countries WHEN country clicked THEN residence chosen sent`() = runTest {
+        // Arrange
+        every { getCountries() } returns flowOf(listOf(country).right())
+        coEvery { fetchCountries(wallet) } returns Unit.right()
+        coEvery { saveCountry(country) } returns Unit.right()
+        val model = createModel()
+        advanceUntilIdle()
+        val item = (model.state.value as CountryListUM.Content).items.single() as CountryItemState.WithContent.Content
+
+        // Act
+        item.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.OnResidenceChosen(residence = "Sweden")) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN countries fail to load WHEN model created THEN errors event sent`() = runTest {
+        // Arrange
+        every { cryptoCurrency.symbol } returns "BTC"
+        every { getCountries() } returns flowOf(OnrampError.DataError(code = "500", description = "boom").left())
+        coEvery { fetchCountries(wallet) } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                OnrampAnalyticsEvent.Errors(
+                    tokenSymbol = "BTC",
+                    errorCode = "500",
+                    providerName = null,
+                    paymentMethod = null,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN default country fails to load WHEN model created THEN app errors event sent`() = runTest {
+        // Arrange
+        every { cryptoCurrency.symbol } returns "BTC"
+        every { getCountries() } returns flowOf(listOf(country).right())
+        every { getCountry() } returns flowOf(OnrampError.DomainError("offline").left())
+        coEvery { fetchCountries(wallet) } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(OnrampAnalyticsEvent.AppErrors(tokenSymbol = "BTC", errorDescription = "offline"))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN countries and default country loaded WHEN model created THEN no error event sent`() = runTest {
+        // Arrange
+        every { getCountries() } returns flowOf(listOf(country).right())
+        coEvery { fetchCountries(wallet) } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.Errors>()) }
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.AppErrors>()) }
+        model.onDestroy()
+    }
+
     private fun TestScope.createModel() = OnrampSelectCountryModel(
         dispatchers = testDispatchers(),
         analyticsEventHandler = analyticsEventHandler,

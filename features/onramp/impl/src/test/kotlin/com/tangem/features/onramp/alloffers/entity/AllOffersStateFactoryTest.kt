@@ -3,6 +3,7 @@ package com.tangem.features.onramp.alloffers.entity
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
 import com.tangem.domain.onramp.model.*
 import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -255,6 +257,54 @@ internal class AllOffersStateFactoryTest {
                 .methods
                 .single()
                 .offers
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetPaymentsState {
+
+        @Test
+        fun `GIVEN content with selected method WHEN getPaymentsState THEN payment methods screen opened sent`() {
+            // Arrange
+            val loaded = factory.getLoadedPaymentsState(
+                methodGroups = listOf(createGroup(createOffer(isRestricted = false))),
+                currencyCode = CURRENCY_CODE,
+            ) as AllOffersStateUM.Content
+            val content = loaded.copy(currentMethod = loaded.methods.single())
+
+            // Act
+            val result = factoryWithState(content).getPaymentsState()
+
+            // Assert
+            assertThat(result).isEqualTo(content.copy(currentMethod = null))
+            verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.PaymentMethodsScreenOpened()) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideNonContentStates")
+        fun `GIVEN non content state WHEN getPaymentsState THEN state kept and no analytics sent`(
+            state: AllOffersStateUM,
+        ) {
+            // Act
+            val result = factoryWithState(state).getPaymentsState()
+
+            // Assert
+            assertThat(result).isEqualTo(state)
+            verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        }
+
+        private fun provideNonContentStates(): List<AllOffersStateUM> = listOf(
+            AllOffersStateUM.Loading,
+            AllOffersStateUM.Error(
+                errorNotification = NotificationUM.Warning.OnrampErrorNotification(errorCode = null, onRefresh = {}),
+            ),
+        )
+
+        private fun factoryWithState(state: AllOffersStateUM) = AllOffersStateFactory(
+            analyticsEventHandler = analyticsEventHandler,
+            currentStateProvider = Provider { state },
+            allOffersIntents = allOffersIntents,
+        )
     }
 
     private fun createAmountErrorOffer(): OnrampOffer {
