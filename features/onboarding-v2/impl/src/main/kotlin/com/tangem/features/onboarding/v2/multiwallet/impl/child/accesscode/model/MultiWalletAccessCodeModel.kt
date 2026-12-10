@@ -35,7 +35,7 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
     cardSdkFeatureToggles: CardSdkFeatureToggles,
 ) : Model() {
 
-    private val keepsAccessCodeEdgeSpaces: Boolean = cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled
+    private val isAccessCodeEdgeSpacesKept: Boolean = cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled
     private var edgeSpacesWarnedCode: String? = null
 
     private val _uiState = MutableStateFlow(getInitialState())
@@ -87,7 +87,7 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
         onAccessCodeFirstChange = ::onAccessCodeFirstChange,
         onAccessCodeSecondChange = ::onAccessCodeSecondChange,
         onContinue = ::onContinue,
-        isPasteAllowed = !keepsAccessCodeEdgeSpaces,
+        isPasteAllowed = !isAccessCodeEdgeSpacesKept,
     )
 
     private fun onAccessCodeFirstChange(textFieldValue: TextFieldValue) {
@@ -158,11 +158,11 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
     }
 
     /** Must match the SDK: it trims the code on entry unless the edge spaces toggle is on. */
-    private fun normalize(code: String): String = if (keepsAccessCodeEdgeSpaces) code else code.trim()
+    private fun normalize(code: String): String = if (isAccessCodeEdgeSpacesKept) code else code.trim()
 
     private fun needsEdgeSpacesWarning(code: String): Boolean {
         val hasEdgeSpaces = code.isNotEmpty() && (code.first().isWhitespace() || code.last().isWhitespace())
-        return keepsAccessCodeEdgeSpaces && hasEdgeSpaces && code != edgeSpacesWarnedCode
+        return isAccessCodeEdgeSpacesKept && hasEdgeSpaces && code != edgeSpacesWarnedCode
     }
 
     private fun checkAccessCode(): Boolean {
