@@ -26,6 +26,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
+import com.tangem.core.ui.extensions.annotatedReference
 import com.tangem.core.ui.extensions.appendWithStyledPlaceholder
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -40,6 +41,11 @@ import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 internal fun MoneyAccountTermsBottomSheet(state: MoneyAccountTermsUM) {
+    val linkStyle = SpanStyle(
+        color = TangemTheme.colors3.text.primary,
+        textDecoration = TextDecoration.None,
+    )
+    val description = stringResourceSafe(R.string.money_account_eur_main_status_dialog_accept_terms_description)
     TangemModal<TangemBottomSheetConfigContent.Empty>(
         config = TangemBottomSheetConfig(
             isShown = true,
@@ -57,7 +63,10 @@ internal fun MoneyAccountTermsBottomSheet(state: MoneyAccountTermsUM) {
             TangemModalStatus(
                 variant = TangemModalStatus.Variant.Info,
                 title = resourceReference(R.string.money_account_eur_main_status_dialog_accept_terms_title),
-                description = resourceReference(R.string.money_account_eur_main_status_dialog_accept_terms_description),
+                description = annotatedReference {
+                    append(description)
+                    addProviderLink(linkStyle = linkStyle, onProviderClick = state.onProviderClick)
+                },
                 asset = {
                     TangemModalStatus.Avatar(
                         variant = TangemModalStatus.Variant.Info,
@@ -67,6 +76,8 @@ internal fun MoneyAccountTermsBottomSheet(state: MoneyAccountTermsUM) {
             )
             Footer(
                 termsDocuments = state.termsDocuments,
+                linkStyle = linkStyle,
+                onProviderClick = state.onProviderClick,
                 isAgreeInProgress = state.isAgreeInProgress,
                 onAgreeClick = state.onAgreeClick,
             )
@@ -77,6 +88,8 @@ internal fun MoneyAccountTermsBottomSheet(state: MoneyAccountTermsUM) {
 @Composable
 private fun Footer(
     termsDocuments: ImmutableList<MoneyAccountTermsUM.TermsDocumentUM>,
+    linkStyle: SpanStyle,
+    onProviderClick: () -> Unit,
     isAgreeInProgress: Boolean,
     onAgreeClick: () -> Unit,
 ) {
@@ -95,16 +108,16 @@ private fun Footer(
             isLoading = isAgreeInProgress,
             onClick = onAgreeClick,
         )
-        TermsNotice(termsDocuments = termsDocuments)
+        TermsNotice(termsDocuments = termsDocuments, linkStyle = linkStyle, onProviderClick = onProviderClick)
     }
 }
 
 @Composable
-private fun TermsNotice(termsDocuments: ImmutableList<MoneyAccountTermsUM.TermsDocumentUM>) {
-    val linkStyle = SpanStyle(
-        color = TangemTheme.colors3.text.primary,
-        textDecoration = TextDecoration.None,
-    )
+private fun TermsNotice(
+    termsDocuments: ImmutableList<MoneyAccountTermsUM.TermsDocumentUM>,
+    linkStyle: SpanStyle,
+    onProviderClick: () -> Unit,
+) {
     val singleDocumentTemplate = stringResourceSafe(R.string.money_account_eur_main_status_dialog_accept_terms_notice)
     val multipleDocumentsTemplate =
         stringResourceSafe(R.string.money_account_eur_main_status_dialog_accept_terms_notice_multiple)
@@ -129,6 +142,7 @@ private fun TermsNotice(termsDocuments: ImmutableList<MoneyAccountTermsUM.TermsD
                 ),
             )
         }
+        addProviderLink(linkStyle = linkStyle, onProviderClick = onProviderClick)
     }
     Text(
         modifier = Modifier.fillMaxWidth(),
@@ -154,6 +168,22 @@ private fun AnnotatedString.Builder.appendDocumentLink(
     }
 }
 
+private fun AnnotatedString.Builder.addProviderLink(linkStyle: SpanStyle, onProviderClick: () -> Unit) {
+    val current = toAnnotatedString()
+    val match = PROVIDER_NAME.findAll(current.text)
+        .firstOrNull { match -> current.getLinkAnnotations(match.range.first, match.range.last + 1).isEmpty() }
+        ?: return
+    addLink(
+        clickable = LinkAnnotation.Clickable(
+            tag = "provider",
+            styles = TextLinkStyles(style = linkStyle),
+            linkInteractionListener = { onProviderClick() },
+        ),
+        start = match.range.first,
+        end = match.range.last + 1,
+    )
+}
+
 private fun AnnotatedString.Builder.appendWithPositionalPlaceholders(
     template: String,
     arguments: List<AnnotatedString.Builder.() -> Unit>,
@@ -168,6 +198,7 @@ private fun AnnotatedString.Builder.appendWithPositionalPlaceholders(
 }
 
 private const val DOCUMENTS_SEPARATOR = ", "
+private val PROVIDER_NAME = Regex.fromLiteral("MoonPay")
 private val POSITIONAL_PLACEHOLDER = Regex("%(\\d+)\\\$s")
 
 @Preview(widthDp = 402, heightDp = 874, showBackground = true)
@@ -178,11 +209,12 @@ private fun MoneyAccountTermsBottomSheet_Preview() {
         MoneyAccountTermsBottomSheet(
             state = MoneyAccountTermsUM(
                 termsDocuments = persistentListOf(
-                    MoneyAccountTermsUM.TermsDocumentUM(id = "1", name = "MoonPay Terms and Conditions", onClick = {}),
+                    MoneyAccountTermsUM.TermsDocumentUM(id = "1", name = "Terms and Conditions", onClick = {}),
                     MoneyAccountTermsUM.TermsDocumentUM(id = "2", name = "Privacy Policy", onClick = {}),
                     MoneyAccountTermsUM.TermsDocumentUM(id = "3", name = "Another Document", onClick = {}),
                 ),
                 isAgreeInProgress = false,
+                onProviderClick = {},
                 onAgreeClick = {},
                 onDismiss = {},
             ),
