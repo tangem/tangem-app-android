@@ -11,23 +11,26 @@ import com.tangem.features.polymarket.impl.common.showsLiveBadge
 import com.tangem.features.polymarket.impl.common.feed.model.converter.toSportsUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSportsUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
+import java.time.ZoneId
 
 internal fun PolymarketSoccerUM.Content.withGame(
     event: PolymarketSoccerEvent,
     game: PolymarketSportsState.Game?,
+    zone: ZoneId = ZoneId.systemDefault(),
 ): PolymarketSoccerUM.Content {
     val sports = event.sportsUM(game)
-    return copy(sports = sports, kickoff = event.kickoff(game, sports))
+    return copy(sports = sports, kickoff = event.kickoff(game, sports, zone))
 }
 
 private fun PolymarketSoccerEvent.kickoff(
     game: PolymarketSportsState.Game?,
     sports: PolymarketSportsUM,
+    zone: ZoneId,
 ): TextReference? {
     val matched = game?.takeIf { it.gameId == gameId }
     val hasStarted = isLive || isEnded == true || matched?.isLive == true || matched?.isEnded == true
     if (hasStarted || sports.homeScore != null) return null
-    return startTime?.let { stringReference(PolymarketEventFormatting.formatEasternDate(it.toString())) }
+    return startTime?.let { stringReference(PolymarketEventFormatting.formatLocalDate(it, zone)) }
 }
 
 internal fun PolymarketSoccerEvent.sportsUM(game: PolymarketSportsState.Game?): PolymarketSportsUM {

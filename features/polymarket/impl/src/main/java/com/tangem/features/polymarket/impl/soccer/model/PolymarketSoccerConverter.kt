@@ -11,6 +11,7 @@ import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcom
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
 import kotlinx.collections.immutable.toImmutableList
+import java.time.ZoneId
 
 internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSoccerTab.Key) -> Unit) {
     private val cards = PolymarketSoccerCardConverter
@@ -22,6 +23,7 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
         isMyBetsEnabled: Boolean = false,
         isMyBetsShown: Boolean = false,
         game: PolymarketSportsState.Game? = null,
+        zone: ZoneId = ZoneId.systemDefault(),
     ): PolymarketSoccerUM.Content {
         return PolymarketSoccerUM.Content(
             title = stringReference(event.title),
@@ -59,6 +61,6 @@ internal class PolymarketSoccerConverter(private val onTabClick: (PolymarketSocc
             } else {
                 null
             },
-        ).withGame(event = event, game = game)
+        ).withGame(event = event, game = game, zone = zone)
     }
 }
