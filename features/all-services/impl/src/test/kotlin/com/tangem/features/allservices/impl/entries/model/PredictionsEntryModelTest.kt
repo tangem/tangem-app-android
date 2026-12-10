@@ -7,6 +7,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.test.core.ProvideTestModels
@@ -95,7 +96,12 @@ internal class PredictionsEntryModelTest {
             analyticsEventHandler.send(
                 AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.Predictions),
             )
-            router.push(PolymarketFeatureEntry(welcomeFirstSource = AnalyticsParam.ScreensSources.AllServices))
+            router.push(
+                PolymarketFeatureEntry(
+                    entrySource = PolymarketEntrySource.ALL_SERVICES,
+                    welcomeFirstSource = AnalyticsParam.ScreensSources.AllServices,
+                ),
+            )
         }
         model.onDestroy()
     }

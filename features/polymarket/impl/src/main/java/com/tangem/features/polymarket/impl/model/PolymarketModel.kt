@@ -19,6 +19,7 @@ import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsWalletContext
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsWalletContextActivator
+import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsEntrySource
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketPresentedWallets
@@ -73,8 +74,7 @@ internal class PolymarketModel @Inject constructor(
         ?.let { source -> PolymarketRoute.Welcome(source = source) }
         ?: PolymarketRoute.Entry
 
-    private var pendingEntrySource: PredictionsAnalytics.EntrySource? =
-        PredictionsAnalytics.EntrySource.Deeplink.takeIf { params.isFromDeeplink }
+    private var pendingEntrySource: PredictionsAnalytics.EntrySource? = params.entrySource.toAnalyticsEntrySource()
 
     private val settledWalletId = MutableStateFlow<UserWalletId?>(null)
     private val mainWalletId = MutableStateFlow<UserWalletId?>(null)
@@ -99,7 +99,12 @@ internal class PolymarketModel @Inject constructor(
         analyticsWalletContext.activate(userWalletId)
     }
 
-    override fun consume(): PredictionsAnalytics.EntrySource? = pendingEntrySource.also { pendingEntrySource = null }
+    override fun consume(): PredictionsAnalytics.EntrySource =
+        (pendingEntrySource ?: PredictionsAnalytics.EntrySource.Other).also { pendingEntrySource = null }
+
+    override fun setNext(source: PredictionsAnalytics.EntrySource) {
+        pendingEntrySource = source
+    }
 
     private fun presentSettledWallet() {
         combine(settledWalletId, isVisible) { walletId, isVisible -> walletId to isVisible }

@@ -379,7 +379,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
         messageSender.send(retryableOnboardingFailureMessage(message = message) { startOnboarding(userWalletId) })
     }
 
-    private fun openFeed(userWalletId: UserWalletId) {
+    private fun openFeed(userWalletId: UserWalletId, isAfterOnboarding: Boolean = false) {
+        if (isAfterOnboarding) params.entrySourceConsumer.setNext(PredictionsAnalytics.EntrySource.Onboarding)
         router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId))
     }
 
@@ -388,24 +389,25 @@ internal class PolymarketOnboardingModel @Inject constructor(
             if (isNewAccount) messageSender.send(accountCreatedMessage())
 
             when {
-                !isNewAccount -> openFeed(userWalletId)
+                !isNewAccount -> openFeed(userWalletId, isAfterOnboarding = true)
                 isRemoteStoryReady -> openFeedWithRemoteStoryIfNotShown(userWalletId)
                 isStoryAvailable() -> {
                     router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
-                    openFeed(userWalletId)
+                    openFeed(userWalletId, isAfterOnboarding = true)
                 }
-                else -> openFeed(userWalletId)
+                else -> openFeed(userWalletId, isAfterOnboarding = true)
             }
         }
     }
 
     private suspend fun openFeedWithRemoteStoryIfNotShown(userWalletId: UserWalletId) {
         if (!shouldShowStoriesInteractor.isNotShownYet(STORY_ID)) {
-            openFeed(userWalletId)
+            openFeed(userWalletId, isAfterOnboarding = true)
             return
         }
 
         remoteOnboardingStory.markLegacyStoryShown()
+        params.entrySourceConsumer.setNext(PredictionsAnalytics.EntrySource.Onboarding)
         router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), PolymarketRoute.OnboardingStory)
     }
 

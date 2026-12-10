@@ -10,6 +10,7 @@ import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUs
 import com.tangem.features.feed.components.v2.blocks.FeedVideoBannerComponent
 import com.tangem.features.feed.components.v2.blocks.PredictionsBlockComponent
 import com.tangem.features.feed.impl.R
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
@@ -65,7 +66,7 @@ internal class PredictionsBlockModel @Inject constructor(
 
     fun onClick() {
         router.pushZooming(
-            route = PolymarketFeatureEntry(),
+            route = PolymarketFeatureEntry(entrySource = PolymarketEntrySource.TANGEM_FEED),
             sourceKey = PredictionsBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

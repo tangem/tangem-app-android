@@ -5,6 +5,7 @@ import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
@@ -38,7 +39,7 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
                     if (stack.any { it is PolymarketFeatureEntry }) {
                         stack
                     } else {
-                        stack + PolymarketFeatureEntry(isFromDeeplink = true)
+                        stack + PolymarketFeatureEntry(entrySource = PolymarketEntrySource.DEEPLINK)
                     }
                 },
             )

@@ -14,7 +14,7 @@ interface PolymarketComponent : ComposableContentComponent {
      */
     data class Params(
         val userWalletId: UserWalletId?,
-        val isFromDeeplink: Boolean = false,
+        val entrySource: PolymarketEntrySource = PolymarketEntrySource.OTHER,
         val welcomeFirstSource: AnalyticsParam.ScreensSources? = null,
     )
 

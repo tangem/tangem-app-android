@@ -169,6 +169,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
             params = when (configuration) {
                 is PolymarketRoute.Welcome -> PolymarketOnboardingParams(
                     userWalletId = null,
+                    entrySourceConsumer = model,
                     welcomeSource = configuration.source,
                     walletContextActivator = model,
                 )

@@ -3368,7 +3368,7 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN normal entry WHEN main model created and resumed and refreshed THEN sends MainScreenOpened once without Source`() =
+    fun `GIVEN default entry WHEN main model created and resumed and refreshed THEN sends MainScreenOpened once with Other Source`() =
         runTest {
             // Arrange
             val model = createModel(testScope = this)
@@ -3382,7 +3382,9 @@ internal class PolymarketMainModelTest {
 
             // Assert
             verify(exactly = 1) {
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.MainScreenOpened(source = null))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Other),
+                )
             }
             verify(exactly = 1) {
                 analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
@@ -3395,7 +3397,11 @@ internal class PolymarketMainModelTest {
         // Arrange
         val consumer = object : PredictionsEntrySourceConsumer {
             private var pending: PredictionsAnalytics.EntrySource? = PredictionsAnalytics.EntrySource.Deeplink
-            override fun consume(): PredictionsAnalytics.EntrySource? = pending.also { pending = null }
+            override fun consume(): PredictionsAnalytics.EntrySource =
+                (pending ?: PredictionsAnalytics.EntrySource.Other).also { pending = null }
+            override fun setNext(source: PredictionsAnalytics.EntrySource) {
+                pending = source
+            }
         }
 
         // Act
@@ -3408,9 +3414,40 @@ internal class PolymarketMainModelTest {
                 PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Deeplink),
             )
         }
-        assertThat(consumer.consume()).isNull()
+        assertThat(consumer.consume()).isEqualTo(PredictionsAnalytics.EntrySource.Other)
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN Onboarding queued on consumer WHEN main model created THEN sends Onboarding and clears consumer`() =
+        runTest {
+            // Arrange
+            val consumer = object : PredictionsEntrySourceConsumer {
+                private var pending: PredictionsAnalytics.EntrySource? = PredictionsAnalytics.EntrySource.AllServices
+                override fun consume(): PredictionsAnalytics.EntrySource =
+                    (pending ?: PredictionsAnalytics.EntrySource.Other).also { pending = null }
+                override fun setNext(source: PredictionsAnalytics.EntrySource) {
+                    pending = source
+                }
+            }
+            consumer.setNext(PredictionsAnalytics.EntrySource.Onboarding)
+
+            // Act
+            val model = createModel(
+                testScope = this,
+                entrySourceConsumer = consumer,
+            )
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Onboarding),
+                )
+            }
+            assertThat(consumer.consume()).isEqualTo(PredictionsAnalytics.EntrySource.Other)
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN unlinked wallet WHEN main model created THEN does not send MainScreenOpened`() = runTest {

@@ -52,6 +52,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
 import com.tangem.features.polymarket.api.PolymarketComponent
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsWalletContext
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
@@ -831,32 +832,51 @@ internal class PolymarketModelTest {
         }
 
     @Test
-    fun `GIVEN deeplink params WHEN consume called twice THEN returns Deeplink once and null afterwards`() = runTest {
-        // Arrange
-        val model = createModel(isFromDeeplink = true)
+    fun `GIVEN entry source params WHEN consume called twice THEN returns source once and Other afterwards`() =
+        runTest {
+            // Arrange
+            val model = createModel(entrySource = PolymarketEntrySource.DEEPLINK)
 
-        // Act
-        val first = model.consume()
-        val second = model.consume()
+            // Act
+            val first = model.consume()
+            val second = model.consume()
 
-        // Assert
-        assertThat(first).isEqualTo(PredictionsAnalytics.EntrySource.Deeplink)
-        assertThat(second).isNull()
-        model.onDestroy()
-    }
+            // Assert
+            assertThat(first).isEqualTo(PredictionsAnalytics.EntrySource.Deeplink)
+            assertThat(second).isEqualTo(PredictionsAnalytics.EntrySource.Other)
+            model.onDestroy()
+        }
 
     @Test
-    fun `GIVEN normal params WHEN consume called THEN returns null`() = runTest {
+    fun `GIVEN default params WHEN consume called THEN returns Other`() = runTest {
         // Arrange
-        val model = createModel(isFromDeeplink = false)
+        val model = createModel()
 
         // Act
         val actual = model.consume()
 
         // Assert
-        assertThat(actual).isNull()
+        assertThat(actual).isEqualTo(PredictionsAnalytics.EntrySource.Other)
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN consumed source WHEN setNext Onboarding THEN next consume returns Onboarding once and Other afterwards`() =
+        runTest {
+            // Arrange
+            val model = createModel(entrySource = PolymarketEntrySource.ALL_SERVICES)
+            assertThat(model.consume()).isEqualTo(PredictionsAnalytics.EntrySource.AllServices)
+
+            // Act
+            model.setNext(PredictionsAnalytics.EntrySource.Onboarding)
+            val afterOnboarding = model.consume()
+            val afterConsumed = model.consume()
+
+            // Assert
+            assertThat(afterOnboarding).isEqualTo(PredictionsAnalytics.EntrySource.Onboarding)
+            assertThat(afterConsumed).isEqualTo(PredictionsAnalytics.EntrySource.Other)
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN no welcome-first source WHEN model created THEN the stack starts at the wallet entry`() = runTest {
@@ -881,13 +901,13 @@ internal class PolymarketModelTest {
         }
 
     private fun TestScope.createModel(
-        isFromDeeplink: Boolean = false,
+        entrySource: PolymarketEntrySource = PolymarketEntrySource.OTHER,
         welcomeFirstSource: AnalyticsParam.ScreensSources? = null,
     ) = PolymarketModel(
         paramsContainer = MutableParamsContainer(
             PolymarketComponent.Params(
                 userWalletId = null,
-                isFromDeeplink = isFromDeeplink,
+                entrySource = entrySource,
                 welcomeFirstSource = welcomeFirstSource,
             ),
         ),

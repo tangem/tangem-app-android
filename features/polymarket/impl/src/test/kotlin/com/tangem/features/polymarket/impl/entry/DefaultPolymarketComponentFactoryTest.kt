@@ -5,6 +5,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.polymarket.api.PolymarketComponent
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import io.mockk.every
 import io.mockk.mockk
@@ -24,11 +25,14 @@ internal class DefaultPolymarketComponentFactoryTest {
     @Test
     fun `GIVEN an entry with a wallet WHEN created THEN the feature opens for it without welcome-first`() {
         // Act
-        factory.create(context, PolymarketFeatureEntry(userWalletId = USER_WALLET_ID, isFromDeeplink = true))
+        factory.create(
+            context,
+            PolymarketFeatureEntry(userWalletId = USER_WALLET_ID, entrySource = PolymarketEntrySource.DEEPLINK),
+        )
 
         // Assert
         assertThat(params.captured).isEqualTo(
-            PolymarketComponent.Params(userWalletId = USER_WALLET_ID, isFromDeeplink = true),
+            PolymarketComponent.Params(userWalletId = USER_WALLET_ID, entrySource = PolymarketEntrySource.DEEPLINK),
         )
     }
 
