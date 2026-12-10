@@ -1,7 +1,6 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.ksp)
     id("configuration")
@@ -25,7 +24,7 @@ dependencies {
     /** DI */
     implementation(deps.hilt.core)
     implementation(deps.androidx.annotation)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Domain */
     api(projects.domain.account.status)

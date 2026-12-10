@@ -1,11 +1,9 @@
-import com.tangem.plugin.configuration.configurations.extension.kaptForObfuscatingVariants
 import java.util.Properties
 
 plugins {
     alias(deps.plugins.android.application)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
-    alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.google.services)
     alias(deps.plugins.hilt.android)
@@ -476,8 +474,8 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
-    kapt(deps.hilt.compilerx)
+    ksp(deps.hilt.compiler)
+    ksp(deps.hilt.compilerx)
 
     /** Other libraries */
     implementation(deps.arrow.fx)
@@ -500,7 +498,6 @@ dependencies {
     implementation(deps.moshi.adapters)
     implementation(deps.moshi.kotlin)
     ksp(deps.moshi.kotlin.codegen)
-    kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
     implementation(files("libs/dexprotector-annotations.jar"))
 
     /** Testing libraries */
@@ -524,8 +521,8 @@ dependencies {
     androidTestImplementation(deps.jodatime)
     // Decodes QR codes in UI tests (QrCodeUtils); no main source references it.
     androidTestImplementation(deps.zxing.qrCore)
-    kaptAndroidTest(deps.test.hilt.compiler)
-    kaptAndroidTest(deps.hilt.kapt)
+    kspAndroidTest(deps.test.hilt.compiler)
+    kspAndroidTest(deps.hilt.compiler)
 
     /** Chucker */
     debugImplementation(deps.chucker)

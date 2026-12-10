@@ -31,8 +31,9 @@ You fix build failures, create new modules, and manage dependencies in this mult
   `ComposableContentComponent` or using `@Immutable` / `@Stable` alone doesn't need it
 - **Product flavors:** `google`, `huawei` (dimension: `service`). Default: `google`
 - **Build types:** `debug`, `mocked`, `internal`, `external`, `release`
-- **Annotation processing:** Hilt runs on **kapt** (`kapt(deps.hilt.kapt)`); KSP runs legacy Moshi codegen, Room and
-  the `core:socket` processor
+- **Annotation processing:** everything runs on KSP (`alias(deps.plugins.ksp)`): Hilt (`ksp(deps.hilt.compiler)`),
+  legacy Moshi codegen, Room and the `core:socket` processor. There is no kapt. Apply the KSP plugin after the Android
+  plugin, otherwise configuration fails with "Future was not completed yet"
 
 ## Creating a new module
 
@@ -80,7 +81,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -104,7 +105,7 @@ dependencies {
     implementation(deps.kotlin.coroutines)
 
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     testImplementation(projects.test.core)
 }
@@ -134,7 +135,7 @@ Domain modules are split between pure JVM (`deps.plugins.kotlin.jvm`) and Androi
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     id("configuration")
 }
 
@@ -148,7 +149,7 @@ dependencies {
 
     implementation(deps.kotlin.coroutines)
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     testImplementation(projects.test.core)
 }
@@ -186,10 +187,10 @@ include(":features:{name}:data")
 grep -r "class CoroutineDispatcherProvider" --include="*.kt" -l
 ```
 
-### Hilt / kapt errors
+### Hilt / KSP errors
 
 - Missing `@InstallIn`: every `@Module` needs `@InstallIn(SingletonComponent::class)` or appropriate scope
-- Missing processor: ensure `alias(deps.plugins.kotlin.kapt)` and `kapt(deps.hilt.kapt)` are in the module
+- Missing processor: ensure `alias(deps.plugins.ksp)` and `ksp(deps.hilt.compiler)` are in the module
 - Circular dependency: Hilt can't resolve circular `@Inject` chains — break with `@Lazy` or provider
 
 ### Compose errors
@@ -223,7 +224,7 @@ Reference format in build.gradle.kts:
 |------|-------|
 | Coroutines | `deps.kotlin.coroutines`, `deps.kotlin.coroutines.android` |
 | Arrow | `deps.arrow.core` |
-| Hilt | `deps.hilt.android` + `kapt(deps.hilt.kapt)`; `deps.hilt.core` in pure JVM modules |
+| Hilt | `deps.hilt.android` + `ksp(deps.hilt.compiler)`; `deps.hilt.core` in pure JVM modules |
 | Retrofit | `deps.retrofit`, `deps.retrofit.kotlinxSerialization` |
 | kotlinx serialization | `deps.kotlin.serialization` + plugin `deps.plugins.kotlin.serialization` |
 | Compose | `deps.compose.foundation`, `deps.compose.material3`, `deps.compose.ui` (versioned per artifact, no BOM) |
