@@ -19,6 +19,16 @@ internal sealed class PredictionsAnalyticsEvent(
         },
     )
 
+    /** Welcome shown before a wallet is chosen, which [WelcomeScreenOpened] stands for once a wallet is known. */
+    class OnboardingScreenOpened(
+        source: AnalyticsParam.ScreensSources?,
+    ) : PredictionsAnalyticsEvent(
+        event = "Onboarding Screen Opened",
+        params = buildMap {
+            source?.let { put(AnalyticsParam.SOURCE, it.value) }
+        },
+    )
+
     class AccountSetupResult(
         result: PredictionsAnalytics.AccountSetupResult,
         account: PredictionsAnalytics.Account? = null,

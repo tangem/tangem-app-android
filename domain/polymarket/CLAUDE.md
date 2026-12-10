@@ -78,8 +78,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - An order sent without a usable answer is looked up by its EIP-712 hash, the CLOB order id, for 30 s like a delayed
   one; "not found" means not visible yet. An outcome still unknown then is "still processing", never a failure.
 - Session route: `maker = signer = deposit wallet`, signature in `PolymarketSessionKeyEnvelope`; an envelope on the
-  owner route is refused. The route comes from `PolymarketOrderSigningRouter` (a BFF record is required, unlike iOS)
-  unless the preference is `OWNER_ONLY`.
+  owner route is refused. The route comes from `GetPredictionOrderSigningRouteUseCase` (a BFF record is required,
+  unlike iOS) unless the preference is `OWNER_ONLY`.
 - A session key refused by the CLOB (`401`, a signer/authorization `4xx` message, `NotSent`) stays out of trading
   until a new authorization or restart. The order is never re-signed with the owner key behind the user's back: the
   user confirms it again on the owner button. A bare `403` is a geoblock, not a refusal.

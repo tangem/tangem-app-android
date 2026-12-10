@@ -25,6 +25,14 @@ data class PolymarketPositionResponse(@Json(name = "position") val position: Pol
 
 @Serializable
 @JsonClass(generateAdapter = true)
+data class PolymarketPositionsCountResponse(
+    @Json(name = "active") val active: Int,
+    @Json(name = "resolved") val resolved: Int,
+    @Json(name = "hasMore") val hasMore: Boolean,
+)
+
+@Serializable
+@JsonClass(generateAdapter = true)
 data class PolymarketOpenPositionDto(
     @Json(name = "conditionId") val conditionId: String,
     @Json(name = "assetId") val assetId: String,

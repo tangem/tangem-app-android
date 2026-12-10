@@ -305,7 +305,7 @@ internal class CollectiblesOnboardingModelTest {
     @Test
     fun `GIVEN the region check fails WHEN create account clicked THEN the account is created`() = runTest {
         // Arrange
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Unknown
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
         coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
         val model = createModel(testScope = this)
 
@@ -317,6 +317,25 @@ internal class CollectiblesOnboardingModelTest {
         coVerify(exactly = 1) { createOrReactivateCollectiblesAccountUseCase(coldWallet) }
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN the check fails after a restriction WHEN create account clicked THEN the account is created`() =
+        runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Unknown(
+                lastKnown = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+            )
+            coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
+            val model = createModel(testScope = this)
+
+            // Act
+            model.uiState.value.onCreateAccountClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { createOrReactivateCollectiblesAccountUseCase(coldWallet) }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN model created WHEN close clicked THEN pops the stack`() = runTest {

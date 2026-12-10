@@ -57,6 +57,14 @@ interface ExternalOnboardingAnalyticsEvents {
 
     fun offlineAttestationFailed(source: AnalyticsParam.ScreensSources): AnalyticsEvent
 
+    fun alreadyActivatedScreenOpened(): AnalyticsEvent
+
+    fun buttonActivatedEarlier(): AnalyticsEvent
+
+    fun buttonNewWallet(): AnalyticsEvent
+
+    fun buttonCloseAlreadyActivated(): AnalyticsEvent
+
     enum class WalletCreationType(val value: String) {
         PrivateKey("Private Key"),
         NewSeed("New Seed"),

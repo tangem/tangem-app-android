@@ -61,6 +61,9 @@ sealed class MoneyAccountStatusValue {
 
             @Serializable
             enum class Step {
+                @SerialName("verification")
+                VERIFICATION,
+
                 @SerialName("issuing")
                 ISSUING,
 

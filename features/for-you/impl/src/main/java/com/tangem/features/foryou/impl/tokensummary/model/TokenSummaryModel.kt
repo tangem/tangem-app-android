@@ -13,8 +13,8 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -37,14 +37,14 @@ import com.tangem.features.foryou.impl.analytics.toAnalyticsTokenAndNetwork
 import com.tangem.features.foryou.impl.components.state.AiInsightUM
 import com.tangem.features.foryou.impl.entity.forYouPeriodPickerItems
 import com.tangem.features.foryou.impl.entity.withSelected
-import com.tangem.features.foryou.model.ForYouPeriod
+import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.impl.tokensummary.entity.*
 import com.tangem.features.foryou.impl.tokensummary.model.converter.AddToPortfolioTargetConverter
 import com.tangem.features.foryou.impl.tokensummary.model.converter.BottomButtonUMConverter
 import com.tangem.features.foryou.impl.tokensummary.model.converter.TokenPriceUMConverter
 import com.tangem.features.foryou.impl.tokensummary.model.transformer.SetTokenSentimentTransformer
 import com.tangem.features.foryou.impl.tokensummary.swapchooser.SwapTokenChooserComponent
-import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
+import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -85,9 +85,13 @@ internal class TokenSummaryModel @Inject constructor(
 
     val bottomSheetNavigation: SlotNavigation<TokenSummaryBottomSheetConfig> = SlotNavigation()
 
+    private val isSwapTokenFilterEnabled: Boolean
+        get() = forYouFeatureToggles.isSwapTokenFilterEnabled
+
     private val swapHoldingsDelegate = swapHoldingsDelegateFactory.create(
         modelScope = modelScope,
         token = params.token,
+        accountIds = params.selectedAccountIds.takeIf { isSwapTokenFilterEnabled },
     )
 
     private val addToPortfolioTarget = AddToPortfolioTargetConverter().convert(params.token)
@@ -153,7 +157,7 @@ internal class TokenSummaryModel @Inject constructor(
         swapHoldingsDelegate.state
             .onEach { state ->
                 uiState.update { it.copy(bottomButton = bottomButtonUMConverter.convert(state)) }
-                swapHoldings.value = (state as? SwapHoldingsState.Resolved)?.holdings.orEmpty()
+                swapHoldings.value = (state as? SwapHoldingsState.Resolved)?.holdings.orEmpty().chooserHoldings()
             }
             .launchIn(modelScope)
     }
@@ -323,26 +327,28 @@ internal class TokenSummaryModel @Inject constructor(
         )
     }
 
+    private fun List<SwapHolding>.chooserHoldings(): List<SwapHolding> =
+        if (isSwapTokenFilterEnabled) filter(SwapHolding::isSwapAvailable) else this
+
     private fun openSwap(holdings: List<SwapHolding>) {
         val (token, network) = params.token.toAnalyticsTokenAndNetwork()
         analyticsEventHandler.send(ForYouAnalyticsEvent.GoToSwap(token = token, blockchain = network))
 
-        val onlyHolding = holdings.singleOrNull()
+        val chooserHoldings = holdings.chooserHoldings()
+        val onlyHolding = chooserHoldings.singleOrNull()
 
         when {
             onlyHolding != null -> onSwapHoldingChosen(onlyHolding)
-            holdings.isNotEmpty() -> bottomSheetNavigation.activate(TokenSummaryBottomSheetConfig.SwapChooser)
+            chooserHoldings.isNotEmpty() -> bottomSheetNavigation.activate(TokenSummaryBottomSheetConfig.SwapChooser)
+            // Every holding is unavailable for swap: they are all of one token on one network, so the first one
+            // explains it the same way its details screen would
+            else -> holdings.firstOrNull()?.let(::showSwapUnavailable)
         }
     }
 
     private fun onSwapHoldingChosen(holding: SwapHolding) {
         if (!holding.isSwapAvailable) {
-            messageSender.send(
-                DialogMessage(
-                    message = holding.unavailabilityReason.getUnavailabilityReasonText(),
-                    title = holding.unavailabilityReason.getUnavailabilityReasonTitle(),
-                ),
-            )
+            showSwapUnavailable(holding)
             return
         }
 
@@ -350,6 +356,15 @@ internal class TokenSummaryModel @Inject constructor(
         navigateToSwap(
             userWalletId = holding.entry.wallet.walletId,
             currency = holding.entry.currencyStatus.currency,
+        )
+    }
+
+    private fun showSwapUnavailable(holding: SwapHolding) {
+        messageSender.send(
+            DialogMessage(
+                message = holding.unavailabilityReason.getUnavailabilityReasonText(),
+                title = holding.unavailabilityReason.getUnavailabilityReasonTitle(),
+            ),
         )
     }
 

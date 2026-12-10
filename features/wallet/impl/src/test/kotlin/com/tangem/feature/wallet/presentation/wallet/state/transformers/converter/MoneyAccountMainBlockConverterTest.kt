@@ -185,6 +185,10 @@ internal class MoneyAccountMainBlockConverterTest {
 
     private fun provideTestModels() = listOf(
         ActivatingModel(
+            step = MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION,
+            expectedSubtitleRes = R.string.money_account_main_status_verification,
+        ),
+        ActivatingModel(
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
             expectedSubtitleRes = R.string.money_account_main_status_activating,
         ),

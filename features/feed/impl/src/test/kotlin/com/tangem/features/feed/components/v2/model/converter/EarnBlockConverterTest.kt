@@ -1,6 +1,7 @@
 package com.tangem.features.feed.components.v2.model.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -9,9 +10,14 @@ import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.staking.model.StakingAvailability
 import com.tangem.features.feed.ui.v2.state.EarnBlockUM
+import com.tangem.features.foryou.EarnPotential
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
 import io.mockk.mockk
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.util.Locale
 
@@ -175,15 +181,80 @@ internal class EarnBlockConverterTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Rewards {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN an earn potential WHEN convert THEN the rewards line matches`(model: RewardsModel) {
+            // Act
+            val actual = convert(
+                statuses = emptyList(),
+                earnPotential = model.potential,
+                isBalanceHidden = model.isBalanceHidden,
+            )
+
+            // Assert
+            assertThat(actual.rewards).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            RewardsModel(potential = null, expected = null),
+            RewardsModel(potential = EarnPotential.Nothing, expected = null),
+            RewardsModel(potential = EarnPotential.AllEarning, expected = null),
+            RewardsModel(
+                potential = EarnPotential.Available(yearlyRewards = BigDecimal("12.4"), isEarning = false),
+                expected = EarnBlockUM.Rewards.Potential(yearlyAmount = "$12.40"),
+            ),
+            RewardsModel(
+                potential = EarnPotential.Available(yearlyRewards = BigDecimal("3"), isEarning = true),
+                expected = EarnBlockUM.Rewards.Remaining(yearlyAmount = "$3.00"),
+            ),
+            RewardsModel(
+                potential = EarnPotential.Available(yearlyRewards = BigDecimal.ZERO, isEarning = false),
+                expected = null,
+            ),
+            RewardsModel(
+                potential = EarnPotential.Available(yearlyRewards = BigDecimal("12.4"), isEarning = false),
+                isBalanceHidden = true,
+                expected = EarnBlockUM.Rewards.Potential(yearlyAmount = "***"),
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN only the potential knows of earning WHEN convert THEN a tap leads to For You`() {
+        // Act
+        val actual = convert(
+            statuses = emptyList(),
+            earnPotential = EarnPotential.Available(yearlyRewards = BigDecimal.ONE, isEarning = true),
+        )
+
+        // Assert
+        assertThat(actual.target).isEqualTo(EarnBlockUM.Target.ForYou)
+    }
+
+    data class RewardsModel(
+        val potential: EarnPotential?,
+        val expected: EarnBlockUM.Rewards?,
+        val isBalanceHidden: Boolean = false,
+    )
+
     private fun convert(
         statuses: List<CryptoCurrencyStatus>,
         yieldSupplyApy: Map<String, BigDecimal> = emptyMap(),
         stakingAvailability: Map<CryptoCurrency, StakingAvailability> = emptyMap(),
         catalogueApy: BigDecimal? = null,
+        earnPotential: EarnPotential? = null,
+        isBalanceHidden: Boolean = false,
     ): EarnBlockUM = EarnBlockConverter(
         yieldSupplyApy = yieldSupplyApy,
         stakingAvailability = stakingAvailability,
         catalogueApy = catalogueApy,
+        earnPotential = earnPotential,
+        appCurrency = AppCurrency.Default,
+        isBalanceHidden = isBalanceHidden,
     ).convert(statuses)
 
     private fun CryptoCurrency.Token.yieldSupplyKey(): String = "${network.rawId}_$contractAddress"

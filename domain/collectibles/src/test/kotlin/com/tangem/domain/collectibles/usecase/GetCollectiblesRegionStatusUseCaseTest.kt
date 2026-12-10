@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -54,17 +55,27 @@ internal class GetCollectiblesRegionStatusUseCaseTest {
         coVerify(exactly = 1) { repository.getRegionStatus(userWalletId = WALLET_ID, skipCache = skipCache) }
     }
 
-    @Test
-    fun `GIVEN repository throws WHEN invoke THEN the region is unknown`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideLastKnownVerdicts")
+    fun `GIVEN repository throws WHEN invoke THEN the region is unknown with the last known verdict`(
+        lastKnown: CollectiblesRegionStatus?,
+    ) = runTest {
         // Arrange
         coEvery { repository.getRegionStatus(any(), any()) } throws IllegalStateException("backend is down")
+        coEvery { repository.getCachedRegionStatus() } returns lastKnown
 
         // Act
-        val actual = useCase(WALLET_ID)
+        val actual = useCase(WALLET_ID, skipCache = true)
 
         // Assert
-        assertThat(actual).isEqualTo(CollectiblesRegionStatus.Unknown)
+        assertThat(actual).isEqualTo(CollectiblesRegionStatus.Unknown(lastKnown = lastKnown))
     }
+
+    private fun provideLastKnownVerdicts() = listOf(
+        null,
+        CollectiblesRegionStatus.Allowed,
+        CollectiblesRegionStatus.Restricted(countryCode = "US"),
+    )
 
     private fun provideTestModels() = listOf(
         CollectiblesRegionStatus.Allowed,

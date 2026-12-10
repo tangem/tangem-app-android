@@ -207,7 +207,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
             quoteEngine.holdDuring {
                 val result = orderSubmitter.place(
                     prepared = prepared,
-                    preference = buttonStyle.signingPreference(confirmedWith = confirmedWith),
+                    confirmedWith = confirmedWith,
                     onKeyLost = buttonStyle::onSessionKeyLost,
                 )
                 if (result == null) {

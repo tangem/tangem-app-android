@@ -50,6 +50,7 @@ internal class MoneyAccountTermsModel @Inject constructor(
                     )
                 }.toImmutableList(),
                 isAgreeInProgress = false,
+                onProviderClick = { urlOpener.openUrl(PROVIDER_SITE_URL) },
                 onAgreeClick = ::onAgreeClick,
                 onDismiss = ::onDismiss,
             ),
@@ -88,5 +89,9 @@ internal class MoneyAccountTermsModel @Inject constructor(
                 message = resourceReference(R.string.common_try_again_later),
             ),
         )
+    }
+
+    private companion object {
+        const val PROVIDER_SITE_URL = "https://www.moonpay.com"
     }
 }

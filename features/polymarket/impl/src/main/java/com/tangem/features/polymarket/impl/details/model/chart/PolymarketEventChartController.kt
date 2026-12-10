@@ -74,7 +74,7 @@ internal class PolymarketEventChartController(
         val previous = session?.state?.value?.content
         val content = when (source) {
             is Source.Event -> PolymarketChartContent.create(source.value, now, previous = previous)
-            is Source.Soccer -> PolymarketSoccerChartContent.create(source.value, source.quotes)
+            is Source.Soccer -> PolymarketSoccerChartContent.create(source.value, source.quotes, now)
         } ?: return clear()
         this.source = source
         if (previous?.eventId != content.eventId) {

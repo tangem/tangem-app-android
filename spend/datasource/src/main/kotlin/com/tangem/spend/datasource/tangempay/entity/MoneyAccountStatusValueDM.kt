@@ -20,6 +20,9 @@ sealed interface MoneyAccountStatusValueDM {
 
         @Serializable
         enum class StepDM {
+            @SerialName("verification")
+            VERIFICATION,
+
             @SerialName("issuing")
             ISSUING,
 

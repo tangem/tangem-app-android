@@ -114,9 +114,9 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
             return
         }
         if (content.isClosed) lastQuotes.clear()
+        cache.keys.retainAll(content.periods)
+        displayed = displayed?.takeIf { it.period in content.periods }
         if (selectedPeriod !in content.periods) {
-            displayed = displayed?.takeIf { it.period in content.periods }
-            cache.keys.retainAll(content.periods)
             selectPeriod(content.initialPeriod, nowMillis)
             return
         }

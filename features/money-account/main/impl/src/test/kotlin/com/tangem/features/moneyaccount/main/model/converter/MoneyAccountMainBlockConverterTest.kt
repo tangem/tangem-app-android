@@ -41,7 +41,7 @@ internal class MoneyAccountMainBlockConverterTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN activating step WHEN convert THEN onboarding with step subtitle opens activating dialog`(
+    fun `GIVEN activating step WHEN convert THEN onboarding with step subtitle opens step dialog`(
         model: ActivatingModel,
     ) {
         // Arrange
@@ -61,7 +61,7 @@ internal class MoneyAccountMainBlockConverterTest {
         // Assert
         assertThat(result.subtitle).isEqualTo(resourceReference(model.expectedSubtitleRes))
         assertThat(result.isActionRequired).isFalse()
-        verify(exactly = 1) { moneyAccountIntents.onMoneyAccountActivatingClicked() }
+        verify(exactly = 1) { model.expectedClick(moneyAccountIntents) }
     }
 
     @ParameterizedTest
@@ -271,16 +271,24 @@ internal class MoneyAccountMainBlockConverterTest {
     data class ActivatingModel(
         val step: MoneyAccountStatusValue.Onboarding.Activating.Step,
         val expectedSubtitleRes: Int,
+        val expectedClick: MoneyAccountMainBlockIntents.() -> Unit,
     )
 
     private fun provideTestModels() = listOf(
         ActivatingModel(
+            step = MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION,
+            expectedSubtitleRes = R.string.money_account_main_status_verification,
+            expectedClick = { onMoneyAccountVerificationClicked() },
+        ),
+        ActivatingModel(
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
             expectedSubtitleRes = R.string.money_account_main_status_activating,
+            expectedClick = { onMoneyAccountActivatingClicked() },
         ),
         ActivatingModel(
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.AWAITING_DEPOSIT,
             expectedSubtitleRes = R.string.money_account_main_status_awaiting_deposit,
+            expectedClick = { onMoneyAccountActivatingClicked() },
         ),
     )
 

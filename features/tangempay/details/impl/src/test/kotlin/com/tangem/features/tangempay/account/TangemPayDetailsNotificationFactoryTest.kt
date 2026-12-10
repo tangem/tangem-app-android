@@ -61,7 +61,7 @@ internal class TangemPayDetailsNotificationFactoryTest {
         val config = factory.createErrorConfig(PaymentAccountStatusValue.Error.NotSynced)
 
         // Assert
-        val icon = requireNotNull(config?.secondaryButton).iconEnd
+        val icon = requireNotNull(config?.primaryButton).iconEnd
         if (isColdWallet) {
             assertThat(icon).isInstanceOf(TangemIconUM.Icon::class.java)
         } else {

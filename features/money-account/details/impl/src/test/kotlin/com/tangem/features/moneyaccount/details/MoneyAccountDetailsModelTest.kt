@@ -1822,7 +1822,7 @@ internal class MoneyAccountDetailsModelTest {
             // Assert
             val banner = detailsModel.uiState.value.messageBanner
             assertThat(banner?.title).isEqualTo(model.expectedTitle)
-            assertThat(banner?.secondaryButton != null).isEqualTo(model.hasRenewButton)
+            assertThat(banner?.primaryButton != null).isEqualTo(model.hasRenewButton)
             assertThat(detailsModel.uiState.value.isAddFundsEnabled).isEqualTo(model.isAddFundsEnabled)
             assertThat(detailsModel.uiState.value.isSendEnabled).isEqualTo(model.isSendEnabled)
             assertThat(detailsModel.uiState.value.isBalanceUnavailable).isEqualTo(model.isBalanceUnavailable)
@@ -1843,7 +1843,7 @@ internal class MoneyAccountDetailsModelTest {
             advanceUntilIdle()
 
             // Assert
-            val icon = requireNotNull(model.uiState.value.messageBanner?.secondaryButton).iconEnd
+            val icon = requireNotNull(model.uiState.value.messageBanner?.primaryButton).iconEnd
             if (isColdWallet) {
                 assertThat(icon).isInstanceOf(TangemIconUM.Icon::class.java)
             } else {
@@ -1867,7 +1867,7 @@ internal class MoneyAccountDetailsModelTest {
             // Assert
             coVerify(exactly = 1) { moneyAccountStatusFetcher(userWalletId) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
-            assertThat(model.uiState.value.messageBanner?.secondaryButton?.isLoading).isFalse()
+            assertThat(model.uiState.value.messageBanner?.primaryButton?.isLoading).isFalse()
             model.onDestroy()
         }
 
@@ -1886,7 +1886,23 @@ internal class MoneyAccountDetailsModelTest {
             // Assert
             coVerify(exactly = 0) { moneyAccountStatusFetcher(any<UserWalletId>()) }
             verify(exactly = 1) { uiMessageSender.send(match<SnackbarMessage> { true }) }
-            assertThat(model.uiState.value.messageBanner?.secondaryButton?.isLoading).isFalse()
+            assertThat(model.uiState.value.messageBanner?.primaryButton?.isLoading).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN not synced banner WHEN renew session in progress THEN renew button shows progress`() = runTest {
+            // Arrange
+            coEvery { renewTangemPaySessionUseCase(userWalletId) } coAnswers { awaitCancellation() }
+            val model = createModel(activeAccount(balance = balance(), error = MoneyAccountStatusValue.Error.NotSynced))
+            advanceUntilIdle()
+
+            // Act
+            model.renewSession()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.messageBanner?.primaryButton?.isLoading).isTrue()
             model.onDestroy()
         }
 
@@ -1958,7 +1974,7 @@ internal class MoneyAccountDetailsModelTest {
     }
 
     private fun MoneyAccountDetailsModel.renewSession() {
-        requireNotNull(uiState.value.messageBanner?.secondaryButton).onClick()
+        requireNotNull(uiState.value.messageBanner?.primaryButton).onClick()
     }
 
     private fun MoneyAccountDetailsModel.pullToRefresh() {

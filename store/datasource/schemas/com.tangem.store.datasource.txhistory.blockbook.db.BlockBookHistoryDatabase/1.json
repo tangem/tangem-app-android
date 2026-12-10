@@ -1,0 +1,635 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "f9bb2b632a25ae9da292b185e0436fcf",
+    "entities": [
+      {
+        "tableName": "blockbook_tx",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `txid` TEXT NOT NULL, `block_height` INTEGER NOT NULL, `list_position` INTEGER NOT NULL, `block_hash` TEXT, `block_time_seconds` INTEGER NOT NULL, `confirmations` INTEGER NOT NULL, `value` TEXT NOT NULL, `value_in` TEXT, `fees` TEXT NOT NULL, `evm_status` INTEGER, `nonce` INTEGER, `gas_limit` INTEGER, `gas_used` INTEGER, `gas_price` TEXT, `effective_gas_price` TEXT, `max_fee_per_gas` TEXT, `max_priority_fee_per_gas` TEXT, `base_fee_per_gas` TEXT, `evm_type` INTEGER, `created_contract` TEXT, `error` TEXT, `input` TEXT, `method_id` TEXT, `method_name` TEXT, `tron_contract_type` TEXT, `tron_operation` TEXT, `tron_resource` TEXT, `tron_result` TEXT, `tron_stake_amount` TEXT, `tron_unstake_amount` TEXT, `tron_delegate_amount` TEXT, `tron_delegate_to` TEXT, `tron_claimed_vote_reward` TEXT, `tron_withdrawn_unfreeze` TEXT, `tron_bandwidth_usage` TEXT, `tron_bandwidth_fee` TEXT, `tron_energy_usage` TEXT, `tron_energy_usage_total` TEXT, `tron_energy_fee` TEXT, `tron_fee_limit` TEXT, `tron_total_fee` TEXT, PRIMARY KEY(`blockchain`, `address`, `txid`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txid",
+            "columnName": "txid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockHeight",
+            "columnName": "block_height",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "listPosition",
+            "columnName": "list_position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockHash",
+            "columnName": "block_hash",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "blockTimeSeconds",
+            "columnName": "block_time_seconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confirmations",
+            "columnName": "confirmations",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valueIn",
+            "columnName": "value_in",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fees",
+            "columnName": "fees",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evmStatus",
+            "columnName": "evm_status",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nonce",
+            "columnName": "nonce",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "gasLimit",
+            "columnName": "gas_limit",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "gasUsed",
+            "columnName": "gas_used",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "gasPrice",
+            "columnName": "gas_price",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "effectiveGasPrice",
+            "columnName": "effective_gas_price",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "maxFeePerGas",
+            "columnName": "max_fee_per_gas",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "maxPriorityFeePerGas",
+            "columnName": "max_priority_fee_per_gas",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "baseFeePerGas",
+            "columnName": "base_fee_per_gas",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "evmType",
+            "columnName": "evm_type",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdContract",
+            "columnName": "created_contract",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "error",
+            "columnName": "error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "input",
+            "columnName": "input",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "methodId",
+            "columnName": "method_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "methodName",
+            "columnName": "method_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronContractType",
+            "columnName": "tron_contract_type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronOperation",
+            "columnName": "tron_operation",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronResource",
+            "columnName": "tron_resource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronResult",
+            "columnName": "tron_result",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronStakeAmount",
+            "columnName": "tron_stake_amount",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronUnstakeAmount",
+            "columnName": "tron_unstake_amount",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronDelegateAmount",
+            "columnName": "tron_delegate_amount",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronDelegateTo",
+            "columnName": "tron_delegate_to",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronClaimedVoteReward",
+            "columnName": "tron_claimed_vote_reward",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronWithdrawnUnfreeze",
+            "columnName": "tron_withdrawn_unfreeze",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronBandwidthUsage",
+            "columnName": "tron_bandwidth_usage",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronBandwidthFee",
+            "columnName": "tron_bandwidth_fee",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronEnergyUsage",
+            "columnName": "tron_energy_usage",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronEnergyUsageTotal",
+            "columnName": "tron_energy_usage_total",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronEnergyFee",
+            "columnName": "tron_energy_fee",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronFeeLimit",
+            "columnName": "tron_fee_limit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tronTotalFee",
+            "columnName": "tron_total_fee",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "txid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_blockbook_tx_blockchain_address_block_height",
+            "unique": false,
+            "columnNames": [
+              "blockchain",
+              "address",
+              "block_height"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_blockbook_tx_blockchain_address_block_height` ON `${TABLE_NAME}` (`blockchain`, `address`, `block_height`)"
+          }
+        ]
+      },
+      {
+        "tableName": "blockbook_input",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `txid` TEXT NOT NULL, `n` INTEGER NOT NULL, `addresses` TEXT, `is_address` INTEGER, `is_own` INTEGER, `value` TEXT, `previous_txid` TEXT, `previous_vout` INTEGER, `sequence` INTEGER, PRIMARY KEY(`blockchain`, `address`, `txid`, `n`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txid",
+            "columnName": "txid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "n",
+            "columnName": "n",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "addresses",
+            "columnName": "addresses",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isAddress",
+            "columnName": "is_address",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isOwn",
+            "columnName": "is_own",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "previousTxid",
+            "columnName": "previous_txid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "previousVout",
+            "columnName": "previous_vout",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sequence",
+            "columnName": "sequence",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "txid",
+            "n"
+          ]
+        }
+      },
+      {
+        "tableName": "blockbook_output",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `txid` TEXT NOT NULL, `n` INTEGER NOT NULL, `addresses` TEXT, `is_address` INTEGER, `is_own` INTEGER, `value` TEXT, `is_spent` INTEGER, PRIMARY KEY(`blockchain`, `address`, `txid`, `n`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txid",
+            "columnName": "txid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "n",
+            "columnName": "n",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "addresses",
+            "columnName": "addresses",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isAddress",
+            "columnName": "is_address",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isOwn",
+            "columnName": "is_own",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isSpent",
+            "columnName": "is_spent",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "txid",
+            "n"
+          ]
+        }
+      },
+      {
+        "tableName": "blockbook_token_transfer",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `txid` TEXT NOT NULL, `position` INTEGER NOT NULL, `standard` TEXT, `from_address` TEXT NOT NULL, `to_address` TEXT NOT NULL, `contract_address` TEXT, `token_name` TEXT, `token_symbol` TEXT, `token_decimals` INTEGER, `value` TEXT, `multi_token_values` TEXT, PRIMARY KEY(`blockchain`, `address`, `txid`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txid",
+            "columnName": "txid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "standard",
+            "columnName": "standard",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fromAddress",
+            "columnName": "from_address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toAddress",
+            "columnName": "to_address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractAddress",
+            "columnName": "contract_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tokenName",
+            "columnName": "token_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tokenSymbol",
+            "columnName": "token_symbol",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tokenDecimals",
+            "columnName": "token_decimals",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "multiTokenValues",
+            "columnName": "multi_token_values",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "txid",
+            "position"
+          ]
+        }
+      },
+      {
+        "tableName": "blockbook_internal_transfer",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `txid` TEXT NOT NULL, `position` INTEGER NOT NULL, `type` INTEGER NOT NULL, `from_address` TEXT NOT NULL, `to_address` TEXT NOT NULL, `value` TEXT, PRIMARY KEY(`blockchain`, `address`, `txid`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txid",
+            "columnName": "txid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromAddress",
+            "columnName": "from_address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toAddress",
+            "columnName": "to_address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "txid",
+            "position"
+          ]
+        }
+      },
+      {
+        "tableName": "blockbook_tron_vote",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `txid` TEXT NOT NULL, `position` INTEGER NOT NULL, `validator_address` TEXT, `vote_count` TEXT, PRIMARY KEY(`blockchain`, `address`, `txid`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txid",
+            "columnName": "txid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "validatorAddress",
+            "columnName": "validator_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "voteCount",
+            "columnName": "vote_count",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "txid",
+            "position"
+          ]
+        }
+      },
+      {
+        "tableName": "blockbook_load_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `next_page` INTEGER, `is_completed` INTEGER NOT NULL, PRIMARY KEY(`blockchain`, `address`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextPage",
+            "columnName": "next_page",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isCompleted",
+            "columnName": "is_completed",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f9bb2b632a25ae9da292b185e0436fcf')"
+    ]
+  }
+}

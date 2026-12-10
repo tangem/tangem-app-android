@@ -94,6 +94,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
 
     private fun ActivatingStep.toDM(): ActivatingStepDM {
         return when (this) {
+            ActivatingStep.VERIFICATION -> ActivatingStepDM.VERIFICATION
             ActivatingStep.ISSUING -> ActivatingStepDM.ISSUING
             ActivatingStep.AWAITING_DEPOSIT -> ActivatingStepDM.AWAITING_DEPOSIT
         }
@@ -101,6 +102,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
 
     private fun ActivatingStepDM.toDomain(): ActivatingStep {
         return when (this) {
+            ActivatingStepDM.VERIFICATION -> ActivatingStep.VERIFICATION
             ActivatingStepDM.ISSUING -> ActivatingStep.ISSUING
             ActivatingStepDM.AWAITING_DEPOSIT -> ActivatingStep.AWAITING_DEPOSIT
         }

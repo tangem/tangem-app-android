@@ -180,6 +180,7 @@ private fun GetAndSwapFooter(state: PortfolioBlockUM, modifier: Modifier = Modif
 
     TangemFooter(
         modifier = modifier,
+        followsKeyboard = false,
         extraTop = funded?.let { { FundedRow(state = it) } },
     ) {
         AnimatedVisibility(

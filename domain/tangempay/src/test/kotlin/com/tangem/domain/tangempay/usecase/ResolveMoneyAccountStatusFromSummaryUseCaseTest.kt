@@ -428,13 +428,26 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             expected = MoneyAccountStatusValue.Empty,
         ),
         ResolveModel(
-            name = "eur: processing issuing",
-            summary = summary(
-                customerStatus = CustomerStatus.ACTIVE,
-                kycStatus = SummaryKycStatus.APPROVED,
-                eur = MoneyAccountEur.Activation.Status.PROCESSING,
-                eurStep = MoneyAccountEur.Activation.Step.ISSUING,
-                eurOrderId = ORDER_ID,
+            name = "eur: processing issuing before account created",
+            summary = eurProcessing(MoneyAccountEur.Activation.Step.ISSUING),
+            expected = verification(),
+        ),
+        ResolveModel(
+            name = "eur: processing issuing after account created",
+            summary = eurProcessing(MoneyAccountEur.Activation.Step.ISSUING, accountId = EUR_ACCOUNT_ID),
+            expected = activating(),
+        ),
+        ResolveModel(
+            name = "eur: processing issuing without order before account created",
+            summary = eurProcessing(MoneyAccountEur.Activation.Step.ISSUING, orderId = null),
+            expected = verification(),
+        ),
+        ResolveModel(
+            name = "eur: processing issuing without order after account created",
+            summary = eurProcessing(
+                step = MoneyAccountEur.Activation.Step.ISSUING,
+                orderId = null,
+                accountId = EUR_ACCOUNT_ID,
             ),
             expected = activating(),
         ),
@@ -481,7 +494,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         ResolveModel(
             name = "eur: awaiting terms acceptance without order",
             summary = eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE, orderId = null),
-            expected = activating(),
+            expected = verification(),
         ),
         ResolveModel(
             name = "eur: failed moonpay rejected",
@@ -540,12 +553,17 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         ),
     )
 
-    private fun eurProcessing(step: MoneyAccountEur.Activation.Step, orderId: String? = ORDER_ID) = summary(
+    private fun eurProcessing(
+        step: MoneyAccountEur.Activation.Step,
+        orderId: String? = ORDER_ID,
+        accountId: String? = null,
+    ) = summary(
         customerStatus = CustomerStatus.ACTIVE,
         kycStatus = SummaryKycStatus.APPROVED,
         eur = MoneyAccountEur.Activation.Status.PROCESSING,
         eurStep = step,
         eurOrderId = orderId,
+        eurId = accountId,
     )
 
     private fun eurFailed(
@@ -562,6 +580,12 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         source = StatusSource.ACTUAL,
         customerId = CUSTOMER_ID,
         step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
+    )
+
+    private fun verification() = MoneyAccountStatusValue.Onboarding.Activating(
+        source = StatusSource.ACTUAL,
+        customerId = CUSTOMER_ID,
+        step = MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION,
     )
 
     private fun actionRequired(action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action) =
@@ -592,6 +616,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         eurStep: MoneyAccountEur.Activation.Step? = null,
         eurFailureReason: MoneyAccountEur.Activation.FailureReason? = null,
         eurOrderId: String? = null,
+        eurId: String? = null,
     ) = CustomerSummary(
         customerId = CUSTOMER_ID,
         customerStatus = customerStatus,
@@ -611,7 +636,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             ),
         ),
         moneyAccountEur = MoneyAccountEur(
-            id = null,
+            id = eurId,
             orderId = eurOrderId,
             activation = MoneyAccountEur.Activation(
                 status = eur,
@@ -660,6 +685,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
     private companion object {
         const val CUSTOMER_ID = "customer_id"
         const val ORDER_ID = "order_id"
+        const val EUR_ACCOUNT_ID = "eur_account_id"
         const val VERIFICATION_URL = "https://www.moonpay.com/verify"
         val USER_WALLET_ID = UserWalletId(stringValue = "0123456789ABCDEF")
         val ORDER_DOCUMENTS = listOf(

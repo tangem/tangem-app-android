@@ -11,15 +11,18 @@ import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderResult
-import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
-import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
+import com.tangem.domain.polymarket.usecase.ReportPolymarketSessionKeyRefusedUseCase
+import com.tangem.utils.logging.TangemLogger
 
 class SubmitPredictionOrderInteractor(
     private val signOrder: SignPredictionOrderInteractor,
     private val placeOrder: PlacePredictionOrderUseCase,
-    private val router: PolymarketOrderSigningRouter,
-    private val stateService: PolymarketSessionKeyStateService,
+    private val getSigningRoute: GetPredictionOrderSigningRouteUseCase,
+    private val reportSessionKeyRefused: ReportPolymarketSessionKeyRefusedUseCase,
+    private val operationRunner: PolymarketSessionKeyOperationRunner,
     private val clock: PolymarketServerClock,
 ) {
 
@@ -45,23 +48,29 @@ class SubmitPredictionOrderInteractor(
         onStep: (PredictionOrderSubmitStep) -> Unit,
     ): Either<PredictionSubmitOrderError, PredictionSubmittedOrder> {
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
-        val route = router.route(addresses = request.addresses) as? PredictionOrderSigningRoute.Session
+        val route = getSigningRoute(addresses = request.addresses) as? PredictionOrderSigningRoute.Session
             ?: return PredictionSubmitOrderError.SessionKeyUnavailable.left()
 
         onStep(PredictionOrderSubmitStep.SIGNING)
         val signedOrder = signOrder(request = request.copy(route = route)).getOrElse { failure ->
             if (!failure.isLocalSigningFailure()) return PredictionSubmitOrderError.NotSigned(failure).left()
 
-            router.reportSigningFailed(addresses = request.addresses, identity = route.identity, failure = failure)
-            stateService.refresh(request.addresses.userWalletId)
+            reportSessionKeyRefused(
+                addresses = request.addresses,
+                identity = route.identity,
+                reason = "it could not sign the order: $failure",
+            )
             return PredictionSubmitOrderError.SessionKeyUnavailable.left()
         }
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
-        val isOperationInFlight = router.isOperationInFlight(
+        val isOperationInFlight = operationRunner.isInFlight(
             userWalletId = request.addresses.userWalletId,
             sessionKeyAddress = route.identity.address,
         )
-        if (isOperationInFlight) return PredictionSubmitOrderError.SessionKeyUnavailable.left()
+        if (isOperationInFlight) {
+            TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
+            return PredictionSubmitOrderError.SessionKeyUnavailable.left()
+        }
 
         onStep(PredictionOrderSubmitStep.POSTING)
         val result = placeOrder(
@@ -73,8 +82,11 @@ class SubmitPredictionOrderInteractor(
         ).getOrElse { error ->
             if (!error.refusesSessionKey()) return error.toSubmitError(route = route).left()
 
-            router.reportRefused(addresses = request.addresses, identity = route.identity, error = error)
-            stateService.refresh(request.addresses.userWalletId)
+            reportSessionKeyRefused(
+                addresses = request.addresses,
+                identity = route.identity,
+                reason = "the exchange refused the order: $error",
+            )
             return PredictionSubmitOrderError.SessionKeyUnavailable.left()
         }
 

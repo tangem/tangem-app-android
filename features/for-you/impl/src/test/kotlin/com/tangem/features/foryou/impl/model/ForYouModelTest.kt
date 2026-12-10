@@ -125,6 +125,7 @@ internal class ForYouModelTest {
         every { isPeriodDropdownEnabled } returns false
         every { isTokenSummaryButtonEnabled } returns false
         every { isEarnOpportunitiesChartEnabled } returns true
+        every { isSwapTokenFilterEnabled } returns false
     }
     private val earnOverviewSupplier: EarnOverviewSupplier = mockk()
 
@@ -160,6 +161,7 @@ internal class ForYouModelTest {
     private var model: ForYouModel? = null
     private var allEarnTokensClicked = false
     private val tokenClickPeriodIds = mutableListOf<String?>()
+    private val tokenClickAccountIds = mutableListOf<Set<AccountId>?>()
     private val tokenClicks = mutableListOf<CryptoCurrency>()
     private val marketDataClicks = mutableListOf<CryptoCurrency>()
 
@@ -167,6 +169,7 @@ internal class ForYouModelTest {
     fun setup() {
         clearMocks(analyticsEventHandler, answers = false)
         allEarnTokensClicked = false
+        tokenClickAccountIds.clear()
         tokenClickPeriodIds.clear()
         tokenClicks.clear()
         marketDataClicks.clear()
@@ -567,6 +570,7 @@ internal class ForYouModelTest {
 
             // Act
             (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).assetRow().onItemClick?.invoke()
+            advanceUntilIdle()
 
             // Assert
             assertThat(tokenClickPeriodIds).containsExactly(ForYouPeriod.Week.id)
@@ -583,9 +587,87 @@ internal class ForYouModelTest {
 
             // Act
             (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).assetRow().onItemClick?.invoke()
+            advanceUntilIdle()
 
             // Assert
             assertThat(tokenClickPeriodIds).containsExactly(null)
+        }
+    }
+
+    @Nested
+    inner class TokenClickAccounts {
+
+        @Test
+        fun `GIVEN filter toggle on and every account selected WHEN token row clicked THEN no account filter is passed`() =
+            runTest {
+                // Arrange
+                stubTwoWalletsHoldingBtc()
+                val model = createModel(testScope = this, isSwapTokenFilterEnabled = true)
+                advanceUntilIdle()
+
+                // Act
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(tokenClickAccountIds).containsExactly(null)
+            }
+
+        @Test
+        fun `GIVEN filter toggle on and one account selected WHEN token row clicked THEN that account is passed`() =
+            runTest {
+                // Arrange
+                val (_, otherAccounts) = stubTwoWalletsHoldingBtc()
+                val otherAccountId = otherAccounts.accountStatuses.single().account.accountId
+                val model = createModel(testScope = this, isSwapTokenFilterEnabled = true)
+                advanceUntilIdle()
+                portfolioSelectorController.selectAccount(setOf(otherAccountId))
+                advanceUntilIdle()
+
+                // Act
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(tokenClickAccountIds).containsExactly(setOf(otherAccountId))
+            }
+
+        @Test
+        fun `GIVEN filter toggle off and one account selected WHEN token row clicked THEN no account filter is passed`() =
+            runTest {
+                // Arrange
+                val (_, otherAccounts) = stubTwoWalletsHoldingBtc()
+                val model = createModel(testScope = this, isSwapTokenFilterEnabled = false)
+                advanceUntilIdle()
+                portfolioSelectorController.selectAccount(
+                    setOf(otherAccounts.accountStatuses.single().account.accountId),
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.clickAssetRow()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(tokenClickAccountIds).containsExactly(null)
+            }
+
+        private fun stubTwoWalletsHoldingBtc(): Pair<AccountStatusList, AccountStatusList> {
+            val btc = createCoin("btc", "BTC")
+            val accounts = createAccountStatusList(
+                currencies = listOf(createStatus(btc, loadedValue(BigDecimal("100")))),
+                walletId = WALLET_ID,
+            )
+            val otherAccounts = createAccountStatusList(
+                currencies = listOf(createStatus(btc, loadedValue(BigDecimal("50")))),
+                walletId = OTHER_WALLET_ID,
+            )
+            stubSelectedWalletMap(linkedMapOf(WALLET_ID to accounts, OTHER_WALLET_ID to otherAccounts))
+            return accounts to otherAccounts
+        }
+
+        private fun ForYouModel.clickAssetRow() {
+            (uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).assetRow().onItemClick?.invoke()
         }
     }
 
@@ -2053,8 +2135,13 @@ internal class ForYouModelTest {
         ),
     )
 
-    private fun createModel(testScope: TestScope, isPeriodDropdownEnabled: Boolean = false): ForYouModel {
+    private fun createModel(
+        testScope: TestScope,
+        isPeriodDropdownEnabled: Boolean = false,
+        isSwapTokenFilterEnabled: Boolean = false,
+    ): ForYouModel {
         every { forYouFeatureToggles.isPeriodDropdownEnabled } returns isPeriodDropdownEnabled
+        every { forYouFeatureToggles.isSwapTokenFilterEnabled } returns isSwapTokenFilterEnabled
         return ForYouModel(
             paramsContainer = MutableParamsContainer(
                 ForYouComponent.Params(
@@ -2063,8 +2150,10 @@ internal class ForYouModelTest {
                             userWalletId: UserWalletId,
                             currency: CryptoCurrency,
                             selectedPeriodId: String?,
+                            selectedAccountIds: Set<AccountId>?,
                         ) {
                             tokenClickPeriodIds += selectedPeriodId
+                            tokenClickAccountIds += selectedAccountIds
                             tokenClicks += currency
                         }
                         override fun onTokenMarketDataClick(userWalletId: UserWalletId, currency: CryptoCurrency) {
@@ -2213,6 +2302,7 @@ internal class ForYouModelTest {
 
         /** UserWalletId parses its value as hex, so the id must be a valid hex string. */
         val LOCKED_WALLET_ID = UserWalletId("02")
+        val OTHER_WALLET_ID = UserWalletId("03")
     }
 
     private fun ForYouUM.periodItems(): List<TangemMenu.UiState.Item> =

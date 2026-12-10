@@ -80,6 +80,19 @@ internal class MoneyAccountTermsModelTest {
     }
 
     @Test
+    fun `GIVEN terms sheet WHEN provider clicked THEN provider site opened`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.uiState.value.onProviderClick()
+
+        // Assert
+        verify(exactly = 1) { urlOpener.openUrl("https://www.moonpay.com") }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN terms sheet WHEN dismissed THEN callback notified`() = runTest {
         // Arrange
         val model = createModel()

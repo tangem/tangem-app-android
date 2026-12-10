@@ -141,6 +141,22 @@ internal class MoneyAccountRowModel @Inject constructor(
         uiMessageSender.send(modal)
     }
 
+    override fun onMoneyAccountVerificationClicked() {
+        val modal = modalMessage {
+            status {
+                variant = TangemModalStatus.Variant.Info
+                title = resourceReference(R.string.money_account_main_status_dialog_verification_title)
+                description = resourceReference(R.string.money_account_main_status_dialog_verification_description)
+                glyph(Icons.ic_clock_28)
+            }
+            secondaryButton {
+                text = resourceReference(R.string.common_got_it)
+            }
+        }
+
+        uiMessageSender.send(modal)
+    }
+
     override fun onMoneyAccountCompleteVerificationClicked(
         userWalletId: UserWalletId,
         orderId: String,

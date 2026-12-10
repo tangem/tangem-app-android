@@ -321,7 +321,7 @@
   <string name="collectibles_activity_log_load_error">Не удалось загрузить данные…</string>
   <string name="collectibles_activity_log_machine">Автомат</string>
   <string name="collectibles_activity_log_manual_buyback">Выкуп вручную</string>
-  <string name="collectibles_activity_log_purchase_pack">Покупка пака</string>
+  <string name="collectibles_activity_log_purchase_pack">Купить пак</string>
   <string name="collectibles_activity_log_received_nft">Получен NFT</string>
   <string name="collectibles_activity_log_refund_subtitle">Компенсация от нашего партнёра</string>
   <string name="collectibles_activity_log_refunded_message">Средства за эту покупку возвращены</string>
