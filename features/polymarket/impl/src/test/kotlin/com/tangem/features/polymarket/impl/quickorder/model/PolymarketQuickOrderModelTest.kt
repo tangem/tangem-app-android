@@ -1036,7 +1036,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             clock = { serverNowMillis() },
             quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers),
             orderSubmitterFactory = createOrderSubmitterFactory(testScope = this, dispatchers = dispatchers),
-            buttonStyleFactory = createButtonStyleFactory(dispatchers = dispatchers),
+            signingFactory = createSigningFactory(dispatchers = dispatchers),
             liveBuyPricing = PolymarketQuickBuyPricing(
                 liveQuotes = liveQuotes,
                 getLiveBuyTerms = GetPredictionLiveBuyTermsUseCase(repository = marketData, getQuote = getQuoteUseCase),

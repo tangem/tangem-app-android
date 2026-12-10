@@ -323,7 +323,7 @@ internal abstract class PlacePredictionModelTestBase {
             urlOpener = urlOpener,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
             orderSubmitterFactory = createOrderSubmitterFactory(testScope),
-            buttonStyleFactory = createButtonStyleFactory(testScope.createTestingCoroutineDispatcherProvider()),
+            signingFactory = createSigningFactory(testScope.createTestingCoroutineDispatcherProvider()),
             quoteFreshness = createQuoteFreshness(),
             getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also(models::add)
@@ -385,7 +385,7 @@ internal abstract class PlacePredictionModelTestBase {
         dispatchers = dispatchers,
         quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers, router = router),
         orderSubmitterFactory = orderSubmitterFactory,
-        buttonStyleFactory = createButtonStyleFactory(dispatchers = dispatchers),
+        signingFactory = createSigningFactory(dispatchers = dispatchers),
         quoteFreshness = createQuoteFreshness(),
         analyticsEventHandler = analyticsEventHandler,
     ).also(models::add)
@@ -396,13 +396,13 @@ internal abstract class PlacePredictionModelTestBase {
         analyticsEventHandler = analyticsEventHandler,
     )
 
-    protected fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =
-        object : PlacePredictionButtonStyle.Factory {
+    protected fun createSigningFactory(dispatchers: CoroutineDispatcherProvider) =
+        object : PlacePredictionSigning.Factory {
             override fun create(
                 userWalletId: UserWalletId,
                 uiState: MutableStateFlow<PlacePredictionUM>,
                 scope: CoroutineScope,
-            ) = PlacePredictionButtonStyle(
+            ) = PlacePredictionSigning(
                 userWalletId = userWalletId,
                 uiState = uiState,
                 scope = scope,
@@ -569,7 +569,7 @@ internal abstract class PlacePredictionModelTestBase {
             route = SESSION_ROUTE,
             validUntil = Instant.ofEpochMilli(START_MILLIS) + Duration.ofHours(1) + Duration.ofMinutes(10),
         )
-        val SIGNING_WINDOW = PredictionOrderSessionKeyWindow(window = Duration.ofHours(1), prepared = PREPARED_SIGNING)
+        val SIGNING_WINDOW = PredictionOrderSessionKeyWindow(prepared = PREPARED_SIGNING)
 
         const val ORDER_ID = "0x6b2e"
         const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"

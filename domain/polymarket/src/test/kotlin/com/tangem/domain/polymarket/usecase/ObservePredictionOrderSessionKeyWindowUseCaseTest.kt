@@ -91,13 +91,13 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
     }
 
     @Test
-    fun `GIVEN a tradable key and nothing in flight WHEN observed THEN the time to the signing margin is emitted`() =
+    fun `GIVEN a tradable key and nothing in flight WHEN observed THEN an open window is emitted`() =
         runTest {
             // Act
             val windows = collect()
 
             // Assert
-            assertThat(windows).containsExactly(WINDOW)
+            assertThat(windows).containsExactly(OPEN)
         }
 
     @Test
@@ -107,14 +107,51 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             coEvery { sessionCredentialsProvider.get(USER_WALLET_ID) } returns SESSION_IDENTITY.right()
 
             // Act
-            val windows = collectWithPrepared()
+            val windows = collect()
 
             // Assert
             assertThat(windows).containsExactly(
-                PredictionOrderSessionKeyWindow(window = WINDOW, prepared = null),
-                PredictionOrderSessionKeyWindow(window = WINDOW, prepared = PREPARED),
+                OPEN,
+                PredictionOrderSessionKeyWindow(prepared = PREPARED),
             ).inOrder()
         }
+
+    @Test
+    fun `GIVEN an open window WHEN the signing margin is not reached yet THEN the window stays open`() = runTest {
+        // Arrange
+        val windows = collect()
+
+        // Act
+        advanceTimeBy(delayTimeMillis = WINDOW.toMillis())
+
+        // Assert
+        assertThat(windows).containsExactly(OPEN)
+    }
+
+    @Test
+    fun `GIVEN an open window WHEN the signing margin is reached THEN the window closes`() = runTest {
+        // Arrange
+        val windows = collect()
+
+        // Act
+        advanceTimeBy(delayTimeMillis = WINDOW.toMillis() + 1)
+
+        // Assert
+        assertThat(windows).containsExactly(OPEN, null).inOrder()
+    }
+
+    @Test
+    fun `GIVEN a prepared route WHEN the signing margin is reached THEN the window closes with it`() = runTest {
+        // Arrange
+        coEvery { sessionCredentialsProvider.get(USER_WALLET_ID) } returns SESSION_IDENTITY.right()
+        val windows = collect()
+
+        // Act
+        advanceTimeBy(delayTimeMillis = WINDOW.toMillis() + 1)
+
+        // Assert
+        assertThat(windows).containsExactly(OPEN, PredictionOrderSessionKeyWindow(prepared = PREPARED), null).inOrder()
+    }
 
     @Test
     fun `GIVEN the session credentials hang WHEN observed THEN the window is emitted without a prepared route`() =
@@ -123,10 +160,10 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             coEvery { sessionCredentialsProvider.get(USER_WALLET_ID) } coAnswers { awaitCancellation() }
 
             // Act
-            val windows = collectWithPrepared()
+            val windows = collect()
 
             // Assert
-            assertThat(windows).containsExactly(PredictionOrderSessionKeyWindow(window = WINDOW, prepared = null))
+            assertThat(windows).containsExactly(OPEN)
         }
 
     @Test
@@ -137,7 +174,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             coEvery { sessionCredentialsProvider.get(USER_WALLET_ID) } returns identity.right()
 
             // Act
-            val windows = collectWithPrepared()
+            val windows = collect()
 
             // Assert
             assertThat(windows.last()?.prepared?.route).isEqualTo(PredictionOrderSigningRoute.Session(identity))
@@ -147,10 +184,10 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
     fun `GIVEN the credentials cannot be derived WHEN observed THEN only the window without a prepared route`() =
         runTest {
             // Act
-            val windows = collectWithPrepared()
+            val windows = collect()
 
             // Assert
-            assertThat(windows).containsExactly(PredictionOrderSessionKeyWindow(window = WINDOW, prepared = null))
+            assertThat(windows).containsExactly(OPEN)
             coVerify(exactly = 1) { sessionCredentialsProvider.get(USER_WALLET_ID) }
         }
 
@@ -162,10 +199,10 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
                 SESSION_IDENTITY.copy(address = OTHER_KEY).right()
 
             // Act
-            val windows = collectWithPrepared()
+            val windows = collect()
 
             // Assert
-            assertThat(windows).containsExactly(PredictionOrderSessionKeyWindow(window = WINDOW, prepared = null))
+            assertThat(windows).containsExactly(OPEN)
         }
 
     @Test
@@ -175,7 +212,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } returns false
 
             // Act
-            val windows = collectWithPrepared()
+            val windows = collect()
 
             // Assert
             assertThat(windows).containsExactly(null)
@@ -194,7 +231,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             runCurrent()
 
             // Assert
-            assertThat(windows).containsExactly(WINDOW, null).inOrder()
+            assertThat(windows).containsExactly(OPEN, null).inOrder()
         }
 
     @Test
@@ -233,7 +270,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         runCurrent()
 
         // Assert
-        assertThat(windows).containsExactly(WINDOW)
+        assertThat(windows).containsExactly(OPEN)
         coVerify(exactly = 2) { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) }
     }
 
@@ -313,7 +350,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         runCurrent()
 
         // Assert
-        assertThat(windows).containsExactly(null, WINDOW).inOrder()
+        assertThat(windows).containsExactly(null, OPEN).inOrder()
     }
 
     @Test
@@ -329,7 +366,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
             runCurrent()
 
             // Assert
-            assertThat(windows).containsExactly(null, WINDOW).inOrder()
+            assertThat(windows).containsExactly(null, OPEN).inOrder()
         }
 
     @Test
@@ -358,7 +395,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         runCurrent()
 
         // Assert
-        assertThat(windows).containsExactly(WINDOW, null).inOrder()
+        assertThat(windows).containsExactly(OPEN, null).inOrder()
     }
 
     @Test
@@ -374,7 +411,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         runCurrent()
 
         // Assert
-        assertThat(windows).containsExactly(null, WINDOW).inOrder()
+        assertThat(windows).containsExactly(null, OPEN).inOrder()
     }
 
     @Test
@@ -388,18 +425,11 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         runCurrent()
 
         // Assert
-        assertThat(windows).containsExactly(WINDOW)
+        assertThat(windows).containsExactly(OPEN)
         coVerify(exactly = 1) { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) }
     }
 
-    private fun TestScope.collect(): List<Duration?> {
-        val windows = mutableListOf<Duration?>()
-        backgroundScope.launch { useCase(USER_WALLET_ID).collect { window -> windows.add(window?.window) } }
-        runCurrent()
-        return windows
-    }
-
-    private fun TestScope.collectWithPrepared(): List<PredictionOrderSessionKeyWindow?> {
+    private fun TestScope.collect(): List<PredictionOrderSessionKeyWindow?> {
         val windows = mutableListOf<PredictionOrderSessionKeyWindow?>()
         backgroundScope.launch { useCase(USER_WALLET_ID).collect(windows::add) }
         runCurrent()
@@ -415,6 +445,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         val SIGNING_MARGIN: Duration = Duration.ofMinutes(10)
         val VALID_UNTIL: Instant = NOW + Duration.ofDays(30)
         val WINDOW: Duration = Duration.between(NOW, VALID_UNTIL - SIGNING_MARGIN)
+        val OPEN = PredictionOrderSessionKeyWindow(prepared = null)
         val SESSION_IDENTITY = PolymarketClobIdentity.Session(
             address = SESSION_KEY,
             credentials = PolymarketApiCredentials(apiKey = "session", secret = "c2VjcmV0", passphrase = "pass"),

@@ -1177,40 +1177,42 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
-        fun `GIVEN a plain button WHEN the signing window elapses on an open screen THEN the card is asked`() =
+        fun `GIVEN a plain button WHEN the signing window closes on an open screen THEN the card is asked`() =
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
                 val model = openOrderModel()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() - 1)
                 runCurrent()
-                val beforeElapsing = model.uiState.value.placeButtonStyle
+                val beforeClosing = model.uiState.value.placeButtonStyle
 
                 // Act
-                advanceTimeBy(delayTimeMillis = 2)
+                sessionKeyWindow.value = null
                 runCurrent()
 
                 // Assert
-                assertThat(beforeElapsing).isEqualTo(PlaceButtonStyleUM.PLAIN)
+                assertThat(beforeClosing).isEqualTo(PlaceButtonStyleUM.PLAIN)
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
             }
 
         @Test
-        fun `GIVEN a plain button WHEN the screen pauses before the window elapses THEN the resume check decides`() =
+        fun `GIVEN a plain button WHEN the signing window closes while the screen is paused THEN the resume shows the card`() =
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
                 val model = openOrderModel()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() / 2)
+                runCurrent()
                 model.onPause()
+                sessionKeyWindow.value = null
+                runCurrent()
+                val whilePaused = model.uiState.value.placeButtonStyle
 
                 // Act
                 model.onResume()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() / 2 + 1)
                 runCurrent()
 
                 // Assert
-                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+                assertThat(whilePaused).isEqualTo(PlaceButtonStyleUM.PLAIN)
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
             }
 
         @Test
@@ -1363,12 +1365,12 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN the session key checks stopped WHEN the plain button is tapped THEN no prepared signing is passed`() =
+        fun `GIVEN the session key checks stopped WHEN the plain button is tapped THEN the last prepared signing is confirmed again`() =
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
+                coEvery { confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createQuotedModel()
                 runCurrent()
                 model.onPause()
@@ -1378,15 +1380,15 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
-                coVerify(exactly = 0) { confirmPreparedSigning(prepared = any(), addresses = any()) }
-                coVerify(exactly = 1) { getSigningRoute(addresses = ADDRESSES) }
+                coVerify(exactly = 1) { confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES) }
+                coVerify(exactly = 0) { getSigningRoute(addresses = any()) }
             }
 
         @Test
         fun `GIVEN a signing window without a prepared signing WHEN the plain button is tapped THEN the route is resolved anew`() =
             runOrderTest {
                 // Arrange
-                sessionKeyWindow.value = PredictionOrderSessionKeyWindow(window = SIGNING_WINDOW.window, prepared = null)
+                sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null)
                 coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
                 coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createQuotedModel()

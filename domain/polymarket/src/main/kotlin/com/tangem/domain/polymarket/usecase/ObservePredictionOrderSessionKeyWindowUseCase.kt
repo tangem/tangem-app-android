@@ -25,6 +25,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toKotlinDuration
 
 class ObservePredictionOrderSessionKeyWindowUseCase(
     private val stateService: PolymarketSessionKeyStateService,
@@ -58,8 +59,7 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
             delay(IN_FLIGHT_RECHECK)
         }
         val validUntil = overview.wallet.sessionKeys.newestFor(sessionKeyAddress)?.validUntil
-        val window = validUntil?.let(::signingWindow)
-        if (validUntil == null || window == null) {
+        if (validUntil == null || signingWindow(validUntil) == null) {
             emit(null)
             return
         }
@@ -68,17 +68,27 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
             emit(null)
             return
         }
-        emit(PredictionOrderSessionKeyWindow(window = window, prepared = null))
-        val identity = sessionCredentialsProvider.get(userWalletId).getOrElse { return }
+        emit(PredictionOrderSessionKeyWindow(prepared = null))
+        prepare(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress, validUntil = validUntil)
+            ?.let { prepared -> emit(PredictionOrderSessionKeyWindow(prepared = prepared)) }
+        signingWindow(validUntil)?.let { window -> delay(window.toKotlinDuration()) }
+        emit(null)
+    }
+
+    private suspend fun prepare(
+        userWalletId: UserWalletId,
+        sessionKeyAddress: String,
+        validUntil: Instant,
+    ): PreparedSessionKeySigning? {
+        val identity = sessionCredentialsProvider.get(userWalletId).getOrElse { return null }
         if (!identity.address.equals(sessionKeyAddress, ignoreCase = true)) {
             TangemLogger.i("The session key route could not be prepared: the credentials belong to another key")
-            return
+            return null
         }
-        val prepared = PreparedSessionKeySigning(
+        return PreparedSessionKeySigning(
             route = PredictionOrderSigningRoute.Session(identity = identity),
             validUntil = validUntil,
         )
-        emit(PredictionOrderSessionKeyWindow(window = window, prepared = prepared))
     }
 
     private fun signingWindow(validUntil: Instant): Duration? {

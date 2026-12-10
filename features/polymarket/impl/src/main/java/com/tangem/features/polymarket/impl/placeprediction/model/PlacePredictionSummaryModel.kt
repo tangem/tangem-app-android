@@ -32,7 +32,7 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     private val urlOpener: UrlOpener,
     override val dispatchers: CoroutineDispatcherProvider,
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
-    buttonStyleFactory: PlacePredictionButtonStyle.Factory,
+    signingFactory: PlacePredictionSigning.Factory,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model(), PlacePredictionSummaryIntents {
@@ -43,7 +43,7 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     val uiState: StateFlow<PlacePredictionUM>
         field = MutableStateFlow(order.state)
 
-    private val buttonStyle = buttonStyleFactory.create(
+    private val signing = signingFactory.create(
         userWalletId = params.userWalletId,
         uiState = uiState,
         scope = modelScope,
@@ -69,11 +69,11 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     }
 
     fun onResume() {
-        buttonStyle.checkSessionKey()
+        signing.start()
     }
 
     fun onPause() {
-        buttonStyle.stopSessionKeyChecks()
+        signing.stop()
     }
 
     override fun onFeeClick() {
@@ -93,12 +93,11 @@ internal class PlacePredictionSummaryModel @Inject constructor(
             val result = orderSubmitter.submit(
                 prepared = order,
                 confirmedWith = confirmedWith,
-                onKeyLost = buttonStyle::onSessionKeyLost,
+                onKeyLost = signing::onSessionKeyLost,
             )
             if (result == null) {
-                buttonStyle.onPlacementFailed()
+                signing.recheck()
                 uiState.update { it.copy(holdResetKey = it.holdResetKey + 1) }
-                buttonStyle.applyIfIdle()
                 return@launch
             }
             router.replaceAll(order.toStatusRoute(result = result, current = uiState.value))
