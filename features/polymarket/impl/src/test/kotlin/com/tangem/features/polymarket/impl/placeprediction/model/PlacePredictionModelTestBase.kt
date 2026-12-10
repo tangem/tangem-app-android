@@ -565,7 +565,6 @@ internal abstract class PlacePredictionModelTestBase {
             ),
         )
         val PREPARED_SIGNING = PreparedSessionKeySigning(
-            userWalletId = USER_WALLET_ID,
             route = SESSION_ROUTE,
             validUntil = Instant.ofEpochMilli(START_MILLIS) + Duration.ofHours(1) + Duration.ofMinutes(10),
         )

@@ -487,7 +487,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             sessionKeyWindow.value = SIGNING_WINDOW
             coEvery {
                 confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-            } returns PredictionOrderSigningRoute.Owner
+            } returns null
             val model = createQuotedOrderModel()
 
             // Act

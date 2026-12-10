@@ -873,7 +873,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-                } returns PredictionOrderSigningRoute.Owner
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
                 model.tapPlace()
@@ -958,7 +958,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-                } returns PredictionOrderSigningRoute.Owner
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
 
@@ -980,7 +980,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-                } returns PredictionOrderSigningRoute.Owner
+                } returns null
                 val snackbar = slot<SnackbarMessage>()
                 every { messageSender.send(capture(snackbar)) } returns Unit
                 val model = createQuotedModel()
@@ -1006,7 +1006,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-                } returns PredictionOrderSigningRoute.Owner
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
                 model.tapPlace()
@@ -1030,7 +1030,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery {
                     confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-                } returns PredictionOrderSigningRoute.Owner
+                } returns null
                 val model = createQuotedModel()
                 runCurrent()
                 model.tapPlace()
