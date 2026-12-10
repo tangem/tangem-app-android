@@ -16,11 +16,13 @@ import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
+import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.utils.TangemPayCustomerStateConverter
 
 class ResolveMoneyAccountStatusFromSummaryUseCase(
     private val orderRepository: TangemPayOrderRepository,
+    private val acceptedTermsOrdersStore: AcceptedTermsOrdersStore,
 ) {
 
     suspend operator fun invoke(
@@ -159,6 +161,13 @@ class ResolveMoneyAccountStatusFromSummaryUseCase(
         val isAccountCreated = summary.moneyAccountEur?.id != null
 
         if (orderId == null) {
+            return activating(summary = summary, step = step.toActivatingStep(isAccountCreated))
+        }
+
+        // TODO v_rodionov: #[REDACTED_TASK_KEY] remove once the backend moves the order off AWAITING_TERMS_ACCEPTANCE on accept
+        if (step != MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE) {
+            acceptedTermsOrdersStore.reset(orderId)
+        } else if (acceptedTermsOrdersStore.isAccepted(orderId)) {
             return activating(summary = summary, step = step.toActivatingStep(isAccountCreated))
         }
 

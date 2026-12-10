@@ -25,6 +25,10 @@ class SpendPreferencesKeys @Inject constructor() {
 
     val eligibilityKey: Preferences.Key<Set<String>> = stringSetPreferencesKey(name = "tangemPayEligibilityListV3")
 
+    // TODO v_rodionov: #[REDACTED_TASK_KEY] remove once the backend moves the order off AWAITING_TERMS_ACCEPTANCE on accept
+    val moneyAccountAcceptedTermsOrderIdsKey: Preferences.Key<Set<String>> =
+        stringSetPreferencesKey(name = "money_account_accepted_terms_order_ids")
+
     fun paymentAccountRecents(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("tangem_pay_account_recents_${userWalletId.stringValue}")
 
