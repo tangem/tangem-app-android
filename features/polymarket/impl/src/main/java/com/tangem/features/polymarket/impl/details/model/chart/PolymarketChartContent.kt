@@ -2,12 +2,14 @@ package com.tangem.features.polymarket.impl.details.model.chart
 
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketMarketLifetime
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketPriceInterval
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.midpoint
 import com.tangem.features.polymarket.impl.common.polymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbabilityChart.SeriesColor
 import java.time.Instant
@@ -46,6 +48,7 @@ data class PolymarketChartContent internal constructor(
             event: PolymarketEvent,
             nowMillis: Long,
             previous: PolymarketChartContent? = null,
+            quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
         ): PolymarketChartContent {
             val openMarkets = event.markets.filter { it.status != PolymarketStatus.CLOSED }
             val eventMarkets = openMarkets.ifEmpty { event.markets }.sortedBy { it.orderIndex }
@@ -80,12 +83,13 @@ data class PolymarketChartContent internal constructor(
                 candidates = candidates,
                 retained = retained,
                 isMoneyline = isMoneyline,
+                quotes = quotes,
             )
             return PolymarketChartContent(
                 eventId = event.id,
                 outcomes = outcomes.toImmutableList(),
                 periods = PolymarketChartPeriod.entries.filter { it.interval in available }.toImmutableList(),
-                isLive = event.isLive && !lifetime.isClosed,
+                isLive = event.isLive && event.isEnded != true && !lifetime.isClosed,
                 lifetime = lifetime,
                 isComplementaryPair = isComplementaryPair(selected, selectedMarkets),
                 candidateKeys = keys,
@@ -128,6 +132,7 @@ data class PolymarketChartContent internal constructor(
             candidates: List<Candidate>,
             retained: List<PolymarketChartOutcome>?,
             isMoneyline: Boolean,
+            quotes: Map<String, PolymarketLiveQuote>,
         ): List<PolymarketChartOutcome> {
             val sides = selected.filterNot { isMoneyline && it.isDraw }
             val sourceOrder = candidates.filter { it in sides }
@@ -140,7 +145,7 @@ data class PolymarketChartContent internal constructor(
                 PolymarketChartOutcome(
                     key = candidate.key,
                     title = candidate.title,
-                    probability = candidate.outcome.probability,
+                    probability = quotes[candidate.outcome.assetId].midpoint() ?: candidate.outcome.probability,
                     color = color,
                 )
             }
