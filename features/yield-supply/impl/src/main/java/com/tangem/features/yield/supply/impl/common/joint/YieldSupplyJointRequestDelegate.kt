@@ -66,24 +66,21 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
     }
 
     /**
-     * The fee of the request, with the notifications of the sheet told about it either way.
+     * The fee of the request, or the error the sheet shows instead
      *
      * @param maxNetworkFee the most the processor may charge for one supply, in the smallest units of the token
      * @param pickedFeeCurrencyStatus the fee currency the user picked, `null` to let the estimate choose
      * @param isRebuilt the fee is loaded because the request of the previous one no longer fitted the Yield Mode state
-     * @return `null` when there is no fee to show: the notifications explain why
      */
-    @Suppress("LongParameterList")
     suspend fun loadFee(
         userWalletId: UserWalletId,
         switch: YieldSupplyJointSwitch,
         tokenStatus: CryptoCurrencyStatus,
         maxNetworkFee: BigInteger,
         pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
-        isProcessorFeeHigh: Boolean = false,
         isRebuilt: Boolean = false,
-    ): YieldSupplyJointFee? {
-        val estimate = estimate(
+    ): Either<GetFeeError, YieldSupplyJointFee> {
+        return estimate(
             userWalletId = userWalletId,
             switch = switch,
             tokenStatus = tokenStatus,
@@ -92,18 +89,21 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
         )
             .map { fee -> YieldSupplyJointFee(fee = fee, maxNetworkFee = maxNetworkFee, isRebuilt = isRebuilt) }
             .onLeft { TangemLogger.e("Unable to estimate the fee of the joint Yield Mode request: $it") }
-        val fee = estimate.getOrNull()
-        val isCurrencyPicked = pickedFeeCurrencyStatus != null
+            .mapLeft { if (pickedFeeCurrencyStatus != null) it.toPickedFeeCurrencyError() else it }
+    }
 
+    /** Tells the notifications of the sheet about the [fee], or why there is none */
+    suspend fun notifyAboutFee(fee: Either<GetFeeError, YieldSupplyJointFee>, isProcessorFeeHigh: Boolean = false) {
         notificationsUpdateTrigger.triggerUpdate(
             data = YieldSupplyNotificationData(
-                feeValue = fee?.feeValue,
-                feeError = estimate.leftOrNull()?.let { if (isCurrencyPicked) it.toPickedFeeCurrencyError() else it },
-                shouldShowHighFeeNotification = fee != null && isProcessorFeeHigh,
+                feeValue = fee.getOrNull()?.feeValue,
+                feeError = fee.fold(
+                    ifLeft = { it },
+                    ifRight = { GetFeeError.GaslessError.NotEnoughFunds.takeUnless { _ -> it.isCovered } },
+                ),
+                shouldShowHighFeeNotification = fee.isRight() && isProcessorFeeHigh,
             ),
         )
-
-        return fee
     }
 
     private suspend fun estimate(
@@ -358,6 +358,9 @@ internal class YieldSupplyJointFee(
     val extended: TransactionFeeExtended get() = fee.fee
     val feeCurrencyStatus: CryptoCurrencyStatus get() = fee.feeCurrencyStatus
     val feeCoinStatus: CryptoCurrencyStatus get() = fee.feeCoinStatus
+
+    /** `false` when the fee is priced in a token whose balance falls short of it: such a fee is shown, not paid */
+    val isCovered: Boolean get() = fee.isCovered
     val feeValue: BigDecimal
         get() {
             val amount = extended.transactionFee.normal.amount

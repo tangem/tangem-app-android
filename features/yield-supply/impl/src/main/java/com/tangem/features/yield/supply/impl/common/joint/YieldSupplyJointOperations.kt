@@ -86,7 +86,7 @@ internal class YieldSupplyJointOperations @Inject constructor(
             GetFeeError.DataError(IllegalStateException("The joint account holds no coin of the network"))
         }
 
-        val fee = estimateJointOperationFeeUseCase(
+        val priced = estimateJointOperationFeeUseCase.priced(
             userWalletId = userWalletId,
             account = owner.account,
             network = token.network,
@@ -96,6 +96,8 @@ internal class YieldSupplyJointOperations @Inject constructor(
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
             yieldSwitch = JointYieldSwitchFee(tokenId = token.id, rule = switch.sameTokenRule),
         ).bind()
+
+        val fee = priced.fee
 
         val feeCurrencyStatus = when (fee.feeTokenId) {
             feeCoinStatus.currency.id -> feeCoinStatus
@@ -112,6 +114,7 @@ internal class YieldSupplyJointOperations @Inject constructor(
                 GetFeeError.DataError(IllegalStateException("The fee token is not in the joint account"))
             },
             feeCoinStatus = feeCoinStatus,
+            isCovered = priced.isCovered,
         )
     }
 
@@ -193,11 +196,13 @@ internal class YieldSupplyJointOperations @Inject constructor(
     /**
      * @property feeCurrencyStatus the currency [fee] is paid in
      * @property feeCoinStatus the coin of the network in the account, which the fee token list compares with
+     * @property isCovered `false` when [feeCurrencyStatus] is a token whose balance falls short of [fee]
      */
     class Fee(
         val fee: TransactionFeeExtended,
         val feeCurrencyStatus: CryptoCurrencyStatus,
         val feeCoinStatus: CryptoCurrencyStatus,
+        val isCovered: Boolean = true,
     )
 }
 
