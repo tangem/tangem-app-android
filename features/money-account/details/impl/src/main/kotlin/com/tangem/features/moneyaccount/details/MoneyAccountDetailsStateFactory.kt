@@ -1,5 +1,6 @@
 package com.tangem.features.moneyaccount.details
 
+import androidx.annotation.StringRes
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
@@ -16,6 +17,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.features.moneyaccount.details.impl.R
+import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
 import com.tangem.features.tangempay.common.session.createRenewSessionBannerState
 import kotlinx.collections.immutable.persistentListOf
@@ -26,6 +28,7 @@ internal class MoneyAccountDetailsStateFactory(
     private val onSendClick: () -> Unit,
     private val onMenuClick: () -> Unit,
     private val onTermsClick: () -> Unit,
+    private val onDocumentClick: (url: String) -> Unit,
     private val onSupportClick: () -> Unit,
     private val onBackClick: () -> Unit,
     private val onRefresh: () -> Unit,
@@ -54,14 +57,7 @@ internal class MoneyAccountDetailsStateFactory(
         messageBanner = null,
         kycAdditionalInfoBanner = null,
         menuItems = persistentListOf(
-            MoneyAccountMenuItemUM(
-                title = resourceReference(R.string.money_account_menu_item_terms),
-                icon = TangemIconUM.Icon(
-                    imageVector = Icons.ic_document_20,
-                    tintReference = { TangemTheme.colors3.icon.primary },
-                ),
-                onClick = onTermsClick,
-            ),
+
             MoneyAccountMenuItemUM(
                 title = resourceReference(R.string.tangempay_pay_support),
                 icon = TangemIconUM.Icon(
@@ -82,6 +78,29 @@ internal class MoneyAccountDetailsStateFactory(
         pendingWithdrawalsProductInstanceId = null,
         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = { onRefresh() }),
         onTxHistoryReloadClick = onTxHistoryReload,
+    )
+
+    private fun createDocumentMenuItems(): Array<MoneyAccountMenuItemUM> = when (accountCurrency) {
+        MoneyAccountCurrency.USD -> arrayOf(
+            createDocumentMenuItem(title = R.string.money_account_menu_item_terms, onClick = onTermsClick),
+        )
+        MoneyAccountCurrency.EUR -> arrayOf(
+            createDocumentMenuItem(title = R.string.common_terms_of_use) {
+                onDocumentClick(TangemPayConstants.MOONPAY_TERMS_URL)
+            },
+            createDocumentMenuItem(title = R.string.common_privacy_policy) {
+                onDocumentClick(TangemPayConstants.MOONPAY_PRIVACY_POLICY_URL)
+            },
+        )
+    }
+
+    private fun createDocumentMenuItem(@StringRes title: Int, onClick: () -> Unit) = MoneyAccountMenuItemUM(
+        title = resourceReference(title),
+        icon = TangemIconUM.Icon(
+            imageVector = Icons.ic_document_20,
+            tintReference = { TangemTheme.colors3.icon.primary },
+        ),
+        onClick = onClick,
     )
 
     fun createAccountState(
