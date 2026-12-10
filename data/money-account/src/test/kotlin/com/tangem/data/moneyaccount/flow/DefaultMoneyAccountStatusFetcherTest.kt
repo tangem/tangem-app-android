@@ -3,6 +3,8 @@ package com.tangem.data.moneyaccount.flow
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import com.tangem.common.extensions.ByteArrayKey
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.data.moneyaccount.contribution.MoneyAccountContributionsFetcher
@@ -27,6 +29,7 @@ import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.domain.tangempay.usecase.ResolveMoneyAccountStatusFromSummaryUseCase
 import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.wallets.derivations.DerivationsRepository
 import com.tangem.security.DeviceSecurityInfoProvider
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -62,6 +65,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     private val summary: CustomerSummary = mockk()
     private val networkConnectionManager: NetworkConnectionManager = mockk()
     private val contributionsFetcher: MoneyAccountContributionsFetcher = mockk()
+    private val derivationsRepository: DerivationsRepository = mockk()
 
     private val fetcher = DefaultMoneyAccountStatusFetcher(
         moneyAccountStatusesStore = moneyAccountStatusesStore,
@@ -74,6 +78,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         getCustomerSummaryUseCase = getCustomerSummaryUseCase,
         networkConnectionManager = networkConnectionManager,
         contributionsFetcher = contributionsFetcher,
+        derivationsRepository = derivationsRepository,
     )
 
     @BeforeEach
@@ -88,7 +93,9 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             summary,
             networkConnectionManager,
             contributionsFetcher,
+            derivationsRepository,
         )
+        coEvery { derivationsRepository.findMissingDerivations(any(), any()) } returns emptyMap()
         every { networkConnectionManager.isOnlineSync } returns true
         every { summary.customerStatus } returns CustomerSummary.CustomerStatus.ACTIVE
         every { summary.kycStatus } returns CustomerSummary.KycStatus.APPROVED
@@ -192,6 +199,31 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             coVerify(exactly = 1) { onboardingRepository.getCustomerInfo(USER_WALLET_ID) }
             coVerify(exactly = 1) { onboardingRepository.fetchCustomerEligibility(USER_WALLET_ID) }
         }
+
+    @Test
+    fun `GIVEN eur account active AND eur key not derived WHEN invoke THEN eur status is not synced`() = runTest {
+        // Arrange
+        coEvery { resolveMoneyAccountStatusFromSummaryUseCase(USER_WALLET_ID, summary, MoneyAccountCurrency.USD) } returns activating()
+        stubEurOpened()
+        coEvery {
+            getMoneyAccountBalanceUseCase(USER_WALLET_ID, MoneyAccountCurrency.EUR, eurCryptoCurrency)
+        } returns IllegalStateException().left()
+        coEvery {
+            derivationsRepository.findMissingDerivations(USER_WALLET_ID, listOf(eurCryptoCurrency))
+        } returns mapOf(SEED_KEY to listOf(EUR_DERIVATION_PATH))
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
+            eurAccountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
+        ).right()
+
+        // Act
+        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        verifyStored(
+            usdValue = activating(),
+            eurValue = eurActive().copy(balance = null, error = MoneyAccountStatusValue.Error.NotSynced),
+        )
+    }
 
     @Test
     fun `GIVEN cached eur onboarding AND summary request fails WHEN invoke THEN cached eur status is stored`() =
@@ -1000,6 +1032,8 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         const val PRODUCT_INSTANCE_ID = "pi-1"
         const val EUR_PRODUCT_INSTANCE_ID = "pi-eur-1"
         const val ORDER_ID = "order-1"
+        val SEED_KEY = ByteArrayKey(byteArrayOf(1))
+        val EUR_DERIVATION_PATH = DerivationPath("m/44'/60'/999997'/0/0")
         val EUR_BALANCE = MoneyAccountStatusValue.Balance(
             cryptoAmount = BigDecimal.TEN,
             depositAddress = "0xeurdeposit",
