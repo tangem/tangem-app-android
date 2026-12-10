@@ -1216,7 +1216,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN quick order opened WHEN resumed again THEN OrderScreenOpened is sent once with origin and side`() =
         runSheetTest {
             // Arrange
-            val origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+            val origin = PredictionsAnalytics.Origin.eventDetails(
                 PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
             )
             val order = BUY_ORDER.copy(orderOrigin = origin)
@@ -1232,8 +1232,9 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                 analyticsEventHandler.send(
                     PredictionsAnalyticsEvent.OrderScreenOpened(
                         order = PredictionsAnalytics.Order(
-                            action = PredictionsAnalytics.OrderAction.Buy,
+                            action = PredictionsAnalytics.OrderAction.Open,
                             origin = origin,
+                            event = order.analyticsEvent,
                         ),
                     ),
                 )
@@ -1241,10 +1242,10 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN quick sell order opened WHEN resumed again THEN OrderScreenOpened is sent once with Sell action`() =
+    fun `GIVEN quick sell order opened WHEN resumed again THEN OrderScreenOpened is sent once with Close action`() =
         runSheetTest {
             // Arrange
-            val origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+            val origin = PredictionsAnalytics.Origin.eventDetails(
                 PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
             )
             val order = SELL_ORDER.copy(orderOrigin = origin)
@@ -1262,8 +1263,9 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                 analyticsEventHandler.send(
                     PredictionsAnalyticsEvent.OrderScreenOpened(
                         order = PredictionsAnalytics.Order(
-                            action = PredictionsAnalytics.OrderAction.Sell,
+                            action = PredictionsAnalytics.OrderAction.Close,
                             origin = origin,
+                            event = order.analyticsEvent,
                         ),
                     ),
                 )
@@ -1273,7 +1275,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     @Test
     fun `GIVEN quick sell order WHEN stale quote tapped THEN sends OrderResult Failed QuoteExpired`() = runSheetTest {
         // Arrange
-        val origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+        val origin = PredictionsAnalytics.Origin.eventDetails(
             PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
         )
         val order = SELL_ORDER.copy(orderOrigin = origin)
@@ -1300,7 +1302,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     @Test
     fun `GIVEN quick buy order WHEN placed and filled THEN sends OrderResult Filled`() = runSheetTest {
         // Arrange
-        val origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+        val origin = PredictionsAnalytics.Origin.eventDetails(
             PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
         )
         val order = BUY_ORDER.copy(orderOrigin = origin)

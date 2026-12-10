@@ -79,7 +79,8 @@ internal class PolymarketEventDetailsComponent(
         val assetId: String? = null,
         val categoryLabel: String? = null,
         val kind: PolymarketEventKind? = null,
-        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = eventId),
         val isAnalyticsOpenedReported: Boolean = false,
     )
 }

@@ -60,7 +60,8 @@ internal class PolymarketCryptoEventComponent(
         val eventId: String,
         val userWalletId: UserWalletId,
         val categoryLabel: String?,
-        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = eventId),
         val isAnalyticsOpenedReported: Boolean = false,
     )
 }

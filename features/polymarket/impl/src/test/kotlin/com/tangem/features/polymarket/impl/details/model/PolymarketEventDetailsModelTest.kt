@@ -368,6 +368,7 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     marketId = "market-1",
                     assetId = "asset-1",
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createEvent()),
                 ),
                 onComplete = any(),
             )
@@ -392,6 +393,7 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     marketId = "market-1",
                     assetId = "asset-1",
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
                 ),
                 eventTitle = "Market question",
                 windowEndMillis = null,
@@ -418,6 +420,7 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     marketId = "market-1",
                     assetId = "asset-1",
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
                 ),
                 onComplete = any(),
             )
@@ -446,7 +449,8 @@ internal class PolymarketEventDetailsModelTest {
                     userWalletId = UserWalletId("011"),
                     positionId = LIVE_POSITION,
                     marketId = "market-1",
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
                 ),
                 eventTitle = "Market question",
                 windowEndMillis = null,
@@ -508,6 +512,7 @@ internal class PolymarketEventDetailsModelTest {
                         eventId = "event-1",
                         marketId = "market-1",
                         assetId = "asset-1",
+                        analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
                     ),
                     onComplete = any(),
                 )
@@ -555,7 +560,8 @@ internal class PolymarketEventDetailsModelTest {
                     userWalletId = UserWalletId("011"),
                     positionId = LIVE_POSITION,
                     marketId = "market-1",
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
                 ),
                 onComplete = any(),
             )
@@ -993,11 +999,14 @@ internal class PolymarketEventDetailsModelTest {
     @Test
     fun `GIVEN event details opened WHEN resumed and retried THEN EventScreenOpened is sent once`() = runTest {
         // Arrange
-        val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.POLITICS)
+        val origin = PredictionsAnalytics.Origin.discovery(
+            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.POLITICS),
+        )
+        val eventProps = PredictionsAnalytics.EventProperties(id = "event-1", slug = "event-slug", type = "politics")
         coEvery { getEventUseCase(any(), any()) } returns createEvent().right()
 
         // Act
-        val model = createModel(this, analyticsCategory = category)
+        val model = createModel(this, analyticsOrigin = origin, analyticsEvent = eventProps)
         model.onResume()
         runCurrent()
         model.onPause()
@@ -1006,7 +1015,9 @@ internal class PolymarketEventDetailsModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(PredictionsAnalyticsEvent.EventScreenOpened(category = category))
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(origin = origin, event = eventProps),
+            )
         }
         model.onDestroy()
     }
@@ -1029,12 +1040,13 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN event details with category WHEN outcome clicked THEN place prediction receives EventDetails origin`() =
+    fun `GIVEN event details with category WHEN outcome clicked THEN place prediction receives EventDetails origin and event properties`() =
         runTest {
             // Arrange
             val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
-            coEvery { getEventUseCase(any(), any()) } returns createEvent().right()
-            val model = createModel(this, analyticsCategory = category)
+            val loaded = createEvent()
+            coEvery { getEventUseCase(any(), any()) } returns loaded.right()
+            val model = createModel(this, analyticsOrigin = PredictionsAnalytics.Origin.discovery(category))
             model.onResume()
             runCurrent()
             val content = model.uiState.value as PolymarketEventDetailsUM.Content
@@ -1050,7 +1062,8 @@ internal class PolymarketEventDetailsModelTest {
                         eventId = "event-1",
                         marketId = "market-1",
                         assetId = "asset-1",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(category),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(category),
+                        analyticsEvent = PredictionsAnalytics.EventProperties.from(loaded),
                     ),
                     any(),
                 )
@@ -1489,7 +1502,8 @@ internal class PolymarketEventDetailsModelTest {
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         categoryLabel: String? = null,
-        analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = "event-1"),
         isAnalyticsOpenedReported: Boolean = false,
         phaseTwoEnabled: Boolean = false,
         soccerMatchEnabled: Boolean = phaseTwoEnabled,
@@ -1505,7 +1519,8 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     userWalletId = UserWalletId("011"),
                     categoryLabel = categoryLabel,
-                    analyticsCategory = analyticsCategory,
+                    analyticsOrigin = analyticsOrigin,
+                    analyticsEvent = analyticsEvent,
                     isAnalyticsOpenedReported = isAnalyticsOpenedReported,
                     kind = kind,
                 ),

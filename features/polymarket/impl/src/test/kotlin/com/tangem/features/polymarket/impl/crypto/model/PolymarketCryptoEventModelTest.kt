@@ -278,6 +278,7 @@ internal class PolymarketCryptoEventModelTest {
                     assetId = "down-2",
                     amount = amount,
                     closesAtMillis = cryptoWindowStart(3),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(tradableEvent(index = 2)),
                 ),
                 eventTitle = "Bitcoin Up or Down 2",
                 windowEndMillis = cryptoWindowStart(3),
@@ -312,9 +313,10 @@ internal class PolymarketCryptoEventModelTest {
                         positionId = positionId,
                         marketId = "market-1",
                         closesAtMillis = cryptoWindowStart(2),
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(
                             PredictionsAnalytics.Category.None,
                         ),
+                        analyticsEvent = PredictionsAnalytics.EventProperties.from(tradableEvent(index = 1)),
                     ),
                     eventTitle = "Bitcoin Up or Down 1",
                     windowEndMillis = cryptoWindowStart(2),
@@ -653,11 +655,14 @@ internal class PolymarketCryptoEventModelTest {
     @Test
     fun `GIVEN crypto event opened WHEN resumed repeatedly THEN EventScreenOpened is sent once`() = runModelTest {
         // Arrange
-        val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+        val origin = PredictionsAnalytics.Origin.discovery(
+            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+        )
+        val eventProps = PredictionsAnalytics.EventProperties(id = "w1", slug = "btc-5m", type = "crypto_up_down")
         coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
 
         // Act
-        val model = createModel(this, analyticsCategory = category)
+        val model = createModel(this, analyticsOrigin = origin, analyticsEvent = eventProps)
         model.onResume()
         runCurrent()
         model.onPause()
@@ -666,7 +671,9 @@ internal class PolymarketCryptoEventModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(PredictionsAnalyticsEvent.EventScreenOpened(category = category))
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(origin = origin, event = eventProps),
+            )
         }
     }
 
@@ -687,12 +694,14 @@ internal class PolymarketCryptoEventModelTest {
     }
 
     @Test
-    fun `GIVEN crypto event with category WHEN quick bet buy picked THEN quick order receives EventDetails origin`() =
+    fun `GIVEN crypto event with category WHEN quick bet buy picked THEN quick order receives EventDetails origin and event properties`() =
         runModelTest {
             // Arrange
             val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
-            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
-            val model = createModel(this, analyticsCategory = category)
+            val origin = PredictionsAnalytics.Origin.discovery(category)
+            val shown = tradableEvent(index = 1)
+            coEvery { getEvent(WALLET, "w1") } returns shown.right()
+            val model = createModel(this, analyticsOrigin = origin)
             model.onResume()
             runCurrent()
             model.onOutcomeClick(assetId = "up-1")
@@ -702,14 +711,17 @@ internal class PolymarketCryptoEventModelTest {
 
             // Assert
             assertThat(model.quickOrder()?.order?.orderOrigin)
-                .isEqualTo(PredictionsAnalytics.OrderOrigin.eventDetails(category))
+                .isEqualTo(PredictionsAnalytics.Origin.eventDetails(category))
+            assertThat(model.quickOrder()?.order?.analyticsEvent)
+                .isEqualTo(PredictionsAnalytics.EventProperties.from(shown))
         }
 
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         startMillis: Long = duringCryptoWindow(1),
-        analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = "w1"),
         isAnalyticsOpenedReported: Boolean = false,
     ) = PolymarketCryptoEventModel(
         paramsContainer = MutableParamsContainer(
@@ -717,7 +729,8 @@ internal class PolymarketCryptoEventModelTest {
                 eventId = "w1",
                 userWalletId = WALLET,
                 categoryLabel = "Crypto",
-                analyticsCategory = analyticsCategory,
+                analyticsOrigin = analyticsOrigin,
+                analyticsEvent = analyticsEvent,
                 isAnalyticsOpenedReported = isAnalyticsOpenedReported,
             ),
         ),

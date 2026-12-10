@@ -101,8 +101,8 @@ private fun PolymarketOnboardingError.toAnalyticsErrorCode(): PredictionsAnalyti
 }
 
 internal fun PredictionOrderSide.toAnalyticsAction(): PredictionsAnalytics.OrderAction = when (this) {
-    PredictionOrderSide.BUY -> PredictionsAnalytics.OrderAction.Buy
-    PredictionOrderSide.SELL -> PredictionsAnalytics.OrderAction.Sell
+    PredictionOrderSide.BUY -> PredictionsAnalytics.OrderAction.Open
+    PredictionOrderSide.SELL -> PredictionsAnalytics.OrderAction.Close
 }
 
 internal fun PlaceResultUM.toOrderResultAnalyticsEvent(

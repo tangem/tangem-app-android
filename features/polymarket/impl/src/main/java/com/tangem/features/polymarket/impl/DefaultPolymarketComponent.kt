@@ -196,6 +196,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                     closesAtMillis = configuration.closesAtMillis,
                     outcomePresentation = configuration.outcomePresentation,
                     orderOrigin = configuration.orderOrigin,
+                    analyticsEvent = configuration.analyticsEvent,
                     shouldReturnToMainOnFullClose = configuration.shouldReturnToMainOnFullClose,
                 )
                 is PolymarketRoute.PlacePrediction -> PlacePredictionComponent.Params.Buy(
@@ -206,6 +207,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                     market = configuration.market,
                     outcomePresentation = configuration.outcomePresentation,
                     orderOrigin = configuration.orderOrigin,
+                    analyticsEvent = configuration.analyticsEvent,
                 )
             },
         )

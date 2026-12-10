@@ -185,7 +185,7 @@ internal class PolymarketMainModel @Inject constructor(
         messageSender = messageSender,
         regionAccess = regionAccess,
         toggles = polymarketFeatureToggles,
-        orderOrigin = { PredictionsAnalytics.OrderOrigin.feed(selectedFeedCategory().toAnalyticsCategory()) },
+        orderOrigin = { PredictionsAnalytics.Origin.discovery(selectedFeedCategory().toAnalyticsCategory()) },
     )
 
     val quickOrderNavigation = feedOrders.quickOrderNavigation
@@ -510,7 +510,8 @@ internal class PolymarketMainModel @Inject constructor(
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = (selectedSubcategory() ?: selectedFeedCategory())?.label,
-                analyticsCategory = selectedFeedCategory().toAnalyticsCategory(),
+                analyticsOrigin = PredictionsAnalytics.Origin.discovery(selectedFeedCategory().toAnalyticsCategory()),
+                analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
             ),
         )
     }

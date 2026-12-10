@@ -4,6 +4,8 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
+import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 
 internal sealed class PredictionsAnalyticsEvent(
     event: String,
@@ -48,10 +50,14 @@ internal sealed class PredictionsAnalyticsEvent(
     )
 
     class EventScreenOpened(
-        category: PredictionsAnalytics.Category,
+        origin: PredictionsAnalytics.Origin,
+        event: PredictionsAnalytics.EventProperties,
     ) : PredictionsAnalyticsEvent(
         event = "Event Screen Opened",
-        params = mapOf(CATEGORY_PARAM to category.value),
+        params = buildMap {
+            putAll(origin.toParams())
+            putAll(event.toParams())
+        },
     )
 
     class OrderScreenOpened(
@@ -132,15 +138,18 @@ internal object PredictionsAnalytics {
     }
 
     enum class OrderAction(val value: String) {
-        Buy("Buy"),
-        Sell("Sell"),
+        Open("Open"),
+        Close("Close"),
     }
 
-    enum class OrderSource(val value: String) {
-        Feed("Feed"),
+    enum class Source(val value: String) {
+        Discovery("Discovery"),
+        CategoryScreen("Category Screen (See all)"),
         Search("Search"),
         EventDetails("Event Details"),
         PositionDetails("Position Details"),
+        Activity("Activity"),
+        Other("Other"),
     }
 
     enum class OrderResult(val value: String) {
@@ -214,45 +223,75 @@ internal object PredictionsAnalytics {
         }
     }
 
-    data class OrderOrigin(
-        val source: OrderSource,
+    data class Origin(
+        val source: Source,
         val category: Category,
     ) {
+        fun toParams(): Map<String, String> = mapOf(
+            AnalyticsParam.SOURCE to source.value,
+            CATEGORY_PARAM to category.value,
+        )
+
         companion object {
-            val Search: OrderOrigin = OrderOrigin(
-                source = OrderSource.Search,
-                category = Category.None,
+            val Search: Origin = Origin(source = Source.Search, category = Category.None)
+            val PositionDetails: Origin = Origin(source = Source.PositionDetails, category = Category.None)
+            val Activity: Origin = Origin(source = Source.Activity, category = Category.None)
+            val Other: Origin = Origin(source = Source.Other, category = Category.None)
+
+            fun discovery(category: Category): Origin = Origin(source = Source.Discovery, category = category)
+
+            fun categoryScreen(category: Category): Origin = Origin(source = Source.CategoryScreen, category = category)
+
+            fun eventDetails(category: Category): Origin = Origin(source = Source.EventDetails, category = category)
+        }
+    }
+
+    data class EventProperties(
+        val id: String? = null,
+        val slug: String? = null,
+        val type: String? = null,
+    ) {
+        fun toParams(): Map<String, String> = buildMap {
+            id?.trim()?.takeIf(String::isNotEmpty)?.let { put(EVENT_ID_PARAM, it) }
+            slug?.trim()?.takeIf(String::isNotEmpty)?.let { put(EVENT_SLUG_PARAM, it) }
+            put(EVENT_TYPE_PARAM, type?.trim()?.takeIf(String::isNotEmpty) ?: UNKNOWN_TYPE)
+        }
+
+        companion object {
+            const val UNKNOWN_TYPE = "Unknown"
+
+            val Empty: EventProperties = EventProperties()
+
+            fun from(event: PolymarketEvent): EventProperties = EventProperties(
+                id = event.id,
+                slug = event.slug,
+                type = event.eventType,
             )
 
-            val PositionDetails: OrderOrigin = OrderOrigin(
-                source = OrderSource.PositionDetails,
-                category = Category.None,
-            )
-
-            fun feed(category: Category): OrderOrigin = OrderOrigin(
-                source = OrderSource.Feed,
-                category = category,
-            )
-
-            fun eventDetails(category: Category): OrderOrigin = OrderOrigin(
-                source = OrderSource.EventDetails,
-                category = category,
+            fun from(event: PolymarketSoccerEvent): EventProperties = EventProperties(
+                id = event.id,
+                slug = event.slug,
+                type = event.sport.value,
             )
         }
     }
 
     data class Order(
         val action: OrderAction,
-        val origin: OrderOrigin,
+        val origin: Origin,
+        val event: EventProperties = EventProperties.Empty,
     ) {
-        fun toParams(): Map<String, String> = mapOf(
-            ACTION to action.value,
-            AnalyticsParam.SOURCE to origin.source.value,
-            CATEGORY_PARAM to origin.category.value,
-        )
+        fun toParams(): Map<String, String> = buildMap {
+            put(ACTION, action.value)
+            putAll(origin.toParams())
+            putAll(event.toParams())
+        }
     }
 }
 
 private const val CATEGORY_PARAM = "Category"
 private const val ACTION = "Action"
 private const val REASON = "Reason"
+private const val EVENT_ID_PARAM = "Event ID"
+private const val EVENT_SLUG_PARAM = "Event Slug"
+private const val EVENT_TYPE_PARAM = "Event Type"

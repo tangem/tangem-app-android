@@ -97,7 +97,8 @@ internal sealed interface PolymarketRoute : Route {
         val categoryLabel: String? = null,
         val kind: PolymarketEventKind? = null,
         val isCryptoUpDown: Boolean = false,
-        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = eventId),
         val isAnalyticsOpenedReported: Boolean = false,
     ) : PolymarketRoute
 
@@ -118,8 +119,9 @@ internal sealed interface PolymarketRoute : Route {
         val assetId: String,
         val market: PolymarketMarket? = null,
         val outcomePresentation: PolymarketOutcomePresentation? = null,
-        val orderOrigin: PredictionsAnalytics.OrderOrigin =
-            PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+        val orderOrigin: PredictionsAnalytics.Origin =
+            PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = eventId),
     ) : Trade
 
     /**
@@ -138,7 +140,8 @@ internal sealed interface PolymarketRoute : Route {
         val marketId: String,
         val closesAtMillis: Long? = null,
         val outcomePresentation: PolymarketOutcomePresentation? = null,
-        val orderOrigin: PredictionsAnalytics.OrderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+        val orderOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.PositionDetails,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties.Empty,
         val shouldReturnToMainOnFullClose: Boolean = false,
     ) : Trade
 

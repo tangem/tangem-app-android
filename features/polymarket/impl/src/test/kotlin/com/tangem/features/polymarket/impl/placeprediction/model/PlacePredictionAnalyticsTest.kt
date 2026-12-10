@@ -46,7 +46,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         @Test
         fun `GIVEN order model opened WHEN resumed repeatedly THEN OrderScreenOpened is sent once`() = runAnalyticsTest {
             // Arrange
-            val origin = PredictionsAnalytics.OrderOrigin.feed(
+            val origin = PredictionsAnalytics.Origin.discovery(
                 PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
             )
             val params = BUY_PARAMS.copy(orderOrigin = origin)
@@ -69,7 +69,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         fun `GIVEN amount model opened WHEN resumed repeatedly THEN OrderScreenOpened is sent once`() =
             runAnalyticsTest {
                 // Arrange
-                val params = SELL_PARAMS.copy(orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails)
+                val params = SELL_PARAMS.copy(orderOrigin = PredictionsAnalytics.Origin.PositionDetails)
 
                 // Act
                 val model = createAmountModel(testScope = this, params = params)
@@ -173,7 +173,15 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                         PolymarketRoute.EventDetails(
                             eventId = NEXT_EVENT_ID,
                             userWalletId = USER_WALLET_ID,
-                            analyticsCategory = category,
+                            analyticsOrigin = PredictionsAnalytics.Origin(
+                                source = PredictionsAnalytics.Source.Other,
+                                category = category,
+                            ),
+                            analyticsEvent = PredictionsAnalytics.EventProperties(
+                                id = NEXT_EVENT_ID,
+                                slug = null,
+                                type = "crypto_up_down",
+                            ),
                         ),
                         any(),
                     )
@@ -181,7 +189,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN amount model with category WHEN live market clicked THEN EventDetails preserves analyticsCategory`() =
+        fun `GIVEN amount model with category WHEN live market clicked THEN EventDetails preserves category`() =
             runAnalyticsTest {
                 // Arrange
                 val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
@@ -202,7 +210,15 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                         PolymarketRoute.EventDetails(
                             eventId = NEXT_EVENT_ID,
                             userWalletId = USER_WALLET_ID,
-                            analyticsCategory = category,
+                            analyticsOrigin = PredictionsAnalytics.Origin(
+                                source = PredictionsAnalytics.Source.Other,
+                                category = category,
+                            ),
+                            analyticsEvent = PredictionsAnalytics.EventProperties(
+                                id = NEXT_EVENT_ID,
+                                slug = null,
+                                type = "crypto_up_down",
+                            ),
                         ),
                         any(),
                     )
@@ -218,7 +234,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         fun `GIVEN order model with stale quote WHEN place clicked THEN sends OrderResult Failed QuoteExpired`() =
             runAnalyticsTest {
                 // Arrange
-                val params = BUY_PARAMS.copy(orderOrigin = PredictionsAnalytics.OrderOrigin.Search)
+                val params = BUY_PARAMS.copy(orderOrigin = PredictionsAnalytics.Origin.Search)
                 val model = createQuotedOrderModel(params = params)
 
                 // Act
@@ -239,7 +255,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             runAnalyticsTest {
                 // Arrange
                 val params = BUY_PARAMS.copy(
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(
+                    orderOrigin = PredictionsAnalytics.Origin.discovery(
                         PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
                     ),
                 )
@@ -269,7 +285,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         fun `GIVEN filled order WHEN placed THEN sends OrderResult Filled`() = runAnalyticsTest {
             // Arrange
             val params = BUY_PARAMS.copy(
-                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(
+                orderOrigin = PredictionsAnalytics.Origin.discovery(
                     PredictionsAnalytics.Category.from(PolymarketCategoryIcon.FINANCE),
                 ),
             )
@@ -287,54 +303,86 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         }
 
         @Test
-        fun `GIVEN partially filled order WHEN placed THEN sends OrderResult PartiallyFilled`() = runAnalyticsTest {
-            // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult(
-                makingAmount = BigDecimal("5"),
-                takingAmount = BigDecimal("11.6"),
-            ).right()
-            val model = createQuotedOrderModel()
+        fun `GIVEN filled sell order WHEN placed THEN sends OrderResult Filled with Close action`() =
+            runAnalyticsTest {
+                // Arrange
+                coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult(
+                    makingAmount = BigDecimal("12.8"),
+                    takingAmount = BigDecimal("10.48"),
+                ).right()
+                val params = SELL_PARAMS.copy(
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = EVENT_ID,
+                        slug = "event-slug",
+                        type = "politics",
+                    ),
+                )
+                val model = createQuotedOrderModel(params = params)
 
-            // Act
-            model.tapPlace()
-            runCurrent()
+                // Act
+                model.tapPlace()
+                runCurrent()
 
-            // Assert
-            verifyOrderResult(result = PredictionsAnalytics.OrderResult.PartiallyFilled)
-        }
-
-        @Test
-        fun `GIVEN anomalous order result WHEN placed THEN sends OrderResult Failed Unknown`() = runAnalyticsTest {
-            // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                createPlaceResult(takingAmount = BigDecimal.ZERO).right()
-            val model = createQuotedOrderModel()
-
-            // Act
-            model.tapPlace()
-            runCurrent()
-
-            // Assert
-            verifyOrderResult(
-                result = PredictionsAnalytics.OrderResult.Failed,
-                errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
-            )
-        }
+                // Assert
+                verifyOrderResult(
+                    order = params.analyticsOrder,
+                    result = PredictionsAnalytics.OrderResult.Filled,
+                )
+            }
 
         @Test
-        fun `GIVEN NoLiquidity place error WHEN placed THEN sends OrderResult NotFilled`() = runAnalyticsTest {
-            // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                PredictionPlaceOrderError.NoLiquidity(detail = null).left()
-            val model = createQuotedOrderModel()
+        fun `GIVEN partially filled order WHEN placed THEN sends OrderResult PartiallyFilled`() =
+            runAnalyticsTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult(
+                    makingAmount = BigDecimal("5"),
+                    takingAmount = BigDecimal("11.6"),
+                ).right()
+                val model = createQuotedOrderModel()
 
-            // Act
-            model.tapPlace()
-            runCurrent()
+                // Act
+                model.tapPlace()
+                runCurrent()
 
-            // Assert
-            verifyOrderResult(result = PredictionsAnalytics.OrderResult.NotFilled)
-        }
+                // Assert
+                verifyOrderResult(result = PredictionsAnalytics.OrderResult.PartiallyFilled)
+            }
+
+        @Test
+        fun `GIVEN anomalous order result WHEN placed THEN sends OrderResult Failed Unknown`() =
+            runAnalyticsTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    createPlaceResult(takingAmount = BigDecimal.ZERO).right()
+                val model = createQuotedOrderModel()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                verifyOrderResult(
+                    result = PredictionsAnalytics.OrderResult.Failed,
+                    errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
+                )
+            }
+
+        @Test
+        fun `GIVEN NoLiquidity place error WHEN placed THEN sends OrderResult NotFilled`() =
+            runAnalyticsTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    PredictionPlaceOrderError.NoLiquidity(detail = null).left()
+                val model = createQuotedOrderModel()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                verifyOrderResult(result = PredictionsAnalytics.OrderResult.NotFilled)
+            }
 
         @Test
         fun `GIVEN unanswered order WHEN delayed lookup is unconfirmed THEN sends OrderResult Processing`() =
@@ -375,31 +423,35 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             runCurrent()
 
             // Assert
-            verifyOrderResult(result = expectedResult, errorCode = expectedErrorCode)
+            verifyOrderResult(
+                result = expectedResult,
+                errorCode = expectedErrorCode,
+            )
         }
 
         @Test
-        fun `GIVEN unanswered order WHEN delayed lookup matches THEN sends OrderResult Filled`() = runAnalyticsTest {
-            // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
-            coEvery { awaitDelayedOrderUseCase(any(), any(), any()) } returns DelayedPredictionOrderOutcome.Matched(
-                order = PredictionOrderState(
-                    status = PredictionOrderStatus.Matched,
-                    price = BigDecimal("0.42"),
-                    originalSize = BigDecimal("23.2"),
-                    sizeMatched = BigDecimal("23.2"),
-                ),
-            )
-            val model = createQuotedOrderModel()
+        fun `GIVEN unanswered order WHEN delayed lookup matches THEN sends OrderResult Filled`() =
+            runAnalyticsTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
+                coEvery { awaitDelayedOrderUseCase(any(), any(), any()) } returns DelayedPredictionOrderOutcome.Matched(
+                    order = PredictionOrderState(
+                        status = PredictionOrderStatus.Matched,
+                        price = BigDecimal("0.42"),
+                        originalSize = BigDecimal("23.2"),
+                        sizeMatched = BigDecimal("23.2"),
+                    ),
+                )
+                val model = createQuotedOrderModel()
 
-            // Act
-            model.tapPlace()
-            runCurrent()
+                // Act
+                model.tapPlace()
+                runCurrent()
 
-            // Assert
-            verifyOrderResult(result = PredictionsAnalytics.OrderResult.Filled)
-        }
+                // Assert
+                verifyOrderResult(result = PredictionsAnalytics.OrderResult.Filled)
+            }
 
         @ParameterizedTest
         @MethodSource("signingFailures")
@@ -651,7 +703,12 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         ).right()
         return BUY_PARAMS.copy(
             closesAtMillis = START_MILLIS + WINDOW_MILLIS,
-            orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(category),
+            orderOrigin = PredictionsAnalytics.Origin.eventDetails(category),
+            analyticsEvent = PredictionsAnalytics.EventProperties(
+                id = EVENT_ID,
+                slug = "btc-up-or-down",
+                type = "crypto_up_down",
+            ),
         )
     }
 

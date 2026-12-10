@@ -14,6 +14,7 @@ import com.tangem.domain.polymarket.model.PolymarketActivityFilter
 import com.tangem.domain.polymarket.model.PolymarketActivityState
 import com.tangem.domain.polymarket.session.PolymarketActivitySession
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.history.PolymarketHistoryComponent
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.Content
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.NextPage
@@ -265,7 +266,20 @@ internal class PolymarketHistoryModelTest {
         requireNotNull(details.onGoToPrediction).invoke()
         assertThat(model.uiState.value.details).isNull()
         verify(exactly = 1) {
-            router.push(PolymarketRoute.EventDetails("event", wallet, "market", "asset"))
+            router.push(
+                PolymarketRoute.EventDetails(
+                    eventId = "event",
+                    userWalletId = wallet,
+                    marketId = "market",
+                    assetId = "asset",
+                    analyticsOrigin = PredictionsAnalytics.Origin.Activity,
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "event",
+                        slug = "event-slug",
+                        type = null,
+                    ),
+                ),
+            )
         }
     }
 
@@ -285,7 +299,22 @@ internal class PolymarketHistoryModelTest {
         requireNotNull(requireNotNull(model.uiState.value.details).onGoToPrediction).invoke()
 
         // Assert
-        verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", "asset")) }
+        verify(exactly = 1) {
+            router.push(
+                PolymarketRoute.EventDetails(
+                    eventId = "match",
+                    userWalletId = wallet,
+                    marketId = "market",
+                    assetId = "asset",
+                    analyticsOrigin = PredictionsAnalytics.Origin.Activity,
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "match",
+                        slug = null,
+                        type = null,
+                    ),
+                ),
+            )
+        }
     }
 
     @Test

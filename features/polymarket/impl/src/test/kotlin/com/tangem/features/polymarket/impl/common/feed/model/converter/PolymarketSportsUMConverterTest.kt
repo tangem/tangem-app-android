@@ -66,7 +66,7 @@ internal class PolymarketSportsUMConverterTest {
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
             onEventClick = {},
-            onOutcomeClick = { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) },
+            onOutcomeClick = { event, marketId, assetId -> clicks += Triple(event.id, marketId, assetId) },
             isPhaseTwoEnabled = true,
             isSportsEnabled = true,
         )
@@ -153,7 +153,7 @@ internal class PolymarketSportsUMConverterTest {
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
             onEventClick = {},
-            onOutcomeClick = { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) },
+            onOutcomeClick = { event, marketId, assetId -> clicks += Triple(event.id, marketId, assetId) },
             isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
@@ -238,7 +238,7 @@ internal class PolymarketSportsUMConverterTest {
             },
         )
         val converter = PolymarketEventUMConverter(
-            {}, { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
+            {}, { event, marketId, assetId -> clicks += Triple(event.id, marketId, assetId) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
         // Act

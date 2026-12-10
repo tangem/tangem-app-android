@@ -37,15 +37,15 @@ import java.math.BigDecimal
  */
 internal class PolymarketEventUMConverter(
     private val onEventClick: (PolymarketEvent) -> Unit,
-    private val onOutcomeClick: (eventId: String, marketId: String, assetId: String) -> Unit,
+    private val onOutcomeClick: (event: PolymarketEvent, marketId: String, assetId: String) -> Unit,
     private val isPhaseTwoEnabled: Boolean,
     private val isSportsEnabled: Boolean,
     val cryptoWindowClock: PolymarketServerClock? = null,
     private val onGameOutcomeClick: PolymarketGameOutcomeClick = { event, _, marketId, assetId, _ ->
-        onOutcomeClick(event.id, marketId, assetId)
+        onOutcomeClick(event, marketId, assetId)
     },
     private val onCryptoOutcomeClick: PolymarketCryptoOutcomeClick = { event, marketId, assetId ->
-        onOutcomeClick(event.id, marketId, assetId)
+        onOutcomeClick(event, marketId, assetId)
     },
 ) : Converter<PolymarketEvent, PolymarketEventUM> {
 
@@ -166,7 +166,7 @@ internal class PolymarketEventUMConverter(
             assetId = outcome.assetId,
             title = stringReference(title),
             price = price,
-            onClick = { onOutcomeClick(event.id, market.id, outcome.assetId) },
+            onClick = { onOutcomeClick(event, market.id, outcome.assetId) },
         )
     }
 

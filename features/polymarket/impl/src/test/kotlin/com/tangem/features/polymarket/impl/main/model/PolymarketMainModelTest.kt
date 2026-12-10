@@ -701,7 +701,12 @@ internal class PolymarketMainModelTest {
                     eventId = "event-1",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "Trending",
-                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    analyticsOrigin = PredictionsAnalytics.Origin.discovery(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "event-1",
+                        slug = "event-1-slug",
+                        type = "soccer",
+                    ),
                     kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
                 any(),
@@ -715,8 +720,9 @@ internal class PolymarketMainModelTest {
         coEvery { getCategoriesUseCase(any()) } returns categories().right()
         val model = createModel(testScope = this)
         advanceUntilIdle()
+        val event = createEvent()
         batchState.value = BatchListState(
-            data = listOf(Batch(key = 0, data = batchOf(createEvent()))),
+            data = listOf(Batch(key = 0, data = batchOf(event))),
             status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
         )
         advanceUntilIdle()
@@ -736,7 +742,8 @@ internal class PolymarketMainModelTest {
                     userWalletId = USER_WALLET_ID,
                     marketId = "market-1",
                     assetId = "asset-1",
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
+                    orderOrigin = PredictionsAnalytics.Origin.discovery(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
                 ),
                 any(),
             )
@@ -752,8 +759,9 @@ internal class PolymarketMainModelTest {
             ).right()
             val model = createModel(testScope = this)
             advanceUntilIdle()
+            val event = createEvent()
             batchState.value = BatchListState(
-                data = listOf(Batch(key = 0, data = batchOf(createEvent()))),
+                data = listOf(Batch(key = 0, data = batchOf(event))),
                 status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
             )
             advanceUntilIdle()
@@ -764,14 +772,18 @@ internal class PolymarketMainModelTest {
             card.rows.single().outcomes.single().onClick()
 
             // Assert
-            val expectedCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+            val expectedOrigin = PredictionsAnalytics.Origin.discovery(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+            )
+            val expectedEvent = PredictionsAnalytics.EventProperties.from(event)
             verify {
                 router.push(
                     PolymarketRoute.EventDetails(
                         eventId = "event-1",
                         userWalletId = USER_WALLET_ID,
                         categoryLabel = "Крипто",
-                        analyticsCategory = expectedCategory,
+                        analyticsOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                         kind = PolymarketEventKind.Event,
                     ),
                     any(),
@@ -782,7 +794,8 @@ internal class PolymarketMainModelTest {
                         eventId = "event-1",
                         marketId = "market-1",
                         assetId = "asset-1",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(expectedCategory),
+                        orderOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                     ),
                     any(),
                 )
@@ -2781,7 +2794,12 @@ internal class PolymarketMainModelTest {
                     eventId = "soccer-event",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "prediction_category_soccer",
-                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    analyticsOrigin = PredictionsAnalytics.Origin.discovery(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "soccer-event",
+                        slug = "soccer-event-slug",
+                        type = null,
+                    ),
                     kind = PolymarketEventKind.Event,
                 ),
             )
@@ -3016,7 +3034,7 @@ internal class PolymarketMainModelTest {
             statePerFeed[1].value = loadedState(eventId = "soccer-event")
             advanceUntilIdle()
             val card = (model.uiState.value.content as PolymarketFeedContentUM.Content).events.single()
-            val event = createPolymarketEvent(id = "soccer-event")
+            val event = createEvent(id = "soccer-event")
             val market = event.markets.first()
 
             // Act
@@ -3024,14 +3042,18 @@ internal class PolymarketMainModelTest {
             card.rows.first().outcomes.first().onClick()
 
             // Assert
-            val expectedCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS)
+            val expectedOrigin = PredictionsAnalytics.Origin.discovery(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+            )
+            val expectedEvent = PredictionsAnalytics.EventProperties.from(event)
             verify {
                 router.push(
                     PolymarketRoute.EventDetails(
                         eventId = "soccer-event",
                         userWalletId = USER_WALLET_ID,
                         categoryLabel = "prediction_category_soccer",
-                        analyticsCategory = expectedCategory,
+                        analyticsOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                         kind = PolymarketEventKind.Event,
                     ),
                 )
@@ -3041,7 +3063,8 @@ internal class PolymarketMainModelTest {
                         eventId = "soccer-event",
                         marketId = market.id,
                         assetId = market.outcomes.first().assetId,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(expectedCategory),
+                        orderOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                     ),
                 )
             }

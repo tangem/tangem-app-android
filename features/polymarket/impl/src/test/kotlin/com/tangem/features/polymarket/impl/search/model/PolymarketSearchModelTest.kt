@@ -319,6 +319,12 @@ internal class PolymarketSearchModelTest {
                     eventId = "event-1",
                     userWalletId = userWalletId,
                     kind = PolymarketEventKind.Event,
+                    analyticsOrigin = PredictionsAnalytics.Origin.Search,
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "event-1",
+                        slug = "event-1-slug",
+                        type = "soccer",
+                    ),
                 ),
                 any(),
             )
@@ -331,8 +337,9 @@ internal class PolymarketSearchModelTest {
         val model = createModel(testScope = this)
         model.uiState.value.onQueryChange("uzb")
         advanceUntilIdle()
+        val event = createEvent(id = "event-1")
         batchState.value = BatchListState(
-            data = listOf(Batch(key = 0, data = listOf(createEvent(id = "event-1")))),
+            data = listOf(Batch(key = 0, data = listOf(event))),
             status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
         )
         advanceUntilIdle()
@@ -352,7 +359,8 @@ internal class PolymarketSearchModelTest {
                     userWalletId = userWalletId,
                     marketId = "market-1",
                     assetId = "asset-1",
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    orderOrigin = PredictionsAnalytics.Origin.Search,
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
                 ),
                 any(),
             )
@@ -446,6 +454,7 @@ internal class PolymarketSearchModelTest {
         outcomes.first().onClick()
 
         // Assert
+        val expectedEvent = PredictionsAnalytics.EventProperties.from(event)
         if (isCryptoUpDownEnabled) {
             assertThat(quickOrders.configuration).isEqualTo(
                 PolymarketQuickOrderConfig(
@@ -455,7 +464,8 @@ internal class PolymarketSearchModelTest {
                         marketId = "market-1",
                         assetId = "up-1",
                         closesAtMillis = windowEndMillis,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                        orderOrigin = PredictionsAnalytics.Origin.Search,
+                        analyticsEvent = expectedEvent,
                     ),
                     eventTitle = "Bitcoin Up or Down 1",
                     windowEndMillis = windowEndMillis,
@@ -471,7 +481,8 @@ internal class PolymarketSearchModelTest {
                         eventId = "w1",
                         marketId = "market-1",
                         assetId = "up-1",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                        orderOrigin = PredictionsAnalytics.Origin.Search,
+                        analyticsEvent = expectedEvent,
                     ),
                     any(),
                 )
@@ -893,7 +904,8 @@ internal class PolymarketSearchModelTest {
                         title = stringReference("Warriors"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    orderOrigin = PredictionsAnalytics.Origin.Search,
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(liveMatch()),
                 ),
                 eventTitle = "Warriors vs Lions",
                 windowEndMillis = null,
@@ -932,7 +944,8 @@ internal class PolymarketSearchModelTest {
                             title = stringReference("Warriors"),
                             accent = PolymarketOutcomeAccent.Error,
                         ),
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                        orderOrigin = PredictionsAnalytics.Origin.Search,
+                        analyticsEvent = PredictionsAnalytics.EventProperties.from(liveMatch()),
                     ),
                     any(),
                 )
@@ -963,7 +976,8 @@ internal class PolymarketSearchModelTest {
                     eventId = MATCH_ID,
                     marketId = "market-1",
                     assetId = "home",
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                    orderOrigin = PredictionsAnalytics.Origin.Search,
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(liveMatch()),
                 ),
                 any(),
             )

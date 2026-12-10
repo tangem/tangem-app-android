@@ -179,13 +179,17 @@ internal class PolymarketCategoryModelTest {
         card.rows.first().outcomes.first().onClick()
 
         // Assert
+        val expectedEvent = PredictionsAnalytics.EventProperties.from(
+            createPolymarketEvent(id = "soccer").copy(eventType = "soccer"),
+        )
         verify {
             router.push(
                 PolymarketRoute.EventDetails(
                     "soccer",
                     walletId,
                     categoryLabel = "soccer",
-                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    analyticsOrigin = PredictionsAnalytics.Origin.categoryScreen(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = expectedEvent,
                     kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
             )
@@ -195,7 +199,8 @@ internal class PolymarketCategoryModelTest {
                     "soccer",
                     market.id,
                     market.outcomes.first().assetId,
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
+                    orderOrigin = PredictionsAnalytics.Origin.categoryScreen(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = expectedEvent,
                 ),
             )
         }
@@ -221,13 +226,18 @@ internal class PolymarketCategoryModelTest {
             card.rows.first().outcomes.first().onClick()
 
             // Assert
+            val expectedOrigin = PredictionsAnalytics.Origin.categoryScreen(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+            )
+            val expectedEvent = PredictionsAnalytics.EventProperties.from(event)
             verify {
                 router.push(
                     PolymarketRoute.EventDetails(
                         eventId = "soccer",
                         userWalletId = walletId,
                         categoryLabel = "soccer",
-                        analyticsCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                        analyticsOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                         kind = PolymarketEventKind.Event,
                     ),
                 )
@@ -237,9 +247,8 @@ internal class PolymarketCategoryModelTest {
                         eventId = "soccer",
                         marketId = market.id,
                         assetId = market.outcomes.first().assetId,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(
-                            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
-                        ),
+                        orderOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                     ),
                 )
             }

@@ -28,28 +28,7 @@ internal class PredictionsAnalyticsEventTest {
             assertThat(actual.params).isEqualTo(model.expectedParams)
         }
 
-        private fun provideTestModels() = listOf(
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.TangemFeed,
-                expectedParams = mapOf("Source" to "Tangem Feed"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.AllServices,
-                expectedParams = mapOf("Source" to "All Services"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.AccountRow,
-                expectedParams = mapOf("Source" to "Account Row"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.Deeplink,
-                expectedParams = mapOf("Source" to "Deeplink"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.Other,
-                expectedParams = mapOf("Source" to "Other"),
-            ),
-        )
+        private fun provideTestModels() = entrySourceTestModels()
     }
 
     @Nested
@@ -100,32 +79,7 @@ internal class PredictionsAnalyticsEventTest {
             assertThat(actual.params).isEqualTo(model.expectedParams)
         }
 
-        private fun provideTestModels() = listOf(
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.TangemFeed,
-                expectedParams = mapOf("Source" to "Tangem Feed"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.AllServices,
-                expectedParams = mapOf("Source" to "All Services"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.AccountRow,
-                expectedParams = mapOf("Source" to "Account Row"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.Deeplink,
-                expectedParams = mapOf("Source" to "Deeplink"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.Onboarding,
-                expectedParams = mapOf("Source" to "Onboarding"),
-            ),
-            ScreenOpenedModel(
-                source = PredictionsAnalytics.EntrySource.Other,
-                expectedParams = mapOf("Source" to "Other"),
-            ),
-        )
+        private fun provideTestModels() = entrySourceTestModels()
     }
 
     @Nested
@@ -231,24 +185,96 @@ internal class PredictionsAnalyticsEventTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN category WHEN EventScreenOpened created THEN id and params match spec`(
+        fun `GIVEN origin and event properties WHEN EventScreenOpened created THEN id and params match spec`(
             model: EventOpenedModel,
         ) {
             // Act
-            val actual = PredictionsAnalyticsEvent.EventScreenOpened(category = model.category)
+            val actual = PredictionsAnalyticsEvent.EventScreenOpened(
+                origin = model.origin,
+                event = model.event,
+            )
 
             // Assert
             assertThat(actual.id).isEqualTo("[Predictions] Event Screen Opened")
-            assertThat(actual.params).isEqualTo(mapOf("Category" to model.expectedCategory))
+            assertThat(actual.params).isEqualTo(model.expectedParams)
         }
 
         private fun provideTestModels() = listOf(
             EventOpenedModel(
-                category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
-                expectedCategory = "Crypto",
+                origin = PredictionsAnalytics.Origin.discovery(
+                    PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+                ),
+                event = PredictionsAnalytics.EventProperties(
+                    id = "123",
+                    slug = "btc-up-or-down",
+                    type = "crypto_up_down",
+                ),
+                expectedParams = mapOf(
+                    "Source" to "Discovery",
+                    "Category" to "Crypto",
+                    "Event ID" to "123",
+                    "Event Slug" to "btc-up-or-down",
+                    "Event Type" to "crypto_up_down",
+                ),
             ),
-            EventOpenedModel(category = PredictionsAnalytics.Category.None, expectedCategory = "None"),
-            EventOpenedModel(category = PredictionsAnalytics.Category.Unknown, expectedCategory = "Unknown"),
+            EventOpenedModel(
+                origin = PredictionsAnalytics.Origin.categoryScreen(
+                    PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                ),
+                event = PredictionsAnalytics.EventProperties(
+                    id = "456",
+                    slug = "arsenal-vs-chelsea",
+                    type = "soccer",
+                ),
+                expectedParams = mapOf(
+                    "Source" to "Category Screen (See all)",
+                    "Category" to "Sports",
+                    "Event ID" to "456",
+                    "Event Slug" to "arsenal-vs-chelsea",
+                    "Event Type" to "soccer",
+                ),
+            ),
+            EventOpenedModel(
+                origin = PredictionsAnalytics.Origin.Search,
+                event = PredictionsAnalytics.EventProperties(id = "789", slug = "  ", type = null),
+                expectedParams = mapOf(
+                    "Source" to "Search",
+                    "Category" to "None",
+                    "Event ID" to "789",
+                    "Event Type" to "Unknown",
+                ),
+            ),
+            EventOpenedModel(
+                origin = PredictionsAnalytics.Origin.PositionDetails,
+                event = PredictionsAnalytics.EventProperties(id = "321", slug = null, type = "politics"),
+                expectedParams = mapOf(
+                    "Source" to "Position Details",
+                    "Category" to "None",
+                    "Event ID" to "321",
+                    "Event Type" to "politics",
+                ),
+            ),
+            EventOpenedModel(
+                origin = PredictionsAnalytics.Origin.Activity,
+                event = PredictionsAnalytics.EventProperties(id = "654", slug = "fed-rate", type = ""),
+                expectedParams = mapOf(
+                    "Source" to "Activity",
+                    "Category" to "None",
+                    "Event ID" to "654",
+                    "Event Slug" to "fed-rate",
+                    "Event Type" to "Unknown",
+                ),
+            ),
+            EventOpenedModel(
+                origin = PredictionsAnalytics.Origin.Other,
+                event = PredictionsAnalytics.EventProperties(id = "999", slug = null, type = null),
+                expectedParams = mapOf(
+                    "Source" to "Other",
+                    "Category" to "None",
+                    "Event ID" to "999",
+                    "Event Type" to "Unknown",
+                ),
+            ),
         )
     }
 
@@ -272,35 +298,90 @@ internal class PredictionsAnalyticsEventTest {
         private fun provideTestModels() = listOf(
             OrderOpenedModel(
                 order = PredictionsAnalytics.Order(
-                    action = PredictionsAnalytics.OrderAction.Buy,
-                    origin = PredictionsAnalytics.OrderOrigin.feed(
+                    action = PredictionsAnalytics.OrderAction.Open,
+                    origin = PredictionsAnalytics.Origin.discovery(
                         PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
                     ),
-                ),
-                expectedParams = mapOf("Action" to "Buy", "Source" to "Feed", "Category" to "Sports"),
-            ),
-            OrderOpenedModel(
-                order = PredictionsAnalytics.Order(
-                    action = PredictionsAnalytics.OrderAction.Buy,
-                    origin = PredictionsAnalytics.OrderOrigin.Search,
-                ),
-                expectedParams = mapOf("Action" to "Buy", "Source" to "Search", "Category" to "None"),
-            ),
-            OrderOpenedModel(
-                order = PredictionsAnalytics.Order(
-                    action = PredictionsAnalytics.OrderAction.Buy,
-                    origin = PredictionsAnalytics.OrderOrigin.eventDetails(
-                        PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+                    event = PredictionsAnalytics.EventProperties(
+                        id = "101",
+                        slug = "match-slug",
+                        type = "soccer",
                     ),
                 ),
-                expectedParams = mapOf("Action" to "Buy", "Source" to "Event Details", "Category" to "Crypto"),
+                expectedParams = mapOf(
+                    "Action" to "Open",
+                    "Source" to "Discovery",
+                    "Category" to "Sports",
+                    "Event ID" to "101",
+                    "Event Slug" to "match-slug",
+                    "Event Type" to "soccer",
+                ),
             ),
             OrderOpenedModel(
                 order = PredictionsAnalytics.Order(
-                    action = PredictionsAnalytics.OrderAction.Sell,
-                    origin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                    action = PredictionsAnalytics.OrderAction.Open,
+                    origin = PredictionsAnalytics.Origin.categoryScreen(
+                        PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+                    ),
+                    event = PredictionsAnalytics.EventProperties(
+                        id = "102",
+                        slug = "btc-5m",
+                        type = "crypto_up_down",
+                    ),
                 ),
-                expectedParams = mapOf("Action" to "Sell", "Source" to "Position Details", "Category" to "None"),
+                expectedParams = mapOf(
+                    "Action" to "Open",
+                    "Source" to "Category Screen (See all)",
+                    "Category" to "Crypto",
+                    "Event ID" to "102",
+                    "Event Slug" to "btc-5m",
+                    "Event Type" to "crypto_up_down",
+                ),
+            ),
+            OrderOpenedModel(
+                order = PredictionsAnalytics.Order(
+                    action = PredictionsAnalytics.OrderAction.Open,
+                    origin = PredictionsAnalytics.Origin.Search,
+                    event = PredictionsAnalytics.EventProperties(id = "103", slug = null, type = null),
+                ),
+                expectedParams = mapOf(
+                    "Action" to "Open",
+                    "Source" to "Search",
+                    "Category" to "None",
+                    "Event ID" to "103",
+                    "Event Type" to "Unknown",
+                ),
+            ),
+            OrderOpenedModel(
+                order = PredictionsAnalytics.Order(
+                    action = PredictionsAnalytics.OrderAction.Open,
+                    origin = PredictionsAnalytics.Origin.eventDetails(
+                        PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+                    ),
+                    event = PredictionsAnalytics.EventProperties(id = "104", slug = "eth-15m", type = "crypto_up_down"),
+                ),
+                expectedParams = mapOf(
+                    "Action" to "Open",
+                    "Source" to "Event Details",
+                    "Category" to "Crypto",
+                    "Event ID" to "104",
+                    "Event Slug" to "eth-15m",
+                    "Event Type" to "crypto_up_down",
+                ),
+            ),
+            OrderOpenedModel(
+                order = PredictionsAnalytics.Order(
+                    action = PredictionsAnalytics.OrderAction.Close,
+                    origin = PredictionsAnalytics.Origin.PositionDetails,
+                    event = PredictionsAnalytics.EventProperties(id = "105", slug = null, type = "politics"),
+                ),
+                expectedParams = mapOf(
+                    "Action" to "Close",
+                    "Source" to "Position Details",
+                    "Category" to "None",
+                    "Event ID" to "105",
+                    "Event Type" to "politics",
+                ),
             ),
         )
     }
@@ -310,9 +391,14 @@ internal class PredictionsAnalyticsEventTest {
     inner class OrderResult {
 
         private val sampleOrder = PredictionsAnalytics.Order(
-            action = PredictionsAnalytics.OrderAction.Buy,
-            origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+            action = PredictionsAnalytics.OrderAction.Open,
+            origin = PredictionsAnalytics.Origin.eventDetails(
                 PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+            ),
+            event = PredictionsAnalytics.EventProperties(
+                id = "ev-1",
+                slug = "btc-5m",
+                type = "crypto_up_down",
             ),
         )
 
@@ -334,7 +420,14 @@ internal class PredictionsAnalyticsEventTest {
         }
 
         private fun provideTestModels(): List<OrderResultModel> {
-            val base = mapOf("Action" to "Buy", "Source" to "Event Details", "Category" to "Crypto")
+            val base = mapOf(
+                "Action" to "Open",
+                "Source" to "Event Details",
+                "Category" to "Crypto",
+                "Event ID" to "ev-1",
+                "Event Slug" to "btc-5m",
+                "Event Type" to "crypto_up_down",
+            )
             return listOf(
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.Filled,
@@ -465,6 +558,33 @@ internal class PredictionsAnalyticsEventTest {
         )
     }
 
+    private fun entrySourceTestModels() = listOf(
+        ScreenOpenedModel(
+            source = PredictionsAnalytics.EntrySource.TangemFeed,
+            expectedParams = mapOf("Source" to "Tangem Feed"),
+        ),
+        ScreenOpenedModel(
+            source = PredictionsAnalytics.EntrySource.AllServices,
+            expectedParams = mapOf("Source" to "All Services"),
+        ),
+        ScreenOpenedModel(
+            source = PredictionsAnalytics.EntrySource.AccountRow,
+            expectedParams = mapOf("Source" to "Account Row"),
+        ),
+        ScreenOpenedModel(
+            source = PredictionsAnalytics.EntrySource.Deeplink,
+            expectedParams = mapOf("Source" to "Deeplink"),
+        ),
+        ScreenOpenedModel(
+            source = PredictionsAnalytics.EntrySource.Onboarding,
+            expectedParams = mapOf("Source" to "Onboarding"),
+        ),
+        ScreenOpenedModel(
+            source = PredictionsAnalytics.EntrySource.Other,
+            expectedParams = mapOf("Source" to "Other"),
+        ),
+    )
+
     internal data class ScreenOpenedModel(
         val source: PredictionsAnalytics.EntrySource,
         val expectedParams: Map<String, String>,
@@ -478,8 +598,9 @@ internal class PredictionsAnalyticsEventTest {
     )
 
     internal data class EventOpenedModel(
-        val category: PredictionsAnalytics.Category,
-        val expectedCategory: String,
+        val origin: PredictionsAnalytics.Origin,
+        val event: PredictionsAnalytics.EventProperties,
+        val expectedParams: Map<String, String>,
     )
 
     internal data class OrderOpenedModel(

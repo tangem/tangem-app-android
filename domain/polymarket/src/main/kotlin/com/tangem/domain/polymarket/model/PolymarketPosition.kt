@@ -62,6 +62,7 @@ sealed interface PolymarketPosition {
         val isEnded: Boolean? = null,
         val dataFetchedAt: Instant? = null,
         override val resolutionSource: String? = null,
+        val eventType: String? = null,
     ) : PolymarketPosition
 
     /** History of sold-out or claimed shares. There is no remaining value or route to an event. */

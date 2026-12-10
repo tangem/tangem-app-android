@@ -21,8 +21,8 @@ internal class PolymarketFeedOrders(
     messageSender: UiMessageSender,
     regionAccess: PredictionRegionAccess,
     private val toggles: PolymarketFeatureToggles,
-    private val orderOrigin: () -> PredictionsAnalytics.OrderOrigin = {
-        PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None)
+    private val orderOrigin: () -> PredictionsAnalytics.Origin = {
+        PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None)
     },
 ) {
 
@@ -36,14 +36,15 @@ internal class PolymarketFeedOrders(
 
     val quickOrderNavigation = orders.quickOrderNavigation
 
-    fun buy(eventId: String, marketId: String, assetId: String) {
+    fun buy(event: PolymarketEvent, marketId: String, assetId: String) {
         orders.buy(
             eventTitle = null,
-            eventId = eventId,
+            eventId = event.id,
             marketId = marketId,
             assetId = assetId,
             market = null,
             orderOrigin = orderOrigin(),
+            analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
         )
     }
 
@@ -63,6 +64,7 @@ internal class PolymarketFeedOrders(
             market = null,
             outcomePresentation = outcomePresentation,
             orderOrigin = orderOrigin(),
+            analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
         )
     }
 
@@ -75,6 +77,7 @@ internal class PolymarketFeedOrders(
             market = null,
             windowEndMillis = event.cryptoWindow?.end?.toEpochMilli(),
             orderOrigin = orderOrigin(),
+            analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
         )
     }
 

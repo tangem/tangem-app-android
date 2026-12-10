@@ -115,14 +115,17 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         messageSender = messageSender,
         regionAccess = regionAccess,
         isQuickOrderEnabled = { polymarketFeatureToggles.isPolymarketFastOrdersEnabled },
-        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory),
+        orderOrigin = PredictionsAnalytics.Origin.eventDetails(params.analyticsOrigin.category),
     )
     val quickOrderNavigation = orders.quickOrderNavigation
 
     init {
         if (!params.isAnalyticsOpenedReported) {
             analyticsEventHandler.send(
-                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+                PredictionsAnalyticsEvent.EventScreenOpened(
+                    origin = params.analyticsOrigin,
+                    event = params.analyticsEvent,
+                ),
             )
         }
         modelScope.launch {
@@ -321,21 +324,30 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     }
 
     private fun onOutcomeClick(marketId: String, assetId: String) {
-        val market = event?.markets?.find { it.id == marketId }
+        val loaded = event
+        val market = loaded?.markets?.find { it.id == marketId }
         orders.buy(
-            eventTitle = market?.quickOrderTitle(eventTitle = event?.title.orEmpty())?.takeIf { isTrackingPositions() },
+            eventTitle = market?.quickOrderTitle(eventTitle = loaded.title)?.takeIf { isTrackingPositions() },
             eventId = params.eventId,
             marketId = marketId,
             assetId = assetId,
             market = null,
+            analyticsEvent = loaded?.let(PredictionsAnalytics.EventProperties::from) ?: params.analyticsEvent,
         )
     }
 
     private fun onCashOutClick(bet: PolymarketBetUM) {
         if (!isTrackingPositions()) return
-        val market = event?.markets?.find { it.id == bet.marketId } ?: return
-        val eventTitle = market.quickOrderTitle(eventTitle = event?.title.orEmpty())
-        orders.cashOut(eventTitle = eventTitle, held = positions.state.value, assetId = bet.assetId, market = market)
+        val loaded = event
+        val market = loaded?.markets?.find { it.id == bet.marketId } ?: return
+        val eventTitle = market.quickOrderTitle(eventTitle = loaded.title)
+        orders.cashOut(
+            eventTitle = eventTitle,
+            held = positions.state.value,
+            assetId = bet.assetId,
+            market = market,
+            analyticsEvent = PredictionsAnalytics.EventProperties.from(loaded),
+        )
     }
 
     private fun onClosedMarketsClick() {
