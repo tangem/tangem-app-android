@@ -150,6 +150,13 @@ internal class SwapInteractorImpl @Inject constructor(
         get() = isYieldSupplyActive
 
     /**
+     * A yield-module send is priced like a CEX pay-in, but its call data is fixed at quote time: only the max fee
+     * coverage re-quote can cut its amount, so without it the send is judged as the DEX swap it was quoted as.
+     */
+    private val SwapState.QuotesLoadedState.balanceFlow: ResolvedFlow
+        get() = if (swapFeatureToggles.isMaxFeeCoverageEnabled) quoteFlow else resolveQuoteFlow(swapProvider, txType)
+
+    /**
      * Set of integrated-approve contexts for which the simulated swap-fee estimation
      * failed with [GetFeeError.EstimateOverrideError]. Once a context is recorded here, the
      * integrated path is abandoned for the remainder of the session: the permission state is
@@ -1335,6 +1342,31 @@ internal class SwapInteractorImpl @Inject constructor(
             return SwapTransactionState.Error.UnknownError
         }
 
+        // Express registered its `txTo` (the token contract) as the payin; the recipient fails exchange-sent with 2530
+        val payInAddress = swapData.transaction.txTo
+        val gaslessFee = (fee.transactionFeeResult as? TransactionFeeResult.LoadedExtended)?.fee
+            ?.takeIf { it.isGasless }
+        if (gaslessFee != null) {
+            return createAndSendGaslessTransactionUseCase(
+                userWallet = fromSwapCurrencyStatus.userWallet,
+                transactionData = txData,
+                fee = gaslessFee,
+            ).fold(
+                ifLeft = { error -> SwapTransactionState.Error.TransactionError(error) },
+                ifRight = { txHash ->
+                    finalizeDexSwapSuccess(
+                        fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+                        toSwapCurrencyStatus = toSwapCurrencyStatus,
+                        provider = swapProvider,
+                        swapData = swapData,
+                        amount = amount,
+                        txHash = txHash,
+                        payInAddress = payInAddress,
+                    )
+                },
+            )
+        }
+
         return handleSwapResult(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
             toSwapCurrencyStatus = toSwapCurrencyStatus,
@@ -1342,7 +1374,7 @@ internal class SwapInteractorImpl @Inject constructor(
             swapData = swapData,
             amount = amount,
             txData = txData,
-            payInAddress = getPayoutAddress(txData),
+            payInAddress = payInAddress,
         )
     }
 
@@ -2322,7 +2354,7 @@ internal class SwapInteractorImpl @Inject constructor(
             reduceBalanceBy = lastReducedBalanceBy,
             feeValue = nativeFee,
             selectedFeeToken = fee.selectedFeeToken,
-            flow = state.quoteFlow,
+            flow = state.balanceFlow,
         )
         // The fee check fails even for a zero fee on an empty SOL balance, which the sponsor makes irrelevant;
         // an amount that does not fit still stands
@@ -2395,7 +2427,7 @@ internal class SwapInteractorImpl @Inject constructor(
             reduceBalanceBy = lastReducedBalanceBy,
             feeValue = userPaidFee,
             selectedFeeToken = null,
-            flow = state.quoteFlow,
+            flow = state.balanceFlow,
         )
         return if (userPaidStatus is SwapBalanceStatus.InsufficientFee) {
             SponsoredFeeAvailability.Preferred
