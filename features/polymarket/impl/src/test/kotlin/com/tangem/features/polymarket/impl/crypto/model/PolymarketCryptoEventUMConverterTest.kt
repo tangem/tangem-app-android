@@ -535,9 +535,10 @@ internal class PolymarketCryptoEventUMConverterTest {
             assertThat(actual.map { it.quickBet?.map(PolymarketCryptoQuickBetUM::title) }).containsExactly(
                 null,
                 listOf(
-                    stringReference("$10"),
-                    stringReference("$25"),
-                    stringReference("$50"),
+                    stringReference("$20"),
+                    stringReference("$100"),
+                    stringReference("$500"),
+                    stringReference("$1,000"),
                     resourceReference(R.string.prediction_crypto_custom_amount),
                 ),
             ).inOrder()

@@ -211,7 +211,7 @@ internal fun PlacePredictionUM.totalText(): String? = when {
 }
 
 internal fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
-    is OrderSideUM.Buy -> order.balance != null
+    is OrderSideUM.Buy -> order.balance != null && order.balance.signum() > 0
     is OrderSideUM.Sell -> true
 }
 

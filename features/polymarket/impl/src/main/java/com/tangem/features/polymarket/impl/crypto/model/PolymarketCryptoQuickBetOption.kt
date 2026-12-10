@@ -30,7 +30,7 @@ internal sealed interface PolymarketCryptoQuickBetOption {
 
     companion object {
 
-        private val AMOUNTS = listOf(BigDecimal(10), BigDecimal(25), BigDecimal(50))
+        private val AMOUNTS = listOf(BigDecimal(20), BigDecimal(100), BigDecimal(500), BigDecimal(1_000))
         private const val MONEY_DECIMALS = 2
 
         /**

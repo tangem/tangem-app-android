@@ -58,6 +58,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.canShowFeeBrea
 import com.tangem.features.polymarket.impl.placeprediction.entity.enteredAmount
 import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
+import com.tangem.features.polymarket.impl.placeprediction.ui.isMaxPresetEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PredictionFeeSheetUMConverter
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -1768,14 +1769,14 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 val model = createQuotedModel()
-                model.onAmountChange(value = "100.00")
+                model.onAmountChange(value = "20.00")
                 advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
                 // Act
                 model.onPresetClick(preset = model.amountPresets.first())
 
                 // Assert
-                assertThat(model.uiState.value.amountValue).isEqualTo("100.00")
+                assertThat(model.uiState.value.amountValue).isEqualTo("20.00")
                 assertThat(model.uiState.value.quote).isInstanceOf(QuoteUM.Content::class.java)
                 advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
                 coVerify(exactly = 2) { getQuoteUseCase(userWalletId = any(), request = any()) }
@@ -1823,7 +1824,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
     inner class Presets {
 
         @Test
-        fun `GIVEN a buy WHEN presets are read THEN they are 100, 500, 1000 and 5000`() = runOrderTest {
+        fun `GIVEN a buy WHEN presets are read THEN they are 20, 100, 500 and 1000`() = runOrderTest {
             // Arrange
             val model = createOrderModel(testScope = this)
 
@@ -1831,7 +1832,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             val amounts = model.amountPresets.map { it.amount }
 
             // Assert
-            assertThat(amounts).containsExactly("100", "500", "1000", "5000").inOrder()
+            assertThat(amounts).containsExactly("20", "100", "500", "1000").inOrder()
         }
 
         @Test
@@ -1856,7 +1857,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             model.onPresetClick(preset = model.amountPresets[2])
 
             // Assert
-            assertThat(model.uiState.value.amountValue).isEqualTo("1000")
+            assertThat(model.uiState.value.amountValue).isEqualTo("500")
         }
 
         @Test
@@ -2041,18 +2042,40 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN a balance below a cent after the cap WHEN max clicked THEN nothing is entered`() = runOrderTest {
-            // Arrange
-            statusFlow.value = activeStatus(balance = BigDecimal("0.011"))
-            val model = createOrderModel(testScope = this)
-            advanceUntilIdle()
+        fun `GIVEN a zero balance WHEN max availability is read and clicked THEN max is disabled and enters nothing`() =
+            runOrderTest {
+                // Arrange
+                statusFlow.value = activeStatus(balance = BigDecimal.ZERO)
+                val model = createOrderModel(testScope = this)
+                advanceUntilIdle()
 
-            // Act
-            model.onMaxClick()
+                // Act
+                val isEnabled = model.uiState.value.isMaxPresetEnabled()
+                model.onMaxClick()
 
-            // Assert
-            assertThat(model.uiState.value.amountValue).isEmpty()
-        }
+                // Assert
+                assertThat(isEnabled).isFalse()
+                assertThat(model.uiState.value.amountValue).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN a balance below a cent after the cap WHEN max clicked THEN max is enabled and enters zero`() =
+            runOrderTest {
+                // Arrange
+                statusFlow.value = activeStatus(balance = BigDecimal("0.01"))
+                val model = createQuotedModel()
+
+                // Act
+                val isEnabled = model.uiState.value.isMaxPresetEnabled()
+                model.onMaxClick()
+
+                // Assert
+                assertThat(isEnabled).isTrue()
+                assertThat(model.uiState.value.amountValue).isEqualTo("0")
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Empty)
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                coVerify(exactly = 1) { getQuoteUseCase(userWalletId = any(), request = any()) }
+            }
 
         @Test
         fun `GIVEN the balance is not confirmed WHEN max clicked THEN nothing is entered`() = runOrderTest {
