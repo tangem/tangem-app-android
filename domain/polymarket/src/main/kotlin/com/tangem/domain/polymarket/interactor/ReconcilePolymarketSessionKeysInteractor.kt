@@ -8,10 +8,10 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
-import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
+import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.polymarket.model.newestFor
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessment
@@ -21,6 +21,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeySnapshot
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradability
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
+import com.tangem.domain.polymarket.sessionkey.allowsTrading
 import com.tangem.domain.polymarket.sessionkey.lists
 import com.tangem.domain.polymarket.sessionkey.tradability
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
@@ -106,7 +107,12 @@ class ReconcilePolymarketSessionKeysInteractor(
         signers: List<PolymarketSessionSigner>?,
         reconciliation: PolymarketSessionKeyReconciliation,
     ) {
-        val own = localKeyAddress?.let(wallet.sessionKeys::newestFor) ?: return
+        localKeyAddress ?: return
+        val own = wallet.sessionKeys.newestFor(localKeyAddress)
+        if (own == null || wallet.status != PolymarketWalletStatus.READY_TO_TRADE) {
+            tradingStore.forgetReadyOnExchange(userWalletId, localKeyAddress)
+            return
+        }
         if (signers == null) {
             TangemLogger.i("Polymarket session signers are unread, dropping the readiness of ${own.address}")
             tradingStore.forgetReadyOnExchange(userWalletId, own.address)
@@ -117,9 +123,12 @@ class ReconcilePolymarketSessionKeysInteractor(
             tradingStore.forgetReadyOnExchange(userWalletId, own.address)
             return
         }
+        if (!own.allowsTrading()) {
+            tradingStore.forgetReadyOnExchange(userWalletId, own.address)
+            return
+        }
         val validUntil = own.validUntil ?: return
-        val isListed = signers.any { it.lists(own, now = clock.instant()) }
-        if (own.status != PolymarketSessionKeyStatus.ACTIVE || !isListed) return
+        if (signers.none { it.lists(own, now = clock.instant()) }) return
         if (tradingStore.isRefused(userWalletId, own.address)) return
         if (!tradingStore.isReadyOnExchange(userWalletId, own.address, validUntil)) {
             TangemLogger.i("Polymarket lists the session key ${own.address}, marking it ready")

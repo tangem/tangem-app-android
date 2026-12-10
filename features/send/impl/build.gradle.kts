@@ -2,7 +2,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -23,7 +23,6 @@ dependencies {
 
     /** Libs */
     implementation(projects.libs.crypto)
-    implementation(projects.libs.blockchainSdk)
 
     /** Core */
     implementation(projects.core.decompose)
@@ -102,7 +101,7 @@ dependencies {
     implementation(deps.kotlin.serialization.core)
     implementation(deps.lifecycle.compose)
     implementation(deps.lifecycle.runtime.ktx)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)

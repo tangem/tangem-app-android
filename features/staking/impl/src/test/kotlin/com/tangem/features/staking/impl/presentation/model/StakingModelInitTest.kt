@@ -5,6 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.amountScreen.models.AmountState
+import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.account.status.model.AccountCryptoCurrencyStatus
@@ -467,6 +468,44 @@ internal class StakingModelInitTest : StakingModelTestBase() {
                 )
             }
             coVerify(exactly = 0) { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), refreshedStatus) }
+
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN fee error on confirmation WHEN refreshed status emitted THEN fee error notification kept`() =
+        runTest {
+            // Arrange
+            val statusFlow = MutableSharedFlow<AccountCryptoCurrencyStatus>()
+            val uiStateFlow = MutableStateFlow(initialUiState)
+            val (cachedStatus, cachedAccountStatus) = createMockedAccountCurrencyStatus()
+            val (_, refreshedAccountStatus) = createMockedAccountCurrencyStatus()
+            arrangeStatusRefreshOnConfirmation(statusFlow, uiStateFlow, cachedStatus)
+            stubCurrencyCheckWithoutWarnings()
+            every { stakingOperationsFactory.createFeeLoader(any(), any(), any()) } returns mockk<StakingFeeLoader> {
+                coEvery { getFee(any(), any(), any(), any()) } answers {
+                    secondArg<(StakingError) -> Unit>().invoke(StakingError.DomainError("d"))
+                }
+            }
+
+            val model = createModel(testScope = this)
+            runCurrent()
+            statusFlow.emit(cachedAccountStatus)
+            advanceUntilIdle()
+            uiStateFlow.value = createConfirmationUiState(InnerConfirmationStakingState.ASSENT)
+            advanceUntilIdle()
+            val transformers = mutableListOf<Transformer<StakingUiState>>()
+            every { stateController.update(capture(transformers)) } just Runs
+
+            // Act
+            statusFlow.emit(refreshedAccountStatus)
+            advanceUntilIdle()
+
+            // Assert
+            val confirmation = transformers.filterIsInstance<AddStakingNotificationsTransformer>().single()
+                .transform(createAssentConfirmationUiState()).confirmationState as StakingStates.ConfirmationState.Data
+            assertThat(confirmation.notifications.filterIsInstance<NotificationUM.Warning.NetworkFeeUnreachable>())
+                .hasSize(1)
 
             model.onDestroy()
         }

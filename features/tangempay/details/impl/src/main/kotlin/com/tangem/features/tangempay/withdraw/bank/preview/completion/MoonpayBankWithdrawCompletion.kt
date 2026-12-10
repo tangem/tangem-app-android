@@ -99,9 +99,14 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             return
         }
         val request = draft.toPayoutRequest() ?: return
-        val order = readyOrderFor(request)
-        if (order == null) {
+        val issuedOrder = readyOrderFor(request)
+        if (issuedOrder == null) {
             checkRecipient(request = request, onState = onState)
+            return
+        }
+        val order = rereadReadyOrder(orderId = issuedOrder.id)
+        if (order == null) {
+            onState(CompletionState.Failed(PreviewFailure.General))
             return
         }
         if (!order.isPayableWith(request.token)) {
@@ -109,9 +114,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             onState(CompletionState.Failed(PreviewFailure.UnpayableOrder))
             return
         }
-        val bankAccountId = order.bankAccountId
-            ?: request.savedBankAccountId
-            ?: orders.findBankAccountId(userWalletId = userWalletId, orderId = order.id)
+        val bankAccountId = order.bankAccountId ?: request.savedBankAccountId
         if (bankAccountId == null) {
             logger.e("MoonPay payout order ${order.id} awaits a transfer without a bank account, nothing is sent")
             onState(CompletionState.Failed(PreviewFailure.General))
@@ -140,6 +143,21 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
 
     private fun readyOrderFor(request: PayoutRequest): ReadyOrder? =
         attempt?.takeIf { it.recipient == request.recipient }?.ready
+
+    private suspend fun rereadReadyOrder(orderId: String): ReadyOrder? {
+        val order = orders.readOrder(userWalletId = userWalletId, orderId = orderId).getOrNull() ?: return null
+        val outcome = order.toCheckOutcome()
+        if (outcome is CheckOutcome.Ready) {
+            attempt = attempt?.copy(ready = outcome.order)
+            return outcome.order
+        }
+        logger.e("MoonPay payout order $orderId no longer awaits the transfer, nothing is sent")
+        if (outcome != null) {
+            attempt = null
+            orders.discardDraft(userWalletId = userWalletId, orderId = orderId)
+        }
+        return null
+    }
 
     private suspend fun checkRecipient(request: PayoutRequest, onState: (CompletionState) -> Unit) {
         onState(CompletionState.CheckingRecipient)
@@ -265,7 +283,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             }
             is CheckOutcome.Ready -> {
                 logger.i("MoonPay payout order ${outcome.order.id} awaits the transfer")
-                reportCheckFinished(
+                recipientCheckAnalytics.sendCheckFinished(
                     attempt = current,
                     orderId = outcome.order.id,
                     orderCreatedAtMillis = outcome.order.createdAtMillis,
@@ -278,7 +296,7 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             }
             is CheckOutcome.Rejected -> {
                 logger.e("MoonPay payout order ${outcome.orderId} refused the recipient")
-                reportCheckFinished(
+                recipientCheckAnalytics.sendCheckFinished(
                     attempt = current,
                     orderId = outcome.orderId,
                     orderCreatedAtMillis = outcome.createdAtMillis,
@@ -297,24 +315,6 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
                 onState(CompletionState.Failed(PreviewFailure.General))
             }
         }
-    }
-
-    private fun reportCheckFinished(
-        attempt: OrderAttempt,
-        orderId: String,
-        orderCreatedAtMillis: Long?,
-        result: RecipientCheckResult,
-        request: PayoutRequest,
-    ) {
-        if (attempt.isResumed) return
-        val createdAtMillis = orderCreatedAtMillis ?: attempt.withdrawDraft?.createdAtMillis ?: return
-        recipientCheckAnalytics.send(
-            orderId = orderId,
-            orderCreatedAtMillis = createdAtMillis,
-            rail = request.destination.rail,
-            result = result,
-            shownOn = RecipientCheckScreen.WAIT_SCREEN,
-        )
     }
 
     private suspend fun keepDraftCurrent(request: PayoutRequest) {
@@ -484,7 +484,9 @@ private class MoonpayOrderCancellation(
             }
             CheckEnd.ADDRESS_ISSUED,
             CheckEnd.UNRESOLVED,
-            -> orders.cancel(userWalletId = userWalletId, orderId = orderId).isRight()
+            -> orders.cancel(userWalletId = userWalletId, orderId = orderId)
+                .onRight { orders.awaitCancel(userWalletId = userWalletId, orderId = orderId, timeout = CANCEL_WAIT) }
+                .isRight()
         }
     }
 
@@ -500,6 +502,7 @@ private class MoonpayOrderCancellation(
     private companion object {
         val logger = TangemLogger.withTag("MoonpayOrderCancellation")
         val ADDRESS_WAIT = 30.seconds
+        val CANCEL_WAIT = 5.seconds
     }
 }
 
@@ -529,6 +532,24 @@ private data class MoonpayTransfer(
     val maxNetworkFee: BigDecimal,
     val confirmedDraft: MoonpayWithdrawDraft,
 )
+
+private fun RecipientCheckAnalyticsSender.sendCheckFinished(
+    attempt: OrderAttempt,
+    orderId: String,
+    orderCreatedAtMillis: Long?,
+    result: RecipientCheckResult,
+    request: PayoutRequest,
+) {
+    if (attempt.isResumed) return
+    val createdAtMillis = orderCreatedAtMillis ?: attempt.withdrawDraft?.createdAtMillis ?: return
+    send(
+        orderId = orderId,
+        orderCreatedAtMillis = createdAtMillis,
+        rail = request.destination.rail,
+        result = result,
+        shownOn = RecipientCheckScreen.WAIT_SCREEN,
+    )
+}
 
 private fun OrderPollingState.toCheckOutcome(): CheckOutcome? = when (this) {
     OrderPollingState.Pending -> null

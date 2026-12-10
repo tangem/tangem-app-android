@@ -373,7 +373,7 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
         if (!feeLoads.takeOver(load, currentCoroutineContext().job)) return
 
         uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Loading) }
-        val fee = jointRequestDelegate.loadFee(
+        val loaded = jointRequestDelegate.loadFee(
             userWalletId = userWallet.walletId,
             switch = YieldSupplyJointSwitch.Disable,
             tokenStatus = cryptoCurrencyStatus,
@@ -381,10 +381,12 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
             isRebuilt = isRebuilt,
         )
+        val fee = loaded.getOrNull()
         jointFee = fee
         if (fee == null) {
             feeCryptoCurrencyStatusFlow.update { pickedFeeCurrencyStatus ?: nativeFeeCurrencyStatus }
             uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Error) }
+            jointRequestDelegate.notifyAboutFee(loaded)
             return
         }
 
@@ -401,10 +403,12 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
                 gaslessFee = fee.tokenFee,
             ),
         )
+        // The notifications check the fee against the fee currency, so they hear of the fee once it is taken
+        jointRequestDelegate.notifyAboutFee(loaded)
     }
 
     private fun createJointRequest() {
-        val fee = jointFee
+        val fee = jointFee?.takeIf(YieldSupplyJointFee::isCovered)
         if (fee == null) {
             onJointRequestNotCreated()
             return

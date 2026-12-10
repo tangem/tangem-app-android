@@ -20,4 +20,7 @@ internal class DefaultTxHistoryFeatureToggles @Inject constructor(
 
     override val isEarnVaultHistoryEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1869_GAUNTLET_VAULT_ENABLED)
+
+    override val isCsvExportEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19852_CSV_EXPORT_ENABLED)
 }

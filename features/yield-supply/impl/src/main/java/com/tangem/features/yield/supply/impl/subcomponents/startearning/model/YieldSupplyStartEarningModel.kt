@@ -779,19 +779,20 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         estimatedFee: YieldSupplyFee,
         isRebuilt: Boolean,
     ) {
-        val fee = jointRequestDelegate.loadFee(
+        val loaded = jointRequestDelegate.loadFee(
             userWalletId = userWalletId,
             switch = YieldSupplyJointSwitch.Enable,
             tokenStatus = cryptoCurrencyStatus,
             maxNetworkFee = maxFee.tokenMaxFee.movePointRight(cryptoCurrency.decimals).toBigInteger(),
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
-            isProcessorFeeHigh = estimatedFee.isHighFee,
             isRebuilt = isRebuilt,
         )
+        val fee = loaded.getOrNull()
         jointFee = fee
         if (fee == null) {
             feeCryptoCurrencyStatusFlow.update { pickedFeeCurrencyStatus ?: nativeFeeCurrencyStatus }
             uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Error) }
+            jointRequestDelegate.notifyAboutFee(loaded)
             return
         }
 
@@ -811,10 +812,12 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
                 gaslessFee = fee.tokenFee,
             ),
         )
+        // The notifications check the fee against the fee currency, so they hear of the fee once it is taken
+        jointRequestDelegate.notifyAboutFee(loaded, isProcessorFeeHigh = estimatedFee.isHighFee)
     }
 
     private fun createJointRequest() {
-        val fee = jointFee
+        val fee = jointFee?.takeIf(YieldSupplyJointFee::isCovered)
         if (fee == null) {
             uiState.update(YieldSupplyTransactionReadyTransformer)
             return

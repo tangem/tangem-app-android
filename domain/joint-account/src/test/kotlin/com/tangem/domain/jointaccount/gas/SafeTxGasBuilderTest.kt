@@ -41,7 +41,7 @@ internal class SafeTxGasBuilderTest {
 
     private val builder = SafeTxGasBuilder(
         networkReader = networkReader,
-        refundReceiverProvider = { TREASURY },
+        refundReceiverProvider = mockk { coEvery { refundReceiver() } returns TREASURY },
         batchGasEstimator = batchGasEstimator,
         batchCodec = batchCodec,
         yieldCodec = yieldCodec,
@@ -199,7 +199,7 @@ internal class SafeTxGasBuilderTest {
         // Arrange
         val checksummedBuilder = SafeTxGasBuilder(
             networkReader = networkReader,
-            refundReceiverProvider = { "0xFC719364BCCDC92D055D8C3164EF1AB4F5A9182C" },
+            refundReceiverProvider = mockk { coEvery { refundReceiver() } returns "0xFC719364BCCDC92D055D8C3164EF1AB4F5A9182C" },
             batchGasEstimator = batchGasEstimator,
             batchCodec = batchCodec,
             yieldCodec = yieldCodec,
@@ -218,7 +218,7 @@ internal class SafeTxGasBuilderTest {
             // Arrange
             val invalidBuilder = SafeTxGasBuilder(
                 networkReader = networkReader,
-                refundReceiverProvider = { "not-an-address" },
+                refundReceiverProvider = mockk { coEvery { refundReceiver() } returns "not-an-address" },
                 batchGasEstimator = batchGasEstimator,
                 batchCodec = batchCodec,
                 yieldCodec = yieldCodec,
@@ -237,7 +237,7 @@ internal class SafeTxGasBuilderTest {
         val cause = IllegalStateException("Gasless service returned unsuccessful response")
         val failingBuilder = SafeTxGasBuilder(
             networkReader = networkReader,
-            refundReceiverProvider = { throw cause },
+            refundReceiverProvider = mockk { coEvery { refundReceiver() } throws cause },
             batchGasEstimator = batchGasEstimator,
             batchCodec = batchCodec,
             yieldCodec = yieldCodec,

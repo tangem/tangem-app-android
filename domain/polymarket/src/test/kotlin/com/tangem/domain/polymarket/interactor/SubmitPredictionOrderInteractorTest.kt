@@ -20,7 +20,9 @@ import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderResult
 import com.tangem.domain.polymarket.model.PredictionSignedOrder
+import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
+import com.tangem.domain.polymarket.usecase.ConfirmPreparedSessionKeySigningUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketSessionKeyRefusedUseCase
@@ -39,6 +41,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import java.time.Instant
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SubmitPredictionOrderInteractorTest {
@@ -46,6 +49,7 @@ internal class SubmitPredictionOrderInteractorTest {
     private val signOrder: SignPredictionOrderInteractor = mockk()
     private val placeOrder: PlacePredictionOrderUseCase = mockk()
     private val getSigningRoute: GetPredictionOrderSigningRouteUseCase = mockk()
+    private val confirmPreparedSigning: ConfirmPreparedSessionKeySigningUseCase = mockk()
     private val reportSessionKeyRefused: ReportPolymarketSessionKeyRefusedUseCase = mockk(relaxUnitFun = true)
     private val operationRunner: PolymarketSessionKeyOperationRunner = mockk()
     private val quote: PredictionOrderQuote = mockk()
@@ -55,6 +59,7 @@ internal class SubmitPredictionOrderInteractorTest {
         signOrder = signOrder,
         placeOrder = placeOrder,
         getSigningRoute = getSigningRoute,
+        confirmPreparedSigning = confirmPreparedSigning,
         reportSessionKeyRefused = reportSessionKeyRefused,
         operationRunner = operationRunner,
         clock = { nowMillis },
@@ -79,7 +84,7 @@ internal class SubmitPredictionOrderInteractorTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(signOrder, placeOrder, getSigningRoute, reportSessionKeyRefused, operationRunner)
+        clearMocks(signOrder, placeOrder, getSigningRoute, confirmPreparedSigning, reportSessionKeyRefused, operationRunner)
         nowMillis = 0L
 
         every { quote.version } returns PolymarketMarketVersion.V1
@@ -418,6 +423,71 @@ internal class SubmitPredictionOrderInteractorTest {
         coVerify(exactly = 0) { reportSessionKeyRefused(any(), any(), any()) }
     }
 
+    @Test
+    fun `GIVEN a prepared route WHEN invoke THEN confirms it and never asks for the route`() = runTest {
+        // Arrange
+        coEvery { confirmPreparedSigning(PREPARED, ADDRESSES) } returns SESSION_ROUTE
+
+        // Act
+        val actual = interactor(
+            request = request,
+            preference = PredictionOrderSigningPreference.SESSION_KEY_ONLY,
+            prepared = PREPARED,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionSubmittedOrder(result = RESULT, route = SESSION_ROUTE).right())
+        coVerify(exactly = 0) { getSigningRoute(any()) }
+    }
+
+    @Test
+    fun `GIVEN a stale prepared route WHEN invoke THEN key unavailable and nothing signed`() = runTest {
+        // Arrange
+        coEvery { confirmPreparedSigning(PREPARED, ADDRESSES) } returns null
+
+        // Act
+        val actual = interactor(
+            request = request,
+            preference = PredictionOrderSigningPreference.SESSION_KEY_ONLY,
+            prepared = PREPARED,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionSubmitOrderError.SessionKeyUnavailable.left())
+        coVerify(exactly = 0) { signOrder(any()) }
+        coVerify(exactly = 0) { getSigningRoute(any()) }
+    }
+
+    @Test
+    fun `GIVEN no prepared route WHEN invoke THEN asks for the route and never confirms`() = runTest {
+        // Arrange
+        coEvery { getSigningRoute(ADDRESSES) } returns SESSION_ROUTE
+
+        // Act
+        val actual = interactor(request = request, preference = PredictionOrderSigningPreference.SESSION_KEY_ONLY)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionSubmittedOrder(result = RESULT, route = SESSION_ROUTE).right())
+        coVerify(exactly = 0) { confirmPreparedSigning(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN owner only and a prepared route WHEN invoke THEN signs with the owner key and never confirms`() =
+        runTest {
+            // Act
+            val actual = interactor(
+                request = request,
+                preference = PredictionOrderSigningPreference.OWNER_ONLY,
+                prepared = PREPARED,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PredictionSubmittedOrder(result = RESULT, route = PredictionOrderSigningRoute.Owner).right(),
+            )
+            coVerify(exactly = 0) { confirmPreparedSigning(any(), any()) }
+        }
+
     data class PlacementModel(val error: PredictionPlaceOrderError)
 
     private companion object {
@@ -433,6 +503,10 @@ internal class SubmitPredictionOrderInteractorTest {
             credentials = PolymarketApiCredentials(apiKey = "session", secret = "c2VjcmV0", passphrase = "pass"),
         )
         val SESSION_ROUTE = PredictionOrderSigningRoute.Session(identity = SESSION_IDENTITY)
+        val PREPARED = PreparedSessionKeySigning(
+            route = SESSION_ROUTE,
+            validUntil = Instant.parse("2026-12-10T00:00:00Z"),
+        )
         const val DEADLINE_MILLIS = 600_000L
         val UNAUTHORIZED = PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key")
         val SESSION_KEY_REFUSED = PredictionPlaceOrderError.SessionKeyRefused(

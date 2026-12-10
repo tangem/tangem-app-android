@@ -55,5 +55,6 @@ interface TangemPayCardDetailsRepository {
         limit: String,
     ): Either<UniversalError, Unit>
 
+    @Deprecated("Use TangemPayOrderRepository.getOrder from the order framework")
     suspend fun getOrderInfo(userWalletId: UserWalletId, orderId: String): Either<UniversalError, TangemPayOrderInfo>
 }

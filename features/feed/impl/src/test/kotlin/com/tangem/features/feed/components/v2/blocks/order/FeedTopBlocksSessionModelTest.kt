@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class FeedTopBlocksOrderModelTest {
+internal class FeedTopBlocksSessionModelTest {
 
     private val store: FeedFirstProductCardStore = mockk(relaxUnitFun = true)
 
@@ -90,7 +90,21 @@ internal class FeedTopBlocksOrderModelTest {
         model.onDestroy()
     }
 
-    private fun createModel(testScope: TestScope) = FeedTopBlocksOrderModel(
+    @Test
+    fun `GIVEN a new session WHEN the hint is used twice THEN only the first use runs it`() = runTest {
+        // Arrange
+        coEvery { store.get() } returns null
+        val model = createModel(testScope = this)
+
+        // Act
+        val uses = listOf(model.useAutoScrollHint(), model.useAutoScrollHint())
+
+        // Assert
+        assertThat(uses).containsExactly(true, false).inOrder()
+        model.onDestroy()
+    }
+
+    private fun createModel(testScope: TestScope) = FeedTopBlocksSessionModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         firstProductCardStore = store,
     )

@@ -77,11 +77,12 @@ internal class AddStakingNotificationsTransformer(
             sendingAmount = sendingAmount,
         )
         val isActualSources = areSourcesActual(cryptoCurrencyStatus)
+        val hasFee = (confirmationState.feeState as? FeeState.Content)?.fee != null
 
         return prevState.copy(
             confirmationState = confirmationState.copy(
                 notifications = notifications,
-                isPrimaryButtonEnabled = isPrimaryButtonEnabled(notifications, isActualSources),
+                isPrimaryButtonEnabled = hasFee && isPrimaryButtonEnabled(notifications, isActualSources),
             ),
         )
     }

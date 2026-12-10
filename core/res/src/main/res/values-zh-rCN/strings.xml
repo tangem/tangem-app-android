@@ -1827,18 +1827,19 @@
   <string name="money_account_main_status_dialog_failed_title">无法激活您的账户</string>
   <string name="money_account_main_status_dialog_hide_account">从首页隐藏账户</string>
   <string name="money_account_main_status_dialog_join_waitlist">加入候补名单</string>
-  <string name="money_account_main_status_dialog_not_started_description">使用您专属的美国账户信息接收 ACH 转账。余额独立，您的卡片保持不变。通常 2 天内即可开通。</string>
+  <string name="money_account_main_status_dialog_not_started_description">使用您专属的美国账户信息接收 ACH 转账。余额独立，您的卡片保持不变。</string>
   <string name="money_account_main_status_dialog_not_started_terms_link">Tangem Pay 虚拟账户条款</string>
   <string name="money_account_main_status_dialog_not_started_terms_notice">点击“激活”即表示您同意\n%s</string>
   <string name="money_account_main_status_dialog_verification_declined_description">抱歉，根据您提供的信息，我们无法验证您的身份</string>
   <string name="money_account_main_status_dialog_verification_declined_title">我们无法验证您的身份</string>
-  <string name="money_account_main_status_dialog_verification_description">通常需要几分钟。您可以在下方查看状态</string>
+  <string name="money_account_main_status_dialog_verification_description">通常需要几分钟</string>
   <string name="money_account_main_status_dialog_verification_title">正在验证您的身份</string>
   <string name="money_account_main_status_dialog_view_status">查看状态</string>
   <string name="money_account_main_status_failed">失败</string>
   <string name="money_account_main_status_verification">身份验证进行中…</string>
   <string name="money_account_main_status_yield_mode_disabled">收益模式已禁用</string>
   <string name="money_account_main_status_yield_mode_enabled">收益模式已启用</string>
+  <string name="money_account_menu_item_terms">条款</string>
   <string name="money_account_onboarding_currency_card_caption">账户币种</string>
   <string name="money_account_onboarding_description">像普通银行账户一样使用。但由加密资产驱动，并完全由您掌控。</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay 不是银行。账户信息由 SSB Bank 提供。资金以 USDC 形式持有，而非作为存款存放于 SSB Bank。USDC 不受 FDIC 保险保障。</string>
@@ -1847,7 +1848,7 @@
   <string name="money_account_onboarding_fees_notice">不支持 SWIFT 转账。如果您发起 SWIFT 转账，款项将被退回</string>
   <string name="money_account_onboarding_fees_provider">服务提供方</string>
   <string name="money_account_onboarding_fees_title">费用</string>
-  <string name="money_account_onboarding_secondary_button">条款和费用</string>
+  <string name="money_account_onboarding_secondary_button">条款</string>
   <string name="money_account_onboarding_success_title">正在开设您的美元账户</string>
   <string name="money_account_onboarding_terms_link">服务条款</string>
   <string name="money_account_onboarding_terms_notice">使用本服务即表示您同意服务提供方的%1$s</string>
@@ -1960,6 +1961,8 @@
   <string name="notification_yield_promo_button">条款和条件</string>
   <string name="notification_yield_promo_text">存款 100 美元以上，持有 30 天，即可获得 10 美元</string>
   <string name="notification_yield_promo_title">加入 \"收益模式 \"活动</string>
+  <string name="offramp_usd_account_activation_description">使用您专属的美国账户信息接收 ACH 转账。余额独立，您的卡片保持不变。</string>
+  <string name="offramp_usd_account_activation_title">激活美元账户</string>
   <string name="onboarding_access_code_feature_1_description">设置一个统一的访问代码来保护您的所有设备。</string>
   <string name="onboarding_access_code_feature_1_title">保护</string>
   <string name="onboarding_access_code_feature_2_description">稍后为每张卡或指环设置单独的访问密码。</string>
@@ -2385,6 +2388,7 @@
   <string name="prediction_search_initial_subtitle">搜索事件或您的预测</string>
   <string name="prediction_search_initial_title">输入关键字开始搜索</string>
   <string name="prediction_search_results_title">搜索结果</string>
+  <string name="prediction_session_key_activate_session_key">激活即时模式</string>
   <string name="prediction_session_key_banner_activate_text">它很安全，您无需每次都刷卡即可下单。有效期最长可达180天。</string>
   <string name="prediction_session_key_banner_activate_text_hot">它很安全，您无需每次都输入访问码即可下单。有效期最长可达180天。</string>
   <string name="prediction_session_key_banner_activate_title">无需逐一确认，即可立即进行预测</string>
@@ -2394,7 +2398,22 @@
     <item quantity="other">“即时”模式将在 %d 天后结束</item>
   </plurals>
   <string name="prediction_session_key_banner_reactivate_text">重新激活一次即可持续下单而无需逐笔确认。</string>
-  <string name="prediction_session_key_banner_reactivate_title">此设备上的即时模式已停止工作。</string>
+  <string name="prediction_session_key_banner_reactivate_title">此设备上的即时模式已停止工作</string>
+  <string name="prediction_session_key_fast_trading">即时模式</string>
+  <string name="prediction_session_key_onboarding_failed_text">您的账户已创建，但即时模式激活失败。请再次尝试激活。</string>
+  <string name="prediction_session_key_onboarding_failed_title">即时模式激活失败</string>
+  <string name="prediction_session_key_onboarding_text">启用即时模式，最长180天。可随时暂停</string>
+  <string name="prediction_session_key_onboarding_toggle">启用即时模式，最长180天。</string>
+  <string name="prediction_session_key_pause">暂停即时模式</string>
+  <string name="prediction_session_key_resume">恢复即时模式</string>
+  <string name="prediction_session_key_revoke_confirm_text">在 %s 上签名的订单将立即失效。您之后可以在该设备上重新开启即时模式。</string>
+  <string name="prediction_session_key_revoke_confirm_title">关闭即时模式？</string>
+  <string name="prediction_session_key_toast_order_fallback">此订单无法使用即时模式。请按常规方式确认。</string>
+  <string name="prediction_session_key_toast_reactivation_failed_revoked">即时模式已关闭，但重新激活失败。请手动重新激活</string>
+  <string name="prediction_session_key_toast_revoking">正在关闭即时模式</string>
+  <string name="prediction_session_key_unknown_signer">未知签名者</string>
+  <string name="prediction_session_key_wallet_busy">此钱包的即时模式变更仍在处理中。请几分钟后重试。</string>
+  <string name="prediction_session_key_what_is">什么是即时模式？</string>
   <string name="prediction_withdraw_balance_unavailable">无法加载您的预测账户余额。请刷新或重新打开此页面。</string>
   <string name="prediction_withdraw_confirm_fee_footer">本次提现不收取网络费用。由于跨链桥转换，您实际收到的金额可能会略有差异。</string>
   <string name="prediction_withdraw_confirm_title">确认提现</string>
@@ -3428,6 +3447,7 @@
     <item quantity="other">%d个账户</item>
   </plurals>
   <string name="tangempay_main_group_title">Pay</string>
+  <string name="tangempay_main_name">卡片</string>
   <string name="tangempay_main_select_plan">选择套餐</string>
   <string name="tangempay_maximum_cards_issued_description">注销一张卡即可添加新卡</string>
   <string name="tangempay_maximum_cards_issued_for_plan_description">升级套餐以获得更多卡片</string>
@@ -3520,7 +3540,7 @@
   <string name="tangempay_other_networks_subtitle">然后以 1:1 汇率、零手续费兑换到支付账户</string>
   <string name="tangempay_other_networks_title">在任意链上将 USDT/USDC 发送至您的 Tangem 钱包</string>
   <string name="tangempay_pay_support">支付支持</string>
-  <string name="tangempay_payment_account">支付账户</string>
+  <string name="tangempay_payment_account">卡片</string>
   <string name="tangempay_payment_account_sync_needed">会话已过期</string>
   <string name="tangempay_pin_validation_error_message">无效PIN码：请避免使用连续或重复的密码。</string>
   <string name="tangempay_plan_menu_subtitle">当前套餐：%s</string>
@@ -3645,8 +3665,8 @@
   <string name="tangempay_waitlist_joined_message">已加入候补名单</string>
   <string name="tangempay_waitlist_marketing_consent">我还希望接收 Tangem 的营销信息。您可以随时撤回此同意，详见%s</string>
   <string name="tangempay_waitlist_title">加入候补名单</string>
-  <string name="tangempay_withdraw_bank_account_type_checking">Checking</string>
-  <string name="tangempay_withdraw_bank_account_type_saving">Saving</string>
+  <string name="tangempay_withdraw_bank_account_type_checking">支票账户</string>
+  <string name="tangempay_withdraw_bank_account_type_saving">储蓄账户</string>
   <string name="tangempay_withdraw_bank_account_type_screen_title">选择账户类型</string>
   <string name="tangempay_withdraw_bank_account_type_title">账户类型</string>
   <string name="tangempay_withdraw_bank_amount_error_min">提款金额不得低于 %s</string>

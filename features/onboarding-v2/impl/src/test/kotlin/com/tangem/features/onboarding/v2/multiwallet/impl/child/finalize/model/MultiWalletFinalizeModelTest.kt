@@ -35,6 +35,8 @@ import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import io.mockk.verify
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent.Backup.AccessCodeSource
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
@@ -58,7 +60,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import com.tangem.test.core.ProvideTestModels
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class MultiWalletFinalizeModelTest {
@@ -967,6 +973,91 @@ internal class MultiWalletFinalizeModelTest {
         val last4 = takeLast(4)
         return "$space*$space*$space*$space$last4"
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AccessCodeSetEvent {
+
+        @BeforeEach
+        fun resetAnalytics() {
+            clearMocks(analyticsEventHandler, answers = false)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN mode WHEN primary card is finalized THEN access code set is sent with its source`(
+            model: SourceModel,
+        ) = runTest {
+            // Arrange
+            every { parentParams.mode } returns model.mode
+            val callback = captureProceedBackup()
+            createModel(this).uiState.value.onScanClick.invoke()
+            advanceUntilIdle()
+
+            // Act
+            callback.captured.invoke(CompletionResult.Success(mockk(relaxed = true)))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    eq(OnboardingEvent.Backup.AccessCodeSet(model.expectedSource)),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN primary card WHEN finalize fails THEN access code set is not sent`() = runTest {
+            // Arrange
+            val callback = captureProceedBackup()
+            createModel(this).uiState.value.onScanClick.invoke()
+            advanceUntilIdle()
+
+            // Act
+            callback.captured.invoke(CompletionResult.Failure(TangemSdkError.UserCancelled()))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<OnboardingEvent.Backup.AccessCodeSet>()) }
+        }
+
+        @Test
+        fun `GIVEN backup card WHEN it is finalized THEN access code set is not sent`() = runTest {
+            // Arrange
+            multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+                startFromFinalize = OnboardingMultiWalletState.FinalizeStage.ScanBackupFirstCard,
+            )
+            every { backupService.currentState } returns BackupService.State.FinalizingBackupCard(index = 1)
+            val callback = captureProceedBackup()
+            createModel(this).uiState.value.onScanClick.invoke()
+            advanceUntilIdle()
+
+            // Act
+            callback.captured.invoke(CompletionResult.Success(mockk(relaxed = true)))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<OnboardingEvent.Backup.AccessCodeSet>()) }
+        }
+
+        private fun captureProceedBackup(): CapturingSlot<(CompletionResult<Card>) -> Unit> {
+            val callbackSlot = slot<(CompletionResult<Card>) -> Unit>()
+            every { backupService.proceedBackup(iconScanRes = null, callback = capture(callbackSlot)) } just Runs
+            return callbackSlot
+        }
+
+        private fun provideTestModels() = listOf(
+            SourceModel(OnboardingMultiWalletComponent.Mode.Onboarding, AccessCodeSource.Onboarding),
+            SourceModel(OnboardingMultiWalletComponent.Mode.AddBackup, AccessCodeSource.WalletSettingsBackup),
+            SourceModel(OnboardingMultiWalletComponent.Mode.ContinueFinalize, AccessCodeSource.Onboarding),
+            SourceModel(
+                mode = OnboardingMultiWalletComponent.Mode.UpgradeHotWallet(UPGRADED_WALLET_ID),
+                expectedSource = AccessCodeSource.Onboarding,
+            ),
+        )
+    }
+
+    data class SourceModel(val mode: OnboardingMultiWalletComponent.Mode, val expectedSource: AccessCodeSource)
 
     private fun createModel(testScope: TestScope): MultiWalletFinalizeModel {
         return MultiWalletFinalizeModel(

@@ -24,8 +24,6 @@ import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.tangempay.main.impl.R
 import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
@@ -142,9 +140,8 @@ private fun TangemPayGroupHeader(
             ),
     ) {
         TangemAccountRow(
-            avatar = TangemAvatar.UiState.Icon(
-                imageVector = Icons.ic_sign_usd_20,
-                appearance = TangemAvatar.Appearance.Neutral,
+            avatar = TangemAvatar.UiState.Asset(
+                iconRes = R.drawable.img_tangem_pay_group_40,
                 shape = TangemAvatar.Shape.RoundedSquare,
             ),
             title = groupUM.title,

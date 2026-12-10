@@ -21,8 +21,8 @@ import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningPreferenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
+import com.tangem.domain.polymarket.model.PredictionOrderSessionKeyWindow
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.approval.PolymarketContracts
@@ -121,7 +121,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected val getSigningRoute: GetPredictionOrderSigningRouteUseCase = mockk()
     protected val operationRunner: PolymarketSessionKeyOperationRunner = mockk()
     protected val featureToggles: PolymarketFeatureToggles = mockk()
-    protected val sessionKeyWindow = MutableStateFlow<Duration?>(null)
+    protected val sessionKeyWindow = MutableStateFlow<PredictionOrderSessionKeyWindow?>(null)
     protected val observeSessionKeyWindowUseCase: ObservePredictionOrderSessionKeyWindowUseCase = mockk()
     protected val positionsRepository: PolymarketPositionsRepository = mockk()
     protected val fundingWindow: PredictionFundingWindow = mockk(relaxed = true)
@@ -347,6 +347,7 @@ internal abstract class PlacePredictionModelTestBase {
                 signOrder = signOrderInteractor,
                 placeOrder = placeOrderUseCase,
                 getSigningRoute = getSigningRoute,
+                confirmPreparedSigning = mockk(),
                 reportSessionKeyRefused = mockk(relaxUnitFun = true),
                 operationRunner = operationRunner,
                 clock = { serverNowMillis() },
@@ -360,7 +361,6 @@ internal abstract class PlacePredictionModelTestBase {
             reportPolymarketOrderUseCase = reportOrderUseCase,
             analyticsEventHandler = analyticsEventHandler,
             featureToggles = featureToggles,
-            getPredictionOrderSigningPreferenceUseCase = GetPredictionOrderSigningPreferenceUseCase(),
         )
     }
 
@@ -539,7 +539,7 @@ internal abstract class PlacePredictionModelTestBase {
         const val ASSET_ID = "asset-1"
         const val NETWORK_RAW_ID = "polygon-ecosystem-token"
         val USER_WALLET_ID = UserWalletId("011")
-        val SIGNING_WINDOW: Duration = Duration.ofHours(1)
+        val SIGNING_WINDOW = PredictionOrderSessionKeyWindow(window = Duration.ofHours(1), prepared = null)
         const val CONDITION_ID = "condition-1"
         val POSITION_ID = PolymarketPositionId(conditionId = CONDITION_ID, assetId = ASSET_ID)
         val BUY_PARAMS = PlacePredictionComponent.Params.Buy(

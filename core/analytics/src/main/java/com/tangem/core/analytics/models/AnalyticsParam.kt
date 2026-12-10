@@ -92,6 +92,7 @@ sealed class AnalyticsParam {
         AllServices("All Services"),
         ExistingWallet("Existing Wallet"),
         AccessCode("Access Code"),
+        AccessCodeRecovery("Access Code Recovery"),
     }
 
     sealed class TxSentFrom(val value: String) {

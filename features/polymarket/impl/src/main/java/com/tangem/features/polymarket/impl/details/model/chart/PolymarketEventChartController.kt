@@ -48,8 +48,25 @@ internal class PolymarketEventChartController(
         state.value = session?.state?.value
     }
 
-    fun update(event: PolymarketEvent) {
-        update(Source.Event(event))
+    fun update(
+        event: PolymarketEvent,
+        quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
+        isRestUpdate: Boolean = true,
+    ) {
+        val now = currentTimeProvider.nowMillis()
+        update(
+            source = Source.Event(
+                value = event,
+                quotes = filterLiveQuotes(quotes, event.isLive && event.isEnded != true, now),
+                restTimestampMillis = resolveRestTimestamp(
+                    eventId = event.id,
+                    dataFetchedAt = event.dataFetchedAt,
+                    isRestUpdate = isRestUpdate,
+                    nowMillis = now,
+                ),
+            ),
+            retryFailed = isRestUpdate,
+        )
     }
 
     fun updateSoccer(
@@ -58,22 +75,51 @@ internal class PolymarketEventChartController(
         isRestUpdate: Boolean = true,
     ) {
         val now = currentTimeProvider.nowMillis()
-        val previous = (source as? Source.Soccer)?.takeIf { it.value.id == event.id }
-        val timestamp = event.dataFetchedAt?.toEpochMilli()
-            ?: if (isRestUpdate) now else previous?.restTimestampMillis
-        val latestTimestamp = now + PolymarketEventChartSession.CLOCK_SKEW_TOLERANCE_MILLIS
-        val liveQuotes = quotes.filterValues { quote ->
-            event.isLive && event.isEnded != true && quote.midpoint() != null &&
-                quote.updatedAtMillis?.let { it in 1..latestTimestamp } == true
+        update(
+            source = Source.Soccer(
+                value = event,
+                quotes = filterLiveQuotes(quotes, event.isLive && event.isEnded != true, now),
+                restTimestampMillis = resolveRestTimestamp(
+                    eventId = event.id,
+                    dataFetchedAt = event.dataFetchedAt,
+                    isRestUpdate = isRestUpdate,
+                    nowMillis = now,
+                ),
+            ),
+            retryFailed = isRestUpdate,
+        )
+    }
+
+    private fun resolveRestTimestamp(
+        eventId: String,
+        dataFetchedAt: Instant?,
+        isRestUpdate: Boolean,
+        nowMillis: Long,
+    ): Long? = dataFetchedAt?.toEpochMilli()
+        ?: if (isRestUpdate) nowMillis else source?.takeIf { it.eventId == eventId }?.restTimestampMillis
+
+    private fun filterLiveQuotes(
+        quotes: Map<String, PolymarketLiveQuote>,
+        isLive: Boolean,
+        nowMillis: Long,
+    ): Map<String, PolymarketLiveQuote> {
+        if (!isLive || quotes.isEmpty()) return emptyMap()
+        val latestTimestamp = nowMillis + PolymarketEventChartSession.CLOCK_SKEW_TOLERANCE_MILLIS
+        return quotes.filterValues { quote ->
+            quote.midpoint() != null && quote.updatedAtMillis?.let { it in 1..latestTimestamp } == true
         }
-        update(Source.Soccer(event, liveQuotes, timestamp), retryFailed = isRestUpdate)
     }
 
     private fun update(source: Source, retryFailed: Boolean = true) {
         val now = currentTimeProvider.nowMillis()
         val previous = session?.state?.value?.content
         val content = when (source) {
-            is Source.Event -> PolymarketChartContent.create(source.value, now, previous = previous)
+            is Source.Event -> PolymarketChartContent.create(
+                event = source.value,
+                nowMillis = now,
+                previous = previous,
+                quotes = source.quotes,
+            )
             is Source.Soccer -> PolymarketSoccerChartContent.create(source.value, source.quotes, now)
         } ?: return clear()
         this.source = source
@@ -84,7 +130,7 @@ internal class PolymarketEventChartController(
             session?.refresh(
                 content,
                 now,
-                quoteTimestampsMillis = content.outcomes.associate { it.key to source.timestamp(it.key.assetId, now) },
+                quoteTimestampsMillis = content.outcomes.associate { it.key to source.timestamp(it.key.assetId) },
             )
             if (retryFailed && session?.state?.value?.hasFailure == true) session?.reload(now)
         }
@@ -165,20 +211,33 @@ internal class PolymarketEventChartController(
     }
 
     private sealed interface Source {
-        data class Event(val value: PolymarketEvent) : Source
+        val eventId: String
+        val isEnded: Boolean
+        val quotes: Map<String, PolymarketLiveQuote>
+        val restTimestampMillis: Long?
+
+        data class Event(
+            val value: PolymarketEvent,
+            override val quotes: Map<String, PolymarketLiveQuote>,
+            override val restTimestampMillis: Long?,
+        ) : Source {
+            override val eventId: String get() = value.id
+            override val isEnded: Boolean get() = value.isEnded == true
+        }
+
         data class Soccer(
             val value: PolymarketSoccerEvent,
-            val quotes: Map<String, PolymarketLiveQuote>,
-            val restTimestampMillis: Long?,
-        ) : Source
+            override val quotes: Map<String, PolymarketLiveQuote>,
+            override val restTimestampMillis: Long?,
+        ) : Source {
+            override val eventId: String get() = value.id
+            override val isEnded: Boolean get() = value.isEnded == true
+        }
 
-        fun timestamp(assetId: String, now: Long): Long? = when (this) {
-            is Event -> value.dataFetchedAt?.toEpochMilli() ?: now
-            is Soccer -> if (value.isEnded == true) {
-                null
-            } else {
-                quotes[assetId]?.updatedAtMillis ?: restTimestampMillis
-            }
+        fun timestamp(assetId: String): Long? = if (isEnded) {
+            null
+        } else {
+            quotes[assetId]?.updatedAtMillis ?: restTimestampMillis
         }
     }
 }

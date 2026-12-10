@@ -44,7 +44,7 @@ internal class P2PEthPoolFeeLoaderTest {
         runTest {
             // Arrange
             coEvery {
-                transactionCreator.createTransaction(any())
+                transactionCreator.createTransaction(any(), any())
             } returns unsignedTx(gasLimit = model.gasLimit, maxFeePerGas = model.maxFeePerGas).right()
             val captured = Captured()
 
@@ -60,7 +60,7 @@ internal class P2PEthPoolFeeLoaderTest {
     fun `GIVEN creator left WHEN getFee THEN staking fee error forwarded`() = runTest {
         // Arrange
         val error = StakingError.DomainError("Invalid state for transaction creation")
-        coEvery { transactionCreator.createTransaction(any()) } returns error.left()
+        coEvery { transactionCreator.createTransaction(any(), any()) } returns error.left()
         val captured = Captured()
 
         // Act
@@ -74,7 +74,7 @@ internal class P2PEthPoolFeeLoaderTest {
     @Test
     fun `GIVEN status changes between calls WHEN getFee twice THEN creator receives the fresh status`() = runTest {
         // Arrange
-        coEvery { transactionCreator.createTransaction(any()) } returns unsignedTx().right()
+        coEvery { transactionCreator.createTransaction(any(), any()) } returns unsignedTx().right()
         val oldStatus = status(ethereumCoin, address = "0xold")
         val newStatus = status(ethereumCoin, address = "0xnew")
 
@@ -86,8 +86,8 @@ internal class P2PEthPoolFeeLoaderTest {
 
         // Assert
         coVerifyOrder {
-            transactionCreator.createTransaction(oldStatus)
-            transactionCreator.createTransaction(newStatus)
+            transactionCreator.createTransaction(oldStatus, isAmountSubtractAvailable = false)
+            transactionCreator.createTransaction(newStatus, isAmountSubtractAvailable = false)
         }
     }
 

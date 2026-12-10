@@ -72,6 +72,36 @@ class EstimateJointOperationFeeUseCase(
         pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
         yieldSwitch: JointYieldSwitchFee? = null,
     ): Either<GetFeeError, TransactionFeeExtended> = either {
+        val priced = priced(
+            userWalletId = userWalletId,
+            account = account,
+            network = network,
+            calls = calls,
+            isGasSimulated = isGasSimulated,
+            feeCoinStatus = feeCoinStatus,
+            pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
+            yieldSwitch = yieldSwitch,
+        ).bind()
+        ensure(priced.isCovered) { GetFeeError.GaslessError.NotEnoughFunds }
+
+        priced.fee
+    }
+
+    /**
+     * As [invoke], but a picked token short of its fee is still priced, so the fee can be shown next to the reason
+     * it cannot be paid.
+     */
+    @Suppress("LongParameterList")
+    suspend fun priced(
+        userWalletId: UserWalletId,
+        account: Account.Joint,
+        network: Network,
+        calls: List<SafeInnerCall>,
+        isGasSimulated: Boolean,
+        feeCoinStatus: CryptoCurrencyStatus,
+        pickedFeeCurrencyStatus: CryptoCurrencyStatus?,
+        yieldSwitch: JointYieldSwitchFee? = null,
+    ): Either<GetFeeError, PricedFee> = either {
         val coinSafeTx = buildCoinSafeTx(
             userWalletId = userWalletId,
             network = network,
@@ -92,22 +122,20 @@ class EstimateJointOperationFeeUseCase(
             nativeFee = nativeFee,
             yieldSwitch = yieldSwitch,
         )
+        // Whether the coin covers its fee is weighed by the screen, against the balance it shows
+        val pricedInCoin = PricedFee(fee = coinFee, isCovered = true)
         if (pickedFeeCurrencyStatus != null) {
-            if (pickedFeeCurrencyStatus.currency !is CryptoCurrency.Token) return@either coinFee
+            if (pickedFeeCurrencyStatus.currency !is CryptoCurrency.Token) return@either pricedInCoin
             return@either quoteInToken(quote = quote, tokenStatus = pickedFeeCurrencyStatus).bind()
         }
 
         val coinBalance = feeCoinStatus.value.amount.orZero()
-        if (coinBalance >= nativeFee.normal.amount.value.orZero()) return@either coinFee
+        if (coinBalance >= nativeFee.normal.amount.value.orZero()) return@either pricedInCoin
 
-        findSmartGasTokenFee(account = account, network = network, quote = quote) ?: coinFee
+        findSmartGasTokenFee(account = account, network = network, quote = quote) ?: pricedInCoin
     }
 
-    private suspend fun findSmartGasTokenFee(
-        account: Account.Joint,
-        network: Network,
-        quote: TokenQuote,
-    ): TransactionFeeExtended? {
+    private suspend fun findSmartGasTokenFee(account: Account.Joint, network: Network, quote: TokenQuote): PricedFee? {
         val tokens = account.cryptoCurrencies
             .filter { it is CryptoCurrency.Token && it.network == network && it.id.rawCurrencyId != null }
         if (tokens.isEmpty()) return null
@@ -124,14 +152,14 @@ class EstimateJointOperationFeeUseCase(
             .filter { it.value.amount.orZero() > BigDecimal.ZERO }
             .sortedByDescending { it.value.amount.orZero() }
             .firstNotNullOfOrNull { tokenStatus ->
-                quoteInToken(quote = quote, tokenStatus = tokenStatus).getOrNull()
+                quoteInToken(quote = quote, tokenStatus = tokenStatus).getOrNull()?.takeIf(PricedFee::isCovered)
             }
     }
 
     private suspend fun quoteInToken(
         quote: TokenQuote,
         tokenStatus: CryptoCurrencyStatus,
-    ): Either<GetFeeError, TransactionFeeExtended> = either {
+    ): Either<GetFeeError, PricedFee> = either {
         val feeToken = tokenStatus.currency as CryptoCurrency.Token
         val network = feeToken.network
         val gasToken = gasTokenResolver.resolveFeeToken(network = network, feeToken = feeToken)
@@ -150,9 +178,15 @@ class EstimateJointOperationFeeUseCase(
         } else {
             BigDecimal.ZERO
         }
-        ensure(tokenStatus.value.amount.orZero() >= feeAmount + reserved) { GetFeeError.GaslessError.NotEnoughFunds }
 
-        TransactionFeeExtended(transactionFee = tokenFee, feeTokenId = feeToken.id, nativeFee = quote.nativeFee)
+        PricedFee(
+            fee = TransactionFeeExtended(
+                transactionFee = tokenFee,
+                feeTokenId = feeToken.id,
+                nativeFee = quote.nativeFee,
+            ),
+            isCovered = tokenStatus.value.amount.orZero() >= feeAmount + reserved,
+        )
     }
 
     private suspend fun buildTokenSafeTx(
@@ -218,6 +252,13 @@ class EstimateJointOperationFeeUseCase(
         }
     }
 }
+
+/**
+ * A fee and whether the currency it is priced in can pay it
+ *
+ * @property isCovered `false` only for a token: its balance falls short of [fee]
+ */
+data class PricedFee(val fee: TransactionFeeExtended, val isCovered: Boolean)
 
 /**
  * The token whose Yield Mode an operation turns on or off, and how it may pay the fee of that operation

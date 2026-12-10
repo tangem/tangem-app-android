@@ -4,6 +4,7 @@ import arrow.core.getOrElse
 import com.squareup.moshi.Moshi
 import com.tangem.blockchain.blockchains.ethereum.models.EthereumCompiledTransaction
 import com.tangem.blockchain.common.TransactionData
+import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.extensions.formatHex
 import com.tangem.common.extensions.toHexString
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -19,6 +20,7 @@ import com.tangem.domain.staking.repositories.P2PEthPoolRepository
 import com.tangem.domain.transaction.usecase.PrepareForSendUseCase
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.utils.Provider
+import com.tangem.utils.extensions.orZero
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -35,6 +37,7 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
     @Assisted private val cryptoCurrencyStatusProvider: Provider<CryptoCurrencyStatus>,
     @Assisted private val userWallet: UserWallet,
     @Assisted private val integration: P2PEthPoolIntegration,
+    @Assisted private val isAmountSubtractAvailable: Boolean,
 ) : StakingTransactionSender {
 
     // Re-read on every use so the sender never operates on a stale frozen snapshot (CRASHAND-53)
@@ -44,19 +47,23 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
     private val balanceUpdater: StakingBalanceUpdater
         get() = stakingBalanceUpdater.create(cryptoCurrencyStatus, userWallet, integration)
 
-    private var cachedVerdict: StakingTransactionVerdict? = null
+    private var cachedVerdict: CachedVerdict? = null
 
     // P2P transactions are built locally, but the user still signs an EVM transaction, so scan it
     // with Blockaid (defense-in-depth) the same way StakeKit transactions are checked.
     override suspend fun validate(): StakingTransactionVerdict {
-        val verdict = checkTransaction() ?: return StakingTransactionVerdict.SAFE
-        cachedVerdict = verdict
+        val params = transactionCreator.extractParams(cryptoCurrencyStatus, isAmountSubtractAvailable)
+            ?: return StakingTransactionVerdict.SAFE
+        val verdict = checkTransaction(params) ?: return StakingTransactionVerdict.SAFE
+        cachedVerdict = CachedVerdict(params, verdict)
         return verdict
     }
 
-    private suspend fun checkTransaction(): StakingTransactionVerdict? {
-        val params = transactionCreator.extractParams(cryptoCurrencyStatus) ?: return null
-        val unsignedTx = transactionCreator.createTransaction(cryptoCurrencyStatus).getOrElse { return null }
+    private suspend fun checkTransaction(
+        params: P2PEthPoolTransactionCreator.TransactionParams,
+    ): StakingTransactionVerdict? {
+        val unsignedTx = transactionCreator.createTransaction(cryptoCurrencyStatus, isAmountSubtractAvailable)
+            .getOrElse { return null }
         val compiledTxJson = createCompiledTransactionJson(unsignedTx, params.sourceAddress)
         return checkStakingTransactionUseCase(
             network = NetworkType.ETHEREUM,
@@ -69,7 +76,7 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
     }
 
     override suspend fun send(callbacks: StakingTransactionSender.Callbacks) {
-        val params = transactionCreator.extractParams(cryptoCurrencyStatus)
+        val params = transactionCreator.extractParams(cryptoCurrencyStatus, isAmountSubtractAvailable)
             ?: run {
                 callbacks.onConstructError(
                     StakingError.DomainError("Invalid state for transaction"),
@@ -77,14 +84,21 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
                 return
             }
 
-        val unsignedTx = transactionCreator.createTransaction(cryptoCurrencyStatus).getOrElse { error ->
-            callbacks.onConstructError(error)
+        val unsignedTx = transactionCreator.createTransaction(cryptoCurrencyStatus, isAmountSubtractAvailable)
+            .getOrElse { error ->
+                callbacks.onConstructError(error)
+                return
+            }
+
+        val builtFee = unsignedTx.toFee(integration)
+        if (unsignedTx.exceedsBalance(builtFee)) {
+            callbacks.onFeeIncreased(builtFee, false)
             return
         }
 
         val compiledTxJson = createCompiledTransactionJson(unsignedTx, params.sourceAddress)
 
-        val verdict = cachedVerdict ?: checkStakingTransactionUseCase(
+        val verdict = cachedVerdict?.takeIf { it.params == params }?.verdict ?: checkStakingTransactionUseCase(
             network = NetworkType.ETHEREUM,
             accountAddress = params.sourceAddress,
             unsignedTransaction = compiledTxJson,
@@ -133,6 +147,12 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
         )
     }
 
+    private fun P2PEthPoolUnsignedTx.exceedsBalance(fee: Fee): Boolean {
+        val balance = cryptoCurrencyStatus.value.amount ?: return false
+        val decimals = integration.integrationId.blockchain.decimals()
+        return value.movePointLeft(decimals) + fee.amount.value.orZero() > balance
+    }
+
     private fun createCompiledTransactionJson(unsignedTx: P2PEthPoolUnsignedTx, fromAddress: String): String {
         val compiledTx = EthereumCompiledTransaction(
             from = fromAddress,
@@ -156,12 +176,18 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
         return HEX_PREFIX + paddedHex
     }
 
+    private data class CachedVerdict(
+        val params: P2PEthPoolTransactionCreator.TransactionParams,
+        val verdict: StakingTransactionVerdict,
+    )
+
     @AssistedFactory
     interface Factory {
         fun create(
             cryptoCurrencyStatusProvider: Provider<CryptoCurrencyStatus>,
             userWallet: UserWallet,
             integration: P2PEthPoolIntegration,
+            isAmountSubtractAvailable: Boolean,
         ): P2PEthPoolTransactionSender
     }
 

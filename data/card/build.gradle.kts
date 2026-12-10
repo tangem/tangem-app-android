@@ -1,7 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -24,7 +24,7 @@ dependencies {
     implementation(deps.moshi)
     implementation(deps.okHttp)
     implementation(deps.retrofit)
-    kapt(deps.moshi.kotlin.codegen)
+    ksp(deps.moshi.kotlin.codegen)
     // endregion
 
     // region Tangem SDK
@@ -36,7 +36,7 @@ dependencies {
 
     // region DI
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region Core modules

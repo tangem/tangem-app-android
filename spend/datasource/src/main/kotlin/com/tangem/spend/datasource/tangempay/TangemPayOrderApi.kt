@@ -2,7 +2,9 @@ package com.tangem.spend.datasource.tangempay
 
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.spend.datasource.tangempay.models.request.AccountIssueTermsRequest
+import com.tangem.spend.datasource.tangempay.models.request.AccountIssueWalletSignatureRequest
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
+import com.tangem.spend.datasource.tangempay.models.response.AccountIssueWalletMessageResponse
 import com.tangem.spend.datasource.tangempay.models.response.TangemPayOrderResponse
 import com.tangem.spend.datasource.tangempay.models.response.TangemPayOrdersResponse
 import retrofit2.http.Body
@@ -53,6 +55,26 @@ interface TangemPayOrderApi {
     suspend fun completeAccountIssueVerificationAction(
         @Header("Authorization") authHeader: String,
         @Header("X-Idempotency-Key") idempotencyKey: String,
+        @Path("order_id") orderId: String,
+    ): ApiResponse<Unit>
+
+    @GET("v1/order/{order_id}/account-issue/wallet-message")
+    suspend fun getAccountIssueWalletMessage(
+        @Header("Authorization") authHeader: String,
+        @Path("order_id") orderId: String,
+    ): ApiResponse<AccountIssueWalletMessageResponse>
+
+    @POST("v1/order/{order_id}/account-issue/wallet-signature")
+    suspend fun submitAccountIssueWalletSignature(
+        @Header("Authorization") authHeader: String,
+        @Header("X-Idempotency-Key") idempotencyKey: String,
+        @Path("order_id") orderId: String,
+        @Body body: AccountIssueWalletSignatureRequest,
+    ): ApiResponse<Unit>
+
+    @POST("v1/order/{order_id}/cancel")
+    suspend fun cancelOrder(
+        @Header("Authorization") authHeader: String,
         @Path("order_id") orderId: String,
     ): ApiResponse<Unit>
 }

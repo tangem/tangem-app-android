@@ -149,6 +149,7 @@ internal class MoonpayBankWithdrawCompletionTest {
         coEvery { orderRepository.reportBankOfframpTransferSent(userWalletId, any(), any()) } returns Unit.right()
         coEvery { bankOfframpOrderRepository.cancelOrder(userWalletId, any()) } returns Unit.right()
         coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns emptyList<TangemPayOrder>().right()
+        coEvery { orderRepository.getOrder(userWalletId, any()) } answers { order(id = secondArg()).right() }
         coEvery { getGaslessExecutorNonceUseCase(userWalletId, any(), any()) } returns EXECUTOR_NONCE.right()
         stubTransfer(result = TX_HASH.right(), isSigned = true)
     }
@@ -342,6 +343,8 @@ internal class MoonpayBankWithdrawCompletionTest {
             coEvery { startOrderUseCase(userWalletId, any()) } returns
                 TangemPayApiError.BankOfframpActiveOrderExists.left()
             coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns listOf(blocking).right()
+            coEvery { orderRepository.getOrder(userWalletId, SECOND_ORDER_ID) } returns
+                order(id = SECOND_ORDER_ID, status = TangemPayOrder.Status.CANCELED).right()
             val completion = createCompletion()
 
             // Act
@@ -1078,8 +1081,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             runTest {
                 // Arrange
                 stubStartOrder(runningOrder(OrderPollingState.Loaded(order(bankAccountId = null))))
-                coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns
-                    TangemPayApiError.ServerUnavailable.left()
+                coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns order(bankAccountId = null).right()
                 val completion = createCompletion()
                 completion.prepare(newRecipientDraft, states::add)
                 states.clear()
@@ -1095,9 +1097,117 @@ internal class MoonpayBankWithdrawCompletionTest {
             }
 
         @Test
+        fun `GIVEN deposit address changed after the check WHEN complete THEN the address read now is paid`() =
+            runTest {
+                // Arrange
+                val completion = createCompletion()
+                completion.prepare(draft, states::add)
+                coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns
+                    order(depositAddress = REREAD_DEPOSIT_ADDRESS).right()
+
+                // Act
+                completion.complete(draft, states::add)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    moneyAccountTransfer.send(
+                        userWalletId,
+                        token,
+                        any(),
+                        REREAD_DEPOSIT_ADDRESS,
+                        NETWORK_FEE,
+                        null,
+                        any(),
+                    )
+                }
+                coVerify(exactly = 0) {
+                    moneyAccountTransfer.send(any(), any(), any(), DEPOSIT_ADDRESS, any(), any(), any())
+                }
+            }
+
+        @ParameterizedTest
+        @MethodSource("provideEndedOrderModels")
+        fun `GIVEN order ended after the address was issued WHEN complete THEN nothing sent and retry starts anew`(
+            model: EndedOrderModel,
+        ) = runTest {
+            // Arrange
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns model.order.right()
+            stubStartOrder(runningOrder(awaitingTransfer(id = SECOND_ORDER_ID), id = SECOND_ORDER_ID))
+            states.clear()
+
+            // Act
+            completion.complete(draft, states::add)
+            completion.complete(draft, states::add)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(states).containsExactly(
+                CompletionState.Failed(PreviewFailure.General),
+                CompletionState.CheckingRecipient,
+                CompletionState.Idle,
+            ).inOrder()
+            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { bankOfframpOrderRepository.cancelOrder(any(), any()) }
+            assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(SECOND_ORDER_ID)
+        }
+
+        private fun provideEndedOrderModels() = listOf(
+            EndedOrderModel(name = "canceled", order = order(status = TangemPayOrder.Status.CANCELED)),
+            EndedOrderModel(
+                name = "failed",
+                order = order(status = TangemPayOrder.Status.CANCELED, errorCode = "PAYOUT_FAILED"),
+            ),
+            EndedOrderModel(name = "completed", order = order(status = TangemPayOrder.Status.COMPLETED)),
+        )
+
+        @ParameterizedTest
+        @MethodSource("provideUnreadyRereadModels")
+        fun `GIVEN re-read gives no address WHEN complete again THEN the same order is read again and paid`(
+            model: UnreadyRereadModel,
+        ) = runTest {
+            // Arrange
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returnsMany listOf(
+                model.firstRead,
+                order().right(),
+            )
+            states.clear()
+
+            // Act
+            completion.complete(draft, states::add)
+            completion.complete(draft, states::add)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(states).containsExactly(
+                CompletionState.Failed(PreviewFailure.General),
+                CompletionState.Sending,
+                CompletionState.Completed,
+            ).inOrder()
+            assertThat(launches).hasSize(1)
+            coVerify(exactly = 1) {
+                moneyAccountTransfer.send(userWalletId, token, any(), DEPOSIT_ADDRESS, NETWORK_FEE, null, any())
+            }
+        }
+
+        private fun provideUnreadyRereadModels() = listOf(
+            UnreadyRereadModel(name = "read failed", firstRead = TangemPayApiError.ServerUnavailable.left()),
+            UnreadyRereadModel(
+                name = "still processing",
+                firstRead = order(step = OrderStep.BANK_ACCOUNT_REGISTRATION).right(),
+            ),
+        )
+
+        @Test
         fun `GIVEN deposit address is not an EVM address WHEN complete THEN unpayable and nothing signed`() = runTest {
             // Arrange
             stubStartOrder(runningOrder(OrderPollingState.Loaded(order(depositAddress = SANDBOX_DEPOSIT_ADDRESS))))
+            coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns
+                order(depositAddress = SANDBOX_DEPOSIT_ADDRESS).right()
             val completion = createCompletion()
             completion.prepare(draft, states::add)
             states.clear()
@@ -1179,6 +1289,50 @@ internal class MoonpayBankWithdrawCompletionTest {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class CancelOrder {
+
+        @BeforeEach
+        fun stubCanceledOrders() {
+            coEvery { orderRepository.getOrder(userWalletId, any()) } answers {
+                order(id = secondArg(), status = TangemPayOrder.Status.CANCELED).right()
+            }
+        }
+
+        @Test
+        fun `GIVEN cancel accepted WHEN cancelOrder THEN it returns once the order reads canceled`() = runTest {
+            // Arrange
+            coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returnsMany listOf(
+                order().right(),
+                order(status = TangemPayOrder.Status.CANCELED).right(),
+            )
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            val startedAtMillis = currentTime
+
+            // Act
+            val actual = completion.cancelOrder()
+
+            // Assert
+            assertThat(actual).isTrue()
+            assertThat(currentTime - startedAtMillis).isEqualTo(1_000L)
+            coVerify(exactly = 2) { orderRepository.getOrder(userWalletId, ORDER_ID) }
+        }
+
+        @Test
+        fun `GIVEN accepted cancel not ended WHEN cancelOrder THEN it returns canceled after 5 seconds`() = runTest {
+            // Arrange
+            coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns order().right()
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            val startedAtMillis = currentTime
+
+            // Act
+            val actual = completion.cancelOrder()
+
+            // Assert
+            assertThat(actual).isTrue()
+            assertThat(currentTime - startedAtMillis).isEqualTo(5_000L)
+            assertThat(draftStore.drafts).isEmpty()
+        }
 
         @Test
         fun `GIVEN order awaiting the transfer WHEN cancelOrder THEN canceled at once and the draft dropped`() =
@@ -1355,6 +1509,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             // Assert
             assertThat(actual).isFalse()
             assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
+            coVerify(exactly = 0) { orderRepository.getOrder(any(), any()) }
         }
 
         @Test
@@ -1568,6 +1723,17 @@ internal class MoonpayBankWithdrawCompletionTest {
 
     internal data class CanceledModel(val errorCode: String?)
 
+    internal data class EndedOrderModel(val name: String, val order: TangemPayOrder) {
+        override fun toString(): String = name
+    }
+
+    internal data class UnreadyRereadModel(
+        val name: String,
+        val firstRead: Either<TangemPayApiError, TangemPayOrder>,
+    ) {
+        override fun toString(): String = name
+    }
+
     internal data class PollingStopModel(
         val name: String,
         val states: Flow<OrderPollingState>,
@@ -1628,6 +1794,7 @@ internal class MoonpayBankWithdrawCompletionTest {
         const val CORRECTED_IBAN = "DE75 5121 0800 1245 1261 99"
         const val DEPOSIT_ADDRESS = "0x000000000000000000000000000000000000000a"
         const val SANDBOX_DEPOSIT_ADDRESS = "0xSANDBOX280000000DoNotSend0000000000"
+        const val REREAD_DEPOSIT_ADDRESS = "0x000000000000000000000000000000000000000b"
         const val BASE_CHAIN_ID = 8453L
         const val ACCOUNT_ADDRESS = "0x0000000000000000000000000000000000000001"
         const val TX_HASH = "0xhash"

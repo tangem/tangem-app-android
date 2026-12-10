@@ -8,6 +8,7 @@ import com.tangem.domain.tangempay.model.TangemPayOrderInfo
 import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
 
+@Deprecated("Use CancelOrderUseCase")
 class CancelTangemPayOrderUseCase(
     private val customerOrderRepository: CustomerOrderRepository,
     private val startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,

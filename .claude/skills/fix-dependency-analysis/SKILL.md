@@ -165,7 +165,7 @@ as `projects.a.bC`; a module prints as its catalog alias — confirm with
   asked for the test declaration only because the main one was missing when the report was made.
 - others: `grep -F '<from>(<accessor>)'` (keep the closing paren — it stops `deps.moshi` matching
   `deps.moshi.kotlin`). No hit and the accessor appears nowhere else in the file → `stale`; the accessor
-  appears only in another form (`kaptForObfuscatingVariants(deps.x)`, a loop, a helper) → `human: not declared literally`.
+  appears only in another form (a loop, a helper function) → `human: not declared literally`.
 
 Keep a ledger `<W>/ledger.tsv` (project, kind, identifier, accessor line, result) with result one of
 `applied`, `excluded: <why>`, `human: <why>`, `stale`. It feeds verification, the PR body and the summary.

@@ -49,7 +49,9 @@ internal fun TxHistoryDetailsContent(
 @Composable
 private fun SingleAssetContent(state: TxHistoryDetailsUM.SingleAsset, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        TxHistoryDetailsAmountBlock(amountBlock = state.amountBlock, isBalanceHidden = state.isBalanceHidden)
+        state.amountBlock?.let { amountBlock ->
+            TxHistoryDetailsAmountBlock(amountBlock = amountBlock, isBalanceHidden = state.isBalanceHidden)
+        }
         state.counterparty?.let { counterparty ->
             TxHistoryDetailsCounterpartyRow(
                 counterparty = counterparty,

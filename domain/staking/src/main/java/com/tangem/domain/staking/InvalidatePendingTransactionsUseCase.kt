@@ -100,7 +100,7 @@ class InvalidatePendingTransactionsUseCase(
                 type = BalanceType.STAKED,
                 amount = action.amount,
                 rawCurrencyId = null,
-                validatorAddress = action.validatorAddress ?: action.validatorAddresses?.getOrNull(0).orEmpty(),
+                validatorAddress = action.targetValidatorAddress.orEmpty(),
                 date = null,
                 pendingActions = emptyList(),
                 pendingActionsConstraints = emptyList(),
@@ -152,13 +152,13 @@ class InvalidatePendingTransactionsUseCase(
         val index = balances.indexOfFirst { balance ->
             !balance.isPending && action.amount < balance.amount &&
                 balance.type == BalanceType.STAKED &&
-                balance.validatorAddress == action.validatorAddress
+                balance.validatorAddress == action.targetValidatorAddress
         }
         return index to action.amount
     }
 
     private fun doPostProcessing(balances: MutableList<BalanceItem>, action: StakingAction, token: YieldToken) {
-        val validatorAddress = action.validatorAddress ?: action.validatorAddresses?.firstOrNull()
+        val validatorAddress = action.targetValidatorAddress
         if (token.network == NetworkType.TON && validatorAddress != null) {
             for (index in balances.indices) {
                 if (balances[index].validatorAddress == validatorAddress) {
@@ -168,3 +168,6 @@ class InvalidatePendingTransactionsUseCase(
         }
     }
 }
+
+private val StakingAction.targetValidatorAddress: String?
+    get() = validatorAddress ?: validatorAddresses?.firstOrNull()

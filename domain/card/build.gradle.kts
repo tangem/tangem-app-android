@@ -50,5 +50,6 @@ dependencies {
 
     // region Tests
     testImplementation(projects.test.core)
+    testImplementation(tangemDeps.hot.core)
     // endregion
 }

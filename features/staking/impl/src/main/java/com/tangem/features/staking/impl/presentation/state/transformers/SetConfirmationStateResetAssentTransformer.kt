@@ -2,6 +2,7 @@ package com.tangem.features.staking.impl.presentation.state.transformers
 
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.staking.model.stakingSource
+import com.tangem.features.staking.impl.presentation.state.FeeState
 import com.tangem.features.staking.impl.presentation.state.InnerConfirmationStakingState
 import com.tangem.features.staking.impl.presentation.state.StakingStates
 import com.tangem.features.staking.impl.presentation.state.StakingUiState
@@ -14,8 +15,9 @@ internal class SetConfirmationStateResetAssentTransformer(
         val confirmationState = prevState.confirmationState
         return prevState.copy(
             confirmationState = if (confirmationState is StakingStates.ConfirmationState.Data) {
+                val hasFee = (confirmationState.feeState as? FeeState.Content)?.fee != null
                 confirmationState.copy(
-                    isPrimaryButtonEnabled = with(cryptoCurrencyStatus.value) {
+                    isPrimaryButtonEnabled = hasFee && with(cryptoCurrencyStatus.value) {
                         sources.networkSource.isActual() && stakingSource.isActual()
                     },
                     innerState = InnerConfirmationStakingState.ASSENT,

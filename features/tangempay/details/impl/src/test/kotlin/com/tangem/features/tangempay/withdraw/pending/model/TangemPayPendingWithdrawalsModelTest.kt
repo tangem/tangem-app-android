@@ -195,11 +195,71 @@ internal class TangemPayPendingWithdrawalsModelTest : TangemPayModelTestBase() {
 
             // Act
             refreshRequests.emit(Unit)
-            advanceUntilIdle()
+            runCurrent()
 
             // Assert
             coVerify(exactly = 2) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
             assertThat(model.uiState.value.banners.map { it.orderId }).containsExactly(ORDER_ID)
+            model.onVisibilityChanged(isVisible = false)
+        }
+
+    @Test
+    fun `GIVEN withdrawal in progress WHEN visible THEN orders are read again for a minute`() = runTest {
+        // Arrange
+        stubPayouts(MoonpayPayout(order = order(), draft = null))
+        val model = createModel()
+
+        // Act
+        model.onVisibilityChanged(isVisible = true)
+        runCurrent()
+        advanceTimeBy(POLL_INTERVAL_MILLIS * 10)
+
+        // Assert
+        coVerify(exactly = 7) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+    }
+
+    @Test
+    fun `GIVEN accepted cancel not ended WHEN the order reads canceled THEN its banner goes away by itself`() =
+        runTest {
+            // Arrange
+            coEvery { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) } returnsMany listOf(
+                listOf(MoonpayPayout(order = order(), draft = null)),
+                listOf(MoonpayPayout(order = order(status = TangemPayOrder.Status.CANCELED), draft = null)),
+            )
+            val model = createModel()
+
+            // Act
+            model.onVisibilityChanged(isVisible = true)
+            runCurrent()
+            val bannersBeforeCancelEnds = model.uiState.value.banners.map { it.orderId }
+            advanceTimeBy(POLL_INTERVAL_MILLIS + 1)
+
+            // Assert
+            assertThat(bannersBeforeCancelEnds).containsExactly(ORDER_ID)
+            assertThat(model.uiState.value.banners).isEmpty()
+            model.onVisibilityChanged(isVisible = false)
+        }
+
+    @Test
+    fun `GIVEN transfer canceled in its sheet WHEN read again before the cancel ends THEN its banner stays gone`() =
+        runTest {
+            // Arrange
+            stubPayouts(MoonpayPayout(order = order(), draft = null))
+            coEvery { orders.cancel(USER_WALLET_ID, ORDER_ID) } returns Unit.right()
+            val model = createModel()
+            model.onVisibilityChanged(isVisible = true)
+            runCurrent()
+
+            // Act
+            model.uiState.value.onDetailsClick(ORDER_ID)
+            clickCancelTransfer()
+            runCurrent()
+            advanceTimeBy(POLL_INTERVAL_MILLIS + 1)
+
+            // Assert
+            coVerify(exactly = 2) { orders.findPayouts(USER_WALLET_ID, PRODUCT_INSTANCE_ID) }
+            assertThat(model.uiState.value.banners).isEmpty()
+            model.onVisibilityChanged(isVisible = false)
         }
 
     @Test

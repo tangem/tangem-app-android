@@ -2,7 +2,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -35,7 +35,7 @@ dependencies {
     implementation(deps.haze)
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Common */
     implementation(projects.common.ui)
@@ -46,7 +46,6 @@ dependencies {
     implementation(projects.core.utils)
     implementation(projects.core.abTests)
     implementation(projects.core.analytics)
-    implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
 
     /** Domain modules */
