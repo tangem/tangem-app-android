@@ -30,7 +30,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cloud_exclamation_20
-import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.tangempay.main.impl.R
@@ -223,9 +222,8 @@ private fun TangemPayIcon(isPayGroupAppearance: Boolean) {
 @Composable
 private fun TangemPayGroupIcon() {
     TangemAvatar(
-        state = TangemAvatar.UiState.Icon(
-            imageVector = Icons.ic_sign_usd_20,
-            appearance = TangemAvatar.Appearance.Neutral,
+        state = TangemAvatar.UiState.Asset(
+            iconRes = R.drawable.img_tangem_pay_group_40,
             shape = TangemAvatar.Shape.RoundedSquare,
         ),
         size = TangemAvatar.Size.X40,
