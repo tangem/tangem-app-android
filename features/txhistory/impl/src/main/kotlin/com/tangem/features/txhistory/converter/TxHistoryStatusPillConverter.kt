@@ -247,7 +247,11 @@ internal val IncentiveClaimSpec = PillSpec(
  * The chip of a finished joint Yield Mode operation, built from the operation's own status: a cancelled one never
  * reached the chain, so there is no transaction to read. `null` for a send through the module, which is a transfer row.
  */
-internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySymbol: String): TransactionItemUM.Pill? {
+internal fun JointOperationTx.Yield.toYieldPillOrNull(
+    txHash: String,
+    currencySymbol: String,
+    onClick: () -> Unit,
+): TransactionItemUM.Pill? {
     val status = operation.status.toUiStatus()
     val isFailed = status is TransactionItemUM.Content.Status.Failed
 
@@ -255,13 +259,15 @@ internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySy
         is JointYieldIntent.Enable -> YieldEnterSpec.toPill(
             txHash = txHash,
             status = status,
+            onClick = onClick,
             failedLabel = resourceReference(R.string.transaction_history_yield_mode_not_enabled),
         )
-        is JointYieldIntent.Disable -> YieldExitSpec.toPill(txHash = txHash, status = status)
+        is JointYieldIntent.Disable -> YieldExitSpec.toPill(txHash = txHash, status = status, onClick = onClick)
         // The approval restored is always the unlimited one, granted to the account's module
         is JointYieldIntent.Approve -> ApproveSpec.toPill(
             txHash = txHash,
             status = status,
+            onClick = onClick,
             amount = resourceReference(R.string.transaction_history_unlimited),
             currencySymbol = currencySymbol,
             subtitle = TransactionItemUM.PillSubtitle.Address(
@@ -277,6 +283,7 @@ internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySy
 private fun PillSpec.toPill(
     txHash: String,
     status: TransactionItemUM.Content.Status,
+    onClick: () -> Unit,
     failedLabel: TextReference? = null,
     amount: TextReference? = null,
     currencySymbol: String? = null,
@@ -294,7 +301,7 @@ private fun PillSpec.toPill(
         amount = split?.let { resourceReference(it.value) } ?: amount,
         currencySymbol = currencySymbol,
         subtitle = subtitle,
-        onClick = NoClick,
+        onClick = onClick,
         isSuccess = isSuccessWhenSettled && status.isSettled(),
     )
 }

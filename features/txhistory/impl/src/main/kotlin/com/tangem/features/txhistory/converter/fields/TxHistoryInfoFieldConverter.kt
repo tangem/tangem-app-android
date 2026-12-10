@@ -185,8 +185,8 @@ internal class TxHistoryInfoFieldConverter(
             is JointOperationTx.Transfer,
             is EarnVaultTx,
             -> clickRow
-            // No details card yet: its amounts and fee rows wait for the Yield Mode screens
-            is JointOperationTx.Yield -> NoClick
+            // The approval restored has no details card: the operation is not created by the app yet
+            is JointOperationTx.Yield -> if (row.yield.intent is JointYieldIntent.Approve) NoClick else clickRow
         }
     }
 
@@ -274,7 +274,11 @@ internal class TxHistoryInfoFieldConverter(
         is JointOperationTx.Transfer,
         is EarnVaultTx,
         -> null
-        is JointOperationTx.Yield -> toYieldPillOrNull(txHash = txHash(this), currencySymbol = currency.symbol)
+        is JointOperationTx.Yield -> toYieldPillOrNull(
+            txHash = txHash(this),
+            currencySymbol = currency.symbol,
+            onClick = onClick(this),
+        )
     }
 
     /** The single place deciding that a row is a pill rather than content; `null` keeps it on the content cells. */
