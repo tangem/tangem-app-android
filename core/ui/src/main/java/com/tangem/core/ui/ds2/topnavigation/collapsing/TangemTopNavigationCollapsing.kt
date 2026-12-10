@@ -1,4 +1,4 @@
-package com.tangem.core.ui.ds.topbar.collapsing
+package com.tangem.core.ui.ds2.topnavigation.collapsing
 
 import android.content.res.Configuration
 import androidx.compose.animation.core.AnimationSpec
@@ -20,14 +20,25 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.ds.topbar.collapsing.entity.TangemCollapsingAppBarState
+import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.ds2.topnavigation.collapsing.entity.TangemCollapsingAppBarState
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-
+/**
+ * Collapsing variant of [TangemTopNavigation]: a [collapsingPart] (e.g. the wallet balance block) that
+ * scrolls away under the navigation bar as [body] scrolls, and [body] that follows it up.
+ *
+ * Drive it with [rememberTangemExitUntilCollapsedScrollBehavior]: pass its `state` here and attach its
+ * `nestedScrollConnection` to the scrollable [body].
+ *
+ * @param state height offset of the [collapsingPart], owned by the scroll behavior
+ * @param collapsingPart part that collapses and expands with the scroll
+ * @param body part placed right below the [collapsingPart]; it does not collapse
+ */
 @Composable
-fun TangemCollapsingTopBar(
+fun TangemTopNavigation.Collapsing(
     state: TangemCollapsingAppBarState,
     collapsingPart: @Composable () -> Unit,
     body: @Composable () -> Unit,
@@ -97,13 +108,13 @@ data class TangemCollapsingAppBarBehavior(
 @Composable
 @Preview(showBackground = true, widthDp = 360)
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
-private fun TangemCollapsingTopBar_Preview() {
+private fun TangemTopNavigationCollapsing_Preview() {
     TangemThemePreviewRedesign {
         val collapsingHeight = 200.dp
         val behavior = rememberTangemExitUntilCollapsedScrollBehavior(
             expandedHeight = collapsingHeight,
         )
-        TangemCollapsingTopBar(
+        TangemTopNavigation.Collapsing(
             state = behavior.state,
             collapsingPart = {
                 Box(
