@@ -41,7 +41,7 @@ internal class PolymarketEventUMConverter(
     private val isPhaseTwoEnabled: Boolean,
     private val isSportsEnabled: Boolean,
     val cryptoWindowClock: PolymarketServerClock? = null,
-    private val onGameOutcomeClick: PolymarketGameOutcomeClick = { event, _, marketId, assetId ->
+    private val onGameOutcomeClick: PolymarketGameOutcomeClick = { event, _, marketId, assetId, _ ->
         onOutcomeClick(event.id, marketId, assetId)
     },
     private val onCryptoOutcomeClick: PolymarketCryptoOutcomeClick = { event, marketId, assetId ->

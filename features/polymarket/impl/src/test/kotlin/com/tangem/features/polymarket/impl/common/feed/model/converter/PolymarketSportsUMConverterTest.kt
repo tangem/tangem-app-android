@@ -7,6 +7,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
@@ -30,7 +31,7 @@ internal class PolymarketSportsUMConverterTest {
         val game = createGame()
 
         // Act
-        val actual = PolymarketSportsUMConverter(false) { _, _, _, _ -> }.convert(createEvent(), game)
+        val actual = PolymarketSportsUMConverter(false) { _, _, _, _, _ -> }.convert(createEvent(), game)
 
         // Assert
         assertThat(actual).isEqualTo(PolymarketSportsUM(
@@ -91,7 +92,7 @@ internal class PolymarketSportsUMConverterTest {
         val game = createGame().copy(score = null)
 
         // Act
-        val actual = PolymarketSportsUMConverter(false) { _, _, _, _ -> }.convert(createEvent(), game)
+        val actual = PolymarketSportsUMConverter(false) { _, _, _, _, _ -> }.convert(createEvent(), game)
 
         // Assert
         assertThat(actual.homeScore).isNull()
@@ -263,9 +264,9 @@ internal class PolymarketSportsUMConverterTest {
     }
 
     @Test
-    fun `GIVEN a game outcome click WHEN a score card outcome tapped THEN it gets the event and the game`() {
+    fun `GIVEN a game outcome click WHEN a score card outcome tapped THEN it gets the event, game and presentation`() {
         // Arrange
-        val clicks = mutableListOf<Pair<String, PolymarketSportsState.Game>>()
+        val clicks = mutableListOf<Triple<String, PolymarketSportsState.Game, PolymarketOutcomePresentation>>()
         val event = createEvent()
         val game = createGame()
         val converter = PolymarketEventUMConverter(
@@ -273,8 +274,8 @@ internal class PolymarketSportsUMConverterTest {
             onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
             isPhaseTwoEnabled = true,
             isSportsEnabled = true,
-            onGameOutcomeClick = { clickedEvent, clickedGame, _, assetId ->
-                clicks += assetId to clickedGame
+            onGameOutcomeClick = { clickedEvent, clickedGame, _, assetId, presentation ->
+                clicks += Triple(assetId, clickedGame, presentation)
                 assertThat(clickedEvent).isEqualTo(event)
             },
         )
@@ -283,7 +284,78 @@ internal class PolymarketSportsUMConverterTest {
         converter.convert(event, game).rows.single().outcomes.forEach { it.onClick() }
 
         // Assert
-        assertThat(clicks).containsExactly("home" to game, "away" to game).inOrder()
+        assertThat(clicks).containsExactly(
+            Triple("home", game, PolymarketOutcomePresentation(stringReference("SAO1"), PolymarketOutcomeAccent.Info)),
+            Triple("away", game, PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Error)),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN away leading non soccer live card WHEN outcomes tapped THEN presentation follows reversed team order`() {
+        // Arrange
+        val picks = mutableListOf<Pair<String, PolymarketOutcomePresentation>>()
+        val event = createEvent().copy(eventType = "american_football")
+        val game = createGame()
+        val converter = PolymarketEventUMConverter(
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
+            isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
+            onGameOutcomeClick = { _, _, _, assetId, presentation -> picks += assetId to presentation },
+        )
+
+        // Act
+        converter.convert(event, game).rows.single().outcomes.forEach { it.onClick() }
+
+        // Assert
+        assertThat(picks).containsExactly(
+            "away" to PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Info),
+            "home" to PolymarketOutcomePresentation(stringReference("SAO1"), PolymarketOutcomeAccent.Error),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN a three-way live score card WHEN outcomes tapped THEN each click gets its picked title and accent`() {
+        // Arrange
+        val picks = mutableListOf<Pair<String, PolymarketOutcomePresentation>>()
+        val draw = "Draw (São Paulo vs Away)"
+        val event = createEvent().copy(
+            totalMarketsCount = 3,
+            markets = listOf("Away", draw, "São Paulo").mapIndexed { index, label ->
+                createPolymarketMarket(
+                    id = label,
+                    groupItemTitle = label,
+                    outcomes = listOf(
+                        createPolymarketOutcome(
+                            assetId = "$label-yes",
+                            title = "Yes",
+                            probability = BigDecimal(index + 1).movePointLeft(1),
+                        ),
+                        createPolymarketOutcome(assetId = "$label-no", title = "No"),
+                    ),
+                )
+            },
+        )
+        val converter = PolymarketEventUMConverter(
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
+            isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
+            onGameOutcomeClick = { _, _, _, assetId, presentation -> picks += assetId to presentation },
+        )
+
+        // Act
+        converter.convert(event, createGame()).rows.single().outcomes.forEach { it.onClick() }
+
+        // Assert
+        assertThat(picks).containsExactly(
+            "São Paulo-yes" to PolymarketOutcomePresentation(stringReference("SAO1"), PolymarketOutcomeAccent.Info),
+            "$draw-yes" to PolymarketOutcomePresentation(
+                resourceReference(R.string.prediction_sports_draw),
+                PolymarketOutcomeAccent.Neutral,
+            ),
+            "Away-yes" to PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Error),
+        ).inOrder()
     }
 
     private fun provideTestModels() = listOf(

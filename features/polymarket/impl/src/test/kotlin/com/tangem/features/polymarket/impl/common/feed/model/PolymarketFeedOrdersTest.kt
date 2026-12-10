@@ -3,11 +3,14 @@ package com.tangem.features.polymarket.impl.common.feed.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
@@ -39,6 +42,11 @@ internal class PolymarketFeedOrdersTest {
         PolymarketTeam("Away", "AWY", null, null, "away"),
     )
 
+    private val pick = PolymarketOutcomePresentation(
+        title = stringReference("HOM"),
+        accent = PolymarketOutcomeAccent.Info,
+    )
+
     @BeforeEach
     fun setUp() {
         clearMocks(router, messages)
@@ -61,13 +69,19 @@ internal class PolymarketFeedOrdersTest {
             .copy(eventType = model.eventType, teams = teams)
 
         // Act
-        orders.buyInGame(event, createGame(isLive = model.isLive, isEnded = model.isEnded), "market", "token")
+        orders.buyInGame(event, createGame(isLive = model.isLive, isEnded = model.isEnded), "market", "token", pick)
 
         // Assert
         if (model.opensQuickOrder) {
             assertThat(quickOrders.configuration).isEqualTo(
                 PolymarketQuickOrderConfig(
-                    order = PlacePredictionComponent.Params.Buy(wallet, "event", "market", "token"),
+                    order = PlacePredictionComponent.Params.Buy(
+                        userWalletId = wallet,
+                        eventId = "event",
+                        marketId = "market",
+                        assetId = "token",
+                        outcomePresentation = pick,
+                    ),
                     eventTitle = "Home vs Away",
                     windowEndMillis = null,
                 ),
@@ -75,7 +89,17 @@ internal class PolymarketFeedOrdersTest {
             verify(exactly = 0) { router.push(any(), any()) }
         } else {
             assertThat(quickOrders.configuration).isNull()
-            verify { router.push(PolymarketRoute.PlacePrediction(wallet, "event", "market", "token")) }
+            verify {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "event",
+                        marketId = "market",
+                        assetId = "token",
+                        outcomePresentation = pick,
+                    ),
+                )
+            }
         }
     }
 
@@ -155,12 +179,18 @@ internal class PolymarketFeedOrdersTest {
         ).copy(eventType = "soccer", teams = teams)
 
         // Act
-        orders.buyInGame(event, createGame(isLive = true, isEnded = false), "home-win", "yes-home")
+        orders.buyInGame(event, createGame(isLive = true, isEnded = false), "home-win", "yes-home", pick)
 
         // Assert
         assertThat(quickOrders.configuration).isEqualTo(
             PolymarketQuickOrderConfig(
-                order = PlacePredictionComponent.Params.Buy(wallet, "event", "home-win", "yes-home"),
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = wallet,
+                    eventId = "event",
+                    marketId = "home-win",
+                    assetId = "yes-home",
+                    outcomePresentation = pick,
+                ),
                 eventTitle = "Will Arsenal win?",
                 windowEndMillis = null,
             ),
@@ -175,7 +205,7 @@ internal class PolymarketFeedOrdersTest {
         val event = createPolymarketEvent(id = "event").copy(eventType = "basketball", teams = teams)
 
         // Act
-        orders.buyInGame(event, createGame(isLive = true, isEnded = false), "market", "token")
+        orders.buyInGame(event, createGame(isLive = true, isEnded = false), "market", "token", pick)
 
         // Assert
         assertThat(quickOrders.configuration).isNull()
