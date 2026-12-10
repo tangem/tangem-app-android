@@ -270,7 +270,7 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN a prepared signing WHEN the placement fails THEN the plain button waits for a new lookup`() = runTest {
+    fun `GIVEN a prepared signing WHEN the placement fails and the new lookup finds no window THEN the card style comes`() = runTest {
         // Arrange
         sessionKeyWindow.value = SIGNING_WINDOW
         val signing = createSigning()
@@ -460,6 +460,29 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
             assertThat(knownWhileSubmitting).isTrue()
             assertThat(uiState.value.isSignerKnown).isFalse()
         }
+
+    @Test
+    fun `GIVEN a failed placement and a hanging lookup WHEN the last window closes THEN the card is shown`() = runTest {
+        // Arrange
+        serverNowMillis = { SIGNING_CLOSES_AT.toEpochMilli() - REMAINING_WINDOW_MILLIS + testScheduler.currentTime }
+        sessionKeyWindow.value = SIGNING_WINDOW
+        val signing = createSigning()
+        signing.start()
+        runCurrent()
+        every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow { awaitCancellation() }
+        signing.recheck()
+        runCurrent()
+
+        // Act
+        advanceTimeBy(delayTimeMillis = REMAINING_WINDOW_MILLIS - 1)
+        val knownBeforeClose = uiState.value.isSignerKnown
+        advanceTimeBy(delayTimeMillis = 2)
+
+        // Assert
+        assertThat(knownBeforeClose).isFalse()
+        assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+        assertThat(uiState.value.isSignerKnown).isTrue()
+    }
 
     private fun provideTestModels() = listOf(
         DropModel(case = "the signing window closes") {

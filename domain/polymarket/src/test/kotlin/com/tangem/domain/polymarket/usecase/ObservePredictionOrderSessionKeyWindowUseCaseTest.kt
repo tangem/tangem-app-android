@@ -149,7 +149,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
     }
 
     @Test
-    fun `GIVEN an open window WHEN the key is extended before the margin THEN only the new window closes`() = runTest {
+    fun `GIVEN an open window WHEN the key is extended before the margin THEN the old margin closes nothing`() = runTest {
         // Arrange
         val extendedUntil = VALID_UNTIL + Duration.ofDays(1)
         val windows = collect(useCase = createUseCase(clock = virtualClock()))

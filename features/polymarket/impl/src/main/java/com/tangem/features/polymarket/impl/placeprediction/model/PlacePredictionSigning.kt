@@ -77,15 +77,37 @@ internal class PlacePredictionSigning @AssistedInject constructor(
     }
 
     fun start() {
+        val last = signer as? PlacePredictionSigner.SessionKey
+        if (last != null) signer = last.copy(prepared = null)
+        observe(lastWindowClosesAt = last?.closesAt)
+    }
+
+    fun stop() {
+        lookup?.cancel()
+        (signer as? PlacePredictionSigner.SessionKey)?.let { last -> signer = last.copy(prepared = null) }
+    }
+
+    fun recheck() {
+        val last = signer as? PlacePredictionSigner.SessionKey ?: return
+        if (lookup?.isActive != true) return
+
+        set(PlacePredictionSigner.Pending(style = PlaceButtonStyleUM.PLAIN))
+        observe(lastWindowClosesAt = last.closesAt)
+    }
+
+    fun onSessionKeyLost() {
+        set(owner ?: return)
+    }
+
+    private fun observe(lastWindowClosesAt: Instant?) {
         val owner = owner ?: return
         lookup?.cancel()
         if (!featureToggles.isPolymarketFastOrdersEnabled) {
             set(owner)
             return
         }
-        val untilLastWindowCloses = (signer as? PlacePredictionSigner.SessionKey)?.let { last ->
-            signer = last.copy(prepared = null)
-            Duration.between(Instant.ofEpochMilli(serverClock.nowMillis()), last.closesAt)
+        val untilLastWindowCloses = lastWindowClosesAt?.let { closesAt ->
+            Duration.between(Instant.ofEpochMilli(serverClock.nowMillis()), closesAt)
         }
         if (untilLastWindowCloses != null && untilLastWindowCloses <= Duration.ZERO) set(owner)
         lookup = scope.launch {
@@ -106,22 +128,6 @@ internal class PlacePredictionSigning @AssistedInject constructor(
                     set(signer)
                 }
         }
-    }
-
-    fun stop() {
-        lookup?.cancel()
-        (signer as? PlacePredictionSigner.SessionKey)?.let { last -> signer = last.copy(prepared = null) }
-    }
-
-    fun recheck() {
-        if (signer !is PlacePredictionSigner.SessionKey || lookup?.isActive != true) return
-
-        set(PlacePredictionSigner.Pending(style = PlaceButtonStyleUM.PLAIN))
-        start()
-    }
-
-    fun onSessionKeyLost() {
-        set(owner ?: return)
     }
 
     private fun set(signer: PlacePredictionSigner) {
