@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -28,14 +29,13 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.tangempay.main.impl.R
-import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import com.tangem.features.tangempay.ui.state.TangemPayAccountsBlockUM
+import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import kotlinx.coroutines.flow.StateFlow
 
 private const val GROUP_KEY = "TangemPayGroup"
 private const val TANGEM_PAY_KEY = "TangemPayAccount"
 private const val MONEY_ACCOUNT_KEY = "MoneyAccount"
-private const val MONEY_ACCOUNT_EUR_KEY = "MoneyAccountEur"
 private val GROUP_RADIUS = 24.dp
 private val ITEM_TOP_PADDING = 12.dp
 
@@ -78,34 +78,35 @@ internal fun LazyListScope.tangemPayAccountsBlockItems(
             )
         }
     }
-    MoneyAccountCurrency.entries.forEach { currency ->
-        item(key = moneyAccountKey(currency), contentType = MONEY_ACCOUNT_KEY) {
+    MoneyAccountCurrency.entries.indices.forEach { position ->
+        item(
+            key = moneyAccountKey(position),
+            contentType = MONEY_ACCOUNT_KEY
+        ) {
             val blockUM by state.collectAsStateWithLifecycle()
-            val currencyIndex = blockUM.moneyAccountCurrencies.indexOf(currency)
-            if (currencyIndex == -1) return@item
-            when (val groupUM = blockUM.group) {
-                is TangemPayGroupUM.Content -> GroupChild(
-                    groupUM = groupUM,
-                    index = currencyIndex + 1,
-                    childrenCount = blockUM.groupChildrenCount(),
-                    modifier = modifier,
-                ) {
-                    moneyAccountRow(currency, true, Modifier)
+            val currency = blockUM.moneyAccountCurrencies.getOrNull(position) ?: return@item
+            key(currency) {
+                when (val groupUM = blockUM.group) {
+                    is TangemPayGroupUM.Content -> GroupChild(
+                        groupUM = groupUM,
+                        index = position + 1,
+                        childrenCount = blockUM.groupChildrenCount(),
+                        modifier = modifier,
+                    ) {
+                        moneyAccountRow(currency, true, Modifier)
+                    }
+                    TangemPayGroupUM.Hidden -> moneyAccountRow(
+                        currency,
+                        false,
+                        modifier.padding(top = ITEM_TOP_PADDING),
+                    )
                 }
-                TangemPayGroupUM.Hidden -> moneyAccountRow(
-                    currency,
-                    false,
-                    modifier.padding(top = ITEM_TOP_PADDING),
-                )
             }
         }
     }
 }
 
-private fun moneyAccountKey(currency: MoneyAccountCurrency): String = when (currency) {
-    MoneyAccountCurrency.USD -> MONEY_ACCOUNT_KEY
-    MoneyAccountCurrency.EUR -> MONEY_ACCOUNT_EUR_KEY
-}
+private fun moneyAccountKey(position: Int): String = "${MONEY_ACCOUNT_KEY}_$position"
 
 private fun TangemPayAccountsBlockUM.groupChildrenCount(): Int = 1 + moneyAccountCurrencies.size
 
