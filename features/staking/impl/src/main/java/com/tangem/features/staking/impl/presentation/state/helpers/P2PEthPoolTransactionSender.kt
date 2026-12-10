@@ -74,6 +74,7 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
             token = cryptoCurrencyStatus.currency.symbol,
             blockchain = cryptoCurrencyStatus.currency.network.name,
             provider = integration.integrationId.value,
+            integrationId = integration.integrationId,
         )
     }
 
@@ -113,6 +114,7 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
             token = cryptoCurrencyStatus.currency.symbol,
             blockchain = cryptoCurrencyStatus.currency.network.name,
             provider = integration.integrationId.value,
+            integrationId = integration.integrationId,
         )
         if (verdict == StakingTransactionVerdict.UNSAFE) {
             callbacks.onConstructError(
