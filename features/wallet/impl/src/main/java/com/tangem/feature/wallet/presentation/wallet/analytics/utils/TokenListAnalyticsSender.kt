@@ -51,20 +51,41 @@ internal class TokenListAnalyticsSender @Inject constructor(
         if (screenLifecycleProvider.isBackgroundState.value) return
         if (displayedUiState == null || displayedUiState.pullToRefreshConfig.isRefreshing) return
 
-        val isFlickering = totalFiatBalance is TotalFiatBalance.Loaded && totalFiatBalance.source == StatusSource.CACHE
-        if (totalFiatBalance is TotalFiatBalance.Loading || isFlickering) {
-            startLoadingTraceIfNeeded(userWallet.walletId, flattenCurrencies)
-            return
-        }
-
-        if (isTerminalState(totalFiatBalance)) {
-            stopLoadingTraceIfNeeded(userWallet.walletId, totalFiatBalance)
-        }
+        if (isTotalLoading(totalFiatBalance)) return
 
         sendBalanceLoadedEventIfNeeded(userWallet.walletId, totalFiatBalance, flattenCurrencies)
         sendToppedUpEventIfNeeded(userWallet, totalFiatBalance, flattenCurrencies)
         sendUnreachableNetworksEventIfNeeded(flattenCurrencies)
         sendTokenBalancesIfNeeded(flattenCurrencies)
+    }
+
+    /**
+     * Times the balance loading of the displayed wallet until every currency status is final, so a total that
+     * fails while other networks are still loading does not end the trace early.
+     */
+    suspend fun trackBalanceLoading(
+        displayedUiState: WalletState?,
+        userWalletId: UserWalletId,
+        totalFiatBalance: TotalFiatBalance,
+        flattenCurrencies: List<CryptoCurrencyStatus>,
+    ) {
+        if (screenLifecycleProvider.isBackgroundState.value) return
+        if (displayedUiState == null || displayedUiState.pullToRefreshConfig.isRefreshing) return
+
+        val isCurrencyLoading = flattenCurrencies.any { status ->
+            status.value is CryptoCurrencyStatus.Loading || status.value.sources.total == StatusSource.CACHE
+        }
+
+        if (isTotalLoading(totalFiatBalance) || isCurrencyLoading) {
+            startLoadingTraceIfNeeded(userWalletId, flattenCurrencies)
+        } else {
+            stopLoadingTraceIfNeeded(userWalletId, totalFiatBalance)
+        }
+    }
+
+    private fun isTotalLoading(totalFiatBalance: TotalFiatBalance): Boolean {
+        val isFlickering = totalFiatBalance is TotalFiatBalance.Loaded && totalFiatBalance.source == StatusSource.CACHE
+        return totalFiatBalance is TotalFiatBalance.Loading || isFlickering
     }
 
     private suspend fun startLoadingTraceIfNeeded(
@@ -75,6 +96,10 @@ internal class TokenListAnalyticsSender @Inject constructor(
             if (!loadingTraces.containsKey(userWalletId)) {
                 val trace = performanceTracer.start(BALANCE_LOADED_TRACE_NAME)
                 trace.putAttribute(TOKENS_COUNT, flattenCurrencies.size.toString())
+                trace.putAttribute(
+                    NETWORKS_COUNT,
+                    flattenCurrencies.mapTo(hashSetOf()) { it.currency.network }.size.toString(),
+                )
                 loadingTraces[userWalletId] = trace
             }
         }
@@ -93,12 +118,6 @@ internal class TokenListAnalyticsSender @Inject constructor(
                 loadingTraces.remove(userWalletId)
             }
         }
-    }
-
-    private fun isTerminalState(balance: TotalFiatBalance): Boolean {
-        val isLoaded = balance is TotalFiatBalance.Loaded &&
-            (balance.source == StatusSource.ACTUAL || balance.source == StatusSource.ONLY_CACHE)
-        return balance is TotalFiatBalance.Failed || isLoaded
     }
 
     // Balance updates (cache → actual, networks finishing, quote refreshes) must not re-send the event:
@@ -263,5 +282,6 @@ internal class TokenListAnalyticsSender @Inject constructor(
         const val BALANCE_LOADED_TRACE_NAME = "Total_balance_loaded"
         const val HAS_ERROR = "has_error"
         const val TOKENS_COUNT = "tokens_count"
+        const val NETWORKS_COUNT = "networks_count"
     }
 }

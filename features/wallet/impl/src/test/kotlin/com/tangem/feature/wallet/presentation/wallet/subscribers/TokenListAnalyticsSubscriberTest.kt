@@ -11,6 +11,7 @@ import com.tangem.feature.wallet.presentation.wallet.analytics.utils.TokenListAn
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import io.mockk.clearMocks
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,45 @@ internal class TokenListAnalyticsSubscriberTest {
         }
     }
 
+    @Test
+    fun `GIVEN loading ends with unchanged balance and count WHEN collected THEN trace receives both updates`() =
+        runTest {
+            // Arrange
+            val loadingCurrencies = createCurrencies(count = 2)
+            val loadedCurrencies = createCurrencies(count = 2)
+            val accountStatusLists = MutableStateFlow(createAccountStatusList(loadingCurrencies))
+            every { singleAccountStatusListSupplier(params = any()) } returns accountStatusLists
+            collectSubscriber()
+
+            // Act
+            accountStatusLists.value = createAccountStatusList(loadedCurrencies)
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                tokenListAnalyticsSender.trackBalanceLoading(
+                    displayedUiState = any(),
+                    userWalletId = UserWalletId("01"),
+                    totalFiatBalance = balance,
+                    flattenCurrencies = loadingCurrencies,
+                )
+                tokenListAnalyticsSender.trackBalanceLoading(
+                    displayedUiState = any(),
+                    userWalletId = UserWalletId("01"),
+                    totalFiatBalance = balance,
+                    flattenCurrencies = loadedCurrencies,
+                )
+            }
+            coVerify(exactly = 1) {
+                tokenListAnalyticsSender.send(
+                    displayedUiState = any(),
+                    userWallet = any(),
+                    totalFiatBalance = any(),
+                    flattenCurrencies = any(),
+                )
+            }
+        }
+
     private fun TestScope.collectSubscriber() {
         TokenListAnalyticsSubscriber(
             userWallet = userWallet,
@@ -102,10 +142,13 @@ internal class TokenListAnalyticsSubscriberTest {
     }
 
     private fun createAccountStatusList(currenciesCount: Int): AccountStatusList {
-        val currencies = List(currenciesCount) { mockk<CryptoCurrencyStatus>() }
-        return mockk {
-            every { totalFiatBalance } returns balance
-            every { flattenCurrencies() } returns currencies
-        }
+        return createAccountStatusList(currencies = createCurrencies(count = currenciesCount))
     }
+
+    private fun createAccountStatusList(currencies: List<CryptoCurrencyStatus>): AccountStatusList = mockk {
+        every { totalFiatBalance } returns balance
+        every { flattenCurrencies() } returns currencies
+    }
+
+    private fun createCurrencies(count: Int): List<CryptoCurrencyStatus> = List(count) { mockk() }
 }
