@@ -19,6 +19,7 @@ package com.tangem.domain.tangempay.model
  * @property withdrawTxHash present for completed [OrderType.WITHDRAW] orders.
  * @property updatedAt ISO-8601 timestamp used to pick the most recent matching order.
  */
+@Deprecated("Replaced by the order framework: com.tangem.domain.tangempay.order")
 data class Order(
     val id: String,
     val customerId: String?,

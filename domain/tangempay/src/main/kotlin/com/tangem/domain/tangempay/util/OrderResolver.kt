@@ -12,6 +12,7 @@ import com.tangem.domain.tangempay.model.OrderType
  *
  * Returns `null` when no order matches.
  */
+@Deprecated("Use TangemPayOrderRepository.findOrders from the order framework")
 object OrderResolver {
 
     fun selectActive(

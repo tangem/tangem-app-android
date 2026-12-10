@@ -113,6 +113,7 @@ internal class MockAwareTangemPayCardDetailsRepository @Inject constructor(
     override suspend fun setCardFrozenState(cardId: String, state: TangemPayCardFrozenState) =
         real.setCardFrozenState(cardId, state)
 
+    @Deprecated("Use TangemPayOrderRepository.getOrder from the order framework")
     override suspend fun getOrderInfo(
         userWalletId: UserWalletId,
         orderId: String,

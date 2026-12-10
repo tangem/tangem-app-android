@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
  * @property issueCardRepository persists issue-order ids for placeholder rendering.
  * @property startTangemPayOrderPollingUseCase drives a restored order to its terminal state.
  */
+@Deprecated("Use RestoreOrdersUseCase from the order framework")
 class RestoreActiveCardOrdersUseCase(
     private val customerOrderRepository: CustomerOrderRepository,
     private val issueCardRepository: TangemPayIssueCardRepository,
