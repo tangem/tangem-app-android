@@ -32,7 +32,6 @@ dependencies {
     api(projects.domain.appCurrency)
     api(projects.domain.appCurrency.models)
     api(projects.domain.balanceHiding)
-    api(projects.domain.demo)
     api(projects.domain.express.models)
     api(projects.domain.legacy)
     api(projects.domain.models)

@@ -101,6 +101,7 @@ dependencies {
     api(deps.kotlin.serialization.core)
     implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
+    implementation(deps.androidx.datastore.core)
     implementation(deps.arrow.core)
     implementation(deps.haze)
     implementation(deps.jodatime)

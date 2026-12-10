@@ -121,5 +121,6 @@ dependencies {
     /** Test */
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(projects.domain.demo)
     testImplementation(tangemDeps.hot.core)
 }

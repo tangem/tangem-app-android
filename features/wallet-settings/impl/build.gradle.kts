@@ -45,7 +45,6 @@ dependencies {
     api(projects.domain.appCurrency)
     api(projects.domain.assetsdiscovery)
     api(projects.domain.balanceHiding)
-    api(projects.domain.demo)
     implementation(projects.domain.cloudBackup)
     implementation(projects.domain.socialLogin)
     api(projects.domain.nft)

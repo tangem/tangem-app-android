@@ -86,7 +86,6 @@ dependencies {
     api(projects.domain.mcp)
     api(projects.domain.models)
     api(projects.domain.moneyAccount)
-    api(projects.domain.moneyAccount.models)
     api(projects.domain.networks)
     api(projects.domain.nft)
     api(projects.domain.notifications)

@@ -43,6 +43,7 @@ dependencies {
     implementation(projects.domain.cloudBackup)
     implementation(projects.domain.models)
     implementation(projects.domain.tangempay)
+    implementation(projects.domain.tangempay.models)
     implementation(projects.domain.tokens)
     implementation(projects.domain.wallets.models)
 

@@ -104,6 +104,5 @@ dependencies {
     testImplementation(deps.arrow.core)
     testImplementation(deps.kotlin.coroutines)
     api(deps.kotlin.coroutines)
-    api(projects.domain.moneyAccount.models)
     api(projects.domain.networks)
 }

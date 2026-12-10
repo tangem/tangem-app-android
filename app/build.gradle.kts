@@ -221,6 +221,7 @@ dependencies {
     implementation(projects.store.features.appSettings.impl)
     implementation(projects.store.features.cardSettings.api)
     implementation(projects.store.features.cardSettings.impl)
+    implementation(projects.store.features.shop.api)
     implementation(projects.store.features.shop.impl)
     implementation(projects.store.datasource)
     implementation(projects.grow.datasource)

@@ -55,7 +55,6 @@ dependencies {
     // region Project - Domain
     api(projects.domain.account)
     api(projects.domain.appCurrency.models)
-    api(projects.domain.common)
     api(projects.domain.core)
     api(projects.domain.models)
     api(projects.domain.onramp.models)

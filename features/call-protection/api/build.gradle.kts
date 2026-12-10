@@ -10,5 +10,6 @@ android {
 
 dependencies {
     api(projects.core.decompose)
-    api(projects.core.ui)
+    api(deps.compose.runtime)
+    api(deps.compose.ui)
 }
