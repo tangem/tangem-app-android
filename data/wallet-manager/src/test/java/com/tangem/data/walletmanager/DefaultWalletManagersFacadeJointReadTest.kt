@@ -24,6 +24,7 @@ import com.tangem.data.walletmanager.SafeTestFixtures.userWalletId
 import com.tangem.data.walletmanager.store.WalletManagersStore
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.jointaccount.address.JointAccountSafeAddressResolver
+import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.GaslessTransactionRepository
 import com.tangem.domain.txhistory.models.TxHistoryState
@@ -57,6 +58,7 @@ internal class DefaultWalletManagersFacadeJointReadTest {
     private val assetLoader: AssetLoader = mockk()
     private val gaslessTransactionRepository: GaslessTransactionRepository = mockk()
     private val getCachedTokenInfoUseCase: GetCachedTokenInfoUseCase = mockk()
+    private val jointRefundReceiverProvider: JointRefundReceiverProvider = mockk()
 
     private val facade = DefaultWalletManagersFacade(
         walletManagersStore = walletManagersStore,
@@ -66,7 +68,7 @@ internal class DefaultWalletManagersFacadeJointReadTest {
         gaslessTransactionRepository = gaslessTransactionRepository,
         jointAccountSafeAddressResolver = { safeAddressResolver },
         getCachedTokenInfoUseCase = getCachedTokenInfoUseCase,
-        jointRefundReceiverProvider = { SafeTestFixtures.REFUND_RECEIVER },
+        jointRefundReceiverProvider = jointRefundReceiverProvider,
         blockchainSDKFactory = blockchainSDKFactory,
         yieldSendUpgradeDecisions = YieldSendUpgradeDecisions(),
         internalTransfersPolicy = InternalTransfersPolicy(
@@ -86,6 +88,7 @@ internal class DefaultWalletManagersFacadeJointReadTest {
         coEvery { walletManagersStore.getSyncOrNull(userWalletId, Blockchain.Ethereum, OWNER_PATH) } returns manager
         coEvery { assetLoader.loadMap<SmartContractMethod>(fileName = any(), type = any()) } returns emptyMap()
         coEvery { gaslessTransactionRepository.getGaslessFeeAddresses() } returns emptySet()
+        coEvery { jointRefundReceiverProvider.refundReceiver() } returns SafeTestFixtures.REFUND_RECEIVER
         coEvery { getCachedTokenInfoUseCase.invoke(any<UserWalletId>(), any<String>()) } returns emptySet()
     }
 
@@ -169,6 +172,23 @@ internal class DefaultWalletManagersFacadeJointReadTest {
             every { items } returns listOf(historyItem())
         }
         coEvery { manager.getTransactionsHistory(any()) } returns Result.Success(wrapper)
+
+        // Act
+        val actual = facade.getTxHistoryItems(userWalletId, jointEthereum, Page.Initial, pageSize = 20)
+
+        // Assert
+        assertThat(actual.items.map { it.txHash }).containsExactly("0xhash")
+    }
+
+    @Test
+    fun `GIVEN the fee recipient is not read WHEN getTxHistoryItems THEN the fetched items still come back`() = runTest {
+        // Arrange
+        val wrapper: PaginationWrapper<TransactionHistoryItem> = mockk {
+            every { nextPage } returns Page.LastPage
+            every { items } returns listOf(historyItem())
+        }
+        coEvery { manager.getTransactionsHistory(any()) } returns Result.Success(wrapper)
+        coEvery { jointRefundReceiverProvider.refundReceiver() } throws IllegalStateException("No answer")
 
         // Act
         val actual = facade.getTxHistoryItems(userWalletId, jointEthereum, Page.Initial, pageSize = 20)

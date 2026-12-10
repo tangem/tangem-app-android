@@ -61,6 +61,7 @@ import com.tangem.domain.walletmanager.model.TokenInfo
 import com.tangem.domain.walletmanager.utils.SdkPageConverter
 import com.tangem.domain.wallets.extension.hasDerivation
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import dagger.Lazy
 import kotlinx.coroutines.flow.Flow
@@ -314,7 +315,10 @@ internal class DefaultWalletManagersFacade @Inject constructor(
 
     private suspend fun jointRefundReceiver(network: Network): String? {
         if (!network.isJoint) return null
-        return jointRefundReceiverProvider.refundReceiver()
+        // Without the address the page still loads: its fee refunds read as plain transfers
+        return runSuspendCatching { jointRefundReceiverProvider.refundReceiver() }
+            .onFailure { TangemLogger.e("Unable to read the joint fee recipient for the history", it) }
+            .getOrNull()
     }
 
     private fun getUserWallet(userWalletId: UserWalletId): UserWallet? =

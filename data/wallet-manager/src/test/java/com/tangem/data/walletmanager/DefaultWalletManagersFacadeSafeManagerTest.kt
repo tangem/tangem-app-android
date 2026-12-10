@@ -47,7 +47,7 @@ internal class DefaultWalletManagersFacadeSafeManagerTest {
         gaslessTransactionRepository = mockk(),
         jointAccountSafeAddressResolver = { safeAddressResolver },
         getCachedTokenInfoUseCase = mockk(),
-        jointRefundReceiverProvider = { SafeTestFixtures.REFUND_RECEIVER },
+        jointRefundReceiverProvider = mockk { coEvery { refundReceiver() } returns SafeTestFixtures.REFUND_RECEIVER },
         blockchainSDKFactory = blockchainSDKFactory,
         yieldSendUpgradeDecisions = YieldSendUpgradeDecisions(),
         internalTransfersPolicy = mockk(relaxed = true),

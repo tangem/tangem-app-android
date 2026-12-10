@@ -263,7 +263,9 @@ internal class YieldSupplyJointRequestDelegate @Inject constructor(
                 titleRes = R.string.joint_account_send_not_activated_title,
                 messageRes = R.string.joint_account_send_not_activated_subtitle,
             )
-            is JointOperationCreateError.NetworkStateMoved -> alertFactory.getJointRequestNoticeState(
+            is JointOperationCreateError.NetworkStateMoved,
+            is JointOperationCreateError.RefundReceiverMoved,
+            -> alertFactory.getJointRequestNoticeState(
                 titleRes = R.string.joint_account_send_network_changed_title,
                 messageRes = R.string.joint_account_send_network_changed_subtitle,
             )
