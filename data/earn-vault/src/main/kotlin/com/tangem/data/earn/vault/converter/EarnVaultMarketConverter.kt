@@ -3,7 +3,7 @@ package com.tangem.data.earn.vault.converter
 import com.tangem.domain.earn.vault.models.EarnVaultCurator
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
-import com.tangem.domain.earn.vault.models.EarnVaultRisk
+import com.tangem.domain.models.earn.EarnVaultRisk
 import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRiskDto

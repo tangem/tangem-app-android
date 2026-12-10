@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Model of earn token.
- * @param apy - percent of earning
+ * @param apy - fraction of earning (0.021 is 2.1 %), null while a vault's curator has not published it
  * @param networkId - id of network
  * @param rewardType - apr or apy
  * @param type - staking, yield or vault
@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class EarnToken(
-    val apy: String,
+    val apy: String?,
     val networkId: String,
     val rewardType: EarnRewardType,
     val type: EarnType,

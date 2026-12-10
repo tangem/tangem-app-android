@@ -2,6 +2,7 @@ package com.tangem.features.feed.earn.model.converter
 
 import androidx.compose.ui.text.SpanStyle
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.styledResourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -15,7 +16,13 @@ import com.tangem.domain.models.earn.EarnType
 import com.tangem.features.feed.earn.impl.R
 
 internal fun EarnToken.earnValueText(): TextReference {
-    val apyText = stringReference(apy.parseBigDecimalOrNull().format { percent(withPercentSign = false) })
+    val rate = apy?.parseBigDecimalOrNull()
+        ?: return styledResourceReference(
+            id = R.string.earn_apy_value,
+            formatArgs = wrappedList(resourceReference(R.string.earn_apy_not_available)),
+            spanStyleReference = { SpanStyle(color = TangemTheme.colors3.text.status.success) },
+        )
+    val apyText = stringReference(rate.format { percent(withPercentSign = false) })
 
     return when (rewardType) {
         EarnRewardType.APR -> styledResourceReference(

@@ -24,7 +24,7 @@ import io.mockk.mockk
  */
 
 internal fun createEarnToken(
-    apy: String = "0.055",
+    apy: String? = "0.055",
     networkId: String = "ethereum",
     rewardType: EarnRewardType = EarnRewardType.APY,
     type: EarnType = EarnType.STAKING,
