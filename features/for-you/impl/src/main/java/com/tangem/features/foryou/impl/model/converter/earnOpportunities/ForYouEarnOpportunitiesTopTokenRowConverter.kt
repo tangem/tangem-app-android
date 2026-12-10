@@ -18,7 +18,6 @@ import com.tangem.features.foryou.impl.entity.ForYouEarnOpportunitiesType
 import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.persistentListOf
-import java.math.BigDecimal
 
 /**
  * Maps a top-earn token (an opportunity the user doesn't hold yet) to a For You list item:
@@ -78,7 +77,7 @@ internal class ForYouEarnOpportunitiesTopTokenRowConverter(
                             )
                         }
                         EarnType.YIELD -> ForYouEarnOpportunitiesType.YieldSupply(
-                            apy = earnToken.apy,
+                            apy = earnToken.apy ?: return@Content,
                             rewardType = earnToken.rewardType,
                         )
                         EarnType.VAULT -> return@Content
@@ -98,7 +97,7 @@ internal class ForYouEarnOpportunitiesTopTokenRowConverter(
         )
     }
 
-    private fun convertPercent(value: String): String {
-        return BigDecimal(value).format { percent(withPercentSign = false) }
+    private fun convertPercent(value: String?): String {
+        return value?.toBigDecimalOrNull().format { percent(withPercentSign = false) }
     }
 }

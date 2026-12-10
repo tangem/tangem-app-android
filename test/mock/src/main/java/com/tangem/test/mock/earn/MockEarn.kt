@@ -15,7 +15,7 @@ object MockEarn {
 
     fun earnToken(
         type: EarnType = EarnType.YIELD,
-        apy: String = "0.092",
+        apy: String? = "0.092",
         networkId: String = "ethereum",
         tokenSymbol: String = "USDT",
         tokenName: String = tokenSymbol,

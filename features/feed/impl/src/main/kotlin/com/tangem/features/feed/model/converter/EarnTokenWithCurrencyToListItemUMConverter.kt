@@ -7,13 +7,13 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.models.earn.EarnRewardType
+import com.tangem.domain.models.earn.EarnToken
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.features.earn.product.api.product.toProductRowUM
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.earn.state.EarnListItemUM
 import com.tangem.utils.converter.Converter
-import java.math.BigDecimal
 
 internal class EarnTokenWithCurrencyToListItemUMConverter(
     private val onItemClick: (EarnTokenWithCurrency) -> Unit,
@@ -29,16 +29,7 @@ internal class EarnTokenWithCurrencyToListItemUMConverter(
             symbol = TextReference.Str(value.earnToken.tokenSymbol),
             tokenName = TextReference.Str(value.earnToken.tokenName),
             currencyIconState = cryptoCurrencyToIconStateConverter.convert(value.cryptoCurrency),
-            earnValue = when (value.earnToken.rewardType) {
-                EarnRewardType.APR -> TextReference.Res(
-                    id = R.string.staking_apr_earn_badge,
-                    formatArgs = wrappedList(convertPercent(value.earnToken.apy)),
-                )
-                EarnRewardType.APY -> TextReference.Res(
-                    id = R.string.yield_module_earn_badge,
-                    formatArgs = wrappedList(convertPercent(value.earnToken.apy)),
-                )
-            },
+            earnValue = earnValue(value.earnToken),
             earnTypeTitle = when (value.earnToken.type) {
                 EarnType.STAKING -> TextReference.Res(R.string.common_staking)
                 EarnType.YIELD -> TextReference.Res(R.string.common_yield_mode)
@@ -61,8 +52,23 @@ internal class EarnTokenWithCurrencyToListItemUMConverter(
         }
     }
 
-    private fun convertPercent(value: String): TextReference {
-        val percent = BigDecimal(value).format { percent(withPercentSign = false) }
-        return TextReference.Str(percent)
+    private fun earnValue(earnToken: EarnToken): TextReference {
+        val rate = earnToken.apy?.toBigDecimalOrNull()
+            ?: return TextReference.Res(
+                id = R.string.earn_apy_value,
+                formatArgs = wrappedList(TextReference.Res(R.string.earn_apy_not_available)),
+            )
+        val percent = TextReference.Str(rate.format { percent(withPercentSign = false) })
+
+        return when (earnToken.rewardType) {
+            EarnRewardType.APR -> TextReference.Res(
+                id = R.string.staking_apr_earn_badge,
+                formatArgs = wrappedList(percent),
+            )
+            EarnRewardType.APY -> TextReference.Res(
+                id = R.string.yield_module_earn_badge,
+                formatArgs = wrappedList(percent),
+            )
+        }
     }
 }

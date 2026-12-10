@@ -1,5 +1,6 @@
 package com.tangem.domain.earn.vault.models
 
+import com.tangem.domain.models.earn.EarnVaultRisk
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -58,5 +59,3 @@ data class EarnVaultCurator(
     val name: String,
     val url: String,
 )
-
-enum class EarnVaultRisk { LOW, MEDIUM, HIGH, UNKNOWN }

@@ -3,6 +3,7 @@ package com.tangem.features.feed.earn.model.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
@@ -167,5 +168,20 @@ internal class EarnTokenWithCurrencyToTokenRowConverterTest {
 
         // Assert
         assertThat(clicked).isEqualTo(token)
+    }
+
+    @Test
+    fun `GIVEN a vault with no APY yet WHEN converted THEN the rate reads N A APY`() {
+        // Arrange
+        val vault = createEarnTokenWithCurrency(earnToken = createEarnToken(apy = null, type = EarnType.VAULT))
+
+        // Act
+        val actual = converter.convert(vault)
+
+        // Assert
+        val rate = actual.fiatBalance as TextReference.StyledRes
+        assertThat(rate.id to rate.formatArgs).isEqualTo(
+            R.string.earn_apy_value to wrappedList(resourceReference(R.string.earn_apy_not_available)),
+        )
     }
 }
