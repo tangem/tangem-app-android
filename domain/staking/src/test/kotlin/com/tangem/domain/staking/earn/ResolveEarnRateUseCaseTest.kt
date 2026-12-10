@@ -307,6 +307,42 @@ internal class ResolveEarnRateUseCaseTest {
         }
 
         @Test
+        fun `GIVEN stake on jailed validator WHEN invoke THEN that validator rate and active`() {
+            // Arrange
+            val jailed = MockStaking.validator(
+                address = "jailed",
+                status = Yield.Validator.ValidatorStatus.JAILED,
+                preferred = false,
+                rewardInfo = RewardInfo(BigDecimal("0.03"), RewardType.APR),
+            )
+            val option = stakeKitOption(vPref7, vPref8, allValidators = listOf(vPref7, vPref8, jailed))
+
+            // Act
+            val actual = resolve(option, stakedOn("jailed"))
+
+            // Assert
+            assertThat(actual).isEqualTo(solanaStaking("0.03", isActive = true))
+        }
+
+        @Test
+        fun `GIVEN stake on jailed validator without reward info WHEN invoke THEN zero rate and active`() {
+            // Arrange
+            val jailed = MockStaking.validator(
+                address = "jailed",
+                status = Yield.Validator.ValidatorStatus.JAILED,
+                preferred = false,
+                rewardInfo = null,
+            )
+            val option = stakeKitOption(vPref7, vPref8, allValidators = listOf(vPref7, vPref8, jailed))
+
+            // Act
+            val actual = resolve(option, stakedOn("jailed"))
+
+            // Assert
+            assertThat(actual).isEqualTo(solanaStaking("0", isActive = true))
+        }
+
+        @Test
         fun `GIVEN stake on unknown then known validator WHEN invoke THEN known validator rate returned`() {
             // Arrange
             val balance = MockStaking.stakeKitBalance(
