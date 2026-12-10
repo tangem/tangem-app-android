@@ -25,13 +25,16 @@ import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbabilityChart
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.positions.model.createHeldShares
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketHistoryToken
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.domain.polymarket.model.PolymarketPricePoint
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
@@ -1311,6 +1314,174 @@ internal class PolymarketEventDetailsModelTest {
 
         // Assert
         verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event with chart WHEN WS quote arrives THEN button uses bestAsk and chart tail uses midpoint`() =
+        runTest {
+            // Arrange
+            val now = 1_790_000_000_000L
+            advanceTimeBy(now)
+            val history = listOf(
+                PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+                PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+            )
+            coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+                secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+            }
+            val quotesFlow = MutableStateFlow<Map<String, PolymarketLiveQuote>>(emptyMap())
+            every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+            coEvery { getEventUseCase(any(), any()) } returns createLiveEvent(restPrice = BigDecimal("0.50")).right()
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(5_000L)
+            quotesFlow.value = mapOf(
+                "asset-1" to PolymarketLiveQuote(
+                    assetId = "asset-1",
+                    bestBid = BigDecimal("0.60"),
+                    bestAsk = BigDecimal("0.64"),
+                    lastTradePrice = BigDecimal("0.90"),
+                    updatedAtMillis = now + 5_000L,
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            )
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+
+            // Assert
+            val chart = model.chartState.value?.chart as PolymarketProbabilityChart.State.Content
+            assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("64¢"))
+            assertThat(chart.series.single().points.last())
+                .isEqualTo(PolymarketProbabilityChart.Point(now + 5_000L, 0.62))
+            coVerify(exactly = 1) { getEventUseCase(any(), any()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN live event with sports disabled WHEN loaded THEN chart uses REST without observing quotes`() = runTest {
+        // Arrange
+        val now = 1_790_000_000_000L
+        advanceTimeBy(now)
+        val history = listOf(
+            PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+            PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+        )
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+            secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+        }
+        coEvery { getEventUseCase(any(), any()) } returnsMany listOf(
+            createLiveEvent(restPrice = BigDecimal("0.50")).right(),
+            createLiveEvent(restPrice = BigDecimal("0.58")).right(),
+        )
+        val model = createModel(testScope = this, sportsEnabled = false)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        advanceTimeBy(POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        // Assert
+        val chart = model.chartState.value?.chart as PolymarketProbabilityChart.State.Content
+        assertThat(chart.series.single().points.last())
+            .isEqualTo(PolymarketProbabilityChart.Point(now + POLL_INTERVAL_MILLIS, 0.58))
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event with chart WHEN paused THEN WS quotes do not advance chart until resumed`() = runTest {
+        // Arrange
+        val now = 1_790_000_000_000L
+        advanceTimeBy(now)
+        val history = listOf(
+            PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+            PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+        )
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+            secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+        }
+        val quotesFlow = MutableStateFlow<Map<String, PolymarketLiveQuote>>(emptyMap())
+        every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+        coEvery { getEventUseCase(any(), any()) } returns createLiveEvent(restPrice = BigDecimal("0.50")).right()
+        val model = createModel(testScope = this, sportsEnabled = true)
+        model.onResume()
+        runCurrent()
+        val beforePause = (model.chartState.value?.chart as PolymarketProbabilityChart.State.Content)
+            .series.single().points
+
+        // Act
+        model.onPause()
+        advanceTimeBy(5_000L)
+        quotesFlow.value = mapOf(
+            "asset-1" to PolymarketLiveQuote(
+                assetId = "asset-1",
+                bestBid = BigDecimal("0.70"),
+                bestAsk = BigDecimal("0.74"),
+                lastTradePrice = null,
+                updatedAtMillis = now + 5_000L,
+                status = PolymarketLiveQuote.Status.LIVE,
+            ),
+        )
+        advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+        runCurrent()
+
+        // Assert
+        val whilePaused = (model.chartState.value?.chart as PolymarketProbabilityChart.State.Content)
+            .series.single().points
+        assertThat(whilePaused).isEqualTo(beforePause)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event with chart WHEN REST refresh marks it ended THEN chart stops streaming live tail`() = runTest {
+        // Arrange
+        val now = 1_790_000_000_000L
+        advanceTimeBy(now)
+        val history = listOf(
+            PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+            PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+        )
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+            secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+        }
+        val quotesFlow = MutableStateFlow(
+            mapOf(
+                "asset-1" to PolymarketLiveQuote(
+                    assetId = "asset-1",
+                    bestBid = BigDecimal("0.60"),
+                    bestAsk = BigDecimal("0.64"),
+                    lastTradePrice = null,
+                    updatedAtMillis = now + 1_000L,
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            ),
+        )
+        every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+        coEvery { getEventUseCase(any(), any()) } returnsMany listOf(
+            createLiveEvent(restPrice = BigDecimal("0.50")).right(),
+            createLiveEvent(restPrice = BigDecimal("0.50")).copy(isEnded = true).right(),
+        )
+        val model = createModel(testScope = this, sportsEnabled = true)
+        model.onResume()
+        advanceTimeBy(1_000L + QUOTE_SAMPLE_MILLIS)
+        runCurrent()
+        val beforeEnd = (model.chartState.value?.chart as PolymarketProbabilityChart.State.Content)
+            .series.single().points
+
+        // Act
+        advanceTimeBy(POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        // Assert
+        val endedChart = model.chartState.value?.chart as PolymarketProbabilityChart.State.Content
+        assertThat(model.chartState.value?.content?.isLive).isFalse()
+        assertThat(endedChart.latestMarker).isEqualTo(PolymarketProbabilityChart.LatestMarker.Still)
+        assertThat(endedChart.series.single().points).isEqualTo(beforeEnd)
         model.onDestroy()
     }
 

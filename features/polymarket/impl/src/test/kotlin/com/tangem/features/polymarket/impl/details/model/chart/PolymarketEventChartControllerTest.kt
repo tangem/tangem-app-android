@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketHistoryToken
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketPriceHistoryError
 import com.tangem.domain.polymarket.model.PolymarketPriceHistoryQuery
@@ -344,6 +345,374 @@ internal class PolymarketEventChartControllerTest {
         assertThat(controller.state.value?.selectedPeriod).isEqualTo(PolymarketChartPeriod.Max)
         assertThat(controller.chart().latestMarker).isEqualTo(PolymarketProbabilityChart.LatestMarker.Hidden)
     }
+
+    @Test
+    fun `GIVEN live event WHEN WS quote arrives with wide spread THEN chart tail uses midpoint without trade fallback`() =
+        runTest {
+            // Arrange
+            stubHistory()
+            val live = event.copy(
+                isLive = true,
+                dataFetchedAt = Instant.ofEpochMilli(NOW),
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(assetId = "asset-1", probability = "0.50".toBigDecimal())),
+                    ),
+                ),
+            )
+            val controller = controller()
+            controller.onResume()
+            controller.update(live)
+            runCurrent()
+
+            // Act
+            advanceTimeBy(5_000)
+            controller.update(
+                event = live,
+                quotes = mapOf(
+                    "asset-1" to quote(
+                        assetId = "asset-1",
+                        bid = "0.20",
+                        ask = "0.80",
+                        lastTrade = "0.95",
+                        updatedAt = NOW + 5_000,
+                    ),
+                ),
+                isRestUpdate = false,
+            )
+            advanceTimeBy(5_000)
+            // Crossed book (bid > ask) must not update the tail even with a newer timestamp and trade price.
+            controller.update(
+                event = live,
+                quotes = mapOf(
+                    "asset-1" to quote(
+                        assetId = "asset-1",
+                        bid = "0.85",
+                        ask = "0.75",
+                        lastTrade = "0.99",
+                        updatedAt = NOW + 10_000,
+                    ),
+                ),
+                isRestUpdate = false,
+            )
+            runCurrent()
+
+            // Assert
+            val points = controller.chart().series.single().points
+            assertThat(points.last()).isEqualTo(PolymarketProbabilityChart.Point(NOW + 5_000, 0.5))
+        }
+
+    @Test
+    fun `GIVEN live event without dataFetchedAt WHEN WS tick arrives for one series THEN only that series advances`() =
+        runTest {
+            // Arrange
+            stubHistory()
+            val live = event.copy(
+                isLive = true,
+                dataFetchedAt = null,
+                totalMarketsCount = 1,
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(
+                            createPolymarketOutcome(assetId = "a1", title = "Team A", probability = "0.55".toBigDecimal()),
+                            createPolymarketOutcome(assetId = "a2", title = "Team B", probability = "0.45".toBigDecimal()),
+                        ),
+                    ),
+                ),
+            )
+            val controller = controller()
+            controller.onResume()
+            controller.update(live)
+            runCurrent()
+
+            // Act
+            advanceTimeBy(5_000)
+            controller.update(
+                event = live,
+                quotes = mapOf("a1" to quote(assetId = "a1", bid = "0.60", ask = "0.64", updatedAt = NOW + 5_000)),
+                isRestUpdate = false,
+            )
+            advanceTimeBy(5_000)
+            controller.update(
+                event = live,
+                quotes = mapOf("a1" to quote(assetId = "a1", bid = "0.64", ask = "0.68", updatedAt = NOW + 10_000)),
+                isRestUpdate = false,
+            )
+            runCurrent()
+
+            // Assert
+            val pointsA1 = controller.chart().series.first { it.title == "Team A" }.points
+            val pointsA2 = controller.chart().series.first { it.title == "Team B" }.points
+            assertThat(pointsA1.takeLast(2)).containsExactly(
+                PolymarketProbabilityChart.Point(NOW + 5_000, 0.62),
+                PolymarketProbabilityChart.Point(NOW + 10_000, 0.66),
+            ).inOrder()
+            assertThat(pointsA2.last()).isEqualTo(PolymarketProbabilityChart.Point(NOW, 0.45))
+        }
+
+    @Test
+    fun `GIVEN live event WHEN WS drops to REST and recovers THEN timestamps stay strictly monotonic`() = runTest {
+        // Arrange
+        stubHistory()
+        val live = event.copy(
+            isLive = true,
+            dataFetchedAt = Instant.ofEpochMilli(NOW),
+            markets = listOf(
+                createPolymarketMarket(
+                    outcomes = listOf(createPolymarketOutcome(assetId = "asset-1", probability = "0.50".toBigDecimal())),
+                ),
+            ),
+        )
+        val controller = controller()
+        controller.onResume()
+        controller.update(live)
+        runCurrent()
+
+        // Act: WS at +10s, stale REST at +8s (ignored), fresh REST at +15s, stale WS book at +12s (ignored), live WS at +20s
+        advanceTimeBy(10_000)
+        controller.update(
+            event = live,
+            quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.60", ask = "0.64", updatedAt = NOW + 10_000)),
+            isRestUpdate = false,
+        )
+        advanceTimeBy(5_000)
+        controller.update(
+            event = live.copy(
+                dataFetchedAt = Instant.ofEpochMilli(NOW + 8_000),
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(assetId = "asset-1", probability = "0.51".toBigDecimal())),
+                    ),
+                ),
+            ),
+            quotes = emptyMap(),
+            isRestUpdate = true,
+        )
+        controller.update(
+            event = live.copy(
+                dataFetchedAt = Instant.ofEpochMilli(NOW + 15_000),
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(assetId = "asset-1", probability = "0.58".toBigDecimal())),
+                    ),
+                ),
+            ),
+            quotes = emptyMap(),
+            isRestUpdate = true,
+        )
+        advanceTimeBy(5_000)
+        controller.update(
+            event = live,
+            quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.54", ask = "0.56", updatedAt = NOW + 12_000)),
+            isRestUpdate = false,
+        )
+        controller.update(
+            event = live,
+            quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.70", ask = "0.74", updatedAt = NOW + 20_000)),
+            isRestUpdate = false,
+        )
+        runCurrent()
+
+        // Assert
+        val tail = controller.chart().series.single().points.drop(history.size)
+        assertThat(tail).containsExactly(
+            PolymarketProbabilityChart.Point(NOW + 10_000, 0.62),
+            PolymarketProbabilityChart.Point(NOW + 15_000, 0.58),
+            PolymarketProbabilityChart.Point(NOW + 20_000, 0.72),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN failed history WHEN WS ticks arrive THEN history is retried only on REST update`() = runTest {
+        // Arrange
+        coEvery { getHistory(any(), any(), any()) } returns mapOf(
+            PolymarketHistoryToken("market-1", "asset-1", PolymarketMarketVersion.V1) to
+                PolymarketPriceHistoryError.Network.left(),
+        )
+        val live = event.copy(isLive = true, dataFetchedAt = Instant.ofEpochMilli(NOW))
+        val controller = controller()
+        controller.onResume()
+        controller.update(live)
+        runCurrent()
+
+        // Act
+        advanceTimeBy(1_000)
+        controller.update(
+            event = live,
+            quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.60", ask = "0.64", updatedAt = NOW + 1_000)),
+            isRestUpdate = false,
+        )
+        advanceTimeBy(1_000)
+        controller.update(
+            event = live,
+            quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.61", ask = "0.65", updatedAt = NOW + 2_000)),
+            isRestUpdate = false,
+        )
+        runCurrent()
+        coVerify(exactly = 1) { getHistory(any(), any(), any()) }
+
+        advanceTimeBy(8_000)
+        controller.update(event = live.copy(dataFetchedAt = Instant.ofEpochMilli(NOW + 10_000)), isRestUpdate = true)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 2) { getHistory(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN live event WHEN marked ended before closing THEN live quotes stop and no tail point is added`() =
+        runTest {
+            // Arrange
+            stubHistory()
+            val live = event.copy(
+                isLive = true,
+                dataFetchedAt = Instant.ofEpochMilli(NOW),
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(assetId = "asset-1", probability = "0.50".toBigDecimal())),
+                    ),
+                ),
+            )
+            val controller = controller()
+            controller.onResume()
+            controller.update(live)
+            runCurrent()
+            val beforeEnd = controller.chart().series.single().points
+
+            // Act
+            advanceTimeBy(5_000)
+            controller.update(
+                event = live.copy(isEnded = true, dataFetchedAt = Instant.ofEpochMilli(NOW + 5_000)),
+                quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.90", ask = "0.94", updatedAt = NOW + 5_000)),
+                isRestUpdate = true,
+            )
+            runCurrent()
+
+            // Assert
+            assertThat(controller.state.value?.content?.isLive).isFalse()
+            assertThat(controller.chart().series.single().points).isEqualTo(beforeEnd)
+            assertThat(controller.chart().latestMarker).isEqualTo(PolymarketProbabilityChart.LatestMarker.Still)
+        }
+
+    @Test
+    fun `GIVEN multi market live event WHEN WS quote flips probabilities THEN selected series stay stable`() = runTest {
+        // Arrange
+        stubHistory()
+        val markets = (1..5).map { index ->
+            createPolymarketMarket(
+                id = "m$index",
+                groupItemTitle = "Runner $index",
+                orderIndex = index,
+                outcomes = listOf(
+                    createPolymarketOutcome(
+                        assetId = "a$index",
+                        title = "Yes",
+                        probability = "0.${6 - index}0".toBigDecimal(),
+                    ),
+                    createPolymarketOutcome(assetId = "no$index", title = "No"),
+                ),
+            )
+        }
+        val multi = event.copy(isLive = true, totalMarketsCount = 5, markets = markets)
+        val controller = controller()
+        controller.onResume()
+        // Act
+        controller.update(
+            event = multi,
+            quotes = mapOf("a5" to quote(assetId = "a5", bid = "0.90", ask = "0.94", updatedAt = NOW)),
+            isRestUpdate = true,
+        )
+        runCurrent()
+        advanceTimeBy(5_000)
+        controller.update(
+            event = multi,
+            quotes = mapOf(
+                "a5" to quote(assetId = "a5", bid = "0.95", ask = "0.97", updatedAt = NOW + 5_000),
+                "a1" to quote(assetId = "a1", bid = "0.05", ask = "0.07", updatedAt = NOW + 5_000),
+            ),
+            isRestUpdate = false,
+        )
+        runCurrent()
+
+        // Assert
+        assertThat(controller.chart().series.map { it.title })
+            .containsExactly("Runner 1", "Runner 2", "Runner 3", "Runner 4")
+            .inOrder()
+        coVerify(exactly = 1) { getHistory(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN loaded chart whose periodic reload fails WHEN WS ticks arrive THEN history is retried only on REST update`() =
+        runTest {
+            // Arrange
+            stubHistory()
+            val live = event.copy(
+                isLive = true,
+                dataFetchedAt = Instant.ofEpochMilli(NOW),
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(assetId = "asset-1", probability = "0.50".toBigDecimal())),
+                    ),
+                ),
+            )
+            val controller = controller()
+            controller.onResume()
+            controller.update(live)
+            runCurrent()
+            controller.selectPeriod(PolymarketChartPeriod.SixHours.id)
+            runCurrent()
+            coEvery { getHistory(any(), any(), any()) } returns mapOf(
+                PolymarketHistoryToken("market-1", "asset-1", PolymarketMarketVersion.V1) to
+                    PolymarketPriceHistoryError.Network.left(),
+            )
+            advanceTimeBy(300_000)
+            controller.update(
+                event = live,
+                quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.60", ask = "0.64", updatedAt = NOW + 300_000)),
+                isRestUpdate = false,
+            )
+            runCurrent()
+            coVerify(exactly = 3) { getHistory(any(), any(), any()) }
+
+            // Act
+            repeat(5) { step ->
+                advanceTimeBy(300)
+                val ts = NOW + 300_000 + (step + 1) * 300L
+                controller.update(
+                    event = live,
+                    quotes = mapOf("asset-1" to quote(assetId = "asset-1", bid = "0.61", ask = "0.65", updatedAt = ts)),
+                    isRestUpdate = false,
+                )
+                runCurrent()
+            }
+            coVerify(exactly = 3) { getHistory(any(), any(), any()) }
+
+            advanceTimeBy(8_500)
+            controller.update(
+                event = live.copy(dataFetchedAt = Instant.ofEpochMilli(NOW + 310_000)),
+                isRestUpdate = true,
+            )
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 4) { getHistory(any(), any(), any()) }
+        }
+
+    private fun quote(
+        assetId: String,
+        bid: String,
+        ask: String,
+        updatedAt: Long,
+        lastTrade: String? = null,
+        status: PolymarketLiveQuote.Status = PolymarketLiveQuote.Status.LIVE,
+    ) = PolymarketLiveQuote(
+        assetId = assetId,
+        bestBid = bid.toBigDecimal(),
+        bestAsk = ask.toBigDecimal(),
+        lastTradePrice = lastTrade?.toBigDecimal(),
+        updatedAtMillis = updatedAt,
+        status = status,
+    )
 
     private fun stubHistory() {
         coEvery { getHistory(any(), any(), any()) } coAnswers {
