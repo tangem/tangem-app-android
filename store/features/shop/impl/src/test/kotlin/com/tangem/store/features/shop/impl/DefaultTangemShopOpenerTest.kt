@@ -11,6 +11,7 @@ import com.tangem.domain.wallets.usecase.TangemShopOpener.Source
 import com.tangem.store.features.shop.api.ShopFeatureToggles
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.utils.annotations.RemoveWithToggle
+import io.mockk.MockKMatcherScope
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -82,7 +83,7 @@ internal class DefaultTangemShopOpenerTest {
     fun `GIVEN extra codes WHEN the page loads THEN the sent codes are removed`() = runTest {
         // Arrange
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
-        coEvery { trackedUrlOpener.open(URL, capture(onPageLoadResult)) } returns true
+        coEvery { trackedUrlOpener.open(trackedShopUrl(), capture(onPageLoadResult)) } returns true
         opener.open(Source.Settings)
 
         // Act
@@ -98,7 +99,7 @@ internal class DefaultTangemShopOpenerTest {
     fun `GIVEN extra codes WHEN the tab is left before the load THEN the codes are kept`() = runTest {
         // Arrange
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
-        coEvery { trackedUrlOpener.open(URL, capture(onPageLoadResult)) } returns true
+        coEvery { trackedUrlOpener.open(trackedShopUrl(), capture(onPageLoadResult)) } returns true
         opener.open(Source.Settings)
 
         // Act
@@ -112,7 +113,7 @@ internal class DefaultTangemShopOpenerTest {
     fun `GIVEN extra codes and no load tracking WHEN open THEN the shop opens and the codes are removed`() = runTest {
         // Arrange
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
-        coEvery { trackedUrlOpener.open(URL, any()) } returns false
+        coEvery { trackedUrlOpener.open(trackedShopUrl(), any()) } returns false
 
         // Act
         val isOpened = opener.open(Source.Settings)
@@ -123,6 +124,23 @@ internal class DefaultTangemShopOpenerTest {
             urlOpener.openUrl(URL)
             shopPromoCodesRepository.removeExtraPromoCodes(EXTRA_CODES)
         }
+    }
+
+    @Test
+    fun `GIVEN extra codes WHEN open twice THEN each tracked opening gets its own uncached link`() = runTest {
+        // Arrange
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
+        val openedUrls = mutableListOf<String>()
+        coEvery { trackedUrlOpener.open(capture(openedUrls), any()) } returns true
+
+        // Act
+        opener.open(Source.Settings)
+        opener.open(Source.Settings)
+
+        // Assert
+        assertThat(openedUrls).hasSize(2)
+        assertThat(openedUrls).containsNoDuplicates()
+        openedUrls.forEach { url -> assertThat(url).startsWith(TRACKED_URL_PREFIX) }
     }
 
     @Test
@@ -176,7 +194,7 @@ internal class DefaultTangemShopOpenerTest {
         // Arrange
         val browserReady = CompletableDeferred<Unit>()
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
-        coEvery { trackedUrlOpener.open(URL, any()) } coAnswers {
+        coEvery { trackedUrlOpener.open(trackedShopUrl(), any()) } coAnswers {
             browserReady.await()
             true
         }
@@ -194,8 +212,11 @@ internal class DefaultTangemShopOpenerTest {
         verify(exactly = 0) { urlOpener.openUrl(any()) }
     }
 
+    private fun MockKMatcherScope.trackedShopUrl(): String = match { it.startsWith(TRACKED_URL_PREFIX) }
+
     private companion object {
         const val URL = "https://buy.tangem.com/en?utm_source=tangem-app&promocode=GG10,SEEDLESS,FREESHIP"
+        const val TRACKED_URL_PREFIX = "$URL&nocache="
         const val WELCOME_URL = "https://buy.tangem.com/en?utm_source=tangem-app&utm_campaign=welcome-en&"
         val EXTRA_CODES = ShopExtraPromoCodes(extra = "SEEDLESS", delivery = "FREESHIP")
     }

@@ -13,6 +13,7 @@ import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -68,7 +69,10 @@ internal class DefaultTangemShopOpener @Inject constructor(
     private suspend fun openTracked(url: String, extraPromoCodes: ShopExtraPromoCodes) {
         TangemLogger.i("Opening the shop with $extraPromoCodes", shouldSanitize = false)
 
-        val isTracked = trackedUrlOpener.open(url) { result -> onPageLoadResult(result, extraPromoCodes) }
+        // Offline, Chrome may show the page from its HTTP cache and report it loaded, though the shop script that
+        // moves the codes into cookies never ran. A unique URL misses the cache, so the load fails instead.
+        val uncachedUrl = "$url&$CACHE_BUSTER_PARAM=${UUID.randomUUID()}"
+        val isTracked = trackedUrlOpener.open(uncachedUrl) { result -> onPageLoadResult(result, extraPromoCodes) }
         if (!isTracked) {
             TangemLogger.i("The shop page load can't be tracked, removing the codes after opening")
             urlOpener.openUrl(url)
@@ -86,5 +90,9 @@ internal class DefaultTangemShopOpener @Inject constructor(
                 TangemLogger.i("The shop is left before loading, keeping the codes")
             }
         }
+    }
+
+    private companion object {
+        const val CACHE_BUSTER_PARAM = "nocache"
     }
 }
