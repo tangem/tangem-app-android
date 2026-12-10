@@ -17,6 +17,7 @@ internal class DefaultPolymarketComponentFactory @Inject constructor(
             params = PolymarketComponent.Params(
                 userWalletId = entry.userWalletId,
                 isFromDeeplink = entry.isFromDeeplink,
+                welcomeFirstSource = entry.welcomeFirstSource,
             ),
         )
     }

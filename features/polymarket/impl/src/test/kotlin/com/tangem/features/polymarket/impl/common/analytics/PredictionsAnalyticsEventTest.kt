@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
@@ -35,6 +36,37 @@ internal class PredictionsAnalyticsEventTest {
             ),
         )
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OnboardingScreenOpened {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN screen source WHEN OnboardingScreenOpened created THEN id and params match spec`(
+            model: OnboardingScreenOpenedModel,
+        ) {
+            // Act
+            val actual = PredictionsAnalyticsEvent.OnboardingScreenOpened(source = model.source)
+
+            // Assert
+            assertThat(actual.id).isEqualTo("[Predictions] Onboarding Screen Opened")
+            assertThat(actual.params).isEqualTo(model.expectedParams)
+        }
+
+        private fun provideTestModels() = listOf(
+            OnboardingScreenOpenedModel(source = null, expectedParams = emptyMap()),
+            OnboardingScreenOpenedModel(
+                source = AnalyticsParam.ScreensSources.AllServices,
+                expectedParams = mapOf("Source" to "All Services"),
+            ),
+        )
+    }
+
+    internal data class OnboardingScreenOpenedModel(
+        val source: AnalyticsParam.ScreensSources?,
+        val expectedParams: Map<String, String>,
+    )
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)

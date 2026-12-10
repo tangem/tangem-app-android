@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.navigation
 
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Route
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
@@ -22,11 +23,21 @@ internal sealed interface PolymarketRoute : Route {
     /** The prerequisite for the gate: a known wallet. */
     data object Entry : PolymarketRoute
 
+    /** The entry gate, in whichever way the feature was opened. */
+    sealed interface Gate : PolymarketRoute
+
+    /**
+     * The entry gate's Welcome shown before any wallet is chosen — the wallet is picked from it.
+     *
+     * @property source reported as the `Source` of the screen-opened event
+     */
+    data class Welcome(val source: AnalyticsParam.ScreensSources) : Gate
+
     /**
      * Entry gate for [userWalletId] — the wallet [Entry] settled, which may differ from the one the feature was
      * opened with.
      */
-    data class Onboarding(val userWalletId: UserWalletId) : PolymarketRoute
+    data class Onboarding(val userWalletId: UserWalletId) : Gate
 
     /**
      * Discovery feed — reached once [Onboarding] resolves the entry decision.

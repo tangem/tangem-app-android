@@ -71,7 +71,8 @@ internal class PolymarketOnboardingComponentTest {
         // Act
         PolymarketOnboardingComponent(
             appComponentContext = appComponentContext,
-            userWalletId = userWalletId,
+            params = PolymarketOnboardingParams(userWalletId = userWalletId),
+            portfolioSelectorComponentFactory = mockk(),
         )
 
         // Assert
@@ -114,7 +115,11 @@ internal class PolymarketOnboardingComponentTest {
             modelProvider = { mockedModel },
         )
         every { appComponentContext.lifecycle } returns lifecycle
-        PolymarketOnboardingComponent(appComponentContext = appComponentContext, userWalletId = userWalletId)
+        PolymarketOnboardingComponent(
+            appComponentContext = appComponentContext,
+            params = PolymarketOnboardingParams(userWalletId = userWalletId),
+            portfolioSelectorComponentFactory = mockk(),
+        )
     }
 
     private fun createAppComponentContext(
@@ -158,6 +163,8 @@ internal class PolymarketOnboardingComponentTest {
         fastTradingHandover = mockk(relaxed = true),
         remoteOnboardingStory = mockk(relaxed = true),
         analyticsEventHandler = mockk(relaxed = true),
+        walletLinkGate = mockk(relaxed = true),
+        onlyWalletFinder = mockk(relaxed = true),
         videoFactory = mockk { every { create(any(), any(), any(), any(), any()) } returns mockk(relaxed = true) },
         dispatchers = TestingCoroutineDispatcherProvider(),
     )

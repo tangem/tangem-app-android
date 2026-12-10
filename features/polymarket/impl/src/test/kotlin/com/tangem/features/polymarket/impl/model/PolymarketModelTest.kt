@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.model
 
 import arrow.core.left
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
@@ -857,9 +858,38 @@ internal class PolymarketModelTest {
         model.onDestroy()
     }
 
-    private fun TestScope.createModel(isFromDeeplink: Boolean = false) = PolymarketModel(
+    @Test
+    fun `GIVEN no welcome-first source WHEN model created THEN the stack starts at the wallet entry`() = runTest {
+        // Act
+        val model = createModel()
+
+        // Assert
+        assertThat(model.initialRoute).isEqualTo(PolymarketRoute.Entry)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a welcome-first source WHEN model created THEN the stack starts at the wallet-less Welcome`() =
+        runTest {
+            // Act
+            val model = createModel(welcomeFirstSource = AnalyticsParam.ScreensSources.AllServices)
+
+            // Assert
+            assertThat(model.initialRoute)
+                .isEqualTo(PolymarketRoute.Welcome(source = AnalyticsParam.ScreensSources.AllServices))
+            model.onDestroy()
+        }
+
+    private fun TestScope.createModel(
+        isFromDeeplink: Boolean = false,
+        welcomeFirstSource: AnalyticsParam.ScreensSources? = null,
+    ) = PolymarketModel(
         paramsContainer = MutableParamsContainer(
-            PolymarketComponent.Params(userWalletId = null, isFromDeeplink = isFromDeeplink),
+            PolymarketComponent.Params(
+                userWalletId = null,
+                isFromDeeplink = isFromDeeplink,
+                welcomeFirstSource = welcomeFirstSource,
+            ),
         ),
         featureToggles = featureToggles,
         observeSessionKeyOutcome = observeOutcome,
