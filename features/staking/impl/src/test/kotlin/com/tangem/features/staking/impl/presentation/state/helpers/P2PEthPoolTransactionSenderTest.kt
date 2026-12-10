@@ -14,6 +14,7 @@ import com.tangem.domain.staking.model.ethpool.P2PEthPoolNetwork
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.usecase.PrepareForSendUseCase
 import com.tangem.domain.txhistory.models.TxStatusError
@@ -46,6 +47,7 @@ internal class P2PEthPoolTransactionSenderTest {
     private val getExplorerTransactionUrlUseCase: GetExplorerTransactionUrlUseCase = mockk()
     private val repository: P2PEthPoolRepository = mockk()
     private val checkStakingTransactionUseCase: CheckStakingTransactionUseCase = mockk()
+    private val stakingFeatureToggles: StakingFeatureToggles = mockk()
     private val integration = p2pIntegration()
 
     private val broadcastResult = P2PEthPoolBroadcastResult(
@@ -70,7 +72,9 @@ internal class P2PEthPoolTransactionSenderTest {
             getExplorerTransactionUrlUseCase,
             repository,
             checkStakingTransactionUseCase,
+            stakingFeatureToggles,
         )
+        every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns false
         every { transactionCreator.extractParams(any(), any()) } returns enterParams(amount = BigDecimal.ONE)
         coEvery { transactionCreator.createTransaction(any(), any()) } returns unsignedTx().right()
         coEvery {
@@ -266,6 +270,90 @@ internal class P2PEthPoolTransactionSenderTest {
             coEvery {
                 checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
             } returns verdict
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class TransactionValidationV2 {
+
+        @BeforeEach
+        fun givenValidatedThenRebuiltTx() {
+            coEvery { transactionCreator.createTransaction(any(), any()) } returnsMany listOf(
+                unsignedTx(nonce = 5).right(),
+                unsignedTx(nonce = 6).right(),
+            )
+        }
+
+        @Test
+        fun `GIVEN v2 enabled WHEN send THEN rebuilt tx checked and signed`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns true
+            val sender = createSender()
+            sender.validate()
+            val recorder = Recorder()
+
+            // Act
+            sender.send(recorder.callbacks)
+
+            // Assert
+            assertThat(recorder.constructErrors).isEmpty()
+            assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
+            coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) {
+                checkStakingTransactionUseCase(
+                    network = NetworkType.ETHEREUM,
+                    accountAddress = SOURCE_ADDRESS,
+                    unsignedTransaction = REBUILT_JSON,
+                    token = "ETH",
+                    blockchain = "Ethereum",
+                    provider = "p2p-ethereum-pooled",
+                )
+            }
+            coVerify(exactly = 1) {
+                prepareForSendUseCase(
+                    transactionData = TransactionData.Compiled(
+                        value = TransactionData.Compiled.Data.RawString(REBUILT_JSON),
+                    ),
+                    userWallet = realUserWallet,
+                    network = ethereumCoin.network,
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN v2 enabled and rebuilt tx UNSAFE WHEN send THEN blocked and nothing signed`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns true
+            coEvery {
+                checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any())
+            } returnsMany listOf(StakingTransactionVerdict.SAFE, StakingTransactionVerdict.UNSAFE)
+            val sender = createSender()
+            sender.validate()
+            val recorder = Recorder()
+
+            // Act
+            sender.send(recorder.callbacks)
+
+            // Assert
+            assertThat(recorder.constructErrors).containsExactly(BLOCKED_ERROR)
+            coVerify(exactly = 0) { prepareForSendUseCase(transactionData = any<TransactionData>(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN v2 disabled and same params WHEN send THEN validated verdict reused`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns false
+            val sender = createSender()
+            sender.validate()
+            val recorder = Recorder()
+
+            // Act
+            sender.send(recorder.callbacks)
+
+            // Assert
+            assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
+            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
         }
     }
 
@@ -487,6 +575,7 @@ internal class P2PEthPoolTransactionSenderTest {
         getExplorerTransactionUrlUseCase = getExplorerTransactionUrlUseCase,
         p2pEthPoolRepository = repository,
         checkStakingTransactionUseCase = checkStakingTransactionUseCase,
+        stakingFeatureToggles = stakingFeatureToggles,
         cryptoCurrencyStatusProvider = Provider { status(currency = ethereumCoin, balance = balance) },
         userWallet = realUserWallet,
         integration = integration,
@@ -515,6 +604,10 @@ internal class P2PEthPoolTransactionSenderTest {
 
         const val EXPECTED_JSON = "{\"from\":\"0xsource\",\"gasLimit\":\"0x5208\",\"value\":\"0x0de0b6b3a7640000\"," +
             "\"to\":\"0xto\",\"data\":\"0xdeadbeef\",\"nonce\":5,\"type\":2,\"maxFeePerGas\":\"0x06fc23ac00\"," +
+            "\"maxPriorityFeePerGas\":\"0x59682f00\",\"chainId\":1}"
+
+        const val REBUILT_JSON = "{\"from\":\"0xsource\",\"gasLimit\":\"0x5208\",\"value\":\"0x0de0b6b3a7640000\"," +
+            "\"to\":\"0xto\",\"data\":\"0xdeadbeef\",\"nonce\":6,\"type\":2,\"maxFeePerGas\":\"0x06fc23ac00\"," +
             "\"maxPriorityFeePerGas\":\"0x59682f00\",\"chainId\":1}"
     }
 }
