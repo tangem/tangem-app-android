@@ -1,7 +1,7 @@
 package com.tangem.features.collectibles.impl.stories.ui
 
 import android.content.res.Configuration
-import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -91,9 +91,11 @@ private fun StoriesContent(state: CollectiblesStoriesUM, modifier: Modifier = Mo
             )
         },
     ) { contentPadding ->
+        // Not a SurfaceView: the stack slides this screen, and a SurfaceView released while it moves crashes in libgui.
+        // The clips are a few seconds long, so the extra GPU pass a TextureView costs per frame does not matter here.
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { context -> SurfaceView(context).also(state.onSurfaceAttach) },
+            factory = { context -> TextureView(context).also(state.onSurfaceAttach) },
             onRelease = state.onSurfaceDetach,
         )
 

@@ -1,6 +1,6 @@
 package com.tangem.features.collectibles.impl.stories.video
 
-import android.view.SurfaceView
+import android.view.TextureView
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -17,9 +17,9 @@ internal interface CollectiblesStoryVideoPlayer {
     /** The clip on screen is still loading, so the progress bar waits for it. A failed clip is not waited for. */
     val isWaitingForVideo: StateFlow<Boolean>
 
-    fun attachSurface(surfaceView: SurfaceView)
+    fun attachSurface(textureView: TextureView)
 
-    fun detachSurface(surfaceView: SurfaceView)
+    fun detachSurface(textureView: TextureView)
 
     /** Plays the clip of [slideIndex] from its start. */
     fun playSlide(slideIndex: Int)

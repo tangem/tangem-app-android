@@ -1,6 +1,6 @@
 package com.tangem.features.collectibles.impl.stories.model.converter
 
-import android.view.SurfaceView
+import android.view.TextureView
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.collectibles.impl.stories.ui.state.CollectiblesStoriesUM
@@ -63,7 +63,7 @@ internal class CollectiblesStoriesUMConverter :
         val onContinueClick: () -> Unit,
         val onCloseClick: () -> Unit,
         val onHoldChange: (Boolean) -> Unit,
-        val onSurfaceAttach: (SurfaceView) -> Unit,
-        val onSurfaceDetach: (SurfaceView) -> Unit,
+        val onSurfaceAttach: (TextureView) -> Unit,
+        val onSurfaceDetach: (TextureView) -> Unit,
     )
 }
