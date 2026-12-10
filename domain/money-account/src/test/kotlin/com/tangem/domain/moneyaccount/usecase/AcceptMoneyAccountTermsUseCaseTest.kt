@@ -5,7 +5,8 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
@@ -23,18 +24,18 @@ internal class AcceptMoneyAccountTermsUseCaseTest {
 
     private val orderRepository: TangemPayOrderRepository = mockk()
     private val pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase = mockk()
-    private val acceptedTermsOrdersStore: AcceptedTermsOrdersStore = mockk(relaxUnitFun = true)
+    private val locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore = mockk(relaxUnitFun = true)
 
     private val useCase = AcceptMoneyAccountTermsUseCase(
         orderRepository = orderRepository,
         pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
         appCoroutineScope = TestAppCoroutineScope(),
-        acceptedTermsOrdersStore = acceptedTermsOrdersStore,
+        locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(orderRepository, pollTangemPayAccountStatusesUseCase, acceptedTermsOrdersStore)
+        clearMocks(orderRepository, pollTangemPayAccountStatusesUseCase, locallyCompletedOrderStepsStore)
         every { pollTangemPayAccountStatusesUseCase(any()) } returns emptyFlow()
     }
 
@@ -59,7 +60,12 @@ internal class AcceptMoneyAccountTermsUseCaseTest {
             )
         }
         verify(exactly = 1) { pollTangemPayAccountStatusesUseCase(USER_WALLET_ID) }
-        coVerify(exactly = 1) { acceptedTermsOrdersStore.markAccepted(ORDER_ID) }
+        coVerify(exactly = 1) {
+            locallyCompletedOrderStepsStore.markCompleted(
+                orderId = ORDER_ID,
+                step = MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE,
+            )
+        }
     }
 
     @Test
@@ -75,7 +81,7 @@ internal class AcceptMoneyAccountTermsUseCaseTest {
         // Assert
         assertThat(actual).isEqualTo(TangemPayApiError.OrderNotFound.left())
         verify(exactly = 0) { pollTangemPayAccountStatusesUseCase(any()) }
-        coVerify(exactly = 0) { acceptedTermsOrdersStore.markAccepted(any()) }
+        coVerify(exactly = 0) { locallyCompletedOrderStepsStore.markCompleted(any(), any()) }
     }
 
     private companion object {

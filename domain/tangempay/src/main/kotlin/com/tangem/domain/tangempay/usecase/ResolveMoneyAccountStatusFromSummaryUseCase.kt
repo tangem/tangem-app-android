@@ -16,13 +16,13 @@ import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
-import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.utils.TangemPayCustomerStateConverter
 
 class ResolveMoneyAccountStatusFromSummaryUseCase(
     private val orderRepository: TangemPayOrderRepository,
-    private val acceptedTermsOrdersStore: AcceptedTermsOrdersStore,
+    private val locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore,
 ) {
 
     suspend operator fun invoke(
@@ -164,12 +164,11 @@ class ResolveMoneyAccountStatusFromSummaryUseCase(
             return activating(summary = summary, step = step.toActivatingStep(isAccountCreated))
         }
 
-        // TODO v_rodionov: #[REDACTED_TASK_KEY] remove once the backend moves the order off AWAITING_TERMS_ACCEPTANCE on accept
-        if (step != MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE) {
-            acceptedTermsOrdersStore.reset(orderId)
-        } else if (acceptedTermsOrdersStore.isAccepted(orderId)) {
+        // TODO v_rodionov: #[REDACTED_TASK_KEY] remove once the backend moves the order on after accept and signature
+        if (locallyCompletedOrderStepsStore.isCompleted(orderId = orderId, step = step)) {
             return activating(summary = summary, step = step.toActivatingStep(isAccountCreated))
         }
+        locallyCompletedOrderStepsStore.reset(orderId)
 
         val action = when (step) {
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_ADDITIONAL_KYC -> {

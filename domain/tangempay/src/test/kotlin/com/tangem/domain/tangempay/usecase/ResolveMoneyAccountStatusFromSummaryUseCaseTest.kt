@@ -11,6 +11,7 @@ import com.tangem.domain.models.account.MoneyAccountStatusValue.Onboarding.Actio
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.CustomerSummary
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur
 import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
@@ -18,7 +19,7 @@ import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.TangemPayOrder
-import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -37,17 +38,17 @@ import com.tangem.domain.tangempay.model.CustomerSummary.KycStatus as SummaryKyc
 internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
 
     private val orderRepository: TangemPayOrderRepository = mockk()
-    private val acceptedTermsOrdersStore = InMemoryAcceptedTermsOrdersStore()
+    private val locallyCompletedOrderStepsStore = InMemoryLocallyCompletedOrderStepsStore()
 
     private val useCase = ResolveMoneyAccountStatusFromSummaryUseCase(
         orderRepository = orderRepository,
-        acceptedTermsOrdersStore = acceptedTermsOrdersStore,
+        locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
     )
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(orderRepository)
-        acceptedTermsOrdersStore.clear()
+        locallyCompletedOrderStepsStore.clear()
         coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } returns
             moonpayOrder(documents = ORDER_DOCUMENTS, verificationUrl = VERIFICATION_URL).right()
     }
@@ -125,7 +126,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
     @Test
     fun `GIVEN terms accepted for order WHEN invoke for eur with awaiting terms THEN verification`() = runTest {
         // Arrange
-        acceptedTermsOrdersStore.markAccepted(ORDER_ID)
+        locallyCompletedOrderStepsStore.markCompleted(ORDER_ID, TERMS_STEP)
 
         // Act
         val actual = useCase(
@@ -143,7 +144,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
     fun `GIVEN terms accepted for another order WHEN invoke for eur with awaiting terms THEN terms required`() =
         runTest {
             // Arrange
-            acceptedTermsOrdersStore.markAccepted(ANOTHER_ORDER_ID)
+            locallyCompletedOrderStepsStore.markCompleted(ANOTHER_ORDER_ID, TERMS_STEP)
 
             // Act
             val actual = useCase(
@@ -160,7 +161,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
     fun `GIVEN terms accepted and order moved to next step WHEN awaiting terms again THEN terms required`() =
         runTest {
             // Arrange
-            acceptedTermsOrdersStore.markAccepted(ORDER_ID)
+            locallyCompletedOrderStepsStore.markCompleted(ORDER_ID, TERMS_STEP)
             useCase(
                 USER_WALLET_ID,
                 eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_VERIFICATION_ACTION),
@@ -176,6 +177,65 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
 
             // Assert
             assertThat(actual).isEqualTo(actionRequired(EXPECTED_ACCEPT_TERMS))
+        }
+
+    @Test
+    fun `GIVEN signature sent for order WHEN invoke for eur with awaiting signature THEN activating`() = runTest {
+        // Arrange
+        locallyCompletedOrderStepsStore.markCompleted(ORDER_ID, SIGNATURE_STEP)
+
+        // Act
+        val actual = useCase(
+            USER_WALLET_ID,
+            eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE, accountId = EUR_ACCOUNT_ID),
+            MoneyAccountCurrency.EUR,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(activating())
+    }
+
+    @Test
+    fun `GIVEN signature sent and order moved to next step WHEN awaiting signature again THEN signature required`() =
+        runTest {
+            // Arrange
+            locallyCompletedOrderStepsStore.markCompleted(ORDER_ID, SIGNATURE_STEP)
+            useCase(
+                USER_WALLET_ID,
+                eurProcessing(MoneyAccountEur.Activation.Step.ISSUING, accountId = EUR_ACCOUNT_ID),
+                MoneyAccountCurrency.EUR,
+            )
+
+            // Act
+            val actual = useCase(
+                USER_WALLET_ID,
+                eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE, accountId = EUR_ACCOUNT_ID),
+                MoneyAccountCurrency.EUR,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage),
+            )
+        }
+
+    @Test
+    fun `GIVEN terms accepted for order WHEN invoke for eur with awaiting signature THEN signature required`() =
+        runTest {
+            // Arrange
+            locallyCompletedOrderStepsStore.markCompleted(ORDER_ID, TERMS_STEP)
+
+            // Act
+            val actual = useCase(
+                USER_WALLET_ID,
+                eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_WALLET_SIGNATURE, accountId = EUR_ACCOUNT_ID),
+                MoneyAccountCurrency.EUR,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                actionRequired(MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage),
+            )
         }
 
     private fun provideOrderFailureModels() = listOf(
@@ -730,22 +790,25 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         details = details,
     )
 
-    private class InMemoryAcceptedTermsOrdersStore : AcceptedTermsOrdersStore {
+    private class InMemoryLocallyCompletedOrderStepsStore : LocallyCompletedOrderStepsStore {
 
-        private val orderIds = mutableSetOf<String>()
+        private val entries = mutableSetOf<Pair<String, MoneyAccountEurActivationState.Issuing.Step>>()
 
-        override suspend fun markAccepted(orderId: String) {
-            orderIds.add(orderId)
+        override suspend fun markCompleted(orderId: String, step: MoneyAccountEurActivationState.Issuing.Step) {
+            entries.add(orderId to step)
         }
 
-        override suspend fun isAccepted(orderId: String): Boolean = orderId in orderIds
+        override suspend fun isCompleted(
+            orderId: String,
+            step: MoneyAccountEurActivationState.Issuing.Step,
+        ): Boolean = (orderId to step) in entries
 
         override suspend fun reset(orderId: String) {
-            orderIds.remove(orderId)
+            entries.removeAll { it.first == orderId }
         }
 
         fun clear() {
-            orderIds.clear()
+            entries.clear()
         }
     }
 
@@ -768,6 +831,8 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         const val CUSTOMER_ID = "customer_id"
         const val ORDER_ID = "order_id"
         const val ANOTHER_ORDER_ID = "another_order_id"
+        val TERMS_STEP = MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE
+        val SIGNATURE_STEP = MoneyAccountEurActivationState.Issuing.Step.AWAITING_WALLET_SIGNATURE
         const val EUR_ACCOUNT_ID = "eur_account_id"
         const val VERIFICATION_URL = "https://www.moonpay.com/verify"
         val USER_WALLET_ID = UserWalletId(stringValue = "0123456789ABCDEF")
