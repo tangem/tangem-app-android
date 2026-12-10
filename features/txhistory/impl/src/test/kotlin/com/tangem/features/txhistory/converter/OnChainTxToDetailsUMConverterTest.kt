@@ -396,8 +396,8 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
 
         // Assert
         assertThat(details.header.status).isEqualTo(TransactionItemUM.Content.Status.Confirmed)
-        assertThat(details.amountBlock.isFailed).isFalse()
-        assertThat(details.amountBlock.amount.resolveString()).contains(StringsSigns.MINUS_SIGN)
+        assertThat(details.amountBlock!!.isFailed).isFalse()
+        assertThat(details.amountBlock!!.amount.resolveString()).contains(StringsSigns.MINUS_SIGN)
     }
 
     @Test
@@ -446,7 +446,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.Transfer, isOutgoing = false)
 
         // Act
-        val amountBlock = converter.convert(tx).amountBlock
+        val amountBlock = converter.convert(tx).amountBlock!!
 
         // Assert
         assertThat(amountBlock.amount.resolveString()).startsWith(INCOMING_SIGN)
@@ -459,7 +459,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.Transfer, isOutgoing = true)
 
         // Act
-        val amountBlock = converter.convert(tx).amountBlock
+        val amountBlock = converter.convert(tx).amountBlock!!
 
         // Assert
         assertThat(amountBlock.amount.resolveString()).startsWith(OUTGOING_SIGN)
@@ -471,7 +471,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.Transfer, isOutgoing = true, amount = BigDecimal.ZERO)
 
         // Act
-        val amount = converter.convert(tx).amountBlock.amount.resolveString()
+        val amount = converter.convert(tx).amountBlock!!.amount.resolveString()
 
         // Assert
         assertThat(amount).doesNotContain("+")
@@ -488,7 +488,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         )
 
         // Act
-        val amountBlock = converter.convert(tx).amountBlock
+        val amountBlock = converter.convert(tx).amountBlock!!
 
         // Assert
         assertThat(amountBlock.isFailed).isTrue()
@@ -506,7 +506,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = type, isOutgoing = true)
 
         // Act
-        val amount = converter.convert(tx).amountBlock.amount.resolveString()
+        val amount = converter.convert(tx).amountBlock!!.amount.resolveString()
 
         // Assert
         assertThat(amount).doesNotContain("+")
@@ -570,7 +570,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.Staking.ClaimRewards, isOutgoing = true)
 
         // Act
-        val amount = converter.convert(tx).amountBlock.amount.resolveString()
+        val amount = converter.convert(tx).amountBlock!!.amount.resolveString()
 
         // Assert
         assertThat(amount).startsWith(INCOMING_SIGN)
@@ -582,7 +582,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.Staking.ClaimRewards, status = TxInfo.TransactionStatus.Failed)
 
         // Act
-        val amountBlock = converter.convert(tx).amountBlock
+        val amountBlock = converter.convert(tx).amountBlock!!
 
         // Assert
         assertThat(amountBlock.isFailed).isTrue()
@@ -595,7 +595,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.Transfer)
 
         // Act
-        val amountBlock = converter.convert(tx).amountBlock
+        val amountBlock = converter.convert(tx).amountBlock!!
 
         // Assert
         assertThat(amountBlock.icon).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Single::class.java)
@@ -608,7 +608,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.YieldSupply.Enter(address = USER_ADDRESS), isOutgoing = true)
 
         // Act
-        val amountBlock = converter.convert(tx).amountBlock
+        val amountBlock = converter.convert(tx).amountBlock!!
 
         // Assert
         assertThat(amountBlock.label).isEqualTo(resourceReference(R.string.yield_module_transaction_supplied))
@@ -626,7 +626,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val tx = txInfo(type = TransactionType.YieldSupply.Exit(address = USER_ADDRESS), isOutgoing = false)
 
         // Act
-        val amountBlock = converter.convert(tx).amountBlock
+        val amountBlock = converter.convert(tx).amountBlock!!
 
         // Assert
         assertThat(amountBlock.label).isEqualTo(resourceReference(R.string.yield_module_transaction_returned))
@@ -657,8 +657,8 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val result = converter.convert(tx)
 
         // Assert
-        assertThat(result.amountBlock.amount.resolveString()).contains("USDT")
-        assertThat(result.amountBlock.label).isEqualTo(resourceReference(R.string.transaction_history_approved_amount))
+        assertThat(result.amountBlock!!.amount.resolveString()).contains("USDT")
+        assertThat(result.amountBlock!!.label).isEqualTo(resourceReference(R.string.transaction_history_approved_amount))
         assertThat(result.statusBanner).isNull()
     }
 
@@ -672,7 +672,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val result = converter.convert(tx)
 
         // Assert
-        assertThat(result.amountBlock.amount).isEqualTo(
+        assertThat(result.amountBlock!!.amount).isEqualTo(
             resourceReference(R.string.transaction_history_unlimited_amount, wrappedList("USDT")),
         )
         assertThat(result.statusBanner).isEqualTo(
@@ -707,7 +707,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         )
 
         // Act
-        val icon = onChainConverter(networkTokens = setOf(usdc)).convert(tx).amountBlock.icon
+        val icon = onChainConverter(networkTokens = setOf(usdc)).convert(tx).amountBlock!!.icon
 
         // Assert
         assertThat(icon).isEqualTo(
@@ -731,7 +731,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         )
 
         // Act
-        val icon = converter.convert(tx).amountBlock.icon
+        val icon = converter.convert(tx).amountBlock!!.icon
 
         // Assert
         assertThat(icon).isEqualTo(
@@ -1685,7 +1685,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
     @Test
     fun `GIVEN yield-supply topup WHEN convert THEN asset-leading Aave pair and no label`() {
         // Act
-        val amountBlock = converter.convert(txInfo(type = TransactionType.YieldSupply.Topup)).amountBlock
+        val amountBlock = converter.convert(txInfo(type = TransactionType.YieldSupply.Topup)).amountBlock!!
 
         // Assert — a topup mirrors a withdraw: the pair without the "Supplied"/"Returned" caption of enter/exit.
         val pair = amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
@@ -1710,7 +1710,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val details = converter.convert(tx)
 
         // Assert
-        val pair = details.amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
+        val pair = details.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
         assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22))
         assertThat(details.counterparty).isNull()
@@ -1731,7 +1731,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
 
         // Assert
         assertThat(details.header.title).isEqualTo(resourceReference(R.string.transaction_history_deposited))
-        assertThat(details.amountBlock.amount.resolveString()).startsWith(OUTGOING_SIGN)
+        assertThat(details.amountBlock!!.amount.resolveString()).startsWith(OUTGOING_SIGN)
     }
 
     @Test
@@ -1743,7 +1743,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
 
         // Assert
         assertThat(details.header.title).isEqualTo(resourceReference(R.string.transaction_history_withdrawn))
-        assertThat(details.amountBlock.amount.resolveString()).startsWith(INCOMING_SIGN)
+        assertThat(details.amountBlock!!.amount.resolveString()).startsWith(INCOMING_SIGN)
     }
 
     @Test
@@ -1762,8 +1762,8 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         // Assert
         assertThat(result.header.title).isEqualTo(resourceReference(R.string.common_received))
         assertThat(result.header.icon).isEqualTo(TxIcon.Vector(Icons.ic_arrow_down_20))
-        assertThat(result.amountBlock.amount.resolveString()).startsWith(INCOMING_SIGN)
-        val pair = result.amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
+        assertThat(result.amountBlock!!.amount.resolveString()).startsWith(INCOMING_SIGN)
+        val pair = result.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
         assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_merkl_22))
         assertThat(result.counterparty).isNull()
@@ -1788,7 +1788,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         assertThat(result.header.title)
             .isEqualTo(resourceReference(R.string.transaction_history_incentive_rewards_claimed))
         assertThat(result.header.icon).isEqualTo(TxIcon.Vector(Icons.ic_lightning_20))
-        assertThat(result.amountBlock.icon).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Single::class.java)
+        assertThat(result.amountBlock!!.icon).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Single::class.java)
         assertThat(result.counterparty).isNull()
         assertThat(result.header.menu.map { it.title })
             .doesNotContain(resourceReference(R.string.yield_module_explore_sheet_explore_aave_button_title))
@@ -1839,7 +1839,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val result = onChainConverter(fiatConversion = usdRate("2000")).convert(tx)
 
         // Assert
-        assertThat(result.amountBlock.fiatAmount).isEqualTo(expectedUsd("0.030000"))
+        assertThat(result.amountBlock!!.fiatAmount).isEqualTo(expectedUsd("0.030000"))
     }
 
     @Test
@@ -1851,7 +1851,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val result = onChainConverter(fiatConversion = usdRate("1500")).convert(tx)
 
         // Assert
-        assertThat(result.amountBlock.fiatAmount).isEqualTo(expectedUsd("3000"))
+        assertThat(result.amountBlock!!.fiatAmount).isEqualTo(expectedUsd("3000"))
     }
 
     @Test
@@ -1860,7 +1860,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val result = converter.convert(txInfo(type = TransactionType.Transfer, isOutgoing = true))
 
         // Assert
-        assertThat(result.amountBlock.fiatAmount).isNull()
+        assertThat(result.amountBlock!!.fiatAmount).isNull()
     }
 
     @Test
@@ -1878,7 +1878,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val result = onChainConverter(fiatConversion = usdRate("2000")).convert(tx)
 
         // Assert
-        assertThat(result.amountBlock.fiatAmount).isNull()
+        assertThat(result.amountBlock!!.fiatAmount).isNull()
     }
 
     private fun usdRate(rate: String) = FiatConversion(rate = BigDecimal(rate), appCurrency = AppCurrency.Default)
@@ -1907,7 +1907,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         // Assert
         assertThat(result.header.icon).isEqualTo(TxIcon.Vector(Icons.ic_arrow_up_20))
         assertThat(result.header.title).isEqualTo(resourceReference(R.string.common_sent))
-        assertThat(result.amountBlock.amount.resolveString()).startsWith(OUTGOING_SIGN)
+        assertThat(result.amountBlock!!.amount.resolveString()).startsWith(OUTGOING_SIGN)
         assertThat(result.counterparty?.label).isEqualTo(resourceReference(R.string.send_recipient))
         assertThat(result.counterparty?.avatar)
             .isEqualTo(TxHistoryDetailsUM.CounterpartyAvatar.Address(USER_ADDRESS))
@@ -1951,9 +1951,9 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         // Assert
         assertThat(result.header.title).isEqualTo(resourceReference(R.string.transaction_history_withdrawn))
         assertThat(result.header.icon).isEqualTo(TxIcon.Vector(Icons.ic_lightning_20))
-        assertThat(result.amountBlock.amount.resolveString()).startsWith(INCOMING_SIGN)
-        assertThat(result.amountBlock.label).isNull()
-        val pair = result.amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
+        assertThat(result.amountBlock!!.amount.resolveString()).startsWith(INCOMING_SIGN)
+        assertThat(result.amountBlock!!.label).isNull()
+        val pair = result.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
         assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22))
         assertThat(result.counterparty).isNull()

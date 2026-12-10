@@ -67,6 +67,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigInteger
 
@@ -235,6 +236,64 @@ internal class JointOperationDelegateTest {
             ),
         )
     }
+
+    @ParameterizedTest
+    @MethodSource("provideFinishedYieldModels")
+    fun finishedYieldOperation(model: FinishedYieldModel) = runTest {
+        // Arrange
+        isYieldModeEnabled = model.isYieldModeEnabled
+        every { historyRepository.observeOperation(USER_WALLET_ID, OPERATION_ID) } returns
+            flowOf(finishedOperation)
+        every {
+            transferResolver.resolve(safeTx = any(), currencies = any(), network = any(), safeAddress = any())
+        } returns null
+        every {
+            yieldResolver.resolve(safeTx = any(), currencies = any(), network = any(), safeAddress = any())
+        } returns JointOperationYield(currency = jointUsdc, intent = model.intent)
+
+        // Act
+        val values = getEmittedValues(flow = createDelegate().observe(USER_WALLET_ID, jointCurrency, OPERATION_ID))
+        advanceUntilIdle()
+
+        // Assert
+        val expected = if (model.isShown) {
+            JointOperationSnapshot.Finished(
+                tx = JointOperationTx.Yield(
+                    operation = finishedOperation,
+                    yield = JointOperationYield(currency = jointUsdc, intent = model.intent),
+                    txInfo = null,
+                ),
+                signatures = SIGNATURES,
+            )
+        } else {
+            JointOperationSnapshot.Unreadable
+        }
+        assertThat(values).containsExactly(expected)
+    }
+
+    // As in the history list: no card behind the toggle, for a repeated approve or for a lone withdraw
+    private fun provideFinishedYieldModels() = listOf(
+        FinishedYieldModel(intent = YIELD_ENABLING, isYieldModeEnabled = true, isShown = true),
+        FinishedYieldModel(intent = YIELD_DISABLING, isYieldModeEnabled = true, isShown = true),
+        FinishedYieldModel(intent = YIELD_SENDING, isYieldModeEnabled = true, isShown = true),
+        FinishedYieldModel(intent = YIELD_ENABLING, isYieldModeEnabled = false, isShown = false),
+        FinishedYieldModel(
+            intent = JointYieldIntent.Approve(tokenContract = USDC_ADDRESS, moduleAddress = YIELD_MODULE),
+            isYieldModeEnabled = true,
+            isShown = false,
+        ),
+        FinishedYieldModel(
+            intent = JointYieldIntent.Withdraw(
+                tokenContract = USDC_ADDRESS,
+                moduleAddress = YIELD_MODULE,
+                amountWei = BigInteger.ONE,
+            ),
+            isYieldModeEnabled = true,
+            isShown = false,
+        ),
+    )
+
+    data class FinishedYieldModel(val intent: JointYieldIntent, val isYieldModeEnabled: Boolean, val isShown: Boolean)
 
     @Test
     fun `GIVEN a finished transfer this build cannot read WHEN observe THEN it is unreadable`() = runTest {
@@ -575,6 +634,8 @@ internal class JointOperationDelegateTest {
         historyRepository = historyRepository,
         finishedSigners = finishedSigners,
         transferResolver = transferResolver,
+        yieldResolver = yieldResolver,
+        jointAccountFeatureToggles = mockk { every { isJointAccountYieldModeEnabled } answers { isYieldModeEnabled } },
         signersResolver = signersResolver,
         ownerAddressResolver = ownerAddressResolver,
         networkReader = networkReader,

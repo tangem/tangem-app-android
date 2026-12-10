@@ -194,7 +194,7 @@ internal class JointOperationUMConverterTest {
         val actual = converter.convert(input(state(isSending = false), fiatRate = BigDecimal("2000")))
 
         // Assert
-        assertThat(actual.amountBlock.fiatAmount).isEqualTo(
+        assertThat(actual.amountBlock!!.fiatAmount).isEqualTo(
             stringReference(BigDecimal("2000").format { fiat(fiatCurrencyCode = "USD", fiatCurrencySymbol = "$") }),
         )
         assertThat(actual.rows.single().value).isEqualTo(
@@ -233,7 +233,7 @@ internal class JointOperationUMConverterTest {
         val actual = converter.convert(input(state(isSending = false), fiatRate = BigDecimal.ZERO))
 
         // Assert
-        assertThat(actual.amountBlock.fiatAmount).isNull()
+        assertThat(actual.amountBlock!!.fiatAmount).isNull()
     }
 
     @Test
@@ -242,7 +242,7 @@ internal class JointOperationUMConverterTest {
         val actual = converter.convert(input(state(isSending = false), fiatRate = null))
 
         // Assert
-        assertThat(actual.amountBlock.fiatAmount).isNull()
+        assertThat(actual.amountBlock!!.fiatAmount).isNull()
     }
 
     @Test
@@ -321,13 +321,13 @@ internal class JointOperationUMConverterTest {
         )
 
         // Assert
-        val amountIcon = actual.amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
+        val amountIcon = actual.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(actual.header.title).isEqualTo(resourceReference(model.expectedTitle))
         assertThat(actual.header.subtitle)
             .isEqualTo(resourceReference(CoreUiR.string.transaction_history_awaiting_signatures))
-        assertThat(actual.amountBlock.label).isEqualTo(resourceReference(model.expectedLabel))
-        assertThat(actual.amountBlock.amount).isEqualTo(stringReference("12.50\u00A0ETH"))
-        assertThat(actual.amountBlock.fiatAmount).isEqualTo(stringReference("$25.00"))
+        assertThat(actual.amountBlock!!.label).isEqualTo(resourceReference(model.expectedLabel))
+        assertThat(actual.amountBlock!!.amount).isEqualTo(stringReference("12.50\u00A0ETH"))
+        assertThat(actual.amountBlock!!.fiatAmount).isEqualTo(stringReference("$25.00"))
         assertThat(amountIcon.leading is TxHistoryDetailsUM.AmountIconUM.Item.Resource)
             .isEqualTo(model.isProviderLeading)
         assertThat(actual.counterparty).isNull()
@@ -355,7 +355,7 @@ internal class JointOperationUMConverterTest {
         assertThat(actual.cosignAction?.caption).isEqualTo(
             resourceReference(CoreUiR.string.yield_module_joint_signatures_disable_description, wrappedList(2, 3)),
         )
-        assertThat(actual.amountBlock.amount).isEqualTo(stringReference(StringsSigns.DASH_SIGN))
+        assertThat(actual.amountBlock!!.amount).isEqualTo(stringReference(StringsSigns.DASH_SIGN))
     }
 
     data class YieldSwitchModel(

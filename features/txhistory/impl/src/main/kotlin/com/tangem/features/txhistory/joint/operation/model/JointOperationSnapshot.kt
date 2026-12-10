@@ -10,7 +10,7 @@ internal sealed interface JointOperationSnapshot {
     data class InFlight(val state: JointOperationState, val isHeld: Boolean = false) : JointOperationSnapshot
 
     data class Finished(
-        val tx: JointOperationTx.Transfer,
+        val tx: JointOperationTx,
         val signatures: FinishedJointOperationSigners.Signatures,
     ) : JointOperationSnapshot
 
