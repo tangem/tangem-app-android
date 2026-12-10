@@ -54,9 +54,12 @@ internal class MoonpayWithdrawOrders @Inject constructor(
                 discardDraft(userWalletId, orderId)
             }
 
-    suspend fun findBankAccountId(userWalletId: UserWalletId, orderId: String): String? =
+    suspend fun readOrder(userWalletId: UserWalletId, orderId: String): Either<TangemPayApiError, TangemPayOrder> =
         orderRepository.getOrder(userWalletId = userWalletId, orderId = orderId)
             .onLeft { logger.e("MoonPay payout order $orderId cannot be read: $it") }
+
+    suspend fun findBankAccountId(userWalletId: UserWalletId, orderId: String): String? =
+        readOrder(userWalletId = userWalletId, orderId = orderId)
             .getOrNull()
             ?.let { order -> (order.details as? OrderDetails.BankOfframpMoonpay)?.bankAccountId }
 
