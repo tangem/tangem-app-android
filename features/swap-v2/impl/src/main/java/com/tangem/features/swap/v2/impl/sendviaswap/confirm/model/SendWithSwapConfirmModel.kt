@@ -40,6 +40,8 @@ import com.tangem.domain.transaction.models.isGasless
 import com.tangem.domain.transaction.usecase.EstimateFeeUseCase
 import com.tangem.domain.transaction.usecase.gasless.EstimateFeeForGaslessTxUseCase
 import com.tangem.domain.transaction.usecase.gasless.EstimateFeeForTokenUseCase
+import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
+import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents.SendScreenSource
@@ -116,6 +118,7 @@ internal class SendWithSwapConfirmModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val appScope: AppCoroutineScope,
     private val sendWithSwapFeatureToggles: SendWithSwapFeatureToggles,
+    private val appTxHistoryFetcher: AppTxHistoryFetcher,
     swapTransactionSenderFactory: SwapTransactionSender.Factory,
     paramsContainer: ParamsContainer,
 ) : Model(), FeeSelectorModelCallback, SendNotificationsComponent.ModelCallback {
@@ -476,12 +479,27 @@ internal class SendWithSwapConfirmModel @Inject constructor(
                         ),
                     )
                     params.callback.onResult(uiState.value)
+                    notifySwapExecuted(txId = data.transaction.txId)
                     router.replaceAll(SendWithSwapRoute.Success)
                 },
                 expressOperationType = ExpressOperationType.SEND_WITH_SWAP,
             )
         }
         if (isGuarded) job.saveIn(sendJobHolder)
+    }
+
+    /**
+     * The express deal exists on the backend from the moment it is sent, so the history sync is asked for it right
+     * away instead of waiting for the next history refresh — its status is polled from the local rows.
+     */
+    private fun notifySwapExecuted(txId: String) {
+        appTxHistoryFetcher.invoke(
+            TxHistoryFetchTrigger.OnExpressOperationExecute(
+                walletId = params.userWallet.walletId,
+                type = TxHistoryFetchTrigger.OnExpressOperationExecute.Swap,
+                txId = txId,
+            ),
+        )
     }
 
     private fun hideProviderIfRejected(provider: ExpressProvider, error: ExpressError) {

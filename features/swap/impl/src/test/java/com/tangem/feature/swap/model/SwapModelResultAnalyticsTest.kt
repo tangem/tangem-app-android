@@ -200,7 +200,12 @@ internal class SwapModelResultAnalyticsTest : SwapModelTestBase() {
     private fun TestScope.createSwapReadyModel(txExternalUrl: String?): SwapModel {
         coEvery {
             swapInteractor.onSwap(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } returns SwapTransactionState.TxSent(txHash = "tx-hash", txExternalUrl = txExternalUrl, timestamp = 0L)
+        } returns SwapTransactionState.TxSent(
+            txHash = "tx-hash",
+            txId = "tx-id",
+            txExternalUrl = txExternalUrl,
+            timestamp = 0L,
+        )
         val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
         runCurrent()
         model.dataState = model.dataState.copy(

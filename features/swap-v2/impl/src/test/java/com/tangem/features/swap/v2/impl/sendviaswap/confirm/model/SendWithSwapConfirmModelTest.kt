@@ -29,6 +29,8 @@ import com.tangem.domain.quotes.IsHighNetworkFeeUseCase
 import com.tangem.domain.settings.IsSendTapHelpEnabledUseCase
 import com.tangem.domain.swap.models.SwapAmountType
 import com.tangem.domain.swap.models.SwapCurrencies
+import com.tangem.domain.swap.models.SwapDataModel
+import com.tangem.domain.swap.models.SwapDataTransactionModel
 import com.tangem.domain.swap.models.SwapDirection
 import com.tangem.domain.swap.models.SwapRateMode
 import com.tangem.domain.tokens.IsAmountSubtractAvailableUseCase
@@ -38,6 +40,8 @@ import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.EstimateFeeUseCase
 import com.tangem.domain.transaction.usecase.gasless.EstimateFeeForGaslessTxUseCase
 import com.tangem.domain.transaction.usecase.gasless.EstimateFeeForTokenUseCase
+import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
+import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents.SendScreenSource
@@ -118,6 +122,7 @@ internal class SendWithSwapConfirmModelTest {
     private val feeSelectorReloadTrigger: FeeSelectorReloadTrigger = mockk(relaxed = true)
     private val swapAlertFactory: SwapAlertFactory = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val appTxHistoryFetcher: AppTxHistoryFetcher = mockk(relaxed = true)
     private val swapTransactionSender: SwapTransactionSender = mockk(relaxed = true)
     private val swapTransactionSenderFactory: SwapTransactionSender.Factory = mockk {
         every { create(any()) } returns swapTransactionSender
@@ -171,6 +176,7 @@ internal class SendWithSwapConfirmModelTest {
             feeSelectorReloadTrigger,
             swapAlertFactory,
             analyticsEventHandler,
+            appTxHistoryFetcher,
             swapTransactionSender,
         )
         stubInitCollaborators()
@@ -350,6 +356,79 @@ internal class SendWithSwapConfirmModelTest {
             }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN send succeeded WHEN send clicked THEN history is asked for the swap deal`() = runTest {
+            // Arrange
+            val model = createModelSucceedingWith(testScope = this, swapData = swapData(txId = DEAL_TX_ID))
+
+            // Act
+            model.primaryButtonUM(contentConfirmUM()).onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                appTxHistoryFetcher.invoke(
+                    TxHistoryFetchTrigger.OnExpressOperationExecute(
+                        walletId = UserWalletId(stringValue = "0123456789"),
+                        type = TxHistoryFetchTrigger.OnExpressOperationExecute.Swap,
+                        txId = DEAL_TX_ID,
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN express error WHEN send clicked THEN history is not asked`() = runTest {
+            // Arrange
+            val model = createModelFailingWith(testScope = this, error = rejectedError, callback = mockk(relaxed = true))
+
+            // Act
+            model.primaryButtonUM(contentConfirmUM()).onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { appTxHistoryFetcher.invoke(any()) }
+            model.onDestroy()
+        }
+
+        private fun createModelSucceedingWith(testScope: TestScope, swapData: SwapDataModel): SendWithSwapConfirmModel {
+            every { backupErrorWarningSender.forAddress(any(), any(), any()) } answers {
+                thirdArg<() -> Unit>().invoke()
+            }
+            every { getExplorerTransactionUrlUseCase(txHash = any(), currency = any()) } returns "".right()
+            coEvery {
+                swapTransactionSender.sendTransaction(any(), any(), any(), any(), any(), any(), any())
+            } coAnswers {
+                arg<(String, Long, SwapDataModel) -> Unit>(2).invoke("0xhash", 0L, swapData)
+            }
+            val sendWithSwapUM = defaultSendWithSwapUM.copy(
+                amountUM = contentAmountUM(
+                    selectedQuote = contentQuote(
+                        fromAmount = ENTERED_FROM_AMOUNT,
+                        toAmount = BigDecimal.ONE,
+                        provider = changeHero,
+                    ),
+                ),
+            )
+            return createModel(testScope = testScope, sendWithSwapUM = sendWithSwapUM)
+        }
+
+        private fun swapData(txId: String) = SwapDataModel(
+            toTokenAmount = BigDecimal.ONE,
+            transaction = SwapDataTransactionModel.CEX(
+                fromAmount = ENTERED_FROM_AMOUNT,
+                toAmount = BigDecimal.ONE,
+                txValue = null,
+                txId = txId,
+                txTo = "0xpayin",
+                txExtraId = null,
+                externalTxId = "external",
+                externalTxUrl = "",
+                txExtraIdName = null,
+            ),
+        )
 
         private fun createModelFailingWith(
             testScope: TestScope,
@@ -1170,6 +1249,7 @@ internal class SendWithSwapConfirmModelTest {
             analyticsEventHandler = analyticsEventHandler,
             appScope = TestAppCoroutineScope(testScope),
             sendWithSwapFeatureToggles = sendWithSwapFeatureToggles,
+            appTxHistoryFetcher = appTxHistoryFetcher,
             swapTransactionSenderFactory = swapTransactionSenderFactory,
             paramsContainer = MutableParamsContainer(value = params),
         )
@@ -1268,5 +1348,6 @@ internal class SendWithSwapConfirmModelTest {
         const val ANALYTICS_CATEGORY = "Token / Send"
         val ENTERED_FROM_AMOUNT = BigDecimal("1.5")
         val FEE_ADJUSTED_FROM_AMOUNT = BigDecimal("1.49")
+        const val DEAL_TX_ID = "express-deal-id"
     }
 }
