@@ -3,8 +3,6 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import arrow.core.left
 import arrow.core.right
 import com.tangem.core.decompose.model.Model
-import com.tangem.domain.polymarket.model.PolymarketAuthError
-import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketCryptoNextWindow
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
@@ -460,63 +458,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 // Assert
                 verifyOrderResult(
                     order = params.analyticsOrder,
-                    result = PredictionsAnalytics.OrderResult.Failed,
-                    errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
-                )
-            }
-
-        @Test
-        fun `GIVEN insufficient balance on submit WHEN placed THEN sends OrderResult Failed Unknown`() =
-            runAnalyticsTest {
-                // Arrange
-                val model = createQuotedOrderModel()
-                coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns
-                    PolymarketBalanceAllowance(balance = BigDecimal("1"), allowances = emptyMap()).right()
-
-                // Act
-                model.tapPlace()
-                runCurrent()
-
-                // Assert
-                verifyOrderResult(
-                    result = PredictionsAnalytics.OrderResult.Failed,
-                    errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
-                )
-            }
-
-        @Test
-        fun `GIVEN balance read error on submit WHEN placed THEN sends OrderResult Failed Unknown`() = runAnalyticsTest {
-            // Arrange
-            val model = createQuotedOrderModel()
-            coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns PolymarketAuthError.Network.left()
-
-            // Act
-            model.tapPlace()
-            runCurrent()
-
-            // Assert
-            verifyOrderResult(
-                result = PredictionsAnalytics.OrderResult.Failed,
-                errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
-            )
-        }
-
-        @Test
-        fun `GIVEN sell position no longer held on submit WHEN placed THEN sends OrderResult Failed Unknown`() =
-            runAnalyticsTest {
-                // Arrange
-                coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
-                val model = createQuotedOrderModel(params = SELL_PARAMS)
-                coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
-                    null.right()
-
-                // Act
-                model.tapPlace()
-                runCurrent()
-
-                // Assert
-                verifyOrderResult(
-                    order = SELL_PARAMS.analyticsOrder,
                     result = PredictionsAnalytics.OrderResult.Failed,
                     errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
                 )

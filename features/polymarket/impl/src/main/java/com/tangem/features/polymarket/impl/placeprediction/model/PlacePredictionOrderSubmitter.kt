@@ -11,9 +11,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
-import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
-import com.tangem.domain.polymarket.interactor.GetPolymarketBalanceInteractor
 import com.tangem.domain.polymarket.interactor.PredictionSignRequest
 import com.tangem.domain.polymarket.interactor.PredictionOrderSubmitStep
 import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
@@ -24,8 +22,12 @@ import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
+import com.tangem.domain.polymarket.model.PredictionBuyRefusal
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.domain.polymarket.model.PredictionSellRefusal
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
@@ -72,10 +74,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private val messageSender: UiMessageSender,
     private val dispatchers: CoroutineDispatcherProvider,
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
-    private val getPolymarketBalanceInteractor: GetPolymarketBalanceInteractor,
     private val submitPredictionOrderInteractor: SubmitPredictionOrderInteractor,
     private val awaitDelayedPredictionOrderUseCase: AwaitDelayedPredictionOrderUseCase,
-    private val positionsRepository: PolymarketPositionsRepository,
+    private val checkPredictionBuyRefusalUseCase: CheckPredictionBuyRefusalUseCase,
+    private val checkPredictionSellRefusalUseCase: CheckPredictionSellRefusalUseCase,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val reportPolymarketOrderUseCase: ReportPolymarketOrderUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -132,23 +134,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         if (addresses == null) {
             showPlaceFailure(reason = "No stored addresses")
             return null
-        }
-
-        when (val power = spendingPower(addresses = addresses, frozen = frozen)) {
-            is SpendingPower.Sufficient -> Unit
-            is SpendingPower.Insufficient -> {
-                reportOrderFailure(errorCode = PredictionsAnalytics.OrderErrorCode.Unknown)
-                returnToIdle()
-                return null
-            }
-            is SpendingPower.Refused -> {
-                showPlaceFailure(reason = power.reason)
-                return null
-            }
-            is SpendingPower.Unknown -> {
-                showPlaceFailure(reason = "Spending power could not be read")
-                return null
-            }
         }
 
         val submitted = withContext(dispatchers.default) {
@@ -248,60 +233,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         uiState.update(SetSubmitTransformer(submit = submit))
     }
 
-    private suspend fun spendingPower(addresses: PolymarketAddresses, frozen: SignableQuoteUM): SpendingPower =
-        when (val params = params) {
-            is PlacePredictionComponent.Params.Buy -> collateralPower(
-                addresses = addresses,
-                required = frozen.quote.total,
-            )
-            is PlacePredictionComponent.Params.Sell -> sharesPower(
-                addresses = addresses,
-                positionId = params.positionId,
-                required = frozen.quote.shares,
-            )
-        }
-
-    private suspend fun collateralPower(addresses: PolymarketAddresses, required: BigDecimal): SpendingPower {
-        val balance = withContext(dispatchers.default) {
-            getPolymarketBalanceInteractor(addresses = addresses).getOrNull()
-        } ?: return SpendingPower.Unknown
-
-        uiState.update(SetBalanceTransformer(balance = balance.balance))
-
-        return if (balance.balance >= required) SpendingPower.Sufficient else SpendingPower.Insufficient
-    }
-
-    private suspend fun sharesPower(
-        addresses: PolymarketAddresses,
-        positionId: PolymarketPositionId,
-        required: BigDecimal,
-    ): SpendingPower {
-        val position = withContext(dispatchers.default) {
-            positionsRepository.getPosition(addresses = addresses, id = positionId)
-        }.fold(
-            ifLeft = { return SpendingPower.Unknown },
-            ifRight = { position ->
-                position ?: run {
-                    uiState.update(SetSellPositionStateTransformer(position = SellPositionUM.NotHeld))
-                    return SpendingPower.Refused(reason = "Position is no longer held")
-                }
-            },
-        )
-
-        uiState.update(SetPositionTransformer(position = position))
-
-        if (!position.isAcceptingOrders) {
-            return SpendingPower.Refused(reason = "Market stopped accepting orders before signing")
-        }
-
-        val available = SharesCalculator.available(held = position.size)
-        return if (available >= required) {
-            SpendingPower.Sufficient
-        } else {
-            SpendingPower.Refused(reason = "Position holds $available shares, the quote was for $required")
-        }
-    }
-
     private fun onSignFailure(failure: PredictionOrderFailure) {
         val isCancelled = failure is PredictionOrderFailure.Signing && failure.error.isUserCancelled()
 
@@ -347,11 +278,47 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         addresses: PolymarketAddresses,
         frozen: SignableQuoteUM,
     ) {
-        if (spendingPower(addresses = addresses, frozen = frozen) is SpendingPower.Insufficient) {
+        val isCollateralShort = when (val params = params) {
+            is PlacePredictionComponent.Params.Buy -> rereadBalance(addresses = addresses, total = frozen.quote.total)
+            is PlacePredictionComponent.Params.Sell -> {
+                rereadPosition(addresses = addresses, positionId = params.positionId)
+                false
+            }
+        }
+
+        if (isCollateralShort) {
             logger.e("The exchange refused the order for the balance, which is short now: $error")
             returnToIdle()
         } else {
             showPlaceFailure(reason = "Order refused for the balance: $error", reportAnalytics = false)
+        }
+    }
+
+    private suspend fun rereadBalance(addresses: PolymarketAddresses, total: BigDecimal): Boolean {
+        val refusal = withContext(dispatchers.default) {
+            checkPredictionBuyRefusalUseCase(addresses = addresses, total = total)
+        }
+
+        when (refusal) {
+            is PredictionBuyRefusal.CollateralShort -> uiState.update(SetBalanceTransformer(balance = refusal.balance))
+            is PredictionBuyRefusal.CollateralEnough -> uiState.update(SetBalanceTransformer(balance = refusal.balance))
+            PredictionBuyRefusal.Unread -> Unit
+        }
+
+        return refusal is PredictionBuyRefusal.CollateralShort
+    }
+
+    private suspend fun rereadPosition(addresses: PolymarketAddresses, positionId: PolymarketPositionId) {
+        val refusal = withContext(dispatchers.default) {
+            checkPredictionSellRefusalUseCase(addresses = addresses, positionId = positionId)
+        }
+
+        when (refusal) {
+            is PredictionSellRefusal.Held -> uiState.update(SetPositionTransformer(position = refusal.position))
+            PredictionSellRefusal.NotHeld -> {
+                uiState.update(SetSellPositionStateTransformer(position = SellPositionUM.NotHeld))
+            }
+            PredictionSellRefusal.Unread -> Unit
         }
     }
 
@@ -516,18 +483,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private companion object {
         val logger = TangemLogger.withTag(tag = "PlacePredictionOrderSubmitter")
     }
-}
-
-private sealed interface SpendingPower {
-
-    data object Sufficient : SpendingPower
-
-    data object Insufficient : SpendingPower
-
-    /** @property reason what the exported log says when the order is turned away before a signature */
-    data class Refused(val reason: String) : SpendingPower
-
-    data object Unknown : SpendingPower
 }
 
 private fun PredictionOrderFailure.toReason(): String = when (this) {

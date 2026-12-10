@@ -39,6 +39,7 @@ import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionCompon
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.DEFAULT_SLIPPAGE_PERCENT
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.PaymentAmountErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
@@ -51,6 +52,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceeds
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.balance
+import com.tangem.features.polymarket.impl.placeprediction.entity.balanceShortfall
 import com.tangem.features.polymarket.impl.placeprediction.entity.canShowFeeBreakdown
 import com.tangem.features.polymarket.impl.placeprediction.entity.enteredAmount
 import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
@@ -58,6 +60,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PredictionFeeSheetUMConverter
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -121,6 +124,60 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 router.replaceAll(match<PlacePredictionRoute.Status> { it.side == BUY_PARAMS.side }, onComplete = any())
             }
         }
+
+        @Test
+        fun `GIVEN a priced buy WHEN place clicked THEN neither the balance nor the position is read before submitting`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotedModel()
+                clearMocks(getBalanceInteractor, positionsRepository, answers = false)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
+                coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
+                coVerify(exactly = 0) { positionsRepository.getPosition(addresses = any(), id = any()) }
+            }
+
+        @Test
+        fun `GIVEN a priced sell WHEN place clicked THEN neither the balance nor the position is read before submitting`() =
+            runOrderTest {
+                // Arrange
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns createSellQuote().right()
+                val model = createQuotedModel(params = SELL_PARAMS)
+                clearMocks(getBalanceInteractor, positionsRepository, answers = false)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
+                coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
+                coVerify(exactly = 0) { positionsRepository.getPosition(addresses = any(), id = any()) }
+            }
+
+        @Test
+        fun `GIVEN the polled balance no longer covers the order WHEN place clicked THEN nothing is signed or read`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotedModel()
+                statusFlow.value = activeStatus(balance = BigDecimal("1"))
+                runCurrent()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                coVerify(exactly = 0) { signOrderInteractor(request = any()) }
+                coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any()) }
+                coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
+            }
 
         @Test
         fun `GIVEN a delayed order the book never settles WHEN place clicked THEN the still-processing result replaces the stack`() =
@@ -223,12 +280,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN the exchange finds the balance short AND a re-read confirms it WHEN place clicked THEN returns to idle without a dialog`() =
             runOrderTest {
                 // Arrange
-                var balance = BigDecimal("100")
-                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers { balanceAllowance(balance).right() }
-                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
-                    balance = BigDecimal("5")
-                    INSUFFICIENT_BALANCE.left()
-                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns INSUFFICIENT_BALANCE.left()
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns balanceAllowance(BigDecimal("5")).right()
                 val model = createQuotedModel()
 
                 // Act
@@ -239,6 +292,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
                 assertThat(model.uiState.value.order.balance).isEqualTo(BigDecimal("5"))
                 assertThat(model.uiState.value.isPlaceButtonEnabled).isFalse()
+                assertThat(model.uiState.value.balanceShortfall).isEqualTo(PaymentAmountErrorUM.NotEnoughForBet)
                 verify(exactly = 0) { messageSender.send(any()) }
                 verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(BUY_PARAMS)) }
@@ -258,7 +312,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
-                coVerify(exactly = 2) { getBalanceInteractor(addresses = ADDRESSES) }
+                coVerify(exactly = 1) { getBalanceInteractor(addresses = ADDRESSES) }
                 verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(BUY_PARAMS)) }
@@ -268,14 +322,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         fun `GIVEN the exchange finds the balance short AND the re-read fails WHEN place clicked THEN the failure dialog is shown`() =
             runOrderTest {
                 // Arrange
-                var isPlaced = false
-                coEvery { getBalanceInteractor(addresses = ADDRESSES) } answers {
-                    if (isPlaced) PolymarketAuthError.Network.left() else balanceAllowance(BigDecimal("100")).right()
-                }
-                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
-                    isPlaced = true
-                    INSUFFICIENT_BALANCE.left()
-                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns INSUFFICIENT_BALANCE.left()
+                coEvery { getBalanceInteractor(addresses = ADDRESSES) } returns PolymarketAuthError.Network.left()
                 val model = createQuotedModel()
 
                 // Act
@@ -315,6 +363,34 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
                 verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(any<PredictionsAnalyticsEvent.OrderResult>()) }
+                verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
+            }
+
+        @Test
+        fun `GIVEN the exchange finds the shares short on a sell AND the re-read finds no position WHEN place clicked THEN the position is not held and the failure dialog is shown`() =
+            runOrderTest {
+                // Arrange
+                var isHeld = true
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    createSellQuote(shares = HELD).right()
+                coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } answers {
+                    (if (isHeld) createPosition(size = HELD) else null).right()
+                }
+                coEvery { placeOrderUseCase(any(), any(), any()) } answers {
+                    isHeld = false
+                    INSUFFICIENT_BALANCE.left()
+                }
+                val model = createQuotedModel(params = SELL_PARAMS)
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                val order = model.uiState.value.order as OrderSideUM.Sell
+                assertThat(order.position).isEqualTo(SellPositionUM.NotHeld)
+                assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
+                verify(exactly = 1) { messageSender.send(any<DialogMessage>()) }
                 verify(exactly = 1) { analyticsEventHandler.send(balanceRefusalEvent(SELL_PARAMS)) }
             }
 
