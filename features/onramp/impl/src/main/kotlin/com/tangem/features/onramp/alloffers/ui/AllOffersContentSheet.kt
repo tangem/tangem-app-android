@@ -61,7 +61,6 @@ import com.tangem.features.onramp.alloffers.entity.AllOffersStateUM
 import com.tangem.features.onramp.alloffers.entity.OnrampPaymentMethodConfig
 import com.tangem.features.onramp.alloffers.entity.OnrampRegionRestrictionNotification
 import com.tangem.features.onramp.impl.R
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
 import com.tangem.features.onramp.main.entity.OnrampOfferCategoryUM
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
@@ -70,9 +69,8 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-internal fun AllOffersContentSheetDs(
+internal fun AllOffersContentSheet(
     state: AllOffersStateUM,
     marketingBannerComponent: MarketingBannerComponent,
     linkedMarketingBannerComponent: MarketingBannerComponent,
@@ -98,16 +96,16 @@ internal fun AllOffersContentSheetDs(
         onBack = onBack,
         title = {
             if (state is AllOffersStateUM.Content && state.currentMethod != null) {
-                ProviderTitleDs(
+                ProviderTitle(
                     onCloseClick = onCloseClick,
                     onBackClick = onBack,
                 )
             } else {
-                PaymentMethodTitleDs(onCloseClick = onCloseClick)
+                PaymentMethodTitle(onCloseClick = onCloseClick)
             }
         },
         content = {
-            AllOffersSheetContentDs(
+            AllOffersSheetContent(
                 state = state,
                 marketingBannerComponent = marketingBannerComponent,
                 linkedMarketingBannerComponent = linkedMarketingBannerComponent,
@@ -116,9 +114,8 @@ internal fun AllOffersContentSheetDs(
     )
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun AllOffersSheetContentDs(
+private fun AllOffersSheetContent(
     state: AllOffersStateUM,
     marketingBannerComponent: MarketingBannerComponent,
     linkedMarketingBannerComponent: MarketingBannerComponent,
@@ -149,13 +146,13 @@ private fun AllOffersSheetContentDs(
                 label = "Change offers and payment method state",
             ) { shouldShowOffersScreen ->
                 when (state) {
-                    AllOffersStateUM.Loading -> AllOffersContentLoadingDs()
-                    is AllOffersStateUM.Error -> AllOffersErrorDs(state.errorNotification)
+                    AllOffersStateUM.Loading -> AllOffersContentLoading()
+                    is AllOffersStateUM.Error -> AllOffersError(state.errorNotification)
                     is AllOffersStateUM.Content -> {
                         if (shouldShowOffersScreen) {
                             state.currentMethod?.let { method ->
                                 Column(modifier = Modifier.modalHeightFromMeasure()) {
-                                    OffersBasedOnPaymentMethodContentDs(
+                                    OffersBasedOnPaymentMethodContent(
                                         offers = method.offers,
                                         linkedMarketingBannerComponent = linkedMarketingBannerComponent,
                                         notification = state.restrictedNotification,
@@ -163,7 +160,7 @@ private fun AllOffersSheetContentDs(
                                 }
                             }
                         } else {
-                            PaymentMethodsContentDs(
+                            PaymentMethodsContent(
                                 methods = state.methods,
                                 notification = state.restrictedNotification,
                             )
@@ -175,16 +172,15 @@ private fun AllOffersSheetContentDs(
     }
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun ProviderTitleDs(onBackClick: () -> Unit, onCloseClick: () -> Unit) {
+private fun ProviderTitle(onBackClick: () -> Unit, onCloseClick: () -> Unit) {
     TangemModal.TopNavigation(
-        startButton = { NavigationDiscButtonDs(icon = Icons.ic_chevron_left_24, onClick = onBackClick) },
+        startButton = { NavigationDiscButton(icon = Icons.ic_chevron_left_24, onClick = onBackClick) },
         endButton = {
-            CloseDiscButtonDs(onClick = onCloseClick)
+            CloseDiscButton(onClick = onCloseClick)
         },
         contentColumn = {
-            TitleSubtitleDs(
+            TitleSubtitle(
                 title = TextReference.Res(R.string.onramp_all_offers_button_title),
                 subtitle = TextReference.Res(R.string.express_choose_providers_title),
             )
@@ -192,15 +188,14 @@ private fun ProviderTitleDs(onBackClick: () -> Unit, onCloseClick: () -> Unit) {
     )
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun PaymentMethodTitleDs(onCloseClick: () -> Unit) {
+private fun PaymentMethodTitle(onCloseClick: () -> Unit) {
     TangemModal.TopNavigation(
         endButton = {
-            CloseDiscButtonDs(onClick = onCloseClick)
+            CloseDiscButton(onClick = onCloseClick)
         },
         contentColumn = {
-            TitleSubtitleDs(
+            TitleSubtitle(
                 title = TextReference.Res(R.string.onramp_all_offers_button_title),
                 subtitle = TextReference.Res(R.string.onramp_payment_method_subtitle),
             )
@@ -209,7 +204,7 @@ private fun PaymentMethodTitleDs(onCloseClick: () -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.TitleSubtitleDs(title: TextReference, subtitle: TextReference?) {
+private fun ColumnScope.TitleSubtitle(title: TextReference, subtitle: TextReference?) {
     TangemNavigationText(
         text = title.resolveReference(),
         role = TangemNavigationText.Role.Title,
@@ -233,7 +228,7 @@ private val HeaderDiscShineFill = Brush.verticalGradient(
 )
 
 @Composable
-private fun HeaderDiscDs(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HeaderDisc(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val materialBorder = TangemTheme.colors3.material.border
     TangemSurface(
         modifier = modifier,
@@ -265,8 +260,8 @@ private fun HeaderDiscDs(icon: ImageVector, onClick: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun NavigationDiscButtonDs(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    HeaderDiscDs(
+private fun NavigationDiscButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    HeaderDisc(
         icon = icon,
         onClick = onClick,
         modifier = modifier.size(44.dp).semantics { role = Role.Button },
@@ -274,9 +269,9 @@ private fun NavigationDiscButtonDs(icon: ImageVector, onClick: () -> Unit, modif
 }
 
 @Composable
-private fun CloseDiscButtonDs(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CloseDiscButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val closeDescription = stringResourceSafe(CoreUiR.string.common_close)
-    HeaderDiscDs(
+    HeaderDisc(
         icon = Icons.ic_cross_24,
         onClick = onClick,
         modifier = modifier
@@ -289,9 +284,8 @@ private fun CloseDiscButtonDs(onClick: () -> Unit, modifier: Modifier = Modifier
     )
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun OffersBasedOnPaymentMethodContentDs(
+private fun OffersBasedOnPaymentMethodContent(
     offers: ImmutableList<OnrampOfferUM>,
     linkedMarketingBannerComponent: MarketingBannerComponent,
     notification: NotificationUM?,
@@ -303,7 +297,7 @@ private fun OffersBasedOnPaymentMethodContentDs(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (notification != null) {
-            RegionRestrictionBannerDs(notification = notification)
+            RegionRestrictionBanner(notification = notification)
             SpacerH(8.dp)
         }
         offers.fastForEach { offer ->
@@ -315,9 +309,8 @@ private fun OffersBasedOnPaymentMethodContentDs(
     }
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun AllOffersContentLoadingDs() {
+private fun AllOffersContentLoading() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -340,9 +333,8 @@ private fun AllOffersContentLoadingDs() {
 
 private const val LOADING_ITEMS_COUNT_DS = 3
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun AllOffersErrorDs(errorNotification: NotificationUM) {
+private fun AllOffersError(errorNotification: NotificationUM) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -354,9 +346,8 @@ private fun AllOffersErrorDs(errorNotification: NotificationUM) {
 
 @Preview(showBackground = true, widthDp = 360)
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun AllOffersContentSheetPaymentPreviewDs() {
+private fun AllOffersContentSheetPaymentPreview() {
     val method = AllOffersPaymentMethodUM(
         offers = persistentListOf(
             OnrampOfferUM(
@@ -407,30 +398,29 @@ private fun AllOffersContentSheetPaymentPreviewDs() {
     )
 
     TangemThemePreview {
-        AllOffersContentSheetDs(
+        AllOffersContentSheet(
             state = AllOffersStateUM.Content(
                 methods = persistentListOf(),
                 currentMethod = method,
                 restrictedNotification = OnrampRegionRestrictionNotification,
                 onBackClicked = {},
             ),
-            marketingBannerComponent = PreviewMarketingBannerComponentDs,
-            linkedMarketingBannerComponent = PreviewMarketingBannerComponentDs,
+            marketingBannerComponent = PreviewMarketingBannerComponent,
+            linkedMarketingBannerComponent = PreviewMarketingBannerComponent,
             onCloseClick = {},
         )
     }
 }
 
-private val PreviewMarketingBannerComponentDs = object : MarketingBannerComponent {
+private val PreviewMarketingBannerComponent = object : MarketingBannerComponent {
     @Composable
     override fun Content(modifier: Modifier) = Unit
 }
 
 @Preview(showBackground = true, widthDp = 360)
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun AllOffersContentSheetOffersPreviewDs() {
+private fun AllOffersContentSheetOffersPreview() {
     val methods = List(5) {
         AllOffersPaymentMethodUM(
             offers = persistentListOf(
@@ -485,15 +475,15 @@ private fun AllOffersContentSheetOffersPreviewDs() {
     }
 
     TangemThemePreview {
-        AllOffersContentSheetDs(
+        AllOffersContentSheet(
             state = AllOffersStateUM.Content(
                 methods = methods.toPersistentList(),
                 currentMethod = null,
                 restrictedNotification = OnrampRegionRestrictionNotification,
                 onBackClicked = {},
             ),
-            marketingBannerComponent = PreviewMarketingBannerComponentDs,
-            linkedMarketingBannerComponent = PreviewMarketingBannerComponentDs,
+            marketingBannerComponent = PreviewMarketingBannerComponent,
+            linkedMarketingBannerComponent = PreviewMarketingBannerComponent,
             onCloseClick = {},
         )
     }

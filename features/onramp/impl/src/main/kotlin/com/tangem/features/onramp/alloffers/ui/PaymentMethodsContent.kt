@@ -46,13 +46,11 @@ import com.tangem.features.onramp.main.entity.OnrampOfferCategoryUM
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
 import com.tangem.features.onramp.main.ui.TimingBlock
 import com.tangem.features.onramp.paymentmethod.ui.themedImageUrl
-import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-internal fun PaymentMethodsContentDs(methods: ImmutableList<AllOffersPaymentMethodUM>, notification: NotificationUM?) {
+internal fun PaymentMethodsContent(methods: ImmutableList<AllOffersPaymentMethodUM>, notification: NotificationUM?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -60,21 +58,20 @@ internal fun PaymentMethodsContentDs(methods: ImmutableList<AllOffersPaymentMeth
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (notification != null) {
-            RegionRestrictionBannerDs(notification = notification)
+            RegionRestrictionBanner(notification = notification)
             SpacerH(4.dp)
         }
         methods.fastForEach { method ->
             key(method.methodConfig.method.id) {
-                PaymentMethodDs(methodUM = method)
+                PaymentMethod(methodUM = method)
                 SpacerH(4.dp)
             }
         }
     }
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun PaymentMethodDs(methodUM: AllOffersPaymentMethodUM, modifier: Modifier = Modifier) {
+private fun PaymentMethod(methodUM: AllOffersPaymentMethodUM, modifier: Modifier = Modifier) {
     TangemSurface(
         modifier = modifier
             .fillMaxWidth()
@@ -83,18 +80,17 @@ private fun PaymentMethodDs(methodUM: AllOffersPaymentMethodUM, modifier: Modifi
         shape = RoundedCornerShape(24.dp),
         onClick = methodUM.methodConfig.onClick,
     ) {
-        PaymentMethodBodyDs(
+        PaymentMethodBody(
             methodUM = methodUM,
-            modifier = Modifier.fillMaxWidth().padding(PaymentMethodContentPaddingDs),
+            modifier = Modifier.fillMaxWidth().padding(PaymentMethodContentPadding),
         )
     }
 }
 
-private val PaymentMethodContentPaddingDs = PaddingValues(all = 16.dp)
+private val PaymentMethodContentPadding = PaddingValues(all = 16.dp)
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun PaymentMethodBodyDs(methodUM: AllOffersPaymentMethodUM, modifier: Modifier = Modifier) {
+private fun PaymentMethodBody(methodUM: AllOffersPaymentMethodUM, modifier: Modifier = Modifier) {
     Row(modifier = modifier) {
         PaymentMethodIconDs(method = methodUM.methodConfig.method)
 
@@ -103,7 +99,7 @@ private fun PaymentMethodBodyDs(methodUM: AllOffersPaymentMethodUM, modifier: Mo
         Column {
             when (methodUM.paymentMethodStatus) {
                 PaymentMethodStatus.Available -> {
-                    PaymentMethodInfoBlockDs(
+                    PaymentMethodInfoBlock(
                         paymentMethodName = methodUM.methodConfig.method.name,
                         rate = methodUM.rate,
                         diff = methodUM.diff,
@@ -113,16 +109,16 @@ private fun PaymentMethodBodyDs(methodUM: AllOffersPaymentMethodUM, modifier: Mo
                         modifier = Modifier.padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ProvidersCountBlockInfoDs(providersCount = methodUM.providersCount)
+                        ProvidersCountBlockInfo(providersCount = methodUM.providersCount)
                         SpacerW(4.dp)
-                        TimingBlockInfoDs(
+                        TimingBlockInfo(
                             speed = methodUM.methodConfig.method.type.getProcessingSpeed(),
                             processingTime = methodUM.processingTime,
                         )
                     }
                 }
                 is PaymentMethodStatus.Unavailable -> {
-                    UnavailablePaymentMethodInfoBlockDs(
+                    UnavailablePaymentMethodInfoBlock(
                         paymentMethodName = methodUM.methodConfig.method.name,
                         errorAmount = methodUM.rate,
                         unavailableStatus = methodUM.paymentMethodStatus,
@@ -133,7 +129,6 @@ private fun PaymentMethodBodyDs(methodUM: AllOffersPaymentMethodUM, modifier: Mo
     }
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
 private fun PaymentMethodIconDs(method: OnrampPaymentMethod, modifier: Modifier = Modifier) {
     val tileColor = if (method.hasThemedImages) {
@@ -157,9 +152,8 @@ private fun PaymentMethodIconDs(method: OnrampPaymentMethod, modifier: Modifier 
     )
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun UnavailablePaymentMethodInfoBlockDs(
+private fun UnavailablePaymentMethodInfoBlock(
     paymentMethodName: String,
     errorAmount: String,
     unavailableStatus: PaymentMethodStatus.Unavailable,
@@ -185,9 +179,8 @@ private fun UnavailablePaymentMethodInfoBlockDs(
     }
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun PaymentMethodInfoBlockDs(
+private fun PaymentMethodInfoBlock(
     paymentMethodName: String,
     rate: String,
     diff: TextReference?,
@@ -245,10 +238,9 @@ private fun PaymentMethodInfoBlockDs(
     }
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun ProvidersCountBlockInfoDs(providersCount: Int) {
-    ChipRowDs {
+private fun ProvidersCountBlockInfo(providersCount: Int) {
+    ChipRow {
         Icon(
             modifier = Modifier
                 .size(12.dp)
@@ -271,9 +263,8 @@ private fun ProvidersCountBlockInfoDs(providersCount: Int) {
     }
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun ChipRowDs(content: @Composable RowScope.() -> Unit) {
+private fun ChipRow(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .defaultMinSize(minHeight = 16.dp)
@@ -287,10 +278,9 @@ private fun ChipRowDs(content: @Composable RowScope.() -> Unit) {
     )
 }
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun TimingBlockInfoDs(speed: PaymentMethodType.PaymentSpeed, processingTime: OnrampProcessingTime?) {
-    ChipRowDs {
+private fun TimingBlockInfo(speed: PaymentMethodType.PaymentSpeed, processingTime: OnrampProcessingTime?) {
+    ChipRow {
         Icon(
             modifier = Modifier
                 .size(12.dp)
@@ -306,9 +296,8 @@ private fun TimingBlockInfoDs(speed: PaymentMethodType.PaymentSpeed, processingT
 
 @Preview(showBackground = true, widthDp = 360)
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-private fun PaymentMethodsContentPreviewDs() {
+private fun PaymentMethodsContentPreview() {
     val method = AllOffersPaymentMethodUM(
         offers = persistentListOf(
             OnrampOfferUM(
@@ -358,7 +347,7 @@ private fun PaymentMethodsContentPreviewDs() {
         paymentMethodStatus = PaymentMethodStatus.Available,
     )
     TangemThemePreview {
-        PaymentMethodsContentDs(
+        PaymentMethodsContent(
             methods = persistentListOf(method),
             notification = OnrampRegionRestrictionNotification,
         )

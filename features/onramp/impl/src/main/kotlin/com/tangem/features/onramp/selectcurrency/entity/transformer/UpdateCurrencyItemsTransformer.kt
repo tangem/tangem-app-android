@@ -21,7 +21,7 @@ internal class UpdateCurrencyItemsTransformer(
 
     override fun transform(prevState: CurrenciesListUM): CurrenciesListUM {
         return maybeCurrencies.fold(
-            ifLeft = { CurrenciesListUM.Error(searchBarUM = prevState.searchBarUM, onRetry = onRetry) },
+            ifLeft = { CurrenciesListUM.Error(search = prevState.search, onRetry = onRetry) },
             ifRight = { currencies ->
                 val populars = currencies.populars.filterByQuery()
                 val others = currencies.others.filterByQuery()
@@ -44,7 +44,7 @@ internal class UpdateCurrencyItemsTransformer(
                     }
                 }
                 CurrenciesListUM.Content(
-                    searchBarUM = prevState.searchBarUM,
+                    search = prevState.search,
                     sections = sections.toImmutableList(),
                 )
             },

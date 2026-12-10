@@ -45,7 +45,7 @@ internal class OnrampSelectCurrencyModelTest : OnrampModelTestBase() {
         advanceUntilIdle()
 
         // Act
-        model.state.value.searchBarUM.onQueryChange("eUr")
+        model.state.value.search.onQueryChange("eUr")
         advanceUntilIdle()
         val content = model.state.value as CurrenciesListUM.Content
         content.sections.single().items.single().onClick()

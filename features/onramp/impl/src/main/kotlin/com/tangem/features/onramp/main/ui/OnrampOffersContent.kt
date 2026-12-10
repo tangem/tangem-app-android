@@ -64,7 +64,7 @@ internal fun OnrampOffersContent(
         }
 
         layout.allOffersButton?.let { button ->
-            OnrampAllOffersButtonDs(config = button)
+            OnrampAllOffersButton(config = button)
         }
     }
 }
@@ -110,7 +110,7 @@ private fun RecommendedTitle() {
 internal fun OfferWithLinkedBanner(offer: OnrampOfferUM, linkedMarketingBannerComponent: MarketingBannerComponent) {
     val hasBanner = linkedMarketingBannerComponent.hasLinkedBanner(offer.providerId)
     // Square the offer's bottom corners so the bottom-rounded banner glues to it as one card.
-    OfferDs(offer, roundBottom = !hasBanner)
+    Offer(offer, roundBottom = !hasBanner)
     if (hasBanner) {
         TangemThemeRedesign {
             linkedMarketingBannerComponent.LinkedContent(

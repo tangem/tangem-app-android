@@ -17,11 +17,9 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cross_24
 import com.tangem.core.ui.test.TopAppBarTestTags
-import com.tangem.utils.annotations.RemoveWithToggle
 
 @Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-internal fun CloseButtonDs(state: TopAppBarButtonUM, modifier: Modifier = Modifier) {
+internal fun CloseButton(state: TopAppBarButtonUM, modifier: Modifier = Modifier) {
     val closeDescription = stringResourceSafe(CoreUiR.string.common_close)
     RoundGlassSurface(
         modifier = modifier

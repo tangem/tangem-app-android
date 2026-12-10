@@ -35,11 +35,9 @@ import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.OnrampCurrencyUM
 import com.tangem.features.onramp.main.entity.OnrampMainComponentUM
 import com.tangem.features.onramp.main.entity.OnrampSecondaryFieldErrorUM
-import com.tangem.utils.annotations.RemoveWithToggle
 
 @Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-internal fun OnrampAmountContentDs(state: OnrampMainComponentUM.Content, modifier: Modifier = Modifier) {
+internal fun OnrampAmountContent(state: OnrampMainComponentUM.Content, modifier: Modifier = Modifier) {
     TangemSurface(
         modifier = modifier
             .fillMaxWidth()

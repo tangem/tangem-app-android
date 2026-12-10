@@ -1,31 +1,31 @@
 package com.tangem.features.onramp.selectcountry.entity
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.ui.components.fields.entity.SearchBarUM
+import com.tangem.core.ui.ds2.search.TangemSearch
 import kotlinx.collections.immutable.ImmutableList
 
 @Immutable
 internal sealed interface CountryListUM {
 
-    val searchBarUM: SearchBarUM
+    val search: TangemSearch.State
 
     data class Loading(
-        override val searchBarUM: SearchBarUM,
+        override val search: TangemSearch.State,
         val items: ImmutableList<CountryItemState.Loading>,
     ) : CountryListUM
 
-    data class Error(override val searchBarUM: SearchBarUM, val onRetry: () -> Unit) : CountryListUM
+    data class Error(override val search: TangemSearch.State, val onRetry: () -> Unit) : CountryListUM
 
     data class Content(
-        override val searchBarUM: SearchBarUM,
+        override val search: TangemSearch.State,
         val items: ImmutableList<CountryItemState.WithContent>,
     ) : CountryListUM
 
-    fun copySealed(searchBarUM: SearchBarUM = this.searchBarUM): CountryListUM {
+    fun copySealed(search: TangemSearch.State = this.search): CountryListUM {
         return when (this) {
-            is Loading -> this.copy(searchBarUM = searchBarUM)
-            is Error -> this.copy(searchBarUM = searchBarUM)
-            is Content -> this.copy(searchBarUM = searchBarUM)
+            is Loading -> this.copy(search = search)
+            is Error -> this.copy(search = search)
+            is Content -> this.copy(search = search)
         }
     }
 }
