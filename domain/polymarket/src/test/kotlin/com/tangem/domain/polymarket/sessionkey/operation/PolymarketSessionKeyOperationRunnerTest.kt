@@ -28,6 +28,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliation
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -64,10 +65,11 @@ internal class PolymarketSessionKeyOperationRunnerTest {
     private val stateService: PolymarketSessionKeyStateService = mockk()
     private val sessionKeyStore: PolymarketSessionKeyStore = mockk()
     private val bannerStore: PolymarketFastTradingBannerStore = mockk()
+    private val tradingStore: PolymarketSessionKeyTradingStore = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun setup() {
-        clearMocks(manage, stateService, sessionKeyStore, bannerStore)
+        clearMocks(manage, stateService, sessionKeyStore, bannerStore, tradingStore)
         coEvery { bannerStore.clear(any()) } just Runs
         every { stateService.refresh(any()) } just Runs
         coEvery { stateService.refreshAndAwait(any(), any()) } just Runs
@@ -1510,9 +1512,194 @@ internal class PolymarketSessionKeyOperationRunnerTest {
         sessionKeyStore = sessionKeyStore,
         bannerStore = bannerStore,
         pendingAuthorizations = pendingAuthorizations,
+        tradingStore = tradingStore,
         appScope = TestAppCoroutineScope(coroutineContext = StandardTestDispatcher(testScheduler)),
         clock = clock,
     )
+
+    @Nested
+    inner class LocalDisable {
+
+        @Test
+        fun `GIVEN a disable succeeds WHEN finished THEN readiness is forgotten after the refresh while running`() =
+            runTest {
+                // Arrange
+                coEvery { manage.setEnabled(USER_WALLET_ID, OWN, false) } returns
+                    key(OWN).copy(isEnabled = false).right()
+                val runner = runner()
+                var runningAtForget: PolymarketSessionKeyOperation? = null
+                coEvery { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, OWN) } answers {
+                    runningAtForget = runner.observe(USER_WALLET_ID).value.running
+                }
+
+                // Act
+                runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.SetEnabled(OWN, isEnabled = false))
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(runningAtForget).isNotNull()
+                coVerifyOrder {
+                    stateService.refreshAndAwait(USER_WALLET_ID, any())
+                    tradingStore.forgetReadyOnExchange(USER_WALLET_ID, OWN)
+                }
+            }
+
+        @Test
+        fun `GIVEN a disable fails WHEN finished THEN readiness is forgotten`() = runTest {
+            // Arrange
+            coEvery { manage.setEnabled(USER_WALLET_ID, OWN, false) } returns PolymarketSessionKeyError.Network.left()
+
+            // Act
+            finishedResult(PolymarketSessionKeyOperationRequest.SetEnabled(OWN, isEnabled = false))
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, OWN) }
+        }
+
+        @Test
+        fun `GIVEN an enable succeeds WHEN finished THEN readiness is kept`() = runTest {
+            // Arrange
+            coEvery { manage.setEnabled(USER_WALLET_ID, OWN, true) } returns key(OWN).right()
+
+            // Act
+            finishedResult(PolymarketSessionKeyOperationRequest.SetEnabled(OWN, isEnabled = true))
+
+            // Assert
+            coVerify(exactly = 0) { tradingStore.forgetReadyOnExchange(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN a revocation succeeds WHEN finished THEN readiness of the revoked key is forgotten`() = runTest {
+            // Arrange
+            every { manage.revoke(USER_WALLET_ID, FOREIGN) } returns flowOf(
+                PolymarketSessionKeyProgress.Finished(key(FOREIGN, PolymarketSessionKeyStatus.REVOKED).right()),
+            )
+
+            // Act
+            finishedResult(PolymarketSessionKeyOperationRequest.Revoke(FOREIGN))
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, FOREIGN) }
+        }
+
+        @Test
+        fun `GIVEN a revocation throws WHEN finished THEN readiness of the revoked key is forgotten`() = runTest {
+            // Arrange
+            every { manage.revoke(USER_WALLET_ID, FOREIGN) } returns flow { throw IllegalStateException("boom") }
+
+            // Act
+            finishedResult(PolymarketSessionKeyOperationRequest.Revoke(FOREIGN))
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, FOREIGN) }
+        }
+
+        @Test
+        fun `GIVEN an activation succeeds WHEN finished THEN readiness is kept`() = runTest {
+            // Arrange
+            every { manage.enable(USER_WALLET_ID) } returns flowOf(PolymarketSessionKeyProgress.Finished(key(OWN).right()))
+
+            // Act
+            finishedResult(PolymarketSessionKeyOperationRequest.Activate)
+
+            // Assert
+            coVerify(exactly = 0) { tradingStore.forgetReadyOnExchange(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN a renewal revoked the key WHEN authorizing fails THEN its readiness is forgotten`() =
+            runTest {
+                // Arrange
+                every { manage.renew(USER_WALLET_ID) } returns flowOf(
+                    PolymarketSessionKeyProgress.Signing,
+                    PolymarketSessionKeyProgress.Revoking(key(OWN, PolymarketSessionKeyStatus.REVOKING)),
+                    PolymarketSessionKeyProgress.Revoked(key(OWN, PolymarketSessionKeyStatus.REVOKED)),
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.StaleSignature(cause = null).left(),
+                    ),
+                )
+
+                // Act
+                finishedResult(PolymarketSessionKeyOperationRequest.Extend)
+
+                // Assert
+                coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, OWN) }
+            }
+
+        @Test
+        fun `GIVEN a renewal revokes and re-authorizes WHEN it succeeds THEN readiness is kept`() = runTest {
+            // Arrange
+            every { manage.renew(USER_WALLET_ID) } returns flowOf(
+                PolymarketSessionKeyProgress.Signing,
+                PolymarketSessionKeyProgress.Revoking(key(OWN, PolymarketSessionKeyStatus.REVOKING)),
+                PolymarketSessionKeyProgress.Revoked(key(OWN, PolymarketSessionKeyStatus.REVOKED)),
+                PolymarketSessionKeyProgress.Authorizing(key(OWN, PolymarketSessionKeyStatus.ACTIVE)),
+                PolymarketSessionKeyProgress.Finished(key(OWN).right()),
+            )
+
+            // Act
+            val result = finishedResult(PolymarketSessionKeyOperationRequest.Extend)
+
+            // Assert
+            assertThat(result).isEqualTo(key(OWN).right())
+            coVerify(exactly = 0) { tradingStore.forgetReadyOnExchange(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN a renewal revoked the key WHEN it throws THEN its readiness is forgotten`() = runTest {
+            // Arrange
+            every { manage.renew(USER_WALLET_ID) } returns flow {
+                emit(PolymarketSessionKeyProgress.Revoked(key(OWN, PolymarketSessionKeyStatus.REVOKED)))
+                throw IllegalStateException("boom")
+            }
+
+            // Act
+            finishedResult(PolymarketSessionKeyOperationRequest.Extend)
+
+            // Assert
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, OWN) }
+        }
+
+        @Test
+        fun `GIVEN a renewal revoked the key and failed WHEN the kept authorization resumes THEN readiness is kept`() =
+            runTest {
+                // Arrange
+                val failure = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network)
+                every { manage.renew(USER_WALLET_ID) } returns flow {
+                    emit(PolymarketSessionKeyProgress.Revoked(key(OWN, PolymarketSessionKeyStatus.REVOKED)))
+                    pendingAuthorizations.store(USER_WALLET_ID, createPendingAuthorization(deadline = FUTURE_DEADLINE))
+                    emit(PolymarketSessionKeyProgress.Finished(failure.left()))
+                }
+                every { manage.resume(USER_WALLET_ID) } returns flowOf(
+                    PolymarketSessionKeyProgress.Finished(key(OWN).right()),
+                )
+
+                // Act
+                val result = finishedResult(PolymarketSessionKeyOperationRequest.Extend)
+
+                // Assert
+                assertThat(result).isEqualTo(key(OWN).right())
+                coVerify(exactly = 0) { tradingStore.forgetReadyOnExchange(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a renewal fails before the revocation WHEN finished THEN readiness is kept`() = runTest {
+            // Arrange
+            every { manage.renew(USER_WALLET_ID) } returns flowOf(
+                PolymarketSessionKeyProgress.Signing,
+                PolymarketSessionKeyProgress.Revoking(key(OWN, PolymarketSessionKeyStatus.REVOKING)),
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.RevocationFailed(key(OWN)).left(),
+                ),
+            )
+
+            // Act
+            finishedResult(PolymarketSessionKeyOperationRequest.Extend)
+
+            // Assert
+            coVerify(exactly = 0) { tradingStore.forgetReadyOnExchange(any(), any()) }
+        }
+    }
 
     private fun TestScope.finishedResult(request: PolymarketSessionKeyOperationRequest) = runner().run {
         start(USER_WALLET_ID, request)

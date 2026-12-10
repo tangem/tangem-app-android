@@ -1325,7 +1325,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             runCurrent()
 
             // Act
-            advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() - 1)
+            advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() - 1)
             val styleBeforeWindow = model.uiState.value.placeButtonStyle
             advanceTimeBy(delayTimeMillis = 2)
 
@@ -1347,7 +1347,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
                 // Act
                 model.onResume()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() + 1)
+                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() + 1)
 
                 // Assert
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)

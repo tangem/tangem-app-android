@@ -65,7 +65,7 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
         sessionKeyLookup = scope.launch {
             observePredictionOrderSessionKeyWindowUseCase(userWalletId = userWalletId)
                 .flowOn(dispatchers.io)
-                .collect { signingWindow -> applySigningWindow(signingWindow = signingWindow, ownerStyle = ownerStyle) }
+                .collect { keyWindow -> applySigningWindow(signingWindow = keyWindow?.window, ownerStyle = ownerStyle) }
         }
     }
 

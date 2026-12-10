@@ -1166,7 +1166,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
                 val model = openOrderModel()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() - 1)
+                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() - 1)
                 runCurrent()
                 val beforeElapsing = model.uiState.value.placeButtonStyle
 
@@ -1185,12 +1185,12 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
                 val model = openOrderModel()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() / 2)
+                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() / 2)
                 model.onPause()
 
                 // Act
                 model.onResume()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() / 2 + 1)
+                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() / 2 + 1)
                 runCurrent()
 
                 // Assert
