@@ -28,7 +28,7 @@ internal fun AccessCodeEdgeSpacesWarning(modifier: Modifier = Modifier) {
             tint = TangemTheme.colors3.icon.status.warning,
         )
         Text(
-            text = stringResourceSafe(R.string.user_code_edge_spaces_warning),
+            text = stringResourceSafe(R.string.onboarding_access_code_edge_spaces_warning),
             style = TangemTheme.typography3.caption.medium,
             color = TangemTheme.colors3.text.status.warning,
         )

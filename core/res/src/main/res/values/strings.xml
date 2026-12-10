@@ -2266,6 +2266,7 @@
   <string name="offramp_usd_account_swap_title">Swap into USD account</string>
   <string name="offramp_usd_account_transfer_description">After it you can easily send them from your USD account to any bank by requisite</string>
   <string name="offramp_usd_account_zero_fees">Zero fees</string>
+  <string name="onboarding_access_code_edge_spaces_warning">Your access code starts or ends with a space. Make sure to include it when entering your access code</string>
   <string name="onboarding_access_code_feature_1_description">Set up a single access code to protect all your devices.</string>
   <string name="onboarding_access_code_feature_1_title">Protect</string>
   <string name="onboarding_access_code_feature_2_description">Set an individual access code for each card or ring later.</string>
@@ -4504,7 +4505,6 @@
   <string name="update_approval_permission_subtitle">Transaction exceeds previously granted permission amount.\nUpdate permission to proceed</string>
   <string name="update_approval_permission_title">Update permission</string>
   <string name="upgrade_to_hardware_wallet_button_title">Upgrade to hardware wallet</string>
-  <string name="user_code_edge_spaces_warning">Your access code starts or ends with a space. Make sure to include it when entering your access code</string>
   <string name="user_push_notification_agreement_argument_one">Stay up to date with the latest features and news</string>
   <string name="user_push_notification_agreement_argument_one_subtitle">Real-time alerts for transactions, exchanges, and critical updates.</string>
   <string name="user_push_notification_agreement_argument_one_title">Transaction Alerts</string>
