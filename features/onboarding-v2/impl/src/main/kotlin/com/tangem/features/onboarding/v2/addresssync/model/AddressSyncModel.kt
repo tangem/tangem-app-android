@@ -6,6 +6,7 @@ import com.arkivanov.decompose.DelicateDecomposeApi
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.tangem.common.core.TangemSdkError
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -14,6 +15,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.dialog.Dialogs
+import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
@@ -28,10 +30,9 @@ import com.tangem.domain.wallets.usecase.DerivationOutcome
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
-import com.tangem.features.onboarding.v2.addresssync.analytics.AddressSyncAnalyticsSender
-import com.tangem.features.onboarding.v2.addresssync.analytics.AddressSyncResult
 import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent.ExistingWallet.SyncFinished
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.MultiWalletInnerNavigationState
@@ -40,6 +41,7 @@ import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
+import com.tangem.utils.time.CurrentTimeProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -63,7 +65,8 @@ internal class AddressSyncModel @Inject constructor(
     private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase,
     private val walletBalanceFetcher: WalletBalanceFetcher,
     private val uiMessageSender: UiMessageSender,
-    private val analyticsSender: AddressSyncAnalyticsSender,
+    private val analyticsEventHandler: AnalyticsEventHandler,
+    private val currentTimeProvider: CurrentTimeProvider,
     paramsContainer: ParamsContainer,
 ) : Model() {
 
@@ -183,32 +186,42 @@ internal class AddressSyncModel @Inject constructor(
 
         state.value = AddressSyncState.Ready(isSyncing = true)
         modelScope.launch {
+            val startedAtMillis = currentTimeProvider.nowMillis()
             val accountList = singleAccountListSupplier.getSyncOrNull(walletId)
-            analyticsSender.onSyncStarted(walletId, accountList)
-            val result = sync(accountList?.flattenCurrencies().orEmpty())
-            analyticsSender.onSyncFinished(walletId, accountList, result)
+            val attempt = SyncAttempt(
+                missingKeysBefore = syncWalletOnDeviceInteractor.countMissingKeysByAccount(walletId, accountList),
+            )
+            val result = sync(accountList?.flattenCurrencies().orEmpty(), attempt)
+            val durationMillis = currentTimeProvider.nowMillis() - startedAtMillis
             if (result == AddressSyncResult.Synced) {
                 modelScope.launch { fetchWalletBalance() }
                 nextScreen(AddressSyncIntent.Next(step = AddressSyncStep.SUCCESS))
             } else {
                 state.value = AddressSyncState.Ready(isSyncing = false)
             }
+            sendSyncFinished(
+                result = result,
+                attempt = attempt,
+                durationMillis = durationMillis,
+                accountList = accountList,
+            )
         }
     }
 
-    private suspend fun sync(currencies: List<CryptoCurrency>): AddressSyncResult {
+    private suspend fun sync(currencies: List<CryptoCurrency>, attempt: SyncAttempt): AddressSyncResult {
         return syncWalletOnDeviceInteractor(userWalletId = walletId, currencies = currencies).fold(
             ifLeft = { throwable ->
-                analyticsSender.onDeviceSyncFailed(throwable)
+                if (throwable is TangemSdkError) attempt.tapsCount++
                 handleDerivationError(throwable)
             },
             ifRight = { outcome ->
-                analyticsSender.onDeviceSynced(outcome)
+                if (outcome.isCardTapped) attempt.tapsCount++
+                attempt.isTangemPaySynced = outcome.isTangemPaySynced
                 when (outcome.derivation) {
                     DerivationOutcome.DERIVED -> {
-                        outcome.registration?.let { ensureLinked(it) } ?: AddressSyncResult.Synced
+                        outcome.registration?.let { ensureLinked(it, attempt) } ?: AddressSyncResult.Synced
                     }
-                    DerivationOutcome.NOTHING_MISSING -> ensureLinked(outcome.registration)
+                    DerivationOutcome.NOTHING_MISSING -> ensureLinked(outcome.registration, attempt)
                     DerivationOutcome.NOTHING_DERIVED -> {
                         uiMessageSender.send(Dialogs.wrongWalletTapped())
                         AddressSyncResult.Failed()
@@ -218,14 +231,17 @@ internal class AddressSyncModel @Inject constructor(
         )
     }
 
-    private suspend fun ensureLinked(registration: ColdWalletRegistrationOutcome?): AddressSyncResult {
+    private suspend fun ensureLinked(
+        registration: ColdWalletRegistrationOutcome?,
+        attempt: SyncAttempt,
+    ): AddressSyncResult {
         return when {
             registration == ColdWalletRegistrationOutcome.Registered || isLinked() -> AddressSyncResult.Synced
             registration is ColdWalletRegistrationOutcome.Failed -> {
                 showSyncFailed(message = "Unable to register the wallet: ${registration.reason}")
                 AddressSyncResult.Failed()
             }
-            else -> linkWallet()
+            else -> linkWallet(attempt)
         }
     }
 
@@ -240,13 +256,13 @@ internal class AddressSyncModel @Inject constructor(
         }
     }
 
-    private suspend fun linkWallet(): AddressSyncResult {
+    private suspend fun linkWallet(attempt: SyncAttempt): AddressSyncResult {
         val userWallet = getUserWalletUseCase(walletId).getOrElse { error ->
             showSyncFailed(message = "Unable to get the wallet to link: $error")
             return AddressSyncResult.Failed()
         }
         val linkResult = linkWalletToDeviceUseCase(userWallet)
-        if (userWallet is UserWallet.Cold && linkResult.isCardTapped()) analyticsSender.onLinkCardTapped()
+        if (userWallet is UserWallet.Cold && linkResult.isCardTapped()) attempt.tapsCount++
 
         return linkResult.fold(
             ifLeft = { error ->
@@ -261,6 +277,35 @@ internal class AddressSyncModel @Inject constructor(
                 }
             },
             ifRight = { AddressSyncResult.Synced },
+        )
+    }
+
+    private suspend fun sendSyncFinished(
+        result: AddressSyncResult,
+        attempt: SyncAttempt,
+        durationMillis: Long,
+        accountList: AccountList?,
+    ) {
+        if (result == AddressSyncResult.Cancelled) return
+
+        val missingKeysAfter = syncWalletOnDeviceInteractor.countMissingKeysByAccount(walletId, accountList)
+        val failedAccountsCount = missingKeysAfter.count { it > 0 }
+        val eventResult = when {
+            result is AddressSyncResult.Failed -> SyncFinished.Result.Failed
+            failedAccountsCount > 0 || attempt.isTangemPaySynced == false -> SyncFinished.Result.Partial
+            else -> SyncFinished.Result.Success
+        }
+
+        analyticsEventHandler.send(
+            SyncFinished(
+                result = eventResult,
+                tapsCount = attempt.tapsCount,
+                durationMillis = durationMillis,
+                tokensCount = (attempt.missingKeysBefore.sum() - missingKeysAfter.sum()).coerceAtLeast(0),
+                failedAccountsCount = failedAccountsCount,
+                isTangemPaySynced = attempt.isTangemPaySynced,
+                errorCode = (result as? AddressSyncResult.Failed)?.errorCode,
+            ),
         )
     }
 
@@ -291,6 +336,11 @@ internal class AddressSyncModel @Inject constructor(
     private companion object {
         const val ADDRESS_SYNC_MAX_STEPS = 4
     }
+}
+
+private class SyncAttempt(val missingKeysBefore: List<Int>) {
+    var tapsCount = 0
+    var isTangemPaySynced: Boolean? = null
 }
 
 private fun Either<WalletLinkError, Boolean>.isCardTapped(): Boolean = fold(
