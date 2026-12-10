@@ -95,7 +95,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     suspend fun submit(
         prepared: PreparedPrediction,
         confirmedWith: PlaceButtonStyleUM,
-        sessionKeySigning: PreparedSessionKeySigning?,
+        sessionKeySigning: PreparedSessionKeySigning? = null,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
         val result = place(

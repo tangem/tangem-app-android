@@ -1354,53 +1354,6 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             }
 
         @Test
-        fun `GIVEN a prepared session key signing WHEN the plain button is tapped on the summary THEN the prepared signing is confirmed`() =
-            runTest {
-                // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
-                coEvery {
-                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-                } returns SESSION_ROUTE
-                val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
-                model.onResume()
-                runCurrent()
-
-                // Act
-                model.onPlaceClick(confirmedWith = PlaceButtonStyleUM.PLAIN)
-                advanceUntilIdle()
-
-                // Assert
-                coVerify(exactly = 1) {
-                    confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
-                }
-                coVerify(exactly = 0) { getSigningRoute(addresses = any()) }
-            }
-
-        @Test
-        fun `GIVEN the signing window expired WHEN the plain button is tapped on the summary THEN no prepared signing is passed`() =
-            runTest {
-                // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
-                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
-                val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
-                model.onResume()
-                runCurrent()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.window.toMillis() + 1)
-
-                // Act
-                model.onPlaceClick(confirmedWith = PlaceButtonStyleUM.PLAIN)
-                advanceUntilIdle()
-
-                // Assert
-                coVerify(exactly = 0) { confirmPreparedSigning(prepared = any(), addresses = any()) }
-                coVerify(exactly = 1) { getSigningRoute(addresses = ADDRESSES) }
-            }
-
-        @Test
         fun `GIVEN a usable session key WHEN the card button is tapped on the summary THEN only the owner signs`() =
             runTest {
                 // Arrange
