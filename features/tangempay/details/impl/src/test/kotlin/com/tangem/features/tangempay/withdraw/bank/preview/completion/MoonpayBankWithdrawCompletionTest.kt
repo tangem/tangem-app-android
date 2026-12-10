@@ -343,6 +343,8 @@ internal class MoonpayBankWithdrawCompletionTest {
             coEvery { startOrderUseCase(userWalletId, any()) } returns
                 TangemPayApiError.BankOfframpActiveOrderExists.left()
             coEvery { orderRepository.findOrders(userWalletId, any(), any()) } returns listOf(blocking).right()
+            coEvery { orderRepository.getOrder(userWalletId, SECOND_ORDER_ID) } returns
+                order(id = SECOND_ORDER_ID, status = TangemPayOrder.Status.CANCELED).right()
             val completion = createCompletion()
 
             // Act
@@ -1288,6 +1290,50 @@ internal class MoonpayBankWithdrawCompletionTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class CancelOrder {
 
+        @BeforeEach
+        fun stubCanceledOrders() {
+            coEvery { orderRepository.getOrder(userWalletId, any()) } answers {
+                order(id = secondArg(), status = TangemPayOrder.Status.CANCELED).right()
+            }
+        }
+
+        @Test
+        fun `GIVEN cancel accepted WHEN cancelOrder THEN it returns once the order reads canceled`() = runTest {
+            // Arrange
+            coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returnsMany listOf(
+                order().right(),
+                order(status = TangemPayOrder.Status.CANCELED).right(),
+            )
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            val startedAtMillis = currentTime
+
+            // Act
+            val actual = completion.cancelOrder()
+
+            // Assert
+            assertThat(actual).isTrue()
+            assertThat(currentTime - startedAtMillis).isEqualTo(1_000L)
+            coVerify(exactly = 2) { orderRepository.getOrder(userWalletId, ORDER_ID) }
+        }
+
+        @Test
+        fun `GIVEN accepted cancel not ended WHEN cancelOrder THEN it returns canceled after 5 seconds`() = runTest {
+            // Arrange
+            coEvery { orderRepository.getOrder(userWalletId, ORDER_ID) } returns order().right()
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            val startedAtMillis = currentTime
+
+            // Act
+            val actual = completion.cancelOrder()
+
+            // Assert
+            assertThat(actual).isTrue()
+            assertThat(currentTime - startedAtMillis).isEqualTo(5_000L)
+            assertThat(draftStore.drafts).isEmpty()
+        }
+
         @Test
         fun `GIVEN order awaiting the transfer WHEN cancelOrder THEN canceled at once and the draft dropped`() =
             runTest {
@@ -1463,6 +1509,7 @@ internal class MoonpayBankWithdrawCompletionTest {
             // Assert
             assertThat(actual).isFalse()
             assertThat(draftStore.drafts.map(MoonpayWithdrawDraft::orderId)).containsExactly(ORDER_ID)
+            coVerify(exactly = 0) { orderRepository.getOrder(any(), any()) }
         }
 
         @Test
