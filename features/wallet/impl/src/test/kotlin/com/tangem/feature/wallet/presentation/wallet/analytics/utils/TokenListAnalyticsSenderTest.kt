@@ -160,9 +160,9 @@ internal class TokenListAnalyticsSenderTest {
                 sender.trackBalanceLoading(balance = TotalFiatBalance.Loading, statuses = statuses)
 
                 // Assert
-                val expected = TokenListAnalyticsSender.BALANCE_LOADED_TRACE_NAME to mapOf(
-                    TokenListAnalyticsSender.TOKENS_COUNT to "3",
-                    TokenListAnalyticsSender.NETWORKS_COUNT to "2",
+                val expected = "Total_balance_loaded" to mapOf(
+                    "tokens_count" to "3",
+                    "networks_count" to "2",
                 )
                 assertThat(traces.map { it.name to it.attributes }).containsExactly(expected)
             }
@@ -184,7 +184,7 @@ internal class TokenListAnalyticsSenderTest {
 
             // Assert
             val trace = traces.single()
-            assertThat(trace.isStopped to trace.attributes[TokenListAnalyticsSender.HAS_ERROR])
+            assertThat(trace.isStopped to trace.attributes["has_error"])
                 .isEqualTo(model.expectedStop to model.expectedHasError)
         }
 
