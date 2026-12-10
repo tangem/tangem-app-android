@@ -1,7 +1,7 @@
-package com.tangem.data.walletmanager.utils
+package com.tangem.domain.yield.supply
 
 // Remove after moving this data to BE
-internal val YIELD_SUPPLY_ADDRESSES: Set<String> = setOf(
+val YIELD_SUPPLY_ADDRESSES: Set<String> = setOf(
     "0x00901a076785e0906d1028c7d6372d247bec7d61",
     "0x00907f9921424583e7ffbfedf84f92b7b2be4977",
     "0x018008bfb33d285247a21d44e50697654f754e63",

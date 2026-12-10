@@ -12,12 +12,14 @@ import com.tangem.data.txhistory.repository.DefaultExpressHistoryRepository
 import com.tangem.data.txhistory.repository.DefaultJointOperationHistoryRepository
 import com.tangem.data.txhistory.repository.DefaultTxHistoryRepository
 import com.tangem.data.txhistory.repository.RefactoredTxHistoryRepository
+import com.tangem.data.txhistory.repository.DefaultNetworkReserveProvider
 import com.tangem.data.txhistory.repository.factory.DefaultTokenInfoRepository
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
 import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
 import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
 import com.tangem.domain.txhistory.list.HistoryTxListManager
 import com.tangem.domain.txhistory.repository.JointOperationHistoryRepository
+import com.tangem.domain.txhistory.repository.NetworkReserveProvider
 import com.tangem.domain.txhistory.repository.TokenInfoRepository
 import com.tangem.domain.txhistory.repository.TxHistoryRepository
 import com.tangem.domain.txhistory.repository.TxHistoryRepositoryV2
@@ -60,6 +62,10 @@ internal interface TxHistoryDataModule {
     @Binds
     @Singleton
     fun provideTokenInfoRepository(default: DefaultTokenInfoRepository): TokenInfoRepository
+
+    @Binds
+    @Singleton
+    fun provideNetworkReserveProvider(default: DefaultNetworkReserveProvider): NetworkReserveProvider
 
     @Binds
     @IntoSet

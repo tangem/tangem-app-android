@@ -1,0 +1,177 @@
+package com.tangem.data.txhistory.type
+
+import com.tangem.blockchainsdk.utils.ExcludedBlockchains
+import com.tangem.data.common.currency.CryptoCurrencyFactory
+import com.tangem.domain.express.models.ExpressAsset
+import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
+import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.transaction.GaslessTransactionRepository
+import com.tangem.domain.txhistory.models.BlockBookTransaction
+import com.tangem.domain.txhistory.models.EtherscanTransaction
+import com.tangem.domain.txhistory.models.SolanaTransaction
+import com.tangem.domain.txhistory.models.XrpTransaction
+import com.tangem.domain.txhistory.models.type.TxFeeType
+import com.tangem.domain.txhistory.models.type.TxType
+import com.tangem.domain.txhistory.repository.NetworkReserveProvider
+import com.tangem.domain.txhistory.repository.TokenInfoRepository
+import com.tangem.domain.yield.supply.YieldModuleAddressProvider
+import com.tangem.utils.logging.TangemLogger
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.stateIn
+
+/**
+ * Names what a transaction of a history provider did: its [TxType] and how it was paid for, its [TxFeeType]. A provider
+ * whose records get typed adds a `detect` for the model of that provider and the rules of its own class, which read
+ * that model as it is: [EtherscanRules], [BlockBookRules], [SolanaRules], [XrpRules]. What the rules of the networks with contract
+ * calls share (what a selector stands for, how a swap, an approval or a yield call is read, who pays the fee) is in
+ * [ContractCallRules].
+ *
+
+ * not come with a transaction, and the detector keeps it in the scope of its context:
+
+ *   the addresses that collect the fee of a gasless transaction, the account's own yield module, the relayer a Safe
+ *   refunds, the reserve of the XRP Ledger. Nothing tells the detector that any of them has changed;
+ * - followed: the tokens the app has cached for the network. They are not the account's tokens but what is known of
+ *   the tokens of the network in general.
+ *
+ * [detect] of an Ethereum network, Tron or the XRP Ledger waits for the data that is read once, the first time. The
+ * followed tokens start empty and do not hold it back: a transaction detected before the cache has answered sees no
+ * cached token. The state lives as long as that scope does.
+ */
+@Suppress("LongParameterList")
+internal class TxTypeDetector @AssistedInject constructor(
+    @Assisted private val context: TxTypeContext,
+    gaslessTransactionRepository: GaslessTransactionRepository,
+    jointRefundReceiverProvider: JointRefundReceiverProvider,
+    yieldModuleAddressProvider: YieldModuleAddressProvider,
+    private val tokenInfoRepository: TokenInfoRepository,
+    excludedBlockchains: ExcludedBlockchains,
+    networkReserveProvider: NetworkReserveProvider,
+) {
+
+    private val currencyFactory = CryptoCurrencyFactory(excludedBlockchains)
+
+    private val referenceLoader = ReferenceLoader(
+        context = context,
+        gaslessTransactionRepository = gaslessTransactionRepository,
+        jointRefundReceiverProvider = jointRefundReceiverProvider,
+        yieldModuleAddressProvider = yieldModuleAddressProvider,
+        networkReserveProvider = networkReserveProvider,
+    )
+
+    private val reference: StateFlow<Reference?> = if (referenceLoader.isNeeded) {
+        flow { emit(referenceLoader.load()) }
+            .retryWhen { cause, _ ->
+                TangemLogger.e("The data of the transaction types failed to load, retrying", cause)
+                delay(RETRY_DELAY_MS)
+                true
+            }
+            .stateIn(context.scope, SharingStarted.Eagerly, initialValue = null)
+    } else {
+        MutableStateFlow(Reference.NONE)
+    }
+
+    private val cachedTokens: StateFlow<Set<CryptoCurrency.Token>> = tokenInfoRepository
+        .observeCachedTokensForNetwork(context.userWalletId, context.coin.network.rawId)
+        .stateIn(context.scope, SharingStarted.Eagerly, initialValue = emptySet())
+
+    /**
+     * The type of an Etherscan [transaction], how its fee was paid and how it ended, whichever of its lists says it. The transaction
+     * is taken as it is: zero and foreign legs are no reason for another type, filtering them is not done here.
+     */
+    suspend fun detect(transaction: EtherscanTransaction): TxTypeResult {
+        val rules = EtherscanRules(
+            reference = reference.filterNotNull().first(),
+            context = context,
+            currencies = currencies(),
+        )
+
+        return rules.detect(transaction)
+    }
+
+    /**
+     * The type of a BlockBook [transaction], how its fee was paid and how it ended, taken as it is, as with Etherscan. The Ethereum
+     * networks, Tron and the UTXO chains each have their own rules, see [BlockBookRules].
+     */
+    suspend fun detect(transaction: BlockBookTransaction): TxTypeResult {
+        val rules = BlockBookRules(
+            reference = reference.filterNotNull().first(),
+            context = context,
+            currencies = currencies(),
+        )
+
+        return rules.detect(transaction)
+    }
+
+    /**
+     * The type of a Solana [transaction], how its fee was paid and how it ended, taken as it is. Nothing of the data the other
+     * providers need is read for it: Solana names no fee collectors and has no yield module, see [SolanaRules].
+     */
+    fun detect(transaction: SolanaTransaction): TxTypeResult {
+        val rules = SolanaRules(
+            context = context,
+            currencies = currencies(isCaseSensitive = true),
+        )
+
+        return rules.detect(transaction)
+    }
+
+    /**
+     * The type of an XRP Ledger [transaction], how its fee was paid and how it ended, taken as it is. Nothing of the data the other
+     * providers need is read for it: the ledger has no fee collectors and no yield module, and an issued currency is
+     * named by its own code, see [XrpRules].
+     */
+    suspend fun detect(transaction: XrpTransaction): TxTypeResult {
+        val rules = XrpRules(
+            context = context,
+            currencies = currencies(isCaseSensitive = true),
+            reserve = reference.filterNotNull().first().reserve,
+        )
+
+        return rules.detect(transaction)
+    }
+
+    private fun currencies(isCaseSensitive: Boolean = false) = CurrencyResolver(
+        coin = context.coin,
+        cachedTokens = cachedTokens.value,
+        requestToken = ::requestMissingToken,
+        factory = currencyFactory,
+        isCaseSensitive = isCaseSensitive,
+    )
+
+    /**
+     * The symbol of the token at [contract] if the app has cached the token for the network, the way a provider that
+     * names tokens by their address only (Solana) gets it. `null` for a token nobody has cached yet.
+     */
+    fun cachedSymbolOf(contract: String): String? =
+        cachedTokens.value.firstOrNull { it.contractAddress == contract }?.symbol
+
+    /**
+     * Asks for the token to be cached: it reaches [cachedTokens] when it is there. What the cache already holds is not
+     * fetched again, the repository decides.
+     */
+    private fun requestMissingToken(contract: String) {
+        tokenInfoRepository.fetchMissing(
+            setOf(ExpressAsset.ID(networkId = context.coin.network.rawId, contractAddress = contract)),
+        )
+    }
+
+    private companion object {
+        const val RETRY_DELAY_MS = 2_000L
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(context: TxTypeContext): TxTypeDetector
+    }
+}

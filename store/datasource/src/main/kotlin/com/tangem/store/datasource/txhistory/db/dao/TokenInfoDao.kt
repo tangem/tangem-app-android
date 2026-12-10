@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.tangem.store.datasource.txhistory.db.entity.express.TokenInfoEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TokenInfoDao {
@@ -34,4 +35,8 @@ interface TokenInfoDao {
     /** Every cached token for [networkId], regardless of contract address. */
     @Query("SELECT * FROM token_info WHERE network_id = :networkId")
     suspend fun getAllForNetwork(networkId: String): List<TokenInfoEntity>
+
+    /** [getAllForNetwork] that emits again each time the cache of the network changes. */
+    @Query("SELECT * FROM token_info WHERE network_id = :networkId")
+    fun observeAllForNetwork(networkId: String): Flow<List<TokenInfoEntity>>
 }

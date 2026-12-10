@@ -79,6 +79,7 @@ dependencies {
     implementation(projects.domain.earnVault.models)
     implementation(projects.domain.express.models)
     implementation(projects.domain.jointAccount)
+    implementation(projects.domain.transaction)
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.tokens.models)
     implementation(projects.domain.txhistory.models)
