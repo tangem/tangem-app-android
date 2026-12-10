@@ -30,11 +30,8 @@ import com.tangem.domain.earn.EarnErrorResolver
 import com.tangem.domain.earn.model.EarnTokensBatchingContext
 import com.tangem.domain.earn.model.EarnTokensListConfig
 import com.tangem.domain.earn.usecase.GetEarnTokensBatchFlowUseCase
-import com.tangem.domain.markets.CoinIndicatorsFetchException
-import com.tangem.domain.markets.FetchCoinIndicatorsUseCase
-import com.tangem.domain.markets.GetCoinIndicatorsUpdatesUseCase
-import com.tangem.domain.markets.RawMarketToken
-import com.tangem.domain.markets.TokenMarketInfo
+import com.tangem.domain.markets.*
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnTopToken
 import com.tangem.domain.models.wallet.UserWalletId
@@ -56,14 +53,8 @@ import com.tangem.features.foryou.impl.analytics.ForYouAnalyticsEvent
 import com.tangem.features.foryou.impl.analytics.toAnalyticsTokenAndNetwork
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
 import com.tangem.features.foryou.impl.entity.*
-import com.tangem.features.foryou.impl.model.converter.FOR_YOU_OTHER_ROW_ID
-import com.tangem.features.foryou.impl.model.converter.FOR_YOU_TOP_HOLDINGS_COUNT
-import com.tangem.features.foryou.impl.model.converter.displayedAssetSymbols
-import com.tangem.features.foryou.impl.model.converter.ForYouWalletHeaderConverter
-import com.tangem.features.foryou.impl.model.converter.TOP_EARN_TOKENS_BATCH_SIZE
-import com.tangem.features.foryou.impl.model.converter.availableAccountIds
+import com.tangem.features.foryou.impl.model.converter.*
 import com.tangem.features.foryou.impl.model.converter.earnOpportunities.ForYouEarnOpportunitiesConverter
-import com.tangem.features.foryou.impl.model.converter.rankForYouAssets
 import com.tangem.features.foryou.impl.model.converter.portfolioReview.ForYouPortfolioFilterConverter
 import com.tangem.features.foryou.impl.model.converter.portfolioReview.ForYouPortfolioReviewConverter
 import com.tangem.features.foryou.impl.model.converter.portfolioReview.ForYouSelectedPortfolioConverter
@@ -612,22 +603,29 @@ internal class ForYouModel @Inject constructor(
     private fun onPortfolioReviewTokenClick(selectedWalletId: UserWalletId?, currency: CryptoCurrency) {
         val walletId = selectedWalletId ?: return
         val selectedPeriodId = selectedPeriod.value.id.takeIf { isPeriodDropdownEnabled }
-        if (!forYouFeatureToggles.isTokenSummaryButtonEnabled) {
-            params.callbacks.onTokenClick(walletId, currency, selectedPeriodId)
-            return
-        }
 
         modelScope.launch {
-            if (hasNoOutlook(currency)) {
+            if (forYouFeatureToggles.isTokenSummaryButtonEnabled && hasNoOutlook(currency)) {
                 val (token, network) = TokenSummaryComponent.Token.Portfolio(currency).toAnalyticsTokenAndNetwork()
                 analyticsEventHandler.send(
                     ForYouAnalyticsEvent.TokenPageOpenedDirectly(token = token, blockchain = network),
                 )
                 params.callbacks.onTokenMarketDataClick(walletId, currency)
             } else {
-                params.callbacks.onTokenClick(walletId, currency, selectedPeriodId)
+                params.callbacks.onTokenClick(
+                    userWalletId = walletId,
+                    currency = currency,
+                    selectedPeriodId = selectedPeriodId,
+                    selectedAccountIds = getSelectedAccountIds(),
+                )
             }
         }
+    }
+
+    private suspend fun getSelectedAccountIds() = if (forYouFeatureToggles.isSwapTokenFilterEnabled) {
+        selectedPortfolio.first().partiallySelectedAccountIds()
+    } else {
+        null
     }
 
     /**
@@ -639,6 +637,13 @@ internal class ForYouModel @Inject constructor(
         if (currency.id.rawCurrencyId == null) return false
         val indicators = getCoinIndicatorsUpdatesUseCase().first()[currency.symbol.uppercase()] ?: return false
         return indicators.readings.isNotEmpty() && indicators.shouldHideBadge()
+    }
+
+    /** Ids of the picked accounts, or `null` when every account is picked and so nothing is filtered out. */
+    private fun ForYouSelectedPortfolio.partiallySelectedAccountIds(): Set<AccountId>? {
+        if (selectedAccounts.size == totalAccountsCount) return null
+
+        return selectedAccounts.mapTo(mutableSetOf()) { it.accountId }
     }
 
     private fun onEarnOpportunitiesTokenClick(
