@@ -205,7 +205,7 @@ internal abstract class PlacePredictionModelTestBase {
         coEvery { getPriceUseCase(assetId = any(), side = any()) } returns BigDecimal("0.48").right()
         coEvery { checkGeoblockUseCase() } returns PolymarketGeoblock.ALLOWED.right()
         coEvery { signOrderInteractor(request = any()) } returns SIGNED_ORDER.right()
-        coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult().right()
+        coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns createPlaceResult().right()
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false

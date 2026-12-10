@@ -21,26 +21,23 @@ class SyncPredictionSharesBalanceUseCase(
         tokenId: String,
         version: PolymarketMarketVersion,
     ) {
-        val identity = identity(addresses = addresses, route = route) ?: return
-
-        polymarketRepository.syncBalanceAllowance(
-            ownerAddress = identity.address,
-            credentials = identity.credentials,
-            asset = PolymarketClobAsset.Shares(tokenId = tokenId, version = version),
-        ).onLeft { error ->
-            TangemLogger.e("Polymarket shares balance sync before SELL failed, sending the order anyway: $error")
+        val asset = PolymarketClobAsset.Shares(tokenId = tokenId, version = version)
+        when (route) {
+            PredictionOrderSigningRoute.Owner -> credentialsLock.withLock(addresses.userWalletId) {
+                val credentials = getApiCredentials(userWalletId = addresses.userWalletId) ?: return@withLock
+                sync(identity = PolymarketClobIdentity.Owner(address = addresses.ownerAddress, credentials), asset)
+            }
+            is PredictionOrderSigningRoute.Session -> sync(identity = route.identity, asset = asset)
         }
     }
 
-    private suspend fun identity(
-        addresses: PolymarketAddresses,
-        route: PredictionOrderSigningRoute,
-    ): PolymarketClobIdentity? = when (route) {
-        PredictionOrderSigningRoute.Owner -> {
-            val userWalletId = addresses.userWalletId
-            credentialsLock.withLock(userWalletId) { getApiCredentials(userWalletId = userWalletId) }
-                ?.let { credentials -> PolymarketClobIdentity.Owner(address = addresses.ownerAddress, credentials) }
+    private suspend fun sync(identity: PolymarketClobIdentity, asset: PolymarketClobAsset) {
+        polymarketRepository.syncBalanceAllowance(
+            ownerAddress = identity.address,
+            credentials = identity.credentials,
+            asset = asset,
+        ).onLeft { error ->
+            TangemLogger.e("Polymarket shares balance sync before SELL failed, sending the order anyway: $error")
         }
-        is PredictionOrderSigningRoute.Session -> route.identity
     }
 }

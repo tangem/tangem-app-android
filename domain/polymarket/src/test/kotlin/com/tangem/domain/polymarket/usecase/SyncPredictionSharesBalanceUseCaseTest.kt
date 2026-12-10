@@ -19,6 +19,10 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -26,16 +30,19 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SyncPredictionSharesBalanceUseCaseTest {
 
     private val repository: PolymarketRepository = mockk()
     private val credentialsStore: PolymarketCredentialsStore = mockk()
 
+    private val credentialsLock = PolymarketCredentialsLock()
+
     private val useCase = SyncPredictionSharesBalanceUseCase(
         polymarketRepository = repository,
         getApiCredentials = GetPolymarketApiCredentialsUseCase(credentialsStore = credentialsStore),
-        credentialsLock = PolymarketCredentialsLock(),
+        credentialsLock = credentialsLock,
     )
 
     @BeforeEach
@@ -71,6 +78,36 @@ internal class SyncPredictionSharesBalanceUseCaseTest {
 
         // Assert
         coVerify(exactly = 0) { credentialsStore.get(any()) }
+    }
+
+    @Test
+    fun `GIVEN the owner route WHEN the sync is in flight THEN the credentials lock is held until it ends`() = runTest {
+        // Arrange
+        val syncAnswer = CompletableDeferred<Unit>()
+        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } coAnswers {
+            syncAnswer.await()
+            Unit.right()
+        }
+        backgroundScope.launch {
+            useCase(
+                addresses = ADDRESSES,
+                route = PredictionOrderSigningRoute.Owner,
+                tokenId = TOKEN_ID,
+                version = PolymarketMarketVersion.V1,
+            )
+        }
+        runCurrent()
+
+        // Act
+        val lockedWrite = backgroundScope.launch { credentialsLock.withLock(USER_WALLET_ID) {} }
+        runCurrent()
+        val isWriteBlockedDuringSync = lockedWrite.isActive
+        syncAnswer.complete(Unit)
+        runCurrent()
+
+        // Assert
+        assertThat(isWriteBlockedDuringSync).isTrue()
+        assertThat(lockedWrite.isCompleted).isTrue()
     }
 
     @Test
