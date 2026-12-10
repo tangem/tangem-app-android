@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @param tokenName - name of token (ex. "Cosmos Hub")
  * @param tokenId - id of token (ex. "cosmos")
  * @param tokenAddress - address of contract
+ * @param vault - the vault behind a [EarnType.VAULT] row; null for Lending on Aave, the backend's only vault item
  */
 @Serializable
 data class EarnToken(
@@ -24,6 +25,15 @@ data class EarnToken(
     val tokenName: String,
     val tokenAddress: String?,
     val decimalCount: Int?,
+    val vault: EarnTokenVault? = null,
+)
+
+@Serializable
+data class EarnTokenVault(
+    val vaultId: String,
+    val name: String,
+    val risk: EarnVaultRisk,
+    val isGauntlet: Boolean,
 )
 
 enum class EarnRewardType {

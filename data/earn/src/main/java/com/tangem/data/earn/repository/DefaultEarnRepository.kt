@@ -13,6 +13,7 @@ import com.tangem.data.earn.datastore.EarnNetworksStore
 import com.tangem.data.earn.datastore.EarnTokensCatalogStore
 import com.tangem.data.earn.datastore.EarnTopTokensStore
 import com.tangem.data.earn.repository.batch.EarnTokensBatchFetcher
+import com.tangem.data.earn.repository.batch.EarnVaultRowsLoader
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.datasource.api.tangemTech.models.EarnListResponse
@@ -23,6 +24,7 @@ import com.tangem.domain.earn.model.EarnFilter
 import com.tangem.domain.earn.model.EarnTokensBatchFlow
 import com.tangem.domain.earn.model.EarnTokensBatchingContext
 import com.tangem.domain.earn.repository.EarnRepository
+import com.tangem.domain.earn.offer.EarnVaultOffersSupplier
 import com.tangem.domain.models.account.DerivationIndex
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.*
@@ -33,6 +35,7 @@ import com.tangem.pagination.toBatchFlow
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runCatching
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -47,6 +50,7 @@ internal class DefaultEarnRepository(
     private val earnFilterStore: EarnFilterStore,
     private val earnErrorResolver: EarnErrorResolver,
     private val excludedBlockchains: ExcludedBlockchains,
+    private val vaultOffersSupplier: EarnVaultOffersSupplier,
 ) : EarnRepository {
 
     // Kept for the app session so reopening All Services doesn't refetch; failures aren't cached and retry next time
@@ -57,17 +61,27 @@ internal class DefaultEarnRepository(
     }
 
     override fun getEarnTokensBatchFlow(context: EarnTokensBatchingContext, batchSize: Int): EarnTokensBatchFlow {
+        val vaultRowsLoader = EarnVaultRowsLoader(
+            offersSupplier = vaultOffersSupplier,
+            tangemTechApi = tangemTechApi,
+            cryptoCurrencyFactory = cryptoCurrencyFactory,
+            scope = context.coroutineScope,
+        )
         val batchFetcher = EarnTokensBatchFetcher(
             tangemTechApi = tangemTechApi,
             batchSize = batchSize,
             userWalletsListRepository = userWalletsListRepository,
             cryptoCurrencyFactory = cryptoCurrencyFactory,
             apyType = GROSS_APY_TYPE,
+            vaultRowsLoader = vaultRowsLoader,
         )
 
         return BatchListSource(
             fetchDispatcher = dispatchers.io,
-            context = context,
+            context = EarnTokensBatchingContext(
+                actionsFlow = merge(context.actionsFlow, vaultRowsLoader.reloadActions()),
+                coroutineScope = context.coroutineScope,
+            ),
             generateNewKey = { keys -> keys.lastOrNull()?.inc() ?: INITIAL_BATCH_KEY },
             batchFetcher = batchFetcher,
         ).toBatchFlow()
@@ -220,18 +234,38 @@ internal class DefaultEarnRepository(
     }
 }
 
-/*
-use this CryptoCurrency only for creating cryptoCurrencyIcon!! because accountIndex = DerivationIndex.Main and it
-doesn't provide real all data.
- */
 internal fun createCryptoCurrencyForEarnToken(
     userWallet: UserWallet,
     earnToken: EarnResponse,
     cryptoCurrencyFactory: CryptoCurrencyFactory,
+): CryptoCurrency? = createCryptoCurrencyForEarnToken(
+    userWallet = userWallet,
+    networkId = earnToken.networkId,
+    tokenId = earnToken.token.id,
+    tokenName = earnToken.token.name,
+    tokenSymbol = earnToken.token.symbol,
+    decimalCount = earnToken.token.decimalCount,
+    tokenAddress = earnToken.token.address,
+    cryptoCurrencyFactory = cryptoCurrencyFactory,
+)
+
+/*
+use this CryptoCurrency only for creating cryptoCurrencyIcon!! because accountIndex = DerivationIndex.Main and it
+doesn't provide real all data.
+ */
+@Suppress("LongParameterList")
+internal fun createCryptoCurrencyForEarnToken(
+    userWallet: UserWallet,
+    networkId: String,
+    tokenId: String,
+    tokenName: String,
+    tokenSymbol: String,
+    decimalCount: Int?,
+    tokenAddress: String?,
+    cryptoCurrencyFactory: CryptoCurrencyFactory,
 ): CryptoCurrency? {
-    val blockchain = Blockchain.fromNetworkId(earnToken.networkId) ?: Blockchain.Unknown
-    val address = earnToken.token.address
-    return if (address == null) {
+    val blockchain = Blockchain.fromNetworkId(networkId) ?: Blockchain.Unknown
+    return if (tokenAddress == null) {
         cryptoCurrencyFactory.createCoin(
             blockchain = blockchain,
             extraDerivationPath = null,
@@ -248,11 +282,11 @@ internal fun createCryptoCurrencyForEarnToken(
 
         cryptoCurrencyFactory.createToken(
             network = network,
-            rawId = CryptoCurrency.RawID(earnToken.token.id),
-            name = earnToken.token.name,
-            symbol = earnToken.token.symbol,
-            decimals = earnToken.token.decimalCount ?: blockchain.decimals(),
-            contractAddress = address,
+            rawId = CryptoCurrency.RawID(tokenId),
+            name = tokenName,
+            symbol = tokenSymbol,
+            decimals = decimalCount ?: blockchain.decimals(),
+            contractAddress = tokenAddress,
         )
     }
 }

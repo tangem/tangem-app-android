@@ -39,6 +39,7 @@ dependencies {
     implementation(projects.domain.appCurrency.models)
     implementation(projects.domain.balanceHiding)
     implementation(projects.domain.core)
+    implementation(projects.domain.earn)
     implementation(projects.domain.earnVault)
     implementation(projects.domain.earnVault.models)
     implementation(projects.domain.models)

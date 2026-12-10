@@ -7,6 +7,7 @@ import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToI
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.earn.EarnTokenVault
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.features.feed.impl.R
@@ -49,6 +50,37 @@ internal class EarnTokenWithCurrencyToListItemUMConverterTest {
         )
     }
 
+    @Test
+    fun `GIVEN a Gauntlet vault with no APY yet WHEN converted THEN the row shows the vault and N A APY`() {
+        // Arrange
+        val converter = EarnTokenWithCurrencyToListItemUMConverter(onItemClick = {})
+        val vault = MockEarn.earnTokenVault(vaultId = "gteth")
+
+        // Act
+        val actual = converter.convert(createEarnTokenWithCurrency(type = EarnType.VAULT, apy = null, vault = vault))
+
+        // Assert
+        assertThat(actual.withoutClick()).isEqualTo(
+            expectedItem(type = EarnType.VAULT).copy(
+                id = "${currency.id.value}_VAULT_gteth",
+                symbol = null,
+                tokenName = TextReference.Str("Gauntlet WETH Core"),
+                earnValue = TextReference.Res(
+                    R.string.earn_apy_value,
+                    wrappedList(TextReference.Res(R.string.earn_apy_not_available)),
+                ),
+                earnTypeTitle = TextReference.Combined(
+                    wrappedList(
+                        TextReference.Res(R.string.common_vaults),
+                        TextReference.Str(" • "),
+                        TextReference.Res(R.string.earn_risk_medium),
+                    ),
+                ),
+                icon = TangemIconUM.Image(CoreUiR.drawable.img_gauntlet_22),
+            ),
+        )
+    }
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN a row of an asset WHEN converted THEN the row shows the asset`(model: AssetModel) {
@@ -75,10 +107,15 @@ internal class EarnTokenWithCurrencyToListItemUMConverterTest {
 
     internal data class AssetModel(val type: EarnType, val isProductShown: Boolean, val typeTitle: Int)
 
-    private fun createEarnTokenWithCurrency(type: EarnType) = EarnTokenWithCurrency(
+    private fun createEarnTokenWithCurrency(
+        type: EarnType,
+        apy: String? = "0.0213",
+        vault: EarnTokenVault? = null,
+    ) = EarnTokenWithCurrency(
         earnToken = MockEarn.earnToken(
             type = type,
-            apy = "0.0213",
+            apy = apy,
+            vault = vault,
             tokenSymbol = "ETH",
             tokenName = "Ethereum",
             tokenAddress = null,

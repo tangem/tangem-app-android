@@ -196,7 +196,7 @@ internal class VaultEarnProduct @Inject constructor(
         val ID = EarnProductId(VAULT_PRODUCT_KEY)
 
         private val NO_APY_HISTORY = EarnApyHistory(points = emptyList(), average = null)
-        private const val CURATOR_NAME = "Gauntlet"
+        internal const val CURATOR_NAME = "Gauntlet"
         private const val CURATOR_TERMS_URL = "https://www.gauntlet.xyz/tos"
         private const val TANGEM_TERMS_URL = "https://tangem.com/tangem_tos.html"
     }

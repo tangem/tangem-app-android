@@ -15,9 +15,14 @@ internal class EarnTokenWithCurrencyToTokenRowConverter(
 
     override fun convert(value: EarnTokenWithCurrency): TangemTokenRow.State.Content {
         val assetRow = TangemTokenRow.State.Content(
-            // the raw API triple, not the CryptoCurrency id: that one is built from a canonicalised
+            // the raw API fields, not the CryptoCurrency id: that one is built from a canonicalised
             // blockchain and drops the token id for coins, so two rows can share it and collide as keys
-            id = "${value.earnToken.tokenId}_${value.earnToken.networkId}_${value.earnToken.type}",
+            id = listOfNotNull(
+                value.earnToken.tokenId,
+                value.earnToken.networkId,
+                value.earnToken.type,
+                value.earnToken.vault?.vaultId,
+            ).joinToString(separator = "_"),
             icon = TangemTokenIcon.UiState.Token(
                 tokenState = TangemTokenIcon.State(
                     url = value.cryptoCurrency.iconUrl,
@@ -37,9 +42,9 @@ internal class EarnTokenWithCurrencyToTokenRowConverter(
             assetRow
         } else {
             assetRow.copy(
-                icon = TangemTokenIcon.UiState.Token(
-                    tokenState = TangemTokenIcon.State(url = null, imageRes = productRow.logoRes),
-                ),
+                icon = productRow.logoRes?.let { logoRes ->
+                    TangemTokenIcon.UiState.Token(tokenState = TangemTokenIcon.State(url = null, imageRes = logoRes))
+                } ?: assetRow.icon,
                 title = productRow.title,
                 cryptoBalance = productRow.subtitle,
             )

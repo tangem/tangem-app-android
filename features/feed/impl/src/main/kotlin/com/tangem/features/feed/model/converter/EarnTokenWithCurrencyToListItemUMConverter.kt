@@ -24,7 +24,11 @@ internal class EarnTokenWithCurrencyToListItemUMConverter(
 
     override fun convert(value: EarnTokenWithCurrency): EarnListItemUM {
         val assetItem = EarnListItemUM(
-            id = "${value.cryptoCurrency.id.value}_${value.earnToken.type}",
+            id = listOfNotNull(
+                value.cryptoCurrency.id.value,
+                value.earnToken.type,
+                value.earnToken.vault?.vaultId,
+            ).joinToString(separator = "_"),
             network = TextReference.Str(value.networkName),
             symbol = TextReference.Str(value.earnToken.tokenSymbol),
             tokenName = TextReference.Str(value.earnToken.tokenName),
@@ -47,7 +51,7 @@ internal class EarnTokenWithCurrencyToListItemUMConverter(
                 symbol = null,
                 tokenName = productRow.title,
                 earnTypeTitle = productRow.subtitle,
-                icon = TangemIconUM.Image(productRow.logoRes),
+                icon = productRow.logoRes?.let(TangemIconUM::Image) ?: assetItem.icon,
             )
         }
     }

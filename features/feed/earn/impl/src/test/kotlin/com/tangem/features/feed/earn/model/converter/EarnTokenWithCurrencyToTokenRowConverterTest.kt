@@ -13,6 +13,7 @@ import com.tangem.features.feed.earn.createEarnToken
 import com.tangem.features.feed.earn.createEarnTokenCurrency
 import com.tangem.features.feed.earn.createEarnTokenWithCurrency
 import com.tangem.features.feed.earn.impl.R
+import com.tangem.test.mock.earn.MockEarn
 import org.junit.jupiter.api.Test
 import com.tangem.core.ui.R as CoreUiR
 
@@ -171,9 +172,48 @@ internal class EarnTokenWithCurrencyToTokenRowConverterTest {
     }
 
     @Test
+    fun `GIVEN Lending on Aave and a vault of the same coin WHEN converted THEN the row ids are distinct`() {
+        // Arrange
+        val lending = createEarnTokenWithCurrency(earnToken = createEarnToken(type = EarnType.VAULT))
+        val vault = createEarnTokenWithCurrency(
+            earnToken = createEarnToken(type = EarnType.VAULT, vault = MockEarn.earnTokenVault(vaultId = "gteth")),
+        )
+
+        // Act
+        val actual = listOf(lending, vault).map(converter::convert)
+
+        // Assert
+        assertThat(actual.map { it.id }).containsExactly("ethereum_ethereum_VAULT", "ethereum_ethereum_VAULT_gteth")
+    }
+
+    @Test
+    fun `GIVEN a vault of a curator without a logo WHEN converted THEN the row keeps the token icon`() {
+        // Arrange
+        val vault = createEarnTokenWithCurrency(
+            earnToken = createEarnToken(
+                type = EarnType.VAULT,
+                vault = MockEarn.earnTokenVault(isGauntlet = false),
+            ),
+            cryptoCurrency = createEarnCurrency(iconUrl = "https://icons.tangem.com/eth.png"),
+        )
+
+        // Act
+        val actual = converter.convert(vault)
+
+        // Assert
+        assertThat(actual.icon).isEqualTo(
+            TangemTokenIcon.UiState.Token(
+                tokenState = TangemTokenIcon.State(url = "https://icons.tangem.com/eth.png", topIcon = null),
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN a vault with no APY yet WHEN converted THEN the rate reads N A APY`() {
         // Arrange
-        val vault = createEarnTokenWithCurrency(earnToken = createEarnToken(apy = null, type = EarnType.VAULT))
+        val vault = createEarnTokenWithCurrency(
+            earnToken = createEarnToken(apy = null, type = EarnType.VAULT, vault = MockEarn.earnTokenVault()),
+        )
 
         // Act
         val actual = converter.convert(vault)
