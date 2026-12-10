@@ -1,15 +1,17 @@
 package com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
+import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.components.fields.contextmenu.DisableContextMenu
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -37,5 +39,11 @@ internal fun AccessCodeEdgeSpacesWarning(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun AccessCodePasteGuard(isPasteAllowed: Boolean, content: @Composable () -> Unit) {
-    if (isPasteAllowed) content() else DisableContextMenu(content)
+    if (isPasteAllowed) {
+        content()
+    } else {
+        Box(modifier = Modifier.filterTextContextMenuComponents { it.key != TextContextMenuKeys.PasteKey }) {
+            content()
+        }
+    }
 }
