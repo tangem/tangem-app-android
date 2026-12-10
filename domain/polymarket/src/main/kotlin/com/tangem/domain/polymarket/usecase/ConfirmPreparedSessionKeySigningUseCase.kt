@@ -18,31 +18,27 @@ class ConfirmPreparedSessionKeySigningUseCase(
     suspend operator fun invoke(
         prepared: PreparedSessionKeySigning,
         addresses: PolymarketAddresses,
-    ): PredictionOrderSigningRoute {
+    ): PredictionOrderSigningRoute.Session? {
         val userWalletId = addresses.userWalletId
         val sessionKeyAddress = prepared.route.identity.address
         val signingDeadline = prepared.validUntil - PolymarketSessionKeyAssessor.SIGNING_EXPIRY_MARGIN
         return when {
-            prepared.userWalletId != userWalletId -> owner(reason = "the route was prepared for another wallet")
             operationRunner.isInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress) -> {
-                owner(reason = "an own session key operation runs")
+                ownerMustConfirm(reason = "an own session key operation runs")
             }
-            !clock.instant().isBefore(signingDeadline) -> owner(reason = "the signing window has closed")
-            tradingStore.isRefused(userWalletId, sessionKeyAddress) -> {
-                owner(reason = "the exchange refused the session key")
-            }
+            !clock.instant().isBefore(signingDeadline) -> ownerMustConfirm(reason = "the signing window has closed")
             tradingStore.isMissingOnExchange(userWalletId, sessionKeyAddress) -> {
-                owner(reason = "the session key is gone from Polymarket")
+                ownerMustConfirm(reason = "the session key is gone from Polymarket")
             }
             !tradingStore.isReadyOnExchange(userWalletId, sessionKeyAddress, prepared.validUntil) -> {
-                owner(reason = "Polymarket readiness of the session key is not recorded")
+                ownerMustConfirm(reason = "Polymarket readiness of the session key is not recorded")
             }
             else -> prepared.route
         }
     }
 
-    private fun owner(reason: String): PredictionOrderSigningRoute {
+    private fun ownerMustConfirm(reason: String): PredictionOrderSigningRoute.Session? {
         TangemLogger.i("The session key cannot sign the Polymarket order: $reason")
-        return PredictionOrderSigningRoute.Owner
+        return null
     }
 }

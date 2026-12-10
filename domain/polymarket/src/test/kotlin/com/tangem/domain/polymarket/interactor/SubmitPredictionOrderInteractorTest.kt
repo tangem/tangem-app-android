@@ -443,7 +443,7 @@ internal class SubmitPredictionOrderInteractorTest {
     @Test
     fun `GIVEN a stale prepared route WHEN invoke THEN key unavailable and nothing signed`() = runTest {
         // Arrange
-        coEvery { confirmPreparedSigning(PREPARED, ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+        coEvery { confirmPreparedSigning(PREPARED, ADDRESSES) } returns null
 
         // Act
         val actual = interactor(
@@ -504,7 +504,6 @@ internal class SubmitPredictionOrderInteractorTest {
         )
         val SESSION_ROUTE = PredictionOrderSigningRoute.Session(identity = SESSION_IDENTITY)
         val PREPARED = PreparedSessionKeySigning(
-            userWalletId = ADDRESSES.userWalletId,
             route = SESSION_ROUTE,
             validUntil = Instant.parse("2026-12-10T00:00:00Z"),
         )

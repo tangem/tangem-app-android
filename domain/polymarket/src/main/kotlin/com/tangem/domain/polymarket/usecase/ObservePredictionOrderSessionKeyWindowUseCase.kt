@@ -1,10 +1,13 @@
 package com.tangem.domain.polymarket.usecase
 
+import arrow.core.getOrElse
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PredictionOrderSessionKeyWindow
+import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.model.newestFor
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
@@ -27,7 +30,7 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
     private val stateService: PolymarketSessionKeyStateService,
     private val operationRunner: PolymarketSessionKeyOperationRunner,
     private val tradingStore: PolymarketSessionKeyTradingStore,
-    private val prepareSigning: PreparePredictionOrderSessionKeySigningUseCase,
+    private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
     private val clock: Clock,
 ) {
 
@@ -55,7 +58,8 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
             delay(IN_FLIGHT_RECHECK)
         }
         val validUntil = overview.wallet.sessionKeys.newestFor(sessionKeyAddress)?.validUntil
-        if (validUntil == null || signingWindow(validUntil) == null) {
+        val window = validUntil?.let(::signingWindow)
+        if (validUntil == null || window == null) {
             emit(null)
             return
         }
@@ -64,20 +68,17 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
             emit(null)
             return
         }
-        emit(windowUntil(validUntil = validUntil, prepared = null))
-        val prepared = prepareSigning(
-            userWalletId = userWalletId,
-            sessionKeyAddress = sessionKeyAddress,
+        emit(PredictionOrderSessionKeyWindow(window = window, prepared = null))
+        val identity = sessionCredentialsProvider.get(userWalletId).getOrElse { return }
+        if (!identity.address.equals(sessionKeyAddress, ignoreCase = true)) {
+            TangemLogger.i("The session key route could not be prepared: the credentials belong to another key")
+            return
+        }
+        val prepared = PreparedSessionKeySigning(
+            route = PredictionOrderSigningRoute.Session(identity = identity),
             validUntil = validUntil,
-        ) ?: return
-        emit(windowUntil(validUntil = validUntil, prepared = prepared))
-    }
-
-    private fun windowUntil(
-        validUntil: Instant,
-        prepared: PreparedSessionKeySigning?,
-    ): PredictionOrderSessionKeyWindow? = signingWindow(validUntil)?.let { window ->
-        PredictionOrderSessionKeyWindow(window = window, prepared = prepared)
+        )
+        emit(PredictionOrderSessionKeyWindow(window = window, prepared = prepared))
     }
 
     private fun signingWindow(validUntil: Instant): Duration? {

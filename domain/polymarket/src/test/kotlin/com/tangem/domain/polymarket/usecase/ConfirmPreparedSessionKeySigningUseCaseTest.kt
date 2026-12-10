@@ -41,7 +41,6 @@ internal class ConfirmPreparedSessionKeySigningUseCaseTest {
     fun resetMocks() {
         clearMocks(tradingStore, operationRunner)
         coEvery { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) } returns false
-        every { tradingStore.isRefused(USER_WALLET_ID, SESSION_KEY) } returns false
         every { tradingStore.isMissingOnExchange(USER_WALLET_ID, SESSION_KEY) } returns false
         coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, VALID_UNTIL) } returns true
     }
@@ -71,7 +70,7 @@ internal class ConfirmPreparedSessionKeySigningUseCaseTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a reason to refuse WHEN invoke THEN signs with the owner key`(model: RefusalModel) = runTest {
+    fun `GIVEN a reason to refuse WHEN invoke THEN the owner must confirm`(model: RefusalModel) = runTest {
         // Arrange
         model.arrange(this@ConfirmPreparedSessionKeySigningUseCaseTest)
 
@@ -79,7 +78,7 @@ internal class ConfirmPreparedSessionKeySigningUseCaseTest {
         val actual = useCase(prepared = model.prepared, addresses = ADDRESSES)
 
         // Assert
-        assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Owner)
+        assertThat(actual).isNull()
     }
 
     @Test
@@ -91,18 +90,14 @@ internal class ConfirmPreparedSessionKeySigningUseCaseTest {
         val actual = useCase(prepared = PREPARED, addresses = ADDRESSES)
 
         // Assert
-        assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Owner)
+        assertThat(actual).isNull()
         coVerify(exactly = 0) { tradingStore.isReadyOnExchange(any(), any(), any()) }
     }
 
     private fun provideTestModels() = listOf(
-        RefusalModel(case = "prepared for another wallet", prepared = PREPARED.copy(userWalletId = UserWalletId("022"))),
         RefusalModel(case = "at the signing margin", prepared = PREPARED.copy(validUntil = NOW + SIGNING_MARGIN)),
         RefusalModel(case = "own operation in flight") {
             coEvery { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) } returns true
-        },
-        RefusalModel(case = "refused by the exchange") {
-            every { tradingStore.isRefused(USER_WALLET_ID, SESSION_KEY) } returns true
         },
         RefusalModel(case = "missing on the exchange") {
             every { tradingStore.isMissingOnExchange(USER_WALLET_ID, SESSION_KEY) } returns true
@@ -138,7 +133,6 @@ internal class ConfirmPreparedSessionKeySigningUseCaseTest {
             ),
         )
         val PREPARED = PreparedSessionKeySigning(
-            userWalletId = USER_WALLET_ID,
             route = SESSION_ROUTE,
             validUntil = VALID_UNTIL,
         )

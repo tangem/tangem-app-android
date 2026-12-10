@@ -58,7 +58,7 @@ class SubmitPredictionOrderInteractor(
         onStep: (PredictionOrderSubmitStep) -> Unit,
     ): Either<PredictionSubmitOrderError, PredictionSubmittedOrder> {
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
-        val route = sessionKeyRoute(request = request, prepared = prepared) as? PredictionOrderSigningRoute.Session
+        val route = sessionKeyRoute(request = request, prepared = prepared)
             ?: return PredictionSubmitOrderError.SessionKeyUnavailable.left()
 
         onStep(PredictionOrderSubmitStep.SIGNING)
@@ -106,8 +106,8 @@ class SubmitPredictionOrderInteractor(
     private suspend fun sessionKeyRoute(
         request: PredictionSignRequest,
         prepared: PreparedSessionKeySigning?,
-    ): PredictionOrderSigningRoute = if (prepared == null) {
-        getSigningRoute(addresses = request.addresses)
+    ): PredictionOrderSigningRoute.Session? = if (prepared == null) {
+        getSigningRoute(addresses = request.addresses) as? PredictionOrderSigningRoute.Session
     } else {
         confirmPreparedSigning(prepared = prepared, addresses = request.addresses)
     }

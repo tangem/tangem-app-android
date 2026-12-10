@@ -103,7 +103,6 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningPreferenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
 import com.tangem.domain.polymarket.usecase.ConfirmPreparedSessionKeySigningUseCase
-import com.tangem.domain.polymarket.usecase.PreparePredictionOrderSessionKeySigningUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketSessionKeyRefusedUseCase
 import com.tangem.domain.polymarket.usecase.SubmitApprovalsUseCase
 import com.tangem.domain.polymarket.usecase.SyncBalanceAllowanceUseCase
@@ -463,22 +462,14 @@ internal object PolymarketDomainModule {
         stateService: PolymarketSessionKeyStateService,
         operationRunner: PolymarketSessionKeyOperationRunner,
         tradingStore: PolymarketSessionKeyTradingStore,
-        prepareSigning: PreparePredictionOrderSessionKeySigningUseCase,
+        sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
         serverClock: PolymarketServerClock,
     ): ObservePredictionOrderSessionKeyWindowUseCase = ObservePredictionOrderSessionKeyWindowUseCase(
         stateService = stateService,
         operationRunner = operationRunner,
         tradingStore = tradingStore,
-        prepareSigning = prepareSigning,
-        clock = serverClock.asClock(),
-    )
-
-    @Provides
-    @Singleton
-    fun providePreparePredictionOrderSessionKeySigningUseCase(
-        sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
-    ): PreparePredictionOrderSessionKeySigningUseCase = PreparePredictionOrderSessionKeySigningUseCase(
         sessionCredentialsProvider = sessionCredentialsProvider,
+        clock = serverClock.asClock(),
     )
 
     @Provides
