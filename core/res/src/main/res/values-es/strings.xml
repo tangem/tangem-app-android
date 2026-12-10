@@ -1862,18 +1862,19 @@
   <string name="money_account_main_status_dialog_failed_title">No pudimos activar su cuenta</string>
   <string name="money_account_main_status_dialog_hide_account">Ocultar cuenta de la pantalla de inicio</string>
   <string name="money_account_main_status_dialog_join_waitlist">Unirse a la lista de espera</string>
-  <string name="money_account_main_status_dialog_not_started_description">Recibe transferencias ACH con tus propios datos de cuenta de EE. UU. Saldo aparte, tu tarjeta sigue igual. La cuenta suele estar lista en un plazo de 2 días.</string>
+  <string name="money_account_main_status_dialog_not_started_description">Recibe transferencias ACH con tus propios datos de cuenta de EE. UU. Saldo aparte, tu tarjeta sigue igual.</string>
   <string name="money_account_main_status_dialog_not_started_terms_link">Términos de la cuenta virtual Tangem Pay</string>
   <string name="money_account_main_status_dialog_not_started_terms_notice">Al tocar Activar, aceptas los\n%s</string>
   <string name="money_account_main_status_dialog_verification_declined_description">Lo sentimos, no pudimos verificar tu identidad con la información proporcionada</string>
   <string name="money_account_main_status_dialog_verification_declined_title">No pudimos verificar tu identidad</string>
-  <string name="money_account_main_status_dialog_verification_description">Esto suele tardar unos minutos. Puedes consultar el estado a continuación</string>
+  <string name="money_account_main_status_dialog_verification_description">Esto suele tardar unos minutos</string>
   <string name="money_account_main_status_dialog_verification_title">Verificando tu identidad</string>
   <string name="money_account_main_status_dialog_view_status">Ver estado</string>
   <string name="money_account_main_status_failed">Error</string>
   <string name="money_account_main_status_verification">Verificación en curso…</string>
   <string name="money_account_main_status_yield_mode_disabled">Modo Rendimiento desactivado</string>
   <string name="money_account_main_status_yield_mode_enabled">Modo Rendimiento activado</string>
+  <string name="money_account_menu_item_terms">Términos</string>
   <string name="money_account_onboarding_currency_card_caption">Moneda de la cuenta</string>
   <string name="money_account_onboarding_description">Funciona como una cuenta bancaria normal, con tecnología cripto y totalmente bajo su control.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay no es un banco. Los datos de la cuenta los proporciona SSB Bank. Los fondos se mantienen como USDC, no como depósitos en SSB Bank. USDC no está asegurado por la FDIC.</string>
@@ -1882,7 +1883,7 @@
   <string name="money_account_onboarding_fees_notice">Las transferencias SWIFT no se admiten. Si envía una, será devuelta</string>
   <string name="money_account_onboarding_fees_provider">Proveedor</string>
   <string name="money_account_onboarding_fees_title">Tarifas</string>
-  <string name="money_account_onboarding_secondary_button">Términos y tarifas</string>
+  <string name="money_account_onboarding_secondary_button">Términos</string>
   <string name="money_account_onboarding_success_title">Creando tu cuenta en USD</string>
   <string name="money_account_onboarding_terms_link">Términos del servicio</string>
   <string name="money_account_onboarding_terms_notice">Al usar el servicio, acepta los %1$s del proveedor</string>
@@ -2000,6 +2001,8 @@
   <string name="notification_yield_promo_button">Términos y condiciones</string>
   <string name="notification_yield_promo_text">Deposite $100 o más, manténgalo durante 30 días y reciba $10.</string>
   <string name="notification_yield_promo_title">¡Únase a la campaña Yield Mode!</string>
+  <string name="offramp_usd_account_activation_description">Recibe transferencias ACH con tus propios datos de cuenta de EE. UU. Saldo aparte, tu tarjeta sigue igual.</string>
+  <string name="offramp_usd_account_activation_title">Activar cuenta en USD</string>
   <string name="onboarding_access_code_feature_1_description">Configure un código de acceso único para proteger todos sus dispositivos.</string>
   <string name="onboarding_access_code_feature_1_title">Proteger</string>
   <string name="onboarding_access_code_feature_2_description">Puede configurar un código de acceso individual en cada tarjeta más adelante</string>
@@ -3491,6 +3494,7 @@
     <item quantity="other">%d cuentas</item>
   </plurals>
   <string name="tangempay_main_group_title">Pay</string>
+  <string name="tangempay_main_name">Tarjetas</string>
   <string name="tangempay_main_select_plan">Seleccionar plan</string>
   <string name="tangempay_maximum_cards_issued_description">Cierra una tarjeta para añadir una nueva</string>
   <string name="tangempay_maximum_cards_issued_for_plan_description">Mejora tu plan para tener más tarjetas</string>
@@ -3585,7 +3589,7 @@
   <string name="tangempay_other_networks_subtitle">Luego cámbielo a la cuenta de pago sin comisiones</string>
   <string name="tangempay_other_networks_title">Envía USDT/USDC en cualquier EVM-red a tu Tangem Wallet</string>
   <string name="tangempay_pay_support">Soporte</string>
-  <string name="tangempay_payment_account">Cuenta de pago</string>
+  <string name="tangempay_payment_account">Tarjeta</string>
   <string name="tangempay_payment_account_sync_needed">Sesión expirada</string>
   <string name="tangempay_pin_validation_error_message">PIN no válido: evitar secuencias o repeticiones</string>
   <string name="tangempay_plan_menu_subtitle">Plan actual: %s</string>
@@ -3710,8 +3714,8 @@
   <string name="tangempay_waitlist_joined_message">Te has unido a la lista de espera</string>
   <string name="tangempay_waitlist_marketing_consent">También quiero recibir comunicaciones de marketing de Tangem. Puedes retirar este consentimiento en cualquier momento — consulta %s</string>
   <string name="tangempay_waitlist_title">Unirse a la lista de espera</string>
-  <string name="tangempay_withdraw_bank_account_type_checking">Checking</string>
-  <string name="tangempay_withdraw_bank_account_type_saving">Saving</string>
+  <string name="tangempay_withdraw_bank_account_type_checking">Cuenta corriente</string>
+  <string name="tangempay_withdraw_bank_account_type_saving">Cuenta de ahorros</string>
   <string name="tangempay_withdraw_bank_account_type_screen_title">Seleccionar tipo de cuenta</string>
   <string name="tangempay_withdraw_bank_account_type_title">Tipo de cuenta</string>
   <string name="tangempay_withdraw_bank_amount_error_min">El importe a retirar debe ser de al menos %s</string>

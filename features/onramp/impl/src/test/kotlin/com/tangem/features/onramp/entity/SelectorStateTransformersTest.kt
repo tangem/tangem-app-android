@@ -2,6 +2,7 @@ package com.tangem.features.onramp.entity
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
+import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.onramp.selectcountry.entity.CountryItemState
 import com.tangem.features.onramp.selectcountry.entity.CountryListUM
@@ -18,7 +19,8 @@ import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Test
 
 internal class SelectorStateTransformersTest {
-    private val search = SearchBarUM(TextReference.EMPTY, "query", {}, true, {})
+    private val searchBar = SearchBarUM(TextReference.EMPTY, "query", {}, true, {})
+    private val search = TangemSearch.State(TextReference.EMPTY, "query", {}, true, {})
     private val retry: () -> Unit = mockk()
 
     @Test
@@ -60,9 +62,9 @@ internal class SelectorStateTransformersTest {
         val active: (Boolean) -> Unit = mockk()
 
         // Act
-        val state = UpdateSearchBarCallbacksTransformer(query, active).transform(search)
+        val state = UpdateSearchBarCallbacksTransformer(query, active).transform(searchBar)
 
         // Assert
-        assertThat(state).isEqualTo(search.copy(onQueryChange = query, onActiveChange = active))
+        assertThat(state).isEqualTo(searchBar.copy(onQueryChange = query, onActiveChange = active))
     }
 }

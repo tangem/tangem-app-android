@@ -1,8 +1,11 @@
 package com.tangem.features.yield.supply.impl.subcomponents.startearning.model
 
+import arrow.core.left
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.cosign.CosignRequestBannerUM
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
@@ -74,18 +77,22 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
         }
 
     @Test
-    fun `GIVEN the fee of the request is not estimated WHEN model created THEN the fee is an error`() = runTest {
-        // Arrange
-        stubJointFee(fee = null)
+    fun `GIVEN the fee of the request is not estimated WHEN model created THEN an error the notifications explain`() =
+        runTest {
+            // Arrange
+            stubJointFee(fee = null)
 
-        // Act
-        val model = createModel()
-        advanceUntilIdle()
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
 
-        // Assert
-        assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
-        model.onDestroy()
-    }
+            // Assert
+            assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
+            coVerify(exactly = 1) {
+                jointRequestDelegate.notifyAboutFee(fee = GetFeeError.UnknownError.left(), isProcessorFeeHigh = false)
+            }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN a joint account token WHEN the button is tapped THEN a request is created`() = runTest {
@@ -132,6 +139,30 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
     }
 
     @Test
+    fun `GIVEN the request is priced in a token WHEN model created THEN the notifications are told once it pays`() =
+        runTest {
+            // Arrange
+            val tokenFee = jointFee(feeCurrencyStatus = cryptoCurrencyStatus)
+            stubJointFee(fee = tokenFee)
+            lateinit var model: YieldSupplyStartEarningModel
+            var feeCurrencyWhenNotified: CryptoCurrencyStatus? = null
+            coEvery { jointRequestDelegate.notifyAboutFee(fee = any(), isProcessorFeeHigh = any()) } answers {
+                feeCurrencyWhenNotified = model.feeCryptoCurrencyStatusFlow.value
+            }
+
+            // Act
+            model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(feeCurrencyWhenNotified).isEqualTo(cryptoCurrencyStatus)
+            coVerify(exactly = 1) {
+                jointRequestDelegate.notifyAboutFee(fee = tokenFee.right(), isProcessorFeeHigh = any())
+            }
+            model.onDestroy()
+        }
+
+    @Test
     fun `GIVEN the request no longer fits the Yield Mode state WHEN it is reported THEN the fee is loaded again as rebuilt`() =
         runTest {
             // Arrange
@@ -145,10 +176,9 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
                     tokenStatus = cryptoCurrencyStatus,
                     maxNetworkFee = MAX_NETWORK_FEE,
                     pickedFeeCurrencyStatus = null,
-                    isProcessorFeeHigh = any(),
                     isRebuilt = capture(rebuiltLoads),
                 )
-            } returns jointFee(feeCurrencyStatus = coinStatus)
+            } returns jointFee(feeCurrencyStatus = coinStatus).right()
             every {
                 jointRequestDelegate.create(
                     scope = any(),
@@ -179,6 +209,27 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
             model.onDestroy()
         }
 
+    @Test
+    fun `GIVEN the picked token cannot cover the fee WHEN the button is tapped THEN the fee is shown and no request`() =
+        runTest {
+            // Arrange
+            stubJointFee(fee = jointFee(feeCurrencyStatus = cryptoCurrencyStatus, isCovered = false))
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            model.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            val content = model.uiState.value.yieldSupplyFeeUM as YieldSupplyFeeUM.Content
+            assertThat(content.feeCurrency).isEqualTo(token)
+            verify(exactly = 0) {
+                jointRequestDelegate.create(any(), any(), any(), any(), any(), any(), any(), any())
+            }
+            model.onDestroy()
+        }
+
     private fun stubJointFee(fee: YieldSupplyJointFee?) {
         coEvery {
             jointRequestDelegate.loadFee(
@@ -187,12 +238,11 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
                 tokenStatus = cryptoCurrencyStatus,
                 maxNetworkFee = MAX_NETWORK_FEE,
                 pickedFeeCurrencyStatus = null,
-                isProcessorFeeHigh = any(),
             )
-        } returns fee
+        } returns (fee?.right() ?: GetFeeError.UnknownError.left())
     }
 
-    private fun jointFee(feeCurrencyStatus: CryptoCurrencyStatus): YieldSupplyJointFee {
+    private fun jointFee(feeCurrencyStatus: CryptoCurrencyStatus, isCovered: Boolean = true): YieldSupplyJointFee {
         val transactionFee = transactionFee(value = FEE_VALUE)
         return YieldSupplyJointFee(
             fee = YieldSupplyJointOperations.Fee(
@@ -203,6 +253,7 @@ internal class YieldSupplyStartEarningModelJointTest : YieldSupplyStartEarningMo
                 ),
                 feeCurrencyStatus = feeCurrencyStatus,
                 feeCoinStatus = coinStatus,
+                isCovered = isCovered,
             ),
             maxNetworkFee = MAX_NETWORK_FEE,
         )

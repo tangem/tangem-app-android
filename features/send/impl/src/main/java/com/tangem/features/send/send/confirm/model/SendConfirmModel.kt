@@ -473,7 +473,9 @@ internal class SendConfirmModel @Inject constructor(
             -> Unit
             is JointOperationCreateError.SlotBusy -> alertFactory.getJointSlotBusyState()
             is JointOperationCreateError.AccountNotReady -> alertFactory.getJointAccountNotReadyState()
-            is JointOperationCreateError.NetworkStateMoved -> alertFactory.getJointNetworkStateMovedState()
+            is JointOperationCreateError.NetworkStateMoved,
+            is JointOperationCreateError.RefundReceiverMoved,
+            -> alertFactory.getJointNetworkStateMovedState()
             is JointOperationCreateError.Malicious -> showJointBlockaidSheet(kind = JointBlockaidSheetKind.MALICIOUS)
             is JointOperationCreateError.CompositionMismatch -> {
                 TangemLogger.e("Unable to create the joint operation: $error")

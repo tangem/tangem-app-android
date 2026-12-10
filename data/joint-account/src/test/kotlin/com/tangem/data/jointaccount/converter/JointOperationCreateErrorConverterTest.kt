@@ -71,6 +71,11 @@ internal class JointOperationCreateErrorConverterTest {
             ),
             ConvertModel(
                 code = Code.BAD_REQUEST,
+                errorBody = errorBody(code = "INVALID_REFUND_RECEIVER"),
+                expected = JointOperationCreateError.RefundReceiverMoved,
+            ),
+            ConvertModel(
+                code = Code.BAD_REQUEST,
                 errorBody = errorBody(code = "YIELD_MODULE_ALREADY_DEPLOYED"),
                 expected = YieldStateMoved(reason = YieldStateMoved.Reason.MODULE_ALREADY_DEPLOYED),
             ),

@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.TangemToastMessage
+import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
@@ -962,6 +963,52 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         assertThat(wasHidden).isFalse()
         assertThat(model.uiState.value.order.isBalanceHidden).isTrue()
     }
+
+    @Test
+    fun `GIVEN a prepared session key signing WHEN the plain button is tapped THEN the prepared signing is confirmed`() =
+        runSheetTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            sessionKeyWindow.value = SIGNING_WINDOW
+            coEvery {
+                confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+            } returns SESSION_ROUTE
+            val model = openSheet()
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.order.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            coVerify(exactly = 1) {
+                confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+            }
+            coVerify(exactly = 0) { getSigningRoute(addresses = any()) }
+        }
+
+    @Test
+    fun `GIVEN the signing window closed WHEN the plain button is tapped THEN no prepared signing is passed`() =
+        runSheetTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            sessionKeyWindow.value = SIGNING_WINDOW
+            coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
+            val model = openSheet()
+            sessionKeyWindow.value = null
+            runCurrent()
+
+            // Act
+            model.onPlaceClick(
+                confirmedWith = PlaceButtonStyleUM.PLAIN,
+                displayedQuote = model.uiState.value.order.quote,
+            )
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 0) { confirmPreparedSigning(prepared = any(), addresses = any()) }
+            coVerify(exactly = 1) { getSigningRoute(addresses = ADDRESSES) }
+        }
 
     private fun TestScope.openSheet(
         order: PlacePredictionComponent.Params = BUY_ORDER,

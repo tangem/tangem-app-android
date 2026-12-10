@@ -85,10 +85,10 @@ internal class MoneyAccountDetailsStateFactory(
             createDocumentMenuItem(title = R.string.money_account_menu_item_terms, onClick = onTermsClick),
         )
         MoneyAccountCurrency.EUR -> arrayOf(
-            createDocumentMenuItem(title = R.string.common_terms_of_use) {
+            createDocumentMenuItem(title = R.string.money_account_menu_item_terms_of_use) {
                 onDocumentClick(TangemPayConstants.MOONPAY_TERMS_URL)
             },
-            createDocumentMenuItem(title = R.string.common_privacy_policy) {
+            createDocumentMenuItem(title = R.string.money_account_menu_item_privacy_policy) {
                 onDocumentClick(TangemPayConstants.MOONPAY_PRIVACY_POLICY_URL)
             },
         )

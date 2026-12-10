@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.features.onramp.alloffers.model.AllOffersModel
-import com.tangem.features.onramp.alloffers.ui.AllOffersContentSheetDs
+import com.tangem.features.onramp.alloffers.ui.AllOffersContentSheet
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -25,7 +25,7 @@ internal class DefaultAllOffersComponent @AssistedInject constructor(
     @Composable
     override fun BottomSheet() {
         val state by model.state.collectAsState()
-        AllOffersContentSheetDs(
+        AllOffersContentSheet(
             state = state,
             marketingBannerComponent = params.marketingBannerComponent,
             linkedMarketingBannerComponent = params.linkedMarketingBannerComponent,

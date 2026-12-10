@@ -1882,18 +1882,19 @@
   <string name="money_account_main_status_dialog_failed_title">Не вдалося активувати рахунок</string>
   <string name="money_account_main_status_dialog_hide_account">Приховати рахунок з головного екрана</string>
   <string name="money_account_main_status_dialog_join_waitlist">Долучитися до списку очікування</string>
-  <string name="money_account_main_status_dialog_not_started_description">Отримуйте перекази ACH за власними реквізитами рахунку в США. Окремий баланс, картка залишається як є. Зазвичай рахунок готовий протягом 2 днів.</string>
+  <string name="money_account_main_status_dialog_not_started_description">Отримуйте перекази ACH за власними реквізитами рахунку в США. Окремий баланс, картка залишається як є.</string>
   <string name="money_account_main_status_dialog_not_started_terms_link">Умови віртуального рахунку Tangem Pay</string>
   <string name="money_account_main_status_dialog_not_started_terms_notice">Натискаючи «Активувати», ви приймаєте\n%s</string>
   <string name="money_account_main_status_dialog_verification_declined_description">На жаль, нам не вдалося підтвердити вашу особу за наданими даними</string>
   <string name="money_account_main_status_dialog_verification_declined_title">Не вдалося підтвердити вашу особу</string>
-  <string name="money_account_main_status_dialog_verification_description">Зазвичай це займає кілька хвилин. Статус можна переглянути нижче</string>
+  <string name="money_account_main_status_dialog_verification_description">Зазвичай це займає кілька хвилин</string>
   <string name="money_account_main_status_dialog_verification_title">Підтверджуємо вашу особу</string>
   <string name="money_account_main_status_dialog_view_status">Переглянути статус</string>
   <string name="money_account_main_status_failed">Помилка</string>
   <string name="money_account_main_status_verification">Верифікація в процесі…</string>
   <string name="money_account_main_status_yield_mode_disabled">Режим дохідності вимкнено</string>
   <string name="money_account_main_status_yield_mode_enabled">Режим дохідності увімкнено</string>
+  <string name="money_account_menu_item_terms">Умови</string>
   <string name="money_account_onboarding_currency_card_caption">Валюта рахунку</string>
   <string name="money_account_onboarding_description">Працює як звичайний банківський рахунок. Але на основі крипти й повністю під вашим контролем.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay — не банк. Реквізити рахунку надає SSB Bank. Кошти зберігаються у вигляді USDC, а не вкладів у SSB Bank. USDC не застрахований FDIC.</string>
@@ -1902,7 +1903,7 @@
   <string name="money_account_onboarding_fees_notice">Перекази SWIFT не підтримуються. Якщо ви надішлете такий переказ, його буде повернуто</string>
   <string name="money_account_onboarding_fees_provider">Провайдер</string>
   <string name="money_account_onboarding_fees_title">Комісії</string>
-  <string name="money_account_onboarding_secondary_button">Умови та комісії</string>
+  <string name="money_account_onboarding_secondary_button">Умови</string>
   <string name="money_account_onboarding_success_title">Відкриваємо ваш рахунок у USD</string>
   <string name="money_account_onboarding_terms_link">Умови використання</string>
   <string name="money_account_onboarding_terms_notice">Користуючись сервісом, ви приймаєте %1$s провайдера</string>
@@ -2027,6 +2028,8 @@
   <string name="notification_yield_promo_button">Умови та положення</string>
   <string name="notification_yield_promo_text">Внесіть депозит від $100, утримуйте його 30 днів та отримайте $10.</string>
   <string name="notification_yield_promo_title">Кампанія Yield Mode!</string>
+  <string name="offramp_usd_account_activation_description">Отримуйте перекази ACH за власними реквізитами рахунку в США. Окремий баланс, картка залишається як є.</string>
+  <string name="offramp_usd_account_activation_title">Активувати рахунок у USD</string>
   <string name="onboarding_access_code_feature_1_description">Налаштуйте єдиний код доступу для захисту всіх ваших карток або кілець</string>
   <string name="onboarding_access_code_feature_1_title">Захист</string>
   <string name="onboarding_access_code_feature_2_description">Встановіть індивідуальний код доступу для кожної картки або кільця пізніше.</string>
@@ -3552,6 +3555,7 @@
     <item quantity="other">%d рахунку</item>
   </plurals>
   <string name="tangempay_main_group_title">Pay</string>
+  <string name="tangempay_main_name">Картки</string>
   <string name="tangempay_main_select_plan">Обрати тариф</string>
   <string name="tangempay_maximum_cards_issued_description">Закрийте одну картку, щоб додати нову</string>
   <string name="tangempay_maximum_cards_issued_for_plan_description">Перейдіть на вищий тариф, щоб мати більше карток</string>
@@ -3650,7 +3654,7 @@
   <string name="tangempay_other_networks_subtitle">Потім обміняйте на платіжний рахунок без комісії</string>
   <string name="tangempay_other_networks_title">Надішліть USDT/USDC у будь-якій EVM-мережі на ваш Tangem Wallet</string>
   <string name="tangempay_pay_support">Підтримка</string>
-  <string name="tangempay_payment_account">Платіжний акаунт</string>
+  <string name="tangempay_payment_account">Картка</string>
   <string name="tangempay_payment_account_sync_needed">Сесія закінчилася</string>
   <string name="tangempay_pin_validation_error_message">Слабкий ПІН: не використовуйте повторів або послідовностей.</string>
   <string name="tangempay_plan_menu_subtitle">Поточний тариф: %s</string>
@@ -3775,8 +3779,8 @@
   <string name="tangempay_waitlist_joined_message">Ви в списку очікування</string>
   <string name="tangempay_waitlist_marketing_consent">Я також хочу отримувати маркетингові повідомлення від Tangem. Ви можете відкликати згоду в будь-який момент — див. %s</string>
   <string name="tangempay_waitlist_title">Долучитися до списку очікування</string>
-  <string name="tangempay_withdraw_bank_account_type_checking">Checking</string>
-  <string name="tangempay_withdraw_bank_account_type_saving">Saving</string>
+  <string name="tangempay_withdraw_bank_account_type_checking">Поточний рахунок</string>
+  <string name="tangempay_withdraw_bank_account_type_saving">Ощадний рахунок</string>
   <string name="tangempay_withdraw_bank_account_type_screen_title">Оберіть тип рахунку</string>
   <string name="tangempay_withdraw_bank_account_type_title">Тип рахунку</string>
   <string name="tangempay_withdraw_bank_amount_error_min">Сума виведення має бути не меншою за %s</string>

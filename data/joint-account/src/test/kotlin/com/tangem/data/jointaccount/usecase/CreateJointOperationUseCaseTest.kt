@@ -12,6 +12,7 @@ import com.tangem.data.jointaccount.safe.JointYieldFixtures
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
+import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
@@ -68,6 +69,7 @@ internal class CreateJointOperationUseCaseTest {
     private val networkReader: JointNetworkReader = mockk()
     private val blockaidGate: JointOperationBlockaidGate = mockk()
     private val ownerAddressResolver: JointOwnerAddressResolver = mockk()
+    private val refundReceiverProvider: JointRefundReceiverProvider = mockk(relaxUnitFun = true)
     private val supportedNetworksRepository: JointAccountSupportedNetworksRepository = mockk {
         every { getSupportedNetworks() } returns listOf(Network.RawID(value = SUPPORTED_NETWORK))
     }
@@ -98,6 +100,7 @@ internal class CreateJointOperationUseCaseTest {
         blockaidGate = blockaidGate,
         ownerAddressResolver = ownerAddressResolver,
         supportedNetworksRepository = supportedNetworksRepository,
+        refundReceiverProvider = refundReceiverProvider,
     )
 
     private val account = MockAccounts.createJointAccount(ownerKeyIndex = 3)
@@ -115,6 +118,7 @@ internal class CreateJointOperationUseCaseTest {
             networkReader,
             blockaidGate,
             ownerAddressResolver,
+            refundReceiverProvider,
         )
         coEvery { ownerAddressResolver.resolve(MockAccounts.userWalletId, account.ownerKeyIndex) } returns
             ALICE.right()
@@ -571,6 +575,57 @@ internal class CreateJointOperationUseCaseTest {
         coVerify(exactly = 2) { gasBuilder.build(any(), any(), any(), any(), any()) }
         coVerify(exactly = 2) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 2) { repository.createOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the treasury moved under first attempt WHEN create THEN rebuilt over the address read anew`() = runTest {
+        // Arrange
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returnsMany listOf(
+            JointOperationCreateError.RefundReceiverMoved.left(),
+            Unit.right(),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(SubmitResult.Created.right())
+        coVerifyOrder {
+            refundReceiverProvider.invalidate()
+            gasBuilder.build(any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 1) { refundReceiverProvider.invalidate() }
+        coVerify(exactly = 2) { signer.signOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the treasury moved twice WHEN create THEN RefundReceiverMoved without a third tap`() = runTest {
+        // Arrange
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns
+            JointOperationCreateError.RefundReceiverMoved.left()
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(JointOperationCreateError.RefundReceiverMoved.left())
+        coVerify(exactly = 1) { refundReceiverProvider.invalidate() }
+        coVerify(exactly = 2) { signer.signOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the network moved WHEN create THEN the treasury stays remembered`() = runTest {
+        // Arrange
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returnsMany listOf(
+            JointOperationCreateError.NetworkStateMoved.left(),
+            Unit.right(),
+        )
+
+        // Act
+        create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        coVerify(exactly = 0) { refundReceiverProvider.invalidate() }
     }
 
     @Test

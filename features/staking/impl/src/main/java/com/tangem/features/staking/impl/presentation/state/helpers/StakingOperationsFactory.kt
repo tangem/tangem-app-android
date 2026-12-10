@@ -50,6 +50,7 @@ internal class StakingOperationsFactory @Inject constructor(
                 cryptoCurrencyStatusProvider = cryptoCurrencyStatusProvider,
                 userWallet = userWallet,
                 integration = integration,
+                isAmountSubtractAvailable = isAmountSubtractAvailable,
             )
         }
     }

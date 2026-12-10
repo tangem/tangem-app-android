@@ -1620,18 +1620,19 @@
   <string name="money_account_main_status_dialog_failed_title">Impossibile attivare l\'account</string>
   <string name="money_account_main_status_dialog_hide_account">Nascondi il conto dalla schermata principale</string>
   <string name="money_account_main_status_dialog_join_waitlist">Iscriviti alla lista d’attesa</string>
-  <string name="money_account_main_status_dialog_not_started_description">Ricevi bonifici ACH con le tue coordinate di conto USA. Saldo separato, la tua carta resta com’è. Di solito il conto è pronto entro 2 giorni.</string>
+  <string name="money_account_main_status_dialog_not_started_description">Ricevi bonifici ACH con le tue coordinate di conto USA. Saldo separato, la tua carta resta com’è.</string>
   <string name="money_account_main_status_dialog_not_started_terms_link">Termini del conto virtuale Tangem Pay</string>
   <string name="money_account_main_status_dialog_not_started_terms_notice">Toccando Attiva, accetti i\n%s</string>
   <string name="money_account_main_status_dialog_verification_declined_description">Purtroppo non siamo riusciti a verificare la tua identità in base alle informazioni fornite</string>
   <string name="money_account_main_status_dialog_verification_declined_title">Non siamo riusciti a verificare la tua identità</string>
-  <string name="money_account_main_status_dialog_verification_description">Di solito richiede pochi minuti. Puoi controllare lo stato qui sotto</string>
+  <string name="money_account_main_status_dialog_verification_description">Di solito richiede pochi minuti</string>
   <string name="money_account_main_status_dialog_verification_title">Verifica della tua identità in corso</string>
   <string name="money_account_main_status_dialog_view_status">Visualizza stato</string>
   <string name="money_account_main_status_failed">Non riuscito</string>
   <string name="money_account_main_status_verification">Verifica in corso…</string>
   <string name="money_account_main_status_yield_mode_disabled">Modalità rendimento disattivata</string>
   <string name="money_account_main_status_yield_mode_enabled">Modalità rendimento attivata</string>
+  <string name="money_account_menu_item_terms">Termini</string>
   <string name="money_account_onboarding_currency_card_caption">Valuta del conto</string>
   <string name="money_account_onboarding_description">Funziona come un normale conto bancario. Basato sulle criptovalute e interamente sotto il Suo controllo.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay non è una banca. Le coordinate del conto sono fornite da SSB Bank. I fondi sono detenuti come USDC, non come depositi presso SSB Bank. USDC non è assicurato dalla FDIC.</string>
@@ -1640,7 +1641,7 @@
   <string name="money_account_onboarding_fees_notice">I bonifici SWIFT non sono supportati. Gli importi inviati saranno restituiti</string>
   <string name="money_account_onboarding_fees_provider">Fornitore</string>
   <string name="money_account_onboarding_fees_title">Commissioni</string>
-  <string name="money_account_onboarding_secondary_button">Termini e commissioni</string>
+  <string name="money_account_onboarding_secondary_button">Termini</string>
   <string name="money_account_onboarding_success_title">Creazione del tuo conto in USD</string>
   <string name="money_account_onboarding_terms_link">Termini di servizio</string>
   <string name="money_account_onboarding_terms_notice">Utilizzando il servizio, si accettano i %1$s del fornitore</string>
@@ -1721,6 +1722,8 @@
   <string name="no_account_polkadot">L\'account di destinazione non è attivo. Inviare %s o più per attivare l\'account.</string>
   <string name="no_account_send_to_create">Per creare un account, invia fondi a questo indirizzo</string>
   <string name="no_trustline_xlm_asset">Il conto di destinazione non dispone di una trustline per l’asset da inviare.</string>
+  <string name="offramp_usd_account_activation_description">Ricevi bonifici ACH con le tue coordinate di conto USA. Saldo separato, la tua carta resta com’è.</string>
+  <string name="offramp_usd_account_activation_title">Attiva conto in USD</string>
   <string name="onboarding_access_code_feature_1_description">Imposti un unico codice di accesso per proteggere tutti i dispositivi.</string>
   <string name="onboarding_access_code_feature_1_title">Proteggi</string>
   <string name="onboarding_access_code_feature_2_description">Impostare un codice di accesso individuale per ogni carta o anello in un secondo momento.</string>
@@ -3050,6 +3053,7 @@
     <item quantity="other">%d conti</item>
   </plurals>
   <string name="tangempay_main_group_title">Pay</string>
+  <string name="tangempay_main_name">Carte</string>
   <string name="tangempay_main_select_plan">Seleziona piano</string>
   <string name="tangempay_maximum_cards_issued_description">Chiudi una carta per aggiungerne una nuova</string>
   <string name="tangempay_maximum_cards_issued_for_plan_description">Passa a un piano superiore per più carte</string>
@@ -3144,7 +3148,7 @@
   <string name="tangempay_other_networks_subtitle">Poi convertilo sul conto di pagamento senza commissioni</string>
   <string name="tangempay_other_networks_title">Invia USDT/USDC su qualsiasi EVM-rete al tuo Tangem Wallet</string>
   <string name="tangempay_pay_support">Assistenza</string>
-  <string name="tangempay_payment_account">Conto di pagamento</string>
+  <string name="tangempay_payment_account">Carta</string>
   <string name="tangempay_payment_account_sync_needed">Sessione scaduta</string>
   <string name="tangempay_pin_validation_error_message">PIN non valido: evitare sequenze o ripetizioni</string>
   <string name="tangempay_plan_menu_subtitle">Piano attuale: %s</string>

@@ -1,21 +1,18 @@
-package com.tangem.domain.polymarket.usecase
+package com.tangem.domain.polymarket.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class GetPredictionOrderSigningPreferenceUseCaseTest {
-
-    private val useCase = GetPredictionOrderSigningPreferenceUseCase()
+internal class PredictionOrderSigningPreferenceTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN the confirmed button and the toggle WHEN invoke THEN picks the signer`(model: PreferenceModel) {
+    fun `GIVEN the confirmed button and the toggle WHEN of THEN picks the signer`(model: PreferenceModel) {
         // Act
-        val actual = useCase(
+        val actual = PredictionOrderSigningPreference.of(
             isSessionKeyConfirmed = model.isSessionKeyConfirmed,
             isFastOrdersEnabled = model.isFastOrdersEnabled,
         )

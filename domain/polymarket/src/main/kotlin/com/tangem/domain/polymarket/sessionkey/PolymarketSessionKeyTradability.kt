@@ -3,6 +3,7 @@ package com.tangem.domain.polymarket.sessionkey
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
@@ -50,10 +51,10 @@ private fun PolymarketWalletState.tradableValidUntil(sessionKeyAddress: String, 
 
     val record = sessionKeys.newestFor(sessionKeyAddress) ?: return null
     val validUntil = record.validUntil ?: return null
-    val isTradable = record.status == PolymarketSessionKeyStatus.ACTIVE &&
-        record.isEnabled &&
-        record.scopes.areTradingScopes() &&
-        now < validUntil - PolymarketSessionKeyAssessor.SIGNING_EXPIRY_MARGIN
+    val isTradable = record.allowsTrading() && now < validUntil - PolymarketSessionKeyAssessor.SIGNING_EXPIRY_MARGIN
 
     return validUntil.takeIf { isTradable }
 }
+
+internal fun PolymarketSessionKey.allowsTrading(): Boolean =
+    status == PolymarketSessionKeyStatus.ACTIVE && isEnabled && scopes.areTradingScopes()

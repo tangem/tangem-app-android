@@ -550,6 +550,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
         // StakingIntegrationID.StakeKit, hitting the same enum-retransformation limitation.
         val yieldModel: Yield = mockk {
             every { validators } returns validatorList.toList()
+            every { allValidators } returns validatorList.toList()
             every { apy } returns BigDecimal("0.10")
             every { token } returns mockk()
             every { isAvailable } returns true

@@ -14,10 +14,14 @@ import com.tangem.features.allservices.api.AllServicesComponent
 import com.tangem.features.allservices.impl.entries.AllServicesSection
 import com.tangem.features.allservices.impl.entries.CryptoAccountEntry
 import com.tangem.features.allservices.impl.entries.JointAccountEntry
+import com.tangem.features.allservices.impl.entries.MarketEntry
+import com.tangem.features.allservices.impl.entries.PacksEntry
+import com.tangem.features.allservices.impl.entries.PredictionsEntry
 import com.tangem.features.allservices.impl.entries.PaymentCardEntry
 import com.tangem.features.allservices.impl.entries.StakingEntry
 import com.tangem.features.allservices.impl.entries.UsdAccountEntry
 import com.tangem.features.allservices.impl.entries.YieldModeEntry
+import com.tangem.features.allservices.impl.intro.AllServicesMarket
 import com.tangem.features.allservices.impl.model.AllServicesModel
 import com.tangem.features.allservices.impl.ui.AllServicesScreen
 import com.tangem.features.introduction.AddWalletComponent
@@ -56,6 +60,16 @@ internal class DefaultAllServicesComponent @AssistedInject constructor(
             ),
         ),
         AllServicesSection(
+            key = "invest",
+            title = resourceReference(R.string.all_services_section_invest_trade),
+            entries = listOf(
+                marketEntry(AllServicesMarket.Crypto),
+                marketEntry(AllServicesMarket.RealWorldAssets),
+                PredictionsEntry(context = child(key = PredictionsEntry.KEY)),
+                PacksEntry(context = child(key = PacksEntry.KEY)),
+            ),
+        ),
+        AllServicesSection(
             key = "earn",
             title = resourceReference(R.string.feed_tab_earn),
             entries = listOf(
@@ -84,6 +98,9 @@ internal class DefaultAllServicesComponent @AssistedInject constructor(
             addWalletComponent.Content(modifier = Modifier.fillMaxSize())
         }
     }
+
+    private fun marketEntry(market: AllServicesMarket) =
+        MarketEntry(context = child(key = MarketEntry.key(market)), market = market)
 
     private fun onAddWalletClick() {
         model.onAddWalletClick()

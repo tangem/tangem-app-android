@@ -56,6 +56,7 @@ sealed class TangemPayApiError(
     data object ServerUnavailable : TangemPayApiError(104004006)
     data object CustomerIdUnavailable : TangemPayApiError(104004007)
     data object OrderNotFound : TangemPayApiError(104004008)
+    data object OrderCancelFailed : TangemPayApiError(-1)
 
     data object CardCloseLastCard : TangemPayApiError(104140120)
 

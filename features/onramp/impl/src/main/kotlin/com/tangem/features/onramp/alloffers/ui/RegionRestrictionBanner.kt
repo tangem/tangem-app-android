@@ -18,11 +18,9 @@ import com.tangem.core.ui.res.TangemThemeRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.onramp.alloffers.entity.OnrampRegionRestrictionNotification
-import com.tangem.utils.annotations.RemoveWithToggle
 
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
-internal fun RegionRestrictionBannerDs(notification: NotificationUM, modifier: Modifier = Modifier) {
+internal fun RegionRestrictionBanner(notification: NotificationUM, modifier: Modifier = Modifier) {
     val config = notification.config
     TangemThemeRedesign {
         TangemMessageBanner(
@@ -45,9 +43,9 @@ internal fun RegionRestrictionBannerDs(notification: NotificationUM, modifier: M
 @Preview(showBackground = true, widthDp = 360)
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun RegionRestrictionBannerDsPreview() {
+private fun RegionRestrictionBannerPreview() {
     TangemThemePreviewRedesign {
-        RegionRestrictionBannerDs(
+        RegionRestrictionBanner(
             notification = OnrampRegionRestrictionNotification,
             modifier = Modifier
                 .background(TangemTheme.colors3.bg.primary)

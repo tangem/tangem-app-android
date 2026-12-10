@@ -5,18 +5,28 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent.Backup.AccessCodeSource
+import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM.Step
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verifyOrder
+import com.tangem.test.core.ProvideTestModels
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MultiWalletAccessCodeModelTest {
 
     private val multiWalletStateFlow = MutableStateFlow(
@@ -30,9 +40,16 @@ internal class MultiWalletAccessCodeModelTest {
         ),
     )
 
+    private val parentParams: OnboardingMultiWalletComponent.Params = mockk {
+        every { mode } returns OnboardingMultiWalletComponent.Mode.Onboarding
+    }
+
     private val params: MultiWalletChildParams = mockk {
         every { multiWalletState } returns multiWalletStateFlow
+        every { parentParams } returns this@MultiWalletAccessCodeModelTest.parentParams
     }
+
+    private val analyticsHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
 
     private val paramsContainer: ParamsContainer = mockk {
         every { require<MultiWalletChildParams>() } returns params
@@ -40,6 +57,11 @@ internal class MultiWalletAccessCodeModelTest {
 
     private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk {
         every { isNewUserCodeFlowsEnabled } returns true
+    }
+
+    @BeforeEach
+    fun resetMocks() {
+        clearMocks(analyticsHandler, answers = false)
     }
 
     @Test
@@ -65,11 +87,36 @@ internal class MultiWalletAccessCodeModelTest {
         assertThat(result.accessCodeFirst.text).isEqualTo(FIRST_CODE)
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN mode WHEN sheet opened THEN screen opened and setting started are sent with its source`(
+        model: SourceModel,
+    ) = runTest {
+        // Arrange
+        every { parentParams.mode } returns model.mode
+
+        // Act
+        createModel()
+
+        // Assert
+        verifyOrder {
+            analyticsHandler.send(OnboardingEvent.Backup.CreateAccessCodeScreenOpened(model.expectedSource))
+            analyticsHandler.send(OnboardingEvent.Backup.SettingAccessCodeStarted(model.expectedSource))
+        }
+    }
+
+    private fun provideTestModels() = listOf(
+        SourceModel(OnboardingMultiWalletComponent.Mode.Onboarding, AccessCodeSource.Onboarding),
+        SourceModel(OnboardingMultiWalletComponent.Mode.AddBackup, AccessCodeSource.WalletSettingsBackup),
+    )
+
+    data class SourceModel(val mode: OnboardingMultiWalletComponent.Mode, val expectedSource: AccessCodeSource)
+
     private fun TestScope.createModel() = MultiWalletAccessCodeModel(
         paramsContainer = paramsContainer,
         dispatchers = createTestingCoroutineDispatcherProvider(),
         backupServiceProvider = mockk<BackupServiceProvider>(),
-        analyticsHandler = mockk<AnalyticsEventHandler>(relaxUnitFun = true),
+        analyticsHandler = analyticsHandler,
         onboardingV2FeatureToggles = onboardingV2FeatureToggles,
     )
 

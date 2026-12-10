@@ -129,7 +129,12 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             positions.state.collect { if (uiState.value is PolymarketEventDetailsUM.Content) refreshContent() }
         }
         modelScope.launch {
-            liveQuotes.state.collect { if (uiState.value is PolymarketEventDetailsUM.Content) refreshContent() }
+            liveQuotes.state.collect {
+                if (uiState.value is PolymarketEventDetailsUM.Content) {
+                    if (isResumed) updateChart(isRestUpdate = false)
+                    refreshContent()
+                }
+            }
         }
         load()
     }
@@ -222,9 +227,18 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             redirectToOwnScreen()
             return
         }
-        chartController.update(loaded)
         updateLiveSources()
+        updateChart(isRestUpdate = true)
         refreshContent()
+    }
+
+    private fun updateChart(isRestUpdate: Boolean) {
+        val loaded = event ?: return
+        chartController.update(
+            event = loaded,
+            quotes = if (isTrackingPositions()) liveQuotes.state.value else emptyMap(),
+            isRestUpdate = isRestUpdate,
+        )
     }
 
     private fun isTrackingPositions(): Boolean =

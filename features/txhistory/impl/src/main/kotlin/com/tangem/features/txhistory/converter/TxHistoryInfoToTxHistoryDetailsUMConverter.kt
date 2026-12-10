@@ -103,9 +103,7 @@ internal class TxHistoryInfoToTxHistoryDetailsUMConverter(
             // todo txHistory: build the details card for standalone TangemPay rows when TangemPay is wired in
             is OnChainTx.TangemPay -> TODO("TangemPay on-chain details rendering is not implemented yet")
             is ExpressTx -> expressConverter.convert(value)
-            is JointOperationTx.Transfer -> jointConverter.convert(value)
-            // todo txHistory: the details card of a joint Yield Mode operation comes with the Yield Mode screens
-            is JointOperationTx.Yield -> TODO("A joint Yield Mode operation has no details card yet")
+            is JointOperationTx -> jointConverter.convert(value)
             is EarnVaultTx -> earnVaultConverter.convert(value)
         }
         if (isDebugMenuEnabled) {

@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.cosign.SignatureProgressUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -32,6 +33,7 @@ import com.tangem.domain.jointaccount.model.JointOperationSignerState
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeTx
@@ -442,6 +444,34 @@ internal class JointOperationModelTest {
         assertThat((model.uiState.value as JointOperationUM.Content).operation.header.menu)
             .containsAtLeastElementsIn(menu)
     }
+
+    @Test
+    fun `GIVEN a finished operation that switched Yield Mode WHEN shown THEN no amount and no recipient awaited`() =
+        runTest {
+            // Arrange
+            val enabled = JointOperationSnapshot.Finished(
+                tx = JointOperationTx.Yield(
+                    operation = finishedSnapshot.tx.operation,
+                    yield = JointOperationYield(
+                        currency = MockCryptoCurrencyFactory().createToken(blockchain = Blockchain.Ethereum),
+                        intent = JointYieldIntent.Disable(tokenContract = "0xtoken", moduleAddress = "0xmodule"),
+                    ),
+                    txInfo = null,
+                ),
+                signatures = finishedSnapshot.signatures,
+            )
+            every { delegate.observe(userWalletId = any(), currency = any(), operationId = any()) } returns
+                flowOf(enabled)
+
+            // Act
+            val model = createModel()
+
+            // Assert
+            val operation = (model.uiState.value as JointOperationUM.Content).operation
+            assertThat(listOf(operation.amountBlock, operation.counterparty)).containsExactly(null, null)
+            assertThat(operation.cosign?.progress).isEqualTo(SignatureProgressUM(collected = 2, total = 2))
+            verify(exactly = 0) { delegate.recipient(userWalletId = any(), recipient = any(), network = any()) }
+        }
 
     @Test
     fun `GIVEN an operation that switches Yield Mode WHEN the sheet opens THEN it shows without a recipient`() =
@@ -1379,7 +1409,7 @@ internal class JointOperationModelTest {
 
     private val cancelledSnapshot: JointOperationSnapshot.Finished
         get() = finishedSnapshot.copy(
-            tx = finishedSnapshot.tx.copy(
+            tx = (finishedSnapshot.tx as JointOperationTx.Transfer).copy(
                 operation = finishedSnapshot.tx.operation.copy(
                     status = FinishedJointOperation.Status.CANCELLED,
                     txHash = null,

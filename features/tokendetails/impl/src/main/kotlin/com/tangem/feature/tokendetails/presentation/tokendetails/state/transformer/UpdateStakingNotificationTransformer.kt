@@ -17,6 +17,7 @@ import com.tangem.domain.staking.model.StakingOption
 import com.tangem.domain.staking.model.common.RewardInfo
 import com.tangem.domain.staking.model.common.RewardType
 import com.tangem.domain.staking.model.optionOrNull
+import com.tangem.domain.staking.model.stakedValidatorRewardInfo
 import com.tangem.domain.staking.model.stakingBalanceData
 import com.tangem.feature.tokendetails.presentation.tokendetails.model.TokenDetailsClickIntents
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsUM
@@ -364,14 +365,6 @@ private fun StakingBalance.Data?.getRewardAmount(): BigDecimal = when (this) {
     is StakingBalance.Data.StakeKit -> getRewardStakingBalance()
     is StakingBalance.Data.P2PEthPool -> totalRewards
     null -> BigDecimal.ZERO
-}
-
-private fun StakingOption.StakeKit.stakedValidatorRewardInfo(balance: StakingBalance.Data.StakeKit?): RewardInfo? {
-    val validatorsByAddress = yield.validators.associateBy { it.address }
-    return balance?.balance
-        ?.items
-        ?.mapNotNull { it.validatorAddress }
-        ?.firstNotNullOfOrNull { address -> validatorsByAddress[address]?.rewardInfo }
 }
 
 private val StakingOption.displayRewardInfo: RewardInfo?

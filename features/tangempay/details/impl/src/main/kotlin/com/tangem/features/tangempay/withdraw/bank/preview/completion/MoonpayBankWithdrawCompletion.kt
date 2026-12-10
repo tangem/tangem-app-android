@@ -484,7 +484,9 @@ private class MoonpayOrderCancellation(
             }
             CheckEnd.ADDRESS_ISSUED,
             CheckEnd.UNRESOLVED,
-            -> orders.cancel(userWalletId = userWalletId, orderId = orderId).isRight()
+            -> orders.cancel(userWalletId = userWalletId, orderId = orderId)
+                .onRight { orders.awaitCancel(userWalletId = userWalletId, orderId = orderId, timeout = CANCEL_WAIT) }
+                .isRight()
         }
     }
 
@@ -500,6 +502,7 @@ private class MoonpayOrderCancellation(
     private companion object {
         val logger = TangemLogger.withTag("MoonpayOrderCancellation")
         val ADDRESS_WAIT = 30.seconds
+        val CANCEL_WAIT = 5.seconds
     }
 }
 

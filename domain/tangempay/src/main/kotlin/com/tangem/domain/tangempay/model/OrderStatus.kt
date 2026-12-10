@@ -1,5 +1,6 @@
 package com.tangem.domain.tangempay.model
 
+@Deprecated("Replaced by the order framework: com.tangem.domain.tangempay.order")
 enum class OrderStatus {
     NEW,
     PROCESSING,
@@ -22,6 +23,7 @@ enum class OrderStatus {
     }
 }
 
+@Deprecated("Use TangemPayOrder.Status")
 fun OrderStatus.toTangemPayOrderStatus(): TangemPayOrder.Status = when (this) {
     OrderStatus.NEW -> TangemPayOrder.Status.NEW
     OrderStatus.PROCESSING -> TangemPayOrder.Status.PROCESSING
