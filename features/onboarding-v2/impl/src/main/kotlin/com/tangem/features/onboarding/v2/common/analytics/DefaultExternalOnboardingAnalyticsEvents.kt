@@ -70,4 +70,14 @@ internal class DefaultExternalOnboardingAnalyticsEvents @Inject constructor() : 
 
     override fun offlineAttestationFailed(source: AnalyticsParam.ScreensSources): AnalyticsEvent =
         OnboardingAnalyticsEvent.Error.OfflineAttestationFailed(source)
+
+    override fun alreadyActivatedScreenOpened(): AnalyticsEvent =
+        OnboardingAnalyticsEvent.ExistingWallet.AlreadyActivatedScreenOpened()
+
+    override fun buttonActivatedEarlier(): AnalyticsEvent =
+        OnboardingAnalyticsEvent.ExistingWallet.ButtonActivatedEarlier()
+
+    override fun buttonNewWallet(): AnalyticsEvent = OnboardingAnalyticsEvent.ExistingWallet.ButtonNewWallet()
+
+    override fun buttonCloseAlreadyActivated(): AnalyticsEvent = OnboardingAnalyticsEvent.ExistingWallet.ButtonClose()
 }
