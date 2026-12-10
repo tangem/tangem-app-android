@@ -31,7 +31,7 @@ internal class ServicesBlockComponent(
         FeedIconTile(
             title = stringResourceSafe(R.string.all_services_title),
             shape = CircleShape,
-            onClick = { router.push(AllServicesFeatureEntry) },
+            onClick = { router.push(AllServicesFeatureEntry()) },
             modifier = modifier,
         ) {
             Icon(
