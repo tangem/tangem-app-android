@@ -17,8 +17,12 @@ import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSent
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 internal class MoonpayWithdrawOrders @Inject constructor(
     private val orderRepository: TangemPayOrderRepository,
@@ -101,6 +105,21 @@ internal class MoonpayWithdrawOrders @Inject constructor(
             .map { order -> MoonpayPayout(order = order, draft = drafts[order.id]) }
     }
 
+    suspend fun awaitCancel(userWalletId: UserWalletId, orderId: String, timeout: Duration) {
+        val isEnded = withTimeoutOrNull(timeout) {
+            while (!isOrderEnded(userWalletId = userWalletId, orderId = orderId)) {
+                delay(CANCEL_READ_INTERVAL)
+            }
+        } != null
+        if (!isEnded) logger.i("MoonPay payout order $orderId still not canceled after $timeout")
+    }
+
+    private suspend fun isOrderEnded(userWalletId: UserWalletId, orderId: String): Boolean =
+        orderRepository.getOrder(userWalletId = userWalletId, orderId = orderId).fold(
+            ifLeft = { error -> error == TangemPayApiError.OrderNotFound },
+            ifRight = { order -> order.status.isTerminal },
+        )
+
     private suspend fun readDrafts(userWalletId: UserWalletId): List<MoonpayWithdrawDraft> =
         runSuspendCatching { draftStore.getAll(userWalletId) }
             .onFailure { logger.e("Drafts of MoonPay payout orders cannot be read", it) }
@@ -112,6 +131,7 @@ internal class MoonpayWithdrawOrders @Inject constructor(
 
     private companion object {
         val logger = TangemLogger.withTag("MoonpayWithdrawOrders")
+        val CANCEL_READ_INTERVAL = 1.seconds
     }
 }
 

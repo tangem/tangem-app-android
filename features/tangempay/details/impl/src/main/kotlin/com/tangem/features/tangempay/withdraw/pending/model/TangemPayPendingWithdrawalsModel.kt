@@ -31,11 +31,13 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Polls only while the banners are on screen, and only until no recipient check is left. A failed read keeps the
- * banners already shown: the host screen owns the recovery of an expired session.
+ * Polls only while the banners are on screen, and only until no recipient check is left; a withdrawal in progress is
+ * watched for a minute, since a cancel the backend has accepted still reads as in progress for a while. A failed read
+ * keeps the banners already shown: the host screen owns the recovery of an expired session.
  */
 @Suppress("LongParameterList")
 @Stable
@@ -64,6 +66,8 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
     private val reportedRecipientChecks = mutableSetOf<String>()
 
     private val lookedUpRecipientIds = mutableSetOf<String>()
+
+    private val canceledOrderIds = mutableSetOf<String>()
 
     private var isCancelling = false
 
@@ -102,10 +106,15 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
     }
 
     private suspend fun poll() {
+        var inProgressWatch = IN_PROGRESS_WATCH
         while (true) {
             val isLoaded = refresh()
-            if (isLoaded && withdrawals.value.none { it.status == PendingWithdrawalStatus.CHECKING }) return
+            val statuses = withdrawals.value.map(PendingWithdrawal::status)
+            val isChecking = PendingWithdrawalStatus.CHECKING in statuses
+            val isInProgressWatched = PendingWithdrawalStatus.IN_PROGRESS in statuses && inProgressWatch.isPositive()
+            if (isLoaded && !isChecking && !isInProgressWatched) return
             delay(POLL_INTERVAL)
+            inProgressWatch -= POLL_INTERVAL
         }
     }
 
@@ -115,7 +124,7 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
             productInstanceId = params.productInstanceId,
         ) ?: return false
         payouts.abandonedDraftOrderIds().forEach { orderId -> orders.discardDraft(params.userWalletId, orderId) }
-        val pending = payouts.toPendingWithdrawals()
+        val pending = payouts.toPendingWithdrawals().filterNot { it.orderId in canceledOrderIds }
         withdrawals.value = pending
         reportRecipientChecks(pending)
         loadMissingRecipientNames(pending)
@@ -195,7 +204,10 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
         modelScope.launch {
             orders.cancel(userWalletId = params.userWalletId, orderId = orderId)
                 .onLeft { uiMessageSender.send(TangemPayMessagesFactory.createGenericError()) }
-                .onRight { remove(orderId) }
+                .onRight {
+                    canceledOrderIds += orderId
+                    remove(orderId)
+                }
             isCancelling = false
         }
     }
@@ -212,5 +224,6 @@ internal class TangemPayPendingWithdrawalsModel @Inject constructor(
     private companion object {
         val logger = TangemLogger.withTag("TangemPayPendingWithdrawalsModel")
         val POLL_INTERVAL = 10.seconds
+        val IN_PROGRESS_WATCH = 1.minutes
     }
 }
