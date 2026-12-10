@@ -66,6 +66,7 @@ internal class AddStakingNotificationsTransformerTest {
     private val tonIntegration = stakeKitIntegration(StakingIntegrationID.StakeKit.Coin.Ton)
     private val feeWarning = CryptoCurrencyWarning.BalanceNotEnoughForFee(polygonToken(), coin(Blockchain.Ethereum))
 
+    private val extraFeeError = NotificationUM.Error.TonStakingExtraFeeError
     private val extraReserveInfo = StakingNotification.Info.Ordinary(
         title = resourceReference(R.string.staking_notification_ton_extra_reserve_title),
         text = resourceReference(R.string.staking_notification_ton_extra_reserve_info),
@@ -162,6 +163,7 @@ internal class AddStakingNotificationsTransformerTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Ton {
 
         @Test
@@ -181,28 +183,17 @@ internal class AddStakingNotificationsTransformerTest {
             verify(exactly = 1) { clickIntents.onActivateTonAccountNotificationClick() }
         }
 
-        @Test
-        fun `GIVEN ton balance below extra fee threshold WHEN transform THEN extra fee error and primary disabled`() {
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN ton balance WHEN transform THEN extra fee error below threshold and reserve info from it`(
+            model: TonBalanceModel,
+        ) {
             // Act
-            val actual = confirmation(tonTransformer(amount = "0.1").transform(state()))
+            val actual = confirmation(tonTransformer(amount = model.balance).transform(state()))
 
             // Assert
-            assertThat(actual.notifications).containsExactly(NotificationUM.Error.TonStakingExtraFeeError)
-            assertThat(actual.isPrimaryButtonEnabled).isFalse()
-        }
-
-        @Test
-        fun `GIVEN ton balance equal to extra fee threshold WHEN transform THEN no extra fee error`() {
-            // Act
-            val actual = confirmation(
-                transformer(
-                    status = currencyStatus(ton, amount = BigDecimal(0.2)),
-                    integration = tonIntegration,
-                ).transform(state()),
-            )
-
-            // Assert
-            assertThat(actual.notifications).doesNotContain(NotificationUM.Error.TonStakingExtraFeeError)
+            assertThat(actual.notifications).containsExactly(model.notification)
+            assertThat(actual.isPrimaryButtonEnabled).isEqualTo(model.isPrimaryButtonEnabled)
         }
 
         @Test
@@ -216,15 +207,14 @@ internal class AddStakingNotificationsTransformerTest {
             assertThat(actual.notifications).doesNotContain(NotificationUM.Error.TonStakingExtraFeeError)
         }
 
-        @Test
-        fun `GIVEN ton balance above threshold WHEN transform THEN extra reserve info only`() {
-            // Act
-            val actual = confirmation(tonTransformer(amount = "0.3").transform(state()))
-
-            // Assert
-            assertThat(actual.notifications).containsExactly(extraReserveInfo)
-            assertThat(actual.isPrimaryButtonEnabled).isTrue()
-        }
+        private fun provideTestModels() = listOf(
+            TonBalanceModel(balance = "0.1", notification = extraFeeError, isPrimaryButtonEnabled = false),
+            TonBalanceModel(balance = "0.199999999", notification = extraFeeError, isPrimaryButtonEnabled = false),
+            TonBalanceModel(balance = "0.2", notification = extraReserveInfo, isPrimaryButtonEnabled = true),
+            TonBalanceModel(balance = "0.200000000", notification = extraReserveInfo, isPrimaryButtonEnabled = true),
+            TonBalanceModel(balance = "0.200000001", notification = extraReserveInfo, isPrimaryButtonEnabled = true),
+            TonBalanceModel(balance = "0.3", notification = extraReserveInfo, isPrimaryButtonEnabled = true),
+        )
     }
 
     @Nested
@@ -841,4 +831,10 @@ internal class AddStakingNotificationsTransformerTest {
     internal data class OtherStakingErrorModel(val error: StakingError)
 
     internal data class NoFeeModel(val feeState: FeeState)
+
+    internal data class TonBalanceModel(
+        val balance: String,
+        val notification: NotificationUM,
+        val isPrimaryButtonEnabled: Boolean,
+    )
 }
