@@ -23,12 +23,14 @@ import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.loader.TangemLoader
 import com.tangem.core.ui.ds2.loader.TangemLoaderSize
 import com.tangem.core.ui.extensions.resolveReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_share_android_20
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM.ExportHistory
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM.ExportHistory.State
+import com.tangem.feature.walletsettings.impl.R
 
 @Composable
 internal fun ExportHistoryBlock(model: ExportHistory, modifier: Modifier = Modifier) {
@@ -87,6 +89,7 @@ private fun ExportHistoryContent(state: State) {
                     variant = TangemButton.Variant.Secondary,
                     size = TangemButton.Size.X8,
                     iconStart = TangemIconUM.Icon(Icons.ic_arrow_refresh_20),
+                    contentDescription = stringResourceSafe(R.string.common_retry),
                     onClick = state.onRetryClick,
                 )
             },
@@ -101,6 +104,7 @@ private fun ExportHistoryContent(state: State) {
                     variant = TangemButton.Variant.Secondary,
                     size = TangemButton.Size.X8,
                     iconStart = TangemIconUM.Icon(Icons.ic_share_android_20),
+                    contentDescription = stringResourceSafe(R.string.common_share),
                     onClick = state.onShareClick,
                 )
             },
