@@ -3,6 +3,8 @@ package com.tangem.feature.wallet.presentation.wallet.analytics.utils
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.api.PerformanceTrace
+import com.tangem.core.analytics.api.PerformanceTracer
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -11,6 +13,7 @@ import com.tangem.domain.wallets.usecase.CheckIsWalletToppedUpUseCase
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TotalFiatBalance
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletState
@@ -126,11 +129,137 @@ internal class TokenListAnalyticsSenderTest {
         )
     }
 
-    private fun createSender() = TokenListAnalyticsSender(
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class BalanceLoadingTrace {
+
+        private val ethereum: Network = mockk()
+        private val bitcoin: Network = mockk()
+        private val traces = mutableListOf<FakeTrace>()
+        private val performanceTracer = object : PerformanceTracer {
+            override fun start(name: String): PerformanceTrace = FakeTrace(name).also(traces::add)
+        }
+
+        @BeforeEach
+        fun resetTraces() {
+            traces.clear()
+        }
+
+        @Test
+        fun `GIVEN loading balance WHEN trackBalanceLoading THEN trace starts with tokens and networks count`() =
+            runTest {
+                // Arrange
+                val sender = createSender(performanceTracer)
+                val statuses = listOf(
+                    createStatus(value = CryptoCurrencyStatus.Loading, network = ethereum),
+                    createStatus(value = CryptoCurrencyStatus.Loading, network = ethereum),
+                    createStatus(value = CryptoCurrencyStatus.Loading, network = bitcoin),
+                )
+
+                // Act
+                sender.trackBalanceLoading(balance = TotalFiatBalance.Loading, statuses = statuses)
+
+                // Assert
+                val expected = TokenListAnalyticsSender.BALANCE_LOADED_TRACE_NAME to mapOf(
+                    TokenListAnalyticsSender.TOKENS_COUNT to "3",
+                    TokenListAnalyticsSender.NETWORKS_COUNT to "2",
+                )
+                assertThat(traces.map { it.name to it.attributes }).containsExactly(expected)
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN loading started WHEN balance updates THEN trace stops only when every status is final`(
+            model: TraceStopModel,
+        ) = runTest {
+            // Arrange
+            val sender = createSender(performanceTracer)
+            sender.trackBalanceLoading(
+                balance = TotalFiatBalance.Loading,
+                statuses = listOf(createStatus(value = CryptoCurrencyStatus.Loading)),
+            )
+
+            // Act
+            sender.trackBalanceLoading(balance = model.balance, statuses = model.values.map { createStatus(it) })
+
+            // Assert
+            val trace = traces.single()
+            assertThat(trace.isStopped to trace.attributes[TokenListAnalyticsSender.HAS_ERROR])
+                .isEqualTo(model.expectedStop to model.expectedHasError)
+        }
+
+        private fun provideTestModels() = listOf(
+            // a token without a quote fails the total while another network is still loading
+            TraceStopModel(
+                balance = TotalFiatBalance.Failed,
+                values = listOf(loadedValue(), CryptoCurrencyStatus.Loading),
+                expectedStop = false,
+                expectedHasError = null,
+            ),
+            // one currency is cache-only, so the total is ONLY_CACHE while another currency is still from cache
+            TraceStopModel(
+                balance = loaded(BigDecimal.ONE, StatusSource.ONLY_CACHE),
+                values = listOf(loadedValue(StatusSource.ONLY_CACHE), loadedValue(StatusSource.CACHE)),
+                expectedStop = false,
+                expectedHasError = null,
+            ),
+            TraceStopModel(
+                balance = loaded(BigDecimal.ONE, StatusSource.CACHE),
+                values = listOf(loadedValue()),
+                expectedStop = false,
+                expectedHasError = null,
+            ),
+            TraceStopModel(
+                balance = TotalFiatBalance.Failed,
+                values = listOf(loadedValue(), loadedValue()),
+                expectedStop = true,
+                expectedHasError = "Yes",
+            ),
+            TraceStopModel(
+                balance = loaded(BigDecimal.ONE, StatusSource.ACTUAL),
+                values = listOf(loadedValue(), loadedValue()),
+                expectedStop = true,
+                expectedHasError = "No",
+            ),
+            TraceStopModel(
+                balance = loaded(BigDecimal.ONE, StatusSource.ONLY_CACHE),
+                values = listOf(loadedValue(StatusSource.ONLY_CACHE), loadedValue()),
+                expectedStop = true,
+                expectedHasError = "No",
+            ),
+        )
+
+        private suspend fun TokenListAnalyticsSender.trackBalanceLoading(
+            balance: TotalFiatBalance,
+            statuses: List<CryptoCurrencyStatus>,
+        ) {
+            trackBalanceLoading(
+                displayedUiState = displayedState,
+                userWalletId = UserWalletId("01"),
+                totalFiatBalance = balance,
+                flattenCurrencies = statuses,
+            )
+        }
+
+        private fun createStatus(
+            value: CryptoCurrencyStatus.Value,
+            network: Network = ethereum,
+        ): CryptoCurrencyStatus = mockk {
+            every { this@mockk.value } returns value
+            every { currency.network } returns network
+        }
+
+        private fun loadedValue(source: StatusSource = StatusSource.ACTUAL): CryptoCurrencyStatus.Value =
+            mockk<CryptoCurrencyStatus.Loaded> {
+                every { sources } returns CryptoCurrencyStatus.Sources(networkSource = source)
+            }
+    }
+
+    private fun createSender(performanceTracer: PerformanceTracer = mockk(relaxed = true)) = TokenListAnalyticsSender(
         analyticsEventHandler = analyticsEventHandler,
         checkIsWalletToppedUpUseCase = checkIsWalletToppedUpUseCase,
         screenLifecycleProvider = ScreenLifecycleProvider(),
-        performanceTracer = mockk(relaxed = true),
+        performanceTracer = performanceTracer,
     )
 
     private suspend fun TokenListAnalyticsSender.send(wallet: UserWallet, balance: TotalFiatBalance, tokensCount: Int) {
@@ -165,6 +294,27 @@ internal class TokenListAnalyticsSenderTest {
         val updates: List<Pair<TotalFiatBalance, Int>>,
         val expected: List<Map<String, String>>,
     )
+
+    data class TraceStopModel(
+        val balance: TotalFiatBalance,
+        val values: List<CryptoCurrencyStatus.Value>,
+        val expectedStop: Boolean,
+        val expectedHasError: String?,
+    )
+
+    private class FakeTrace(val name: String) : PerformanceTrace {
+
+        val attributes = mutableMapOf<String, String>()
+        var isStopped = false
+
+        override fun putAttribute(name: String, value: String) {
+            attributes[name] = value
+        }
+
+        override fun stop() {
+            isStopped = true
+        }
+    }
 
     private companion object {
         val empty = AnalyticsParam.CardBalanceState.Empty

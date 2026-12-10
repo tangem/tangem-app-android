@@ -35,6 +35,9 @@ import com.tangem.test.core.assertEitherRight
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.google.common.truth.Truth.assertThat
 import io.mockk.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -298,10 +301,10 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             multiNetworkStatusFetcher(params = networkStatusFetcherParams)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -352,10 +355,10 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             multiQuoteStatusFetcher(params = quoteStatusFetcherParams)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -412,12 +415,12 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.ethereum)
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.stellar)
             multiStakingBalanceFetcher(params = stakingBalanceFetcherParams)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -459,11 +462,11 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.ethereum)
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.stellar)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -509,11 +512,11 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.ethereum)
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.stellar)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -565,11 +568,11 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.ethereum)
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.stellar)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -641,7 +644,6 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             multiNetworkStatusFetcher(params = networkStatusFetcherParams)
             multiQuoteStatusFetcher(params = quoteStatusFetcherParams)
@@ -649,6 +651,7 @@ internal class WalletBalanceFetcherTest {
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.stellar)
             multiStakingBalanceFetcher(params = stakingBalanceFetcherParams)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -710,7 +713,6 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             multiWalletBalanceFetcher.fetchingSources
             multiNetworkStatusFetcher(params = networkStatusFetcherParams)
             multiQuoteStatusFetcher(params = quoteStatusFetcherParams)
@@ -718,6 +720,7 @@ internal class WalletBalanceFetcherTest {
             stakingIdFactory.create(userWalletId = userWalletId, cryptoCurrency = cryptoCurrencyFactory.stellar)
             multiStakingBalanceFetcher(params = stakingBalanceFetcherParams)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -770,11 +773,11 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             singleWalletWithTokenBalanceFetcher.fetchingSources
             multiNetworkStatusFetcher(params = networkStatusFetcherParams)
             multiQuoteStatusFetcher(params = quoteStatusFetcherParams)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -828,11 +831,11 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             singleWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
             singleWalletBalanceFetcher.fetchingSources
             multiNetworkStatusFetcher(params = networkStatusFetcherParams)
             multiQuoteStatusFetcher(params = quoteStatusFetcherParams)
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -894,8 +897,8 @@ internal class WalletBalanceFetcherTest {
         coVerifyOrder {
             userWalletsListRepository.getSyncStrict(userWalletId)
             multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
-            expressServiceFetcher.fetch(userWallet = any(), assetIds = any())
         }
+        coVerify(exactly = 1) { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) }
 
         coVerify(inverse = true) {
             singleWalletWithTokenBalanceFetcher.getCryptoCurrencies(userWallet = any())
@@ -1104,6 +1107,70 @@ internal class WalletBalanceFetcherTest {
         assertEither(actual, expected)
         coVerify(exactly = 1) { fetchTangemPayAccountStatusesUseCase(userWalletId) }
         coVerify(inverse = true) { multiNetworkStatusFetcher(params = any()) }
+    }
+
+    @Test
+    fun `GIVEN Express assets are still loading WHEN fetch THEN balances are fetched without waiting for them`() =
+        runTest {
+            // Arrange
+            val events = mutableListOf<String>()
+            val expressResult = CompletableDeferred<Either<Throwable, Unit>>()
+            arrangeSuspendedExpressFetch(events = events, expressResult = expressResult)
+            coEvery { multiNetworkStatusFetcher(params = any()) } coAnswers {
+                events += "network"
+                Unit.right()
+            }
+
+            // Act
+            val actual = async { createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId)) }
+            runCurrent()
+            expressResult.complete(Unit.right())
+
+            // Assert
+            assertEither(actual.await(), Unit.right())
+            assertThat(events).containsExactly("express start", "network", "express end").inOrder()
+        }
+
+    @Test
+    fun `GIVEN a balance source fails WHEN fetch THEN the Express fetch is not cancelled`() = runTest {
+        // Arrange
+        val events = mutableListOf<String>()
+        val expressResult = CompletableDeferred<Either<Throwable, Unit>>()
+        arrangeSuspendedExpressFetch(events = events, expressResult = expressResult)
+        coEvery { multiNetworkStatusFetcher(params = any()) } coAnswers {
+            events += "network"
+            IllegalStateException("Error").left()
+        }
+
+        // Act
+        val actual = async { createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId)) }
+        runCurrent()
+        expressResult.complete(Unit.right())
+
+        // Assert
+        assertThat(actual.await().isLeft()).isTrue()
+        assertThat(events).containsExactly("express start", "network", "express end").inOrder()
+    }
+
+    private fun arrangeSuspendedExpressFetch(
+        events: MutableList<String>,
+        expressResult: CompletableDeferred<Either<Throwable, Unit>>,
+    ) {
+        val cardTypesResolver = mockk<CardTypesResolver> {
+            every { isMultiwalletAllowed() } returns true
+        }
+
+        mockColdWallet(cardTypesResolver)
+        coEvery {
+            multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any())
+        } returns cryptoCurrencyFactory.ethereumAndStellar.toSet()
+        every { multiWalletBalanceFetcher.fetchingSources } returns setOf(
+            WalletFetchingSource.Balance(setOf(FetchingSource.NETWORK)),
+        )
+        coEvery { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) } coAnswers {
+            events += "express start"
+            expressResult.await().also { events += "express end" }
+        }
     }
 
     private fun arrangeTangemPayAndMoneyFetch(currencies: Set<CryptoCurrency>) {
