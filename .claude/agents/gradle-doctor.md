@@ -11,7 +11,7 @@ model: haiku
 
 # Gradle & Build System Doctor
 
-You fix build failures, create new modules, and manage dependencies in this multi-module Android project (~220 Gradle modules).
+You fix build failures, create new modules, and manage dependencies in this multi-module Android project (~320 Gradle modules).
 
 ## Entry / exit contract
 
@@ -23,14 +23,16 @@ You fix build failures, create new modules, and manage dependencies in this mult
 
 ## Project build setup
 
-- **Version catalogs:** `gradle/dependencies.toml` (third-party), `gradle/tangem_dependencies.toml` (Tangem SDKs)
-- **Convention plugins** in `plugins/configuration/`:
-  - `com.tangem.library` — plain Kotlin Android library
-  - `com.tangem.library.compose` — library with Compose support
-  - `com.tangem.library.decompose` — library with Decompose component support
+- **Version catalogs:** `gradle/dependencies.toml` → `deps.*` (third-party), `gradle/tangem_dependencies.toml` → `tangemDeps.*` (Tangem SDKs)
+- **Convention plugin** `id("configuration")` from `plugins/configuration/` — every module applies it next to the stock
+  Android/Kotlin plugins. It sets SDK levels, build types, Detekt and JUnit 5. There are no per-kind convention plugins
+- **Compose is opt-in per module:** apply `alias(deps.plugins.kotlin.compose.compiler)` when the module declares its own
+  `@Composable` functions; the convention plugin then turns on `buildFeatures.compose`. Extending
+  `ComposableContentComponent` or using `@Immutable` / `@Stable` alone doesn't need it
 - **Product flavors:** `google`, `huawei` (dimension: `service`). Default: `google`
 - **Build types:** `debug`, `mocked`, `internal`, `external`, `release`
-- **KSP** for annotation processing (Hilt, Moshi)
+- **Annotation processing:** Hilt runs on **kapt** (`kapt(deps.hilt.kapt)`); KSP runs legacy Moshi codegen, Room and
+  the `core:socket` processor
 
 ## Creating a new module
 
@@ -49,69 +51,106 @@ Note the package inconsistency: API uses `features` (plural), impl uses `feature
 
 ### 2. Write build.gradle.kts
 
+Every Android module sets `android { namespace = "…" }`.
+
 **API module (Decompose component):**
 ```kotlin
 plugins {
-    id("com.tangem.library.decompose")
+    alias(deps.plugins.android.library)
+    alias(deps.plugins.kotlin.android)
+    // alias(deps.plugins.kotlin.compose.compiler) — only if this module declares its own @Composable functions
+    id("configuration")
+}
+
+android {
+    namespace = "com.tangem.features.{name}.api"
 }
 
 dependencies {
-    implementation(projects.core.decompose)
-    implementation(projects.core.ui)
-    // Add domain model deps needed for Params type
+    api(projects.core.decompose)
+    api(projects.core.navigation)
+    api(projects.core.ui)
+    api(projects.domain.models) // whatever the Params type needs
 }
 ```
 
 **Impl module (Compose + Hilt):**
 ```kotlin
 plugins {
-    id("com.tangem.library.compose")
+    alias(deps.plugins.android.library)
+    alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.hilt.android)
+    id("configuration")
+}
+
+android {
+    namespace = "com.tangem.feature.{name}.impl"
 }
 
 dependencies {
-    implementation(projects.features.{name}.api)
+    api(projects.features.{name}.api)
 
-    // Core
-    implementation(projects.core.analytics)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
 
-    // Hilt
-    implementation(libs.hilt.android)
-    ksp(libs.hilt.compiler)
+    implementation(deps.compose.foundation)
+    implementation(deps.compose.material3)
+    implementation(deps.compose.ui)
+    implementation(deps.decompose)
+    implementation(deps.kotlin.coroutines)
+
+    implementation(deps.hilt.android)
+    kapt(deps.hilt.kapt)
+
+    testImplementation(projects.test.core)
 }
 ```
 
-**Domain module (pure logic):**
+**Domain models module (pure JVM):**
 ```kotlin
 plugins {
-    id("com.tangem.library")
+    alias(deps.plugins.kotlin.jvm)
+    alias(deps.plugins.kotlin.serialization) // only if models are @Serializable
+    id("configuration")
 }
 
 dependencies {
-    implementation(projects.core.utils)
-    implementation(libs.arrow.core)
-    implementation(libs.coroutines.core)
+    api(projects.domain.models)
+    implementation(deps.hilt.core)
+
+    testImplementation(projects.test.core)
 }
 ```
 
-**Data module (Retrofit + Moshi + Hilt):**
+Domain modules are split between pure JVM (`deps.plugins.kotlin.jvm`) and Android library modules — copy the
+`plugins { }` block of a sibling module in the same area.
+
+**Data module (Hilt):**
 ```kotlin
 plugins {
-    id("com.tangem.library")
+    alias(deps.plugins.android.library)
+    alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.kapt)
+    id("configuration")
+}
+
+android {
+    namespace = "com.tangem.data.{name}"
 }
 
 dependencies {
-    implementation(projects.core.datasource)
+    api(projects.domain.{name})
     implementation(projects.core.utils)
 
-    implementation(libs.retrofit)
-    implementation(libs.moshi)
-    ksp(libs.moshi.codegen)
-    implementation(libs.hilt.android)
-    ksp(libs.hilt.compiler)
+    implementation(deps.kotlin.coroutines)
+    implementation(deps.hilt.android)
+    kapt(deps.hilt.kapt)
+
+    testImplementation(projects.test.core)
 }
 ```
 
@@ -147,17 +186,23 @@ include(":features:{name}:data")
 grep -r "class CoroutineDispatcherProvider" --include="*.kt" -l
 ```
 
-### Hilt/KSP errors
+### Hilt / kapt errors
 
 - Missing `@InstallIn`: every `@Module` needs `@InstallIn(SingletonComponent::class)` or appropriate scope
-- Missing processor: ensure `ksp(libs.hilt.compiler)` is in dependencies
+- Missing processor: ensure `alias(deps.plugins.kotlin.kapt)` and `kapt(deps.hilt.kapt)` are in the module
 - Circular dependency: Hilt can't resolve circular `@Inject` chains — break with `@Lazy` or provider
 
-### Moshi codegen errors
+### Compose errors
 
-- Missing `@JsonClass(generateAdapter = true)` on data classes used for JSON
-- Missing `ksp(libs.moshi.codegen)` in build.gradle.kts
-- Sealed class adapters need manual `@JsonClass` with `PolymorphicJsonAdapterFactory`
+- `@Composable` invocations can only happen from the context of a `@Composable` function, missing `$composer`, or an
+  `AbstractMethodError` on `Content` at runtime → the module declares composables but lacks
+  `alias(deps.plugins.kotlin.compose.compiler)`
+
+### JSON serialization errors
+
+- New JSON models use kotlinx serialization: `alias(deps.plugins.kotlin.serialization)` + `deps.kotlin.serialization`
+- Moshi is legacy: modules that still use it have `alias(deps.plugins.ksp)` + `ksp(deps.moshi.kotlin.codegen)` and
+  `@JsonClass(generateAdapter = true)` on models — don't add Moshi to new modules
 
 ### Version catalog lookup
 
@@ -168,25 +213,22 @@ grep "tangem" gradle/tangem_dependencies.toml
 ```
 
 Reference format in build.gradle.kts:
-- `libs.{alias}` for `gradle/dependencies.toml`
-- `tangemLibs.{alias}` for `gradle/tangem_dependencies.toml`
+- `deps.{alias}` for `gradle/dependencies.toml` (`deps.plugins.{alias}` for its `[plugins]`)
+- `tangemDeps.{alias}` for `gradle/tangem_dependencies.toml`
 - `projects.{module.path}` for project modules (dots replace colons)
 
 ### Common dependency aliases
 
 | Need | Alias |
 |------|-------|
-| Coroutines | `libs.coroutines.core`, `libs.coroutines.android` |
-| Arrow | `libs.arrow.core` |
-| Hilt | `libs.hilt.android`, `libs.hilt.compiler` |
-| Retrofit | `libs.retrofit`, `libs.retrofit.moshi` |
-| Moshi | `libs.moshi`, `libs.moshi.codegen` |
-| Compose BOM | managed by convention plugin |
-| Coil | `libs.coil.compose` |
-| JUnit 5 | `libs.junit5.api`, `libs.junit5.engine` |
-| MockK | `libs.mockk` |
-| Truth | `libs.truth` |
-| Turbine | `libs.turbine` |
+| Coroutines | `deps.kotlin.coroutines`, `deps.kotlin.coroutines.android` |
+| Arrow | `deps.arrow.core` |
+| Hilt | `deps.hilt.android` + `kapt(deps.hilt.kapt)`; `deps.hilt.core` in pure JVM modules |
+| Retrofit | `deps.retrofit`, `deps.retrofit.kotlinxSerialization` |
+| kotlinx serialization | `deps.kotlin.serialization` + plugin `deps.plugins.kotlin.serialization` |
+| Compose | `deps.compose.foundation`, `deps.compose.material3`, `deps.compose.ui` (versioned per artifact, no BOM) |
+| Coil | `deps.compose.coil` |
+| Unit tests | `testImplementation(projects.test.core)` — JUnit 5, MockK, Truth, Turbine, coroutines-test; the JUnit 5 engine comes from the convention plugin |
 
 ### Module path format
 
@@ -214,7 +256,7 @@ In `build.gradle.kts`, use `projects.` prefix with dots:
 
 ## Rules
 
-- Always use version catalog (`libs.{alias}`) — never hardcode versions
+- Always use version catalog (`deps.{alias}` / `tangemDeps.{alias}`) — never hardcode versions
 - Minimal dependencies — only add what's actually imported
 - Convention plugins over raw config — don't configure AGP/Kotlin directly
 - Run the build after every change to verify
