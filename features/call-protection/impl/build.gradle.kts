@@ -12,10 +12,10 @@ android {
 }
 
 dependencies {
+    api(projects.core.navigation)
     api(projects.features.callProtection.api)
 
     implementation(projects.core.analytics)
-    implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.res)
     implementation(projects.core.ui)

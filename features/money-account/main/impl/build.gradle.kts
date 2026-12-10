@@ -30,6 +30,7 @@ dependencies {
     implementation(projects.domain.models)
     implementation(projects.domain.moneyAccount)
     implementation(projects.domain.moneyAccount.models)
+    implementation(projects.domain.tangempay.models)
     implementation(projects.domain.wallets)
     implementation(projects.domain.wallets.models)
 

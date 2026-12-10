@@ -11,6 +11,7 @@ dependencies {
     // endregion
 
     // region Other libraries
+    api(deps.arrow.core)
     api(deps.jodatime)
     // endregion
 

@@ -65,5 +65,7 @@ dependencies {
     testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.core)
+    testImplementation(projects.domain.demo.models)
     testImplementation(tangemDeps.blockchain)
+    testImplementation(tangemDeps.card.core)
 }
