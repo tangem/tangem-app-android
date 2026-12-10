@@ -271,6 +271,8 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             status
         }
 
+    override suspend fun getCachedRegionStatus(): CollectiblesRegionStatus? = regionStore.getOrNull()
+
     private suspend fun fetchMachinesPage(
         config: CollectibleGachaMachinesListConfig,
         cursor: String?,

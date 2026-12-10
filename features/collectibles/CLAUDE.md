@@ -378,7 +378,7 @@ request keeps the known verdict.
   the button's own loader, and creates the account only in an allowed region. An existing account is entered from
   anywhere.
 - **Main** asks with `skipCache = true` on open and on pull-to-refresh and shows the warning banner on `Restricted`;
-  `Unknown` hides it.
+  on `Unknown` it follows `lastKnown` (the verdict cached in this process) and leaves the banner as it was when there is none.
 - **Add funds, "Open for …" (machine details) and Sell back (reward card)** ask with the cache.
 
 Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `Restricted` calls `onRestricted`; `Allowed`

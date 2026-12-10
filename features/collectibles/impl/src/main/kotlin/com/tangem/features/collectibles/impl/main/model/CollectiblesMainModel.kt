@@ -242,18 +242,27 @@ internal class CollectiblesMainModel @Inject constructor(
 
     private fun refreshRegion() {
         modelScope.launch {
-            val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
-            val restricted = status as? CollectiblesRegionStatus.Restricted
-            // No banner yet: report it once when it appears, not on every refresh while it stays
-            if (restricted != null && uiState.value.regionRestrictionDescription == null) {
-                analyticsEventHandler.send(
-                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(
-                        restricted.countryCode,
-                        RegionRestrictionSource.Main,
-                    ),
-                )
+            val regionStatus = getRegionStatusUseCase(params.userWalletId, skipCache = true)
+            val status = when (regionStatus) {
+                is CollectiblesRegionStatus.Unknown -> regionStatus.lastKnown ?: return@launch
+                else -> regionStatus
             }
-            val description = restricted?.let { regionRestrictionDescription(it.countryCode) }
+
+            val description = if (status is CollectiblesRegionStatus.Restricted) {
+                if (uiState.value.regionRestrictionDescription == null) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                            status.countryCode,
+                            RegionRestrictionSource.Main,
+                        ),
+                    )
+                }
+
+                regionRestrictionDescription(status.countryCode)
+            } else {
+                null
+            }
+
             uiState.update { state -> state.copy(regionRestrictionDescription = description) }
         }
     }
