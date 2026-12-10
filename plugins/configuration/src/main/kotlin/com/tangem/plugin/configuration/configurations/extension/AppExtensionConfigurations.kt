@@ -11,7 +11,6 @@ import com.android.build.gradle.internal.dsl.BuildType as AndroidBuildType
 internal fun AppExtension.configure(project: Project) {
     configureSdk()
     configureDefaultConfig(project)
-    configureBuildFeatures()
     configureBuildTypes()
     configurePackagingOptions()
     configureCompose(project)
@@ -42,13 +41,6 @@ private fun AppExtension.configureDefaultConfig(project: Project) {
 
         testInstrumentationRunner = "com.tangem.common.HiltTestRunner"
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
-    }
-}
-
-// TODO: [REDACTED_JIRA]
-private fun AppExtension.configureBuildFeatures() {
-    buildFeatures.apply {
-        viewBinding = true
     }
 }
 
