@@ -4,15 +4,12 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
-import com.tangem.features.polymarket.impl.common.formatSlippagePercent
 import com.tangem.utils.StringsSigns.ARROW_RIGHT
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import kotlinx.collections.immutable.ImmutableList
@@ -258,16 +255,6 @@ internal data class SlippageUM(val percent: BigDecimal, val isDefault: Boolean) 
             percent = percent,
             isDefault = percent.compareTo(DEFAULT_SLIPPAGE_PERCENT) == 0,
         )
-    }
-}
-
-internal fun SlippageUM.label(): TextReference {
-    val formatted = percent.formatSlippagePercent()
-
-    return if (isDefault) {
-        resourceReference(R.string.prediction_place_slippage_default, wrappedList(formatted))
-    } else {
-        stringReference(formatted)
     }
 }
 

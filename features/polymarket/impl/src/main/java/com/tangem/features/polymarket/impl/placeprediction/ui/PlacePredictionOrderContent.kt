@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -17,16 +18,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.components.ClearFocusOnKeyboardHidden
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.extensions.copy
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
@@ -67,6 +74,8 @@ internal fun PlacePredictionOrderContent(
     var footerHeight by remember { mutableIntStateOf(0) }
     val isIdle = state.submit is SubmitUM.Idle
     val focusManager = LocalFocusManager.current
+
+    ClearFocusOnKeyboardHidden()
 
     TangemTopBarScaffold(
         modifier = modifier,
@@ -121,12 +130,25 @@ private fun OrderBody(
 ) {
     val isIdle = state.submit is SubmitUM.Idle
     val isAdjustable = isIdle && state.isTradable()
+    val focusManager = LocalFocusManager.current
+    val dismissKeyboardOnDrag = remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    focusManager.clearFocus()
+                }
+                return Offset.Zero
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
+            .fillMaxSize()
             .imePadding()
+            .nestedScroll(dismissKeyboardOnDrag)
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(contentPadding.copy(bottom = 0.dp)),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -171,9 +193,13 @@ private fun OrderBody(
                 onLiveMarketClick = intents::onLiveMarketClick.takeIf { state.liveWindowEventId != null },
             )
         }
-        Spacer(modifier = Modifier.height(with(LocalDensity.current) { footerHeight.toDp() }))
+        Spacer(
+            modifier = Modifier.height(with(LocalDensity.current) { footerHeight.toDp() } + FOOTER_FADE_HEIGHT),
+        )
     }
 }
+
+private val FOOTER_FADE_HEIGHT = 16.dp
 
 internal fun PlacePredictionUM.isTotalLoading(): Boolean =
     quote is QuoteUM.Loading || (order as? OrderSideUM.Sell)?.position is SellPositionUM.Loading
