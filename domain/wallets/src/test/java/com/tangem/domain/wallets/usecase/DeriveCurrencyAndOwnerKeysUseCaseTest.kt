@@ -405,6 +405,45 @@ internal class DeriveCurrencyAndOwnerKeysUseCaseTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FindCurrenciesWithMissingKeys {
+
+        @Test
+        fun `GIVEN some currencies miss keys WHEN findCurrenciesWithMissingKeys THEN only they are returned`() = runTest {
+            // Arrange
+            val missing = mockk<CryptoCurrency>()
+            val derived = mockk<CryptoCurrency>()
+            val empty = mockk<CryptoCurrency>()
+            coEvery { derivationsRepository.findMissingDerivations(userWalletId, listOf(missing)) } returns
+                mapOf(currencySeedKey to listOf(currencyPath))
+            coEvery { derivationsRepository.findMissingDerivations(userWalletId, listOf(derived)) } returns emptyMap()
+            coEvery { derivationsRepository.findMissingDerivations(userWalletId, listOf(empty)) } returns
+                mapOf(currencySeedKey to emptyList())
+
+            // Act
+            val actual = useCase.findCurrenciesWithMissingKeys(userWalletId, listOf(missing, derived, empty))
+
+            // Assert
+            assertThat(actual.getOrNull()).containsExactly(missing)
+            coVerify(exactly = 0) { jointOwnerKeysRepository.findMissingOwnerKeyDerivations(any()) }
+            coVerify(exactly = 0) { collectiblesOwnerKeysRepository.findMissingOwnerKeyDerivation(any()) }
+        }
+
+        @Test
+        fun `GIVEN lookup throws WHEN findCurrenciesWithMissingKeys THEN returns the error`() = runTest {
+            // Arrange
+            val error = IllegalStateException("lookup failed")
+            coEvery { derivationsRepository.findMissingDerivations(userWalletId, any()) } throws error
+
+            // Act
+            val actual = useCase.findCurrenciesWithMissingKeys(userWalletId, currencies)
+
+            // Assert
+            assertThat(actual.leftOrNull()).isEqualTo(error)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class GetMissingDerivations {
 
         @Test

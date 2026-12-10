@@ -201,7 +201,7 @@ internal sealed class OnboardingAnalyticsEvent(
             durationMillis: Long,
             tokensCount: Int,
             failedAccountsCount: Int,
-            isTangemPaySynced: Boolean,
+            isTangemPaySynced: Boolean?,
             errorCode: Int? = null,
         ) : ExistingWallet(
             event = "Sync Finished",
@@ -211,7 +211,7 @@ internal sealed class OnboardingAnalyticsEvent(
                 put(DURATION, "$durationMillis")
                 put(TOKENS_COUNT, "$tokensCount")
                 put(FAILED_ACCOUNTS_COUNT, "$failedAccountsCount")
-                put(TANGEM_PAY_SYNCED, "$isTangemPaySynced")
+                isTangemPaySynced?.let { put(TANGEM_PAY_SYNCED, "$it") }
                 errorCode?.let { put(ERROR_CODE, "$it") }
             },
         ) {
@@ -220,7 +220,6 @@ internal sealed class OnboardingAnalyticsEvent(
                 Success("Success"),
                 Partial("Partial"),
                 Failed("Failed"),
-                Cancelled("Cancelled"),
             }
         }
 

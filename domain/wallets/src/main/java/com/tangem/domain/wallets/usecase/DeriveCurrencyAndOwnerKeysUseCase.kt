@@ -70,6 +70,17 @@ class DeriveCurrencyAndOwnerKeysUseCase(
         return Either.catch { findMissingDerivations(userWalletId, currencies).hasPaths() }
     }
 
+    suspend fun findCurrenciesWithMissingKeys(
+        userWalletId: UserWalletId,
+        currencies: List<CryptoCurrency>,
+    ): Either<Throwable, List<CryptoCurrency>> {
+        return Either.catch {
+            currencies.filter { currency ->
+                derivationsRepository.findMissingDerivations(userWalletId, listOf(currency)).hasPaths()
+            }
+        }
+    }
+
     suspend fun getMissingDerivations(
         userWalletId: UserWalletId,
         currencies: List<CryptoCurrency>,

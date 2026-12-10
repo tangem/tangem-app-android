@@ -167,7 +167,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, type.outcome)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, type.outcome))
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 0) { storeTangemPayInitialDataUseCase(any(), any()) }
             coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase(any(), any()) }
@@ -237,7 +237,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
             coVerify(exactly = 2) { isTangemPaySyncRequiredUseCase(WALLET_ID) }
             coVerify(exactly = 1) { storeTangemPayInitialDataUseCase(WALLET_ID, tangemPayInitialData) }
         }
@@ -255,7 +255,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
             coVerify(exactly = 1) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, true) }
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 1) { storeTangemPayInitialDataUseCase(WALLET_ID, tangemPayInitialData) }
@@ -271,7 +271,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = false))
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 0) { storeTangemPayInitialDataUseCase(any(), any()) }
         }
@@ -285,7 +285,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
             coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(any(), any()) }
         }
 
@@ -299,7 +299,7 @@ internal class SyncWalletOnDeviceInteractorTest {
                 val actual = interactor(WALLET_ID, CURRENCIES)
 
                 // Assert
-                assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.NOTHING_MISSING, REGISTERED)))
+                assertThat(actual).isEqualTo(tapped(DerivationOutcome.NOTHING_MISSING, REGISTERED, isTangemPaySynced = false))
                 coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(any(), any()) }
             }
 
@@ -321,7 +321,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
         }
 
         @Test
@@ -336,7 +336,7 @@ internal class SyncWalletOnDeviceInteractorTest {
                 val actual = interactor(WALLET_ID, CURRENCIES)
 
                 // Assert
-                assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.NOTHING_DERIVED, REGISTERED)))
+                assertThat(actual).isEqualTo(tapped(DerivationOutcome.NOTHING_DERIVED, REGISTERED, isTangemPaySynced = false))
             }
 
         @Test
@@ -396,7 +396,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = false))
         }
 
         @Test
@@ -442,3 +442,11 @@ internal class SyncWalletOnDeviceInteractorTest {
         val REGISTERED = ColdWalletRegistrationOutcome.Registered
     }
 }
+
+private fun tapped(
+    derivation: DerivationOutcome,
+    registration: ColdWalletRegistrationOutcome?,
+    isTangemPaySynced: Boolean? = null,
+): Either<Throwable, WalletSyncOutcome> = Either.Right(
+    WalletSyncOutcome(derivation, registration, isCardTapped = true, isTangemPaySynced = isTangemPaySynced),
+)

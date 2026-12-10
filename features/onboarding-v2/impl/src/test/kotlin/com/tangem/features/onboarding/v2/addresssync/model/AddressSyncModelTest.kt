@@ -28,6 +28,8 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.features.onboarding.v2.TitleProvider
+import com.tangem.features.onboarding.v2.addresssync.analytics.AddressSyncAnalyticsSender
+import com.tangem.features.onboarding.v2.addresssync.analytics.AddressSyncResult
 import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor
 import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor.WalletSyncOutcome
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
@@ -71,6 +73,7 @@ internal class AddressSyncModelTest {
     private val paramsContainer: ParamsContainer = mockk()
     private val walletBalanceFetcher: WalletBalanceFetcher = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
+    private val analyticsSender: AddressSyncAnalyticsSender = mockk(relaxUnitFun = true)
     private val testInnerNavigation = MutableStateFlow(
         value = MultiWalletInnerNavigationState(
             stackSize = 0,
@@ -106,6 +109,7 @@ internal class AddressSyncModelTest {
             walletBalanceFetcher,
             uiMessageSender,
             titleProvider,
+            analyticsSender,
         )
         testInnerNavigation.value = MultiWalletInnerNavigationState(stackSize = 0, stackMaxSize = 0)
         coEvery { canUseBiometryUseCase.strict() } returns false
@@ -581,6 +585,164 @@ internal class AddressSyncModelTest {
         private val syncFailedTitle = resourceReference(R.string.common_something_went_wrong)
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SyncFinishedAnalytics {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a sync attempt WHEN it ends THEN the sender gets its result`(model: SyncResultModel) = runTest {
+            // Arrange
+            val accountList = AccountList.empty(userWalletId = walletId, cryptoCurrencies = currencies)
+            coEvery { singleAccountListSupplier.getSyncOrNull(walletId) } returns accountList
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns model.derivation
+            every { getWalletLinkStatusUseCase(walletId) } returns flowOf(model.isLinked)
+            every { getUserWalletUseCase(walletId) } returns Either.Right(model.userWallet)
+            coEvery { linkWalletToDeviceUseCase(any()) } returns model.link
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                analyticsSender.onSyncStarted(walletId, accountList)
+                analyticsSender.onSyncFinished(walletId, accountList, model.expected)
+            }
+            verify(exactly = model.expectedLinkTaps) { analyticsSender.onLinkCardTapped() }
+        }
+
+        @Test
+        fun `GIVEN the device sync succeeds WHEN Sync THEN the sender gets the outcome`() = runTest {
+            // Arrange
+            val outcome = WalletSyncOutcome(
+                derivation = DerivationOutcome.DERIVED,
+                registration = null,
+                isCardTapped = true,
+                isTangemPaySynced = false,
+            )
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns Either.Right(outcome)
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsSender.onDeviceSynced(outcome) }
+        }
+
+        @Test
+        fun `GIVEN the device sync fails WHEN Sync THEN the sender gets the error`() = runTest {
+            // Arrange
+            val error = TangemSdkError.UserCancelled()
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns Either.Left(error)
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsSender.onDeviceSyncFailed(error) }
+        }
+
+        private fun provideTestModels(): List<SyncResultModel> {
+            val coldWallet = mockk<UserWallet.Cold>()
+            val sdkError = TangemSdkError.WalletNotFound()
+            val unknownError = TangemSdkError.ExceptionError(null)
+            return listOf(
+                SyncResultModel(derivation = synced(DerivationOutcome.DERIVED), expected = AddressSyncResult.Synced),
+                SyncResultModel(
+                    derivation = Either.Left(TangemSdkError.UserCancelled()),
+                    expected = AddressSyncResult.Cancelled,
+                ),
+                SyncResultModel(derivation = Either.Left(sdkError), expected = AddressSyncResult.Failed(sdkError.code)),
+                SyncResultModel(
+                    derivation = Either.Left(unknownError),
+                    expected = AddressSyncResult.Failed(unknownError.code),
+                ),
+                SyncResultModel(
+                    derivation = Either.Left(IllegalStateException()),
+                    expected = AddressSyncResult.Failed(),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_DERIVED),
+                    expected = AddressSyncResult.Failed(),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.DERIVED, ColdWalletRegistrationOutcome.Failed("reason")),
+                    isLinked = false,
+                    expected = AddressSyncResult.Failed(),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Right(true),
+                    expected = AddressSyncResult.Synced,
+                    expectedLinkTaps = 1,
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Right(false),
+                    expected = AddressSyncResult.Synced,
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.Cancelled),
+                    expected = AddressSyncResult.Cancelled,
+                    expectedLinkTaps = 1,
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.WrongCard),
+                    expected = AddressSyncResult.Failed(),
+                    expectedLinkTaps = 1,
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.Failed(WalletLinkError.Failed.Stage.Nonce, "reason")),
+                    expected = AddressSyncResult.Failed(),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.Failed(WalletLinkError.Failed.Stage.Submit, "reason")),
+                    expected = AddressSyncResult.Failed(),
+                    expectedLinkTaps = 1,
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.NotSupported),
+                    expected = AddressSyncResult.Synced,
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = mockk<UserWallet.Hot>(),
+                    link = Either.Right(true),
+                    expected = AddressSyncResult.Synced,
+                ),
+            )
+        }
+    }
+
     private fun assertStepperAndTitleFor(step: AddressSyncStep) {
         Assertions.assertEquals(step.pageNumber, testInnerNavigation.value.stackSize)
         verify {
@@ -622,6 +784,7 @@ internal class AddressSyncModelTest {
             linkWalletToDeviceUseCase = linkWalletToDeviceUseCase,
             walletBalanceFetcher = walletBalanceFetcher,
             uiMessageSender = uiMessageSender,
+            analyticsSender = analyticsSender,
             paramsContainer = paramsContainer,
         )
     }
@@ -643,6 +806,15 @@ internal class AddressSyncModelTest {
         val isLinked: Boolean,
         val expectedLinkCalls: Int,
         val derivation: DerivationOutcome = DerivationOutcome.DERIVED,
+    )
+
+    internal data class SyncResultModel(
+        val derivation: Either<Throwable, WalletSyncOutcome>,
+        val expected: AddressSyncResult,
+        val isLinked: Boolean = true,
+        val userWallet: UserWallet = mockk(),
+        val link: Either<WalletLinkError, Boolean> = Either.Right(true),
+        val expectedLinkTaps: Int = 0,
     )
 
     internal data class SyncFailureModel(

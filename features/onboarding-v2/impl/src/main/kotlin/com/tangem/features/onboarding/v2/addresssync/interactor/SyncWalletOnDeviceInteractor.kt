@@ -98,7 +98,7 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
                         derivations,
                         isTangemPayRequired,
                     )
-                        .flatMap { result -> store(userWallet.walletId, result) }
+                        .flatMap { result -> store(userWallet.walletId, result, isTangemPayRequired) }
                 } else {
                     WalletSyncOutcome(derivation = DerivationOutcome.NOTHING_MISSING, registration = null).right()
                 }
@@ -108,6 +108,7 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
     private suspend fun store(
         userWalletId: UserWalletId,
         result: WalletKeysAndTangemPayData,
+        isTangemPayRequired: Boolean,
     ): Either<Throwable, WalletSyncOutcome> {
         val outcome = storeWalletKeys(userWalletId, result.walletDerivedKeys)
         val isTangemPayStored = result.tangemPay?.let { tangemPay -> storeTangemPay(userWalletId, tangemPay) } == true
@@ -117,6 +118,8 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
             WalletSyncOutcome(
                 derivation = if (isTangemPayStored) DerivationOutcome.DERIVED else keysOutcome,
                 registration = result.registration,
+                isCardTapped = true,
+                isTangemPaySynced = isTangemPayStored.takeIf { isTangemPayRequired },
             )
         }
     }
@@ -150,6 +153,8 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
     data class WalletSyncOutcome(
         val derivation: DerivationOutcome,
         val registration: ColdWalletRegistrationOutcome?,
+        val isCardTapped: Boolean = false,
+        val isTangemPaySynced: Boolean? = null,
     )
 
     private companion object {
