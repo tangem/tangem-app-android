@@ -1,18 +1,20 @@
-package com.tangem.domain.polymarket.sessionkey
+package com.tangem.domain.polymarket.usecase
 
 import arrow.core.getOrElse
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.model.PolymarketAddresses
-import com.tangem.domain.polymarket.model.PolymarketClobIdentity
-import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
-import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradability
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
+import com.tangem.domain.polymarket.sessionkey.tradability
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import com.tangem.utils.logging.TangemLogger
 import java.time.Clock
 
-class PolymarketOrderSigningRouter(
+class GetPredictionOrderSigningRouteUseCase(
     private val polymarketRepository: PolymarketRepository,
     private val sessionKeyStore: PolymarketSessionKeyStore,
     private val tradingStore: PolymarketSessionKeyTradingStore,
@@ -21,7 +23,7 @@ class PolymarketOrderSigningRouter(
     private val clock: Clock,
 ) {
 
-    suspend fun route(addresses: PolymarketAddresses): PredictionOrderSigningRoute {
+    suspend operator fun invoke(addresses: PolymarketAddresses): PredictionOrderSigningRoute {
         val userWalletId = addresses.userWalletId
         val sessionKeyAddress = sessionKeyStore.heldAddress(userWalletId) ?: return PredictionOrderSigningRoute.Owner
 
@@ -33,35 +35,12 @@ class PolymarketOrderSigningRouter(
         if (!identity.address.equals(sessionKeyAddress, ignoreCase = true)) {
             return owner(reason = "the session credentials belong to another key")
         }
-        if (isOperationInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)) {
+        if (operationRunner.isInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)) {
+            TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
             return PredictionOrderSigningRoute.Owner
         }
 
         return PredictionOrderSigningRoute.Session(identity = identity)
-    }
-
-    suspend fun isOperationInFlight(userWalletId: UserWalletId, sessionKeyAddress: String): Boolean {
-        val isInFlight = operationRunner.isInFlight(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress)
-        if (isInFlight) TangemLogger.i("The session key may not sign the Polymarket order: an own operation runs")
-        return isInFlight
-    }
-
-    suspend fun reportRefused(
-        addresses: PolymarketAddresses,
-        identity: PolymarketClobIdentity.Session,
-        error: PredictionPlaceOrderError,
-    ) {
-        TangemLogger.e("The exchange refused the order signed with session key ${identity.address}: $error")
-        tradingStore.markRefused(addresses.userWalletId, identity.address)
-    }
-
-    suspend fun reportSigningFailed(
-        addresses: PolymarketAddresses,
-        identity: PolymarketClobIdentity.Session,
-        failure: PredictionOrderFailure,
-    ) {
-        TangemLogger.e("Session key ${identity.address} could not sign the order: $failure")
-        tradingStore.markRefused(addresses.userWalletId, identity.address)
     }
 
     private suspend fun tradability(

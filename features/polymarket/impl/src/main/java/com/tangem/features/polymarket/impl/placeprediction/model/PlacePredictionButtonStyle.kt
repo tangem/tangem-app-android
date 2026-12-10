@@ -2,7 +2,6 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
-import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
@@ -101,12 +100,6 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
         sessionKeyStyle = null
         uiState.update { it.copy(isSignerKnown = false) }
         checkSessionKey()
-    }
-
-    fun signingPreference(confirmedWith: PlaceButtonStyleUM): PredictionOrderSigningPreference? = when {
-        confirmedWith != PlaceButtonStyleUM.PLAIN -> PredictionOrderSigningPreference.OWNER_ONLY
-        featureToggles.isPolymarketFastOrdersEnabled -> PredictionOrderSigningPreference.SESSION_KEY_ONLY
-        else -> null
     }
 
     fun applyIfIdle() {

@@ -30,12 +30,15 @@ import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningPreferenceUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.analytics.isUserCancelled
 import com.tangem.features.polymarket.impl.common.analytics.toOrderResultAnalyticsEvent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPrediction
@@ -81,20 +84,21 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private val predictionFundingWindow: PredictionFundingWindow,
     private val reportPolymarketOrderUseCase: ReportPolymarketOrderUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val featureToggles: PolymarketFeatureToggles,
+    private val getPredictionOrderSigningPreferenceUseCase: GetPredictionOrderSigningPreferenceUseCase,
 ) {
 
     private var isAwaitingResultDate = false
 
     /**
-     * @param preference how the confirmed button may sign; null when it no longer can
      * @param onKeyLost told when an order confirmed for the session key cannot be signed with it
      */
     suspend fun submit(
         prepared: PreparedPrediction,
-        preference: PredictionOrderSigningPreference?,
+        confirmedWith: PlaceButtonStyleUM,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
-        val result = place(prepared = prepared, preference = preference, onKeyLost = onKeyLost) ?: return null
+        val result = place(prepared = prepared, confirmedWith = confirmedWith, onKeyLost = onKeyLost) ?: return null
         isAwaitingResultDate = true
         prepared.awaitLiveResolutionDateMillis()
         return result
@@ -103,12 +107,15 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     /** [submit] without the wait for the date the result screen shows. */
     suspend fun place(
         prepared: PreparedPrediction,
-        preference: PredictionOrderSigningPreference?,
+        confirmedWith: PlaceButtonStyleUM,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
         if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
         uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
-        preference ?: return onSessionKeyLost(onKeyLost)
+        val preference = getPredictionOrderSigningPreferenceUseCase(
+            isSessionKeyConfirmed = confirmedWith == PlaceButtonStyleUM.PLAIN,
+            isFastOrdersEnabled = featureToggles.isPolymarketFastOrdersEnabled,
+        ) ?: return onSessionKeyLost(onKeyLost)
         return placeSigned(prepared = prepared, preference = preference, onKeyLost = onKeyLost)
     }
 

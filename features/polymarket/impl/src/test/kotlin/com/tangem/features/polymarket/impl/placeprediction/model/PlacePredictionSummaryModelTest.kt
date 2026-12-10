@@ -1151,7 +1151,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 advanceUntilIdle()
 
                 // Assert
-                coVerify(exactly = 0) { signingRouter.route(any()) }
+                coVerify(exactly = 0) { getSigningRoute(any()) }
                 coVerify(exactly = 1) {
                     signOrderInteractor(request = match { it.route == PredictionOrderSigningRoute.Owner })
                 }
@@ -1167,7 +1167,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             runTest {
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                coEvery { signingRouter.route(ADDRESSES) } returns SESSION_ROUTE
+                coEvery { getSigningRoute(ADDRESSES) } returns SESSION_ROUTE
                 coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
                     createPlaceResult(status = "delayed").right()
                 coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID, route = SESSION_ROUTE) } returns
@@ -1232,7 +1232,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             // Arrange
             every { getUserWalletUseCase(any()) } returns hotWallet().right()
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-            coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+            coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
             val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
 
             // Act
@@ -1250,7 +1250,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             runTest {
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
 
                 // Act
@@ -1268,7 +1268,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             runTest {
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+                coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
                 val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
                 model.onPlaceClick(confirmedWith = PlaceButtonStyleUM.PLAIN)
                 advanceUntilIdle()
@@ -1359,7 +1359,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
                 sessionKeyWindow.value = SIGNING_WINDOW
-                coEvery { signingRouter.route(addresses = ADDRESSES) } returns SESSION_ROUTE
+                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
 
                 // Act
@@ -1367,7 +1367,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 advanceUntilIdle()
 
                 // Assert
-                coVerify(exactly = 0) { signingRouter.route(any()) }
+                coVerify(exactly = 0) { getSigningRoute(any()) }
                 coVerify(exactly = 1) {
                     signOrderInteractor(request = match { it.route == PredictionOrderSigningRoute.Owner })
                 }

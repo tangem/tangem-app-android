@@ -485,7 +485,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             sessionKeyWindow.value = SIGNING_WINDOW
-            coEvery { signingRouter.route(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
+            coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
             val model = createQuotedOrderModel()
 
             // Act
