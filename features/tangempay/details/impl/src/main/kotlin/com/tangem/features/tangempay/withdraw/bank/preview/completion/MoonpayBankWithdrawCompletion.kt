@@ -1,6 +1,8 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.completion
 
+import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.raise.either
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -41,16 +43,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
 import java.util.UUID
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-@Suppress("LongParameterList", "LargeClass")
+@Suppress("LongParameterList")
 internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
     @Assisted private val userWalletId: UserWalletId,
     @Assisted private val productInstanceId: String,
     @Assisted onNetworkFeeChanged: (BigDecimal) -> Unit,
     @Assisted private val newRecipientListener: NewRecipientListener,
-    private val startOrderUseCase: StartOrderUseCase,
-    private val orderPoller: OrderPoller,
+    startOrderUseCase: StartOrderUseCase,
+    orderPoller: OrderPoller,
     private val orders: MoonpayWithdrawOrders,
     bankWithdrawTransfer: BankWithdrawTransfer,
     private val currentTimeProvider: CurrentTimeProvider,
@@ -70,12 +73,9 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
         bankWithdrawTransfer = bankWithdrawTransfer,
     )
 
-    private val cancellation = MoonpayOrderCancellation(
-        userWalletId = userWalletId,
-        startOrderUseCase = startOrderUseCase,
-        orderPoller = orderPoller,
-        orders = orders,
-    )
+    private val orderWatch = MoonpayOrderWatch(userWalletId, startOrderUseCase, orderPoller)
+
+    private val cancellation = MoonpayOrderCancellation(userWalletId, orderWatch, orders)
 
     override fun initialState(draft: BankWithdrawDraft): CompletionState {
         val request = draft.toPayoutRequest() ?: return CompletionState.Idle
@@ -155,27 +155,20 @@ internal class MoonpayBankWithdrawCompletion @AssistedInject constructor(
             ),
             idempotencyKey = current.idempotencyKey,
         )
-        val runningOrder = startOrderUseCase(userWalletId = userWalletId, launch = launch).getOrElse { error ->
+        var isOrderAccepted = current.withdrawDraft != null
+        val outcome = orderWatch.await(launch = launch, timeout = RECIPIENT_CHECK_WAIT) { pollingState ->
+            val order = (pollingState as? OrderPollingState.Loaded)?.order
+            when {
+                order != null && !order.isFor(request, productInstanceId) -> CheckOutcome.Foreign(order.id)
+                order != null && !isOrderAccepted -> {
+                    isOrderAccepted = true
+                    acceptOrder(orderId = order.id, request = request) ?: pollingState.toCheckOutcome()
+                }
+                else -> pollingState.toCheckOutcome()
+            }
+        }.getOrElse { error ->
             onOrderFailed(error = error, request = request, onState = onState)
             return
-        }
-        var isOrderAccepted = current.withdrawDraft != null
-        val outcome = try {
-            withTimeoutOrNull(RECIPIENT_CHECK_WAIT) {
-                runningOrder.state.mapNotNull { pollingState ->
-                    val order = (pollingState as? OrderPollingState.Loaded)?.order
-                    when {
-                        order != null && !order.isFor(request, productInstanceId) -> CheckOutcome.Foreign(order.id)
-                        order != null && !isOrderAccepted -> {
-                            isOrderAccepted = true
-                            acceptOrder(orderId = order.id, request = request) ?: pollingState.toCheckOutcome()
-                        }
-                        else -> pollingState.toCheckOutcome()
-                    }
-                }.first()
-            }
-        } finally {
-            withContext(NonCancellable) { orderPoller.stopAndForget(runningOrder.ref) }
         }
         onCheckOutcome(outcome = outcome, request = request, onState = onState)
     }
@@ -457,8 +450,7 @@ private class MoonpayOrderPayment(
 
 private class MoonpayOrderCancellation(
     private val userWalletId: UserWalletId,
-    private val startOrderUseCase: StartOrderUseCase,
-    private val orderPoller: OrderPoller,
+    private val orderWatch: MoonpayOrderWatch,
     private val orders: MoonpayWithdrawOrders,
 ) {
 
@@ -498,22 +490,36 @@ private class MoonpayOrderCancellation(
 
     private suspend fun awaitCheckEnd(orderId: String): CheckEnd {
         logger.i("MoonPay payout order $orderId still checks the recipient, its cancel waits for the address")
-        val runningOrder = startOrderUseCase(
-            userWalletId = userWalletId,
+        return orderWatch.await(
             launch = OrderLaunch.Track(orderId = orderId, status = TangemPayOrder.Status.PROCESSING),
-        ).getOrNull() ?: return CheckEnd.UNRESOLVED
-        return try {
-            withTimeoutOrNull(ADDRESS_WAIT) {
-                runningOrder.state.mapNotNull(OrderPollingState::toCheckEnd).first()
-            } ?: CheckEnd.UNRESOLVED
-        } finally {
-            withContext(NonCancellable) { orderPoller.stopAndForget(runningOrder.ref) }
-        }
+            timeout = ADDRESS_WAIT,
+            pick = OrderPollingState::toCheckEnd,
+        ).getOrNull() ?: CheckEnd.UNRESOLVED
     }
 
     private companion object {
         val logger = TangemLogger.withTag("MoonpayOrderCancellation")
         val ADDRESS_WAIT = 30.seconds
+    }
+}
+
+private class MoonpayOrderWatch(
+    private val userWalletId: UserWalletId,
+    private val startOrderUseCase: StartOrderUseCase,
+    private val orderPoller: OrderPoller,
+) {
+
+    suspend fun <T : Any> await(
+        launch: OrderLaunch,
+        timeout: Duration,
+        pick: suspend (OrderPollingState) -> T?,
+    ): Either<TangemPayApiError, T?> = either {
+        val runningOrder = startOrderUseCase(userWalletId = userWalletId, launch = launch).bind()
+        try {
+            withTimeoutOrNull(timeout) { runningOrder.state.mapNotNull(pick).first() }
+        } finally {
+            withContext(NonCancellable) { orderPoller.stopAndForget(runningOrder.ref) }
+        }
     }
 }
 
