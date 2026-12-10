@@ -18,6 +18,7 @@ import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.TangemPayOrder
+import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -26,6 +27,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -35,12 +37,17 @@ import com.tangem.domain.tangempay.model.CustomerSummary.KycStatus as SummaryKyc
 internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
 
     private val orderRepository: TangemPayOrderRepository = mockk()
+    private val acceptedTermsOrdersStore = InMemoryAcceptedTermsOrdersStore()
 
-    private val useCase = ResolveMoneyAccountStatusFromSummaryUseCase(orderRepository = orderRepository)
+    private val useCase = ResolveMoneyAccountStatusFromSummaryUseCase(
+        orderRepository = orderRepository,
+        acceptedTermsOrdersStore = acceptedTermsOrdersStore,
+    )
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(orderRepository)
+        acceptedTermsOrdersStore.clear()
         coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } returns
             moonpayOrder(documents = ORDER_DOCUMENTS, verificationUrl = VERIFICATION_URL).right()
     }
@@ -114,6 +121,62 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         // Assert
         coVerify(exactly = 0) { orderRepository.getOrder(any(), any()) }
     }
+
+    @Test
+    fun `GIVEN terms accepted for order WHEN invoke for eur with awaiting terms THEN verification`() = runTest {
+        // Arrange
+        acceptedTermsOrdersStore.markAccepted(ORDER_ID)
+
+        // Act
+        val actual = useCase(
+            USER_WALLET_ID,
+            eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE),
+            MoneyAccountCurrency.EUR,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(verification())
+        coVerify(exactly = 0) { orderRepository.getOrder(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN terms accepted for another order WHEN invoke for eur with awaiting terms THEN terms required`() =
+        runTest {
+            // Arrange
+            acceptedTermsOrdersStore.markAccepted(ANOTHER_ORDER_ID)
+
+            // Act
+            val actual = useCase(
+                USER_WALLET_ID,
+                eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE),
+                MoneyAccountCurrency.EUR,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(actionRequired(EXPECTED_ACCEPT_TERMS))
+        }
+
+    @Test
+    fun `GIVEN terms accepted and order moved to next step WHEN awaiting terms again THEN terms required`() =
+        runTest {
+            // Arrange
+            acceptedTermsOrdersStore.markAccepted(ORDER_ID)
+            useCase(
+                USER_WALLET_ID,
+                eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_VERIFICATION_ACTION),
+                MoneyAccountCurrency.EUR,
+            )
+
+            // Act
+            val actual = useCase(
+                USER_WALLET_ID,
+                eurProcessing(MoneyAccountEur.Activation.Step.AWAITING_TERMS_ACCEPTANCE),
+                MoneyAccountCurrency.EUR,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(actionRequired(EXPECTED_ACCEPT_TERMS))
+        }
 
     private fun provideOrderFailureModels() = listOf(
         OrderFailureModel(name = "order request failed", order = TangemPayApiError.ServerUnavailable.left()),
@@ -667,6 +730,25 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         details = details,
     )
 
+    private class InMemoryAcceptedTermsOrdersStore : AcceptedTermsOrdersStore {
+
+        private val orderIds = mutableSetOf<String>()
+
+        override suspend fun markAccepted(orderId: String) {
+            orderIds.add(orderId)
+        }
+
+        override suspend fun isAccepted(orderId: String): Boolean = orderId in orderIds
+
+        override suspend fun reset(orderId: String) {
+            orderIds.remove(orderId)
+        }
+
+        fun clear() {
+            orderIds.clear()
+        }
+    }
+
     data class OrderFailureModel(
         val name: String,
         val order: Either<TangemPayApiError, TangemPayOrder>,
@@ -685,9 +767,16 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
     private companion object {
         const val CUSTOMER_ID = "customer_id"
         const val ORDER_ID = "order_id"
+        const val ANOTHER_ORDER_ID = "another_order_id"
         const val EUR_ACCOUNT_ID = "eur_account_id"
         const val VERIFICATION_URL = "https://www.moonpay.com/verify"
         val USER_WALLET_ID = UserWalletId(stringValue = "0123456789ABCDEF")
+        val EXPECTED_ACCEPT_TERMS = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(
+            termsDocuments = listOf(
+                TermsDocument(id = "doc-1", displayName = "Terms and Conditions", url = "https://e.com/terms"),
+                TermsDocument(id = "doc-2", displayName = "Privacy Policy", url = "https://e.com/privacy"),
+            ),
+        )
         val ORDER_DOCUMENTS = listOf(
             OrderDetails.AccountIssueBankingMoonpay.TermsDocument(
                 id = "doc-1",

@@ -37,6 +37,7 @@ import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
@@ -213,11 +214,13 @@ internal interface MoneyAccountDataModule {
             orderRepository: TangemPayOrderRepository,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
             appCoroutineScope: AppCoroutineScope,
+            acceptedTermsOrdersStore: AcceptedTermsOrdersStore,
         ): AcceptMoneyAccountTermsUseCase {
             return AcceptMoneyAccountTermsUseCase(
                 orderRepository = orderRepository,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 appCoroutineScope = appCoroutineScope,
+                acceptedTermsOrdersStore = acceptedTermsOrdersStore,
             )
         }
 
