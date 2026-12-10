@@ -2331,6 +2331,7 @@
   <string name="prediction_search_initial_subtitle">Recherchez des événements ou vos prédictions</string>
   <string name="prediction_search_initial_title">Commencez à taper pour rechercher</string>
   <string name="prediction_search_results_title">Résultats de recherche</string>
+  <string name="prediction_session_key_activate_session_key">Activer le mode instantané</string>
   <string name="prediction_session_key_banner_activate_text">C\'est sécurisé et vous pouvez passer des ordres sans utiliser votre carte à chaque fois. Valable jusqu\'à 180 jours.</string>
   <string name="prediction_session_key_banner_activate_text_hot">C\'est sécurisé et vous pouvez passer des ordres sans saisir votre code d\'accès à chaque fois. Valable jusqu\'à 180 jours.</string>
   <string name="prediction_session_key_banner_activate_title">Faites des prédictions instantanément, sans confirmer chacune</string>
@@ -2342,6 +2343,21 @@
   </plurals>
   <string name="prediction_session_key_banner_reactivate_text">Réactivez-le une fois pour continuer à passer des ordres sans confirmer chacun.</string>
   <string name="prediction_session_key_banner_reactivate_title">Le mode instantané ne fonctionne plus sur cet appareil</string>
+  <string name="prediction_session_key_fast_trading">Mode instantané</string>
+  <string name="prediction_session_key_onboarding_failed_text">Votre compte a été créé, mais l\'activation du mode instantané a échoué. Veuillez réessayer de l\'activer.</string>
+  <string name="prediction_session_key_onboarding_failed_title">Échec de l\'activation du mode instantané</string>
+  <string name="prediction_session_key_onboarding_text">Activez le mode instantané pour 180 jours maximum. Mettez-le en pause à tout moment</string>
+  <string name="prediction_session_key_onboarding_toggle">Activez le mode instantané pour 180 jours maximum.</string>
+  <string name="prediction_session_key_pause">Mettre en pause le mode instantané</string>
+  <string name="prediction_session_key_resume">Reprendre le mode instantané</string>
+  <string name="prediction_session_key_revoke_confirm_text">Les ordres signés sur %s cessent immédiatement de fonctionner. Vous pourrez réactiver le mode instantané sur cet appareil plus tard.</string>
+  <string name="prediction_session_key_revoke_confirm_title">Désactiver le mode instantané ?</string>
+  <string name="prediction_session_key_toast_order_fallback">Le mode instantané n\'est pas disponible pour cet ordre. Confirmez-le de la manière habituelle.</string>
+  <string name="prediction_session_key_toast_reactivation_failed_revoked">Le mode instantané a été désactivé, mais la réactivation a échoué. Réactivez-le manuellement</string>
+  <string name="prediction_session_key_toast_revoking">Désactivation du mode instantané</string>
+  <string name="prediction_session_key_unknown_signer">Signataire inconnu</string>
+  <string name="prediction_session_key_wallet_busy">Une modification du mode instantané est en cours de finalisation sur ce portefeuille. Réessayez dans quelques minutes.</string>
+  <string name="prediction_session_key_what_is">Qu\'est-ce que le mode instantané ?</string>
   <string name="prediction_withdraw_balance_unavailable">Impossible de charger le solde de votre compte de prédictions. Actualisez ou rouvrez cet écran.</string>
   <string name="prediction_withdraw_confirm_fee_footer">Aucuns frais de réseau ne sont facturés pour ce retrait. Le montant reçu peut légèrement différer en raison de la conversion du pont.</string>
   <string name="prediction_withdraw_confirm_title">Confirmer le retrait</string>

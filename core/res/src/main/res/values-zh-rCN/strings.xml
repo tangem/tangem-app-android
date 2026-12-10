@@ -2385,6 +2385,7 @@
   <string name="prediction_search_initial_subtitle">搜索事件或您的预测</string>
   <string name="prediction_search_initial_title">输入关键字开始搜索</string>
   <string name="prediction_search_results_title">搜索结果</string>
+  <string name="prediction_session_key_activate_session_key">激活即时模式</string>
   <string name="prediction_session_key_banner_activate_text">它很安全，您无需每次都刷卡即可下单。有效期最长可达180天。</string>
   <string name="prediction_session_key_banner_activate_text_hot">它很安全，您无需每次都输入访问码即可下单。有效期最长可达180天。</string>
   <string name="prediction_session_key_banner_activate_title">无需逐一确认，即可立即进行预测</string>
@@ -2394,7 +2395,22 @@
     <item quantity="other">“即时”模式将在 %d 天后结束</item>
   </plurals>
   <string name="prediction_session_key_banner_reactivate_text">重新激活一次即可持续下单而无需逐笔确认。</string>
-  <string name="prediction_session_key_banner_reactivate_title">此设备上的即时模式已停止工作。</string>
+  <string name="prediction_session_key_banner_reactivate_title">此设备上的即时模式已停止工作</string>
+  <string name="prediction_session_key_fast_trading">即时模式</string>
+  <string name="prediction_session_key_onboarding_failed_text">您的账户已创建，但即时模式激活失败。请再次尝试激活。</string>
+  <string name="prediction_session_key_onboarding_failed_title">即时模式激活失败</string>
+  <string name="prediction_session_key_onboarding_text">启用即时模式，最长180天。可随时暂停</string>
+  <string name="prediction_session_key_onboarding_toggle">启用即时模式，最长180天。</string>
+  <string name="prediction_session_key_pause">暂停即时模式</string>
+  <string name="prediction_session_key_resume">恢复即时模式</string>
+  <string name="prediction_session_key_revoke_confirm_text">在 %s 上签名的订单将立即失效。您之后可以在该设备上重新开启即时模式。</string>
+  <string name="prediction_session_key_revoke_confirm_title">关闭即时模式？</string>
+  <string name="prediction_session_key_toast_order_fallback">此订单无法使用即时模式。请按常规方式确认。</string>
+  <string name="prediction_session_key_toast_reactivation_failed_revoked">即时模式已关闭，但重新激活失败。请手动重新激活</string>
+  <string name="prediction_session_key_toast_revoking">正在关闭即时模式</string>
+  <string name="prediction_session_key_unknown_signer">未知签名者</string>
+  <string name="prediction_session_key_wallet_busy">此钱包的即时模式变更仍在处理中。请几分钟后重试。</string>
+  <string name="prediction_session_key_what_is">什么是即时模式？</string>
   <string name="prediction_withdraw_balance_unavailable">无法加载您的预测账户余额。请刷新或重新打开此页面。</string>
   <string name="prediction_withdraw_confirm_fee_footer">本次提现不收取网络费用。由于跨链桥转换，您实际收到的金额可能会略有差异。</string>
   <string name="prediction_withdraw_confirm_title">确认提现</string>

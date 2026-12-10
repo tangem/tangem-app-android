@@ -41,6 +41,7 @@ internal class ItemsBuilder @Inject constructor() {
         onAccessCodeClick: () -> Unit,
         onBackupClick: () -> Unit,
         onCardSettingsClick: () -> Unit,
+        exportHistoryItem: WalletSettingsItemUM.ExportHistory? = null,
     ): PersistentList<WalletSettingsItemUM> = persistentListOf<WalletSettingsItemUM>()
         .add(cardItem)
         .addAll(buildAccessCodeItem(userWallet, onAccessCodeClick))
@@ -67,6 +68,7 @@ internal class ItemsBuilder @Inject constructor() {
                 onCheckedNFTChange = onCheckedNFTChange,
             ),
         )
+        .addAll(listOfNotNull(exportHistoryItem))
         .add(
             if (isSocialWallet) {
                 buildLogOutAndDeleteItem(onLogOutClick = onLogOutClick, onDeleteWalletClick = onDeleteWalletClick)

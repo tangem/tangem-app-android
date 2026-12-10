@@ -57,6 +57,8 @@ dependencies {
     implementation(projects.domain.common)
     implementation(projects.domain.models)
     implementation(projects.domain.notifications.models)
+    implementation(projects.domain.txhistory)
+    implementation(projects.domain.txhistory.models)
     implementation(projects.domain.wallets.models)
 
     /* AndroidX */
