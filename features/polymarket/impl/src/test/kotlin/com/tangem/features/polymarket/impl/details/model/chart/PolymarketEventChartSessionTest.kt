@@ -8,6 +8,8 @@ import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbability
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import java.time.Duration
+import java.time.Instant
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.jupiter.api.Test
@@ -316,6 +318,35 @@ internal class PolymarketEventChartSessionTest {
         // Assert
         assertThat(withMissingQuote).isEqualTo(before)
         assertThat(session.state.value.request?.period).isEqualTo(PolymarketChartPeriod.Hour)
+    }
+
+    @Test
+    fun `GIVEN 6h shown and 1w in flight WHEN 6h ages out and 1w fails THEN 1w stays selected and 6h is not restored`() {
+        // Arrange
+        val marketStart = Instant.ofEpochMilli(NOW)
+        val beforeThreshold = marketStart.plus(Duration.ofDays(30).minusMinutes(1)).toEpochMilli()
+        val afterThreshold = marketStart.plus(Duration.ofDays(30).plusMinutes(1)).toEpochMilli()
+        val event = createPolymarketEvent(
+            markets = listOf(createPolymarketMarket(startDate = marketStart.toString())),
+        )
+        val underMonth = PolymarketChartContent.create(event, beforeThreshold)
+        val overMonth = PolymarketChartContent.create(event, afterThreshold, previous = underMonth)
+        val session = PolymarketEventChartSession(underMonth)
+        session.selectPeriod(PolymarketChartPeriod.SixHours, beforeThreshold)
+        session.apply(session.state.value.request!!, history, beforeThreshold)
+        session.selectPeriod(PolymarketChartPeriod.Week, beforeThreshold)
+        val weekRequest = session.state.value.request!!
+
+        // Act
+        session.refresh(overMonth, afterThreshold)
+        val whileLoading = session.state.value.chart
+        session.apply(weekRequest, null, afterThreshold)
+
+        // Assert
+        assertThat(whileLoading).isEqualTo(PolymarketProbabilityChart.State.Loading)
+        assertThat(session.state.value.selectedPeriod).isEqualTo(PolymarketChartPeriod.Week)
+        assertThat(session.state.value.chart).isEqualTo(PolymarketProbabilityChart.State.NoData)
+        assertThat(session.state.value.hasFailure).isTrue()
     }
 
     private fun loaded(): PolymarketEventChartSession = PolymarketEventChartSession(content).apply {
