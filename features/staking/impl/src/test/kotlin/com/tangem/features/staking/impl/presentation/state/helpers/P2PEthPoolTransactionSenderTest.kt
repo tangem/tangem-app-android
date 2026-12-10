@@ -71,12 +71,7 @@ internal class P2PEthPoolTransactionSenderTest {
             repository,
             checkStakingTransactionUseCase,
         )
-        every { transactionCreator.extractParams(any(), any()) } returns P2PEthPoolTransactionCreator.TransactionParams(
-            actionType = StakingActionCommonType.Enter(shouldSkipEnterAmount = false),
-            amount = BigDecimal.ONE,
-            vaultAddress = MockStaking.VAULT_ADDRESS,
-            sourceAddress = SOURCE_ADDRESS,
-        )
+        every { transactionCreator.extractParams(any(), any()) } returns enterParams(amount = BigDecimal.ONE)
         coEvery { transactionCreator.createTransaction(any(), any()) } returns unsignedTx().right()
         coEvery {
             checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
@@ -246,6 +241,26 @@ internal class P2PEthPoolTransactionSenderTest {
                 repository.broadcastTransaction(network = P2PEthPoolNetwork.MAINNET, signedTransaction = "0x0abc")
             }
         }
+
+        @Test
+        fun `GIVEN validated UNSAFE and amount changed before send WHEN send THEN new transaction checked again`() =
+            runTest {
+                // Arrange
+                givenVerdict(StakingTransactionVerdict.UNSAFE)
+                val sender = createSender()
+                sender.validate()
+                every { transactionCreator.extractParams(any(), any()) } returns enterParams(amount = BigDecimal("0.9"))
+                givenVerdict(StakingTransactionVerdict.SAFE)
+                val recorder = Recorder()
+
+                // Act
+                sender.send(recorder.callbacks)
+
+                // Assert
+                assertThat(recorder.constructErrors).isEmpty()
+                assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
+                coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            }
 
         private fun givenVerdict(verdict: StakingTransactionVerdict) {
             coEvery {
@@ -454,6 +469,13 @@ internal class P2PEthPoolTransactionSenderTest {
             ).right()
         }
     }
+
+    private fun enterParams(amount: BigDecimal) = P2PEthPoolTransactionCreator.TransactionParams(
+        actionType = StakingActionCommonType.Enter(shouldSkipEnterAmount = false),
+        amount = amount,
+        vaultAddress = MockStaking.VAULT_ADDRESS,
+        sourceAddress = SOURCE_ADDRESS,
+    )
 
     private fun createSender(
         isAmountSubtractAvailable: Boolean = false,

@@ -47,18 +47,21 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
     private val balanceUpdater: StakingBalanceUpdater
         get() = stakingBalanceUpdater.create(cryptoCurrencyStatus, userWallet, integration)
 
-    private var cachedVerdict: StakingTransactionVerdict? = null
+    private var cachedVerdict: CachedVerdict? = null
 
     // P2P transactions are built locally, but the user still signs an EVM transaction, so scan it
     // with Blockaid (defense-in-depth) the same way StakeKit transactions are checked.
     override suspend fun validate(): StakingTransactionVerdict {
-        val verdict = checkTransaction() ?: return StakingTransactionVerdict.SAFE
-        cachedVerdict = verdict
+        val params = transactionCreator.extractParams(cryptoCurrencyStatus, isAmountSubtractAvailable)
+            ?: return StakingTransactionVerdict.SAFE
+        val verdict = checkTransaction(params) ?: return StakingTransactionVerdict.SAFE
+        cachedVerdict = CachedVerdict(params, verdict)
         return verdict
     }
 
-    private suspend fun checkTransaction(): StakingTransactionVerdict? {
-        val params = transactionCreator.extractParams(cryptoCurrencyStatus, isAmountSubtractAvailable) ?: return null
+    private suspend fun checkTransaction(
+        params: P2PEthPoolTransactionCreator.TransactionParams,
+    ): StakingTransactionVerdict? {
         val unsignedTx = transactionCreator.createTransaction(cryptoCurrencyStatus, isAmountSubtractAvailable)
             .getOrElse { return null }
         val compiledTxJson = createCompiledTransactionJson(unsignedTx, params.sourceAddress)
@@ -95,7 +98,7 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
 
         val compiledTxJson = createCompiledTransactionJson(unsignedTx, params.sourceAddress)
 
-        val verdict = cachedVerdict ?: checkStakingTransactionUseCase(
+        val verdict = cachedVerdict?.takeIf { it.params == params }?.verdict ?: checkStakingTransactionUseCase(
             network = NetworkType.ETHEREUM,
             accountAddress = params.sourceAddress,
             unsignedTransaction = compiledTxJson,
@@ -172,6 +175,11 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
         val paddedHex = if (hex.length % 2 != 0) "0$hex" else hex
         return HEX_PREFIX + paddedHex
     }
+
+    private data class CachedVerdict(
+        val params: P2PEthPoolTransactionCreator.TransactionParams,
+        val verdict: StakingTransactionVerdict,
+    )
 
     @AssistedFactory
     interface Factory {
