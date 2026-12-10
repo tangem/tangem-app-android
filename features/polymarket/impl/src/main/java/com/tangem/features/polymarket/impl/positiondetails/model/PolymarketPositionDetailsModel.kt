@@ -15,7 +15,6 @@ import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
-import com.tangem.domain.polymarket.model.findChildMarket
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
@@ -250,11 +249,29 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private suspend fun readEvent(eventId: String): Boolean {
         val result =
             withContext(dispatchers.default) { getEvent(userWalletId = params.userWalletId, eventId = eventId) }
-        if (position?.eventId != eventId) return false
-        result.fold(
-            ifLeft = { TangemLogger.e("Failed to load position event: $it") },
-            ifRight = { loaded -> if (loaded.id == eventId) event = loaded },
+        val held = position?.takeIf { it.eventId == eventId } ?: return false
+        val loaded = result.fold(
+            ifLeft = { error ->
+                TangemLogger.e("Failed to load position event: $error")
+                null
+            },
+            ifRight = { loadedEvent -> loadedEvent.takeIf { it.id == eventId } },
         )
+        if (loaded != null) event = loaded
+        val marketId = held.marketId
+        if (loaded != null && marketId != null && loaded.findMarket(held) == null) {
+            return loadMatchFallback(eventId = eventId, marketId = marketId)
+        }
+        return true
+    }
+
+    private suspend fun loadMatchFallback(eventId: String, marketId: String): Boolean {
+        val result = withContext(dispatchers.default) { getMatch(params.userWalletId, eventId) }
+        if (position?.eventId != eventId) return false
+        val loadedMatch = result.getOrNull() ?: return true
+        val market = loadedMatch.findMarket(marketId = marketId) ?: return true
+        match = loadedMatch
+        matchMarket = market.withMatchIcon(loadedMatch)
         return true
     }
 
@@ -267,7 +284,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
             ifRight = { loadedMatch ->
                 match = loadedMatch
                 matchMarket = held.marketId
-                    ?.let { loadedMatch.findChildMarket(marketId = it)?.withMatchIcon(loadedMatch) }
+                    ?.let { loadedMatch.findMarket(marketId = it)?.withMatchIcon(loadedMatch) }
             },
         )
         return true
@@ -276,7 +293,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private fun publishPosition() {
         val loaded = position ?: return
         val content = converter.convert(
-            PolymarketPositionDetailsConverter.Input(position = loaded, event = event, match = match),
+            PolymarketPositionDetailsConverter.Input(position = loaded, event = event, match = matchingMatch(loaded)),
         )
         uiState.update { state ->
             state.copy(
@@ -368,16 +385,19 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
             ?: matchMarket?.takeIf { it.id == loaded.marketId }
 
     private fun outcomePresentationFor(loaded: PolymarketPosition.Open): PolymarketOutcomePresentation? =
-        match?.takeIf { loaded.parentEventId != null }
+        matchingMatch(loaded)
             ?.resolvePositionOutcomePresentation(loaded, useShortLabel = true)
             ?: event?.takeIf { it.id == loaded.eventId }?.resolvePositionOutcomePresentation(loaded)
+
+    private fun matchingMatch(loaded: PolymarketPosition.Open): PolymarketSoccerEvent? =
+        match?.takeIf { loaded.parentEventId != null || matchMarket?.id == loaded.marketId }
 
     private fun buyMore(market: PolymarketMarket, outcome: PolymarketOutcome) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
         val loaded = position ?: return
         val eventId = loaded.eventId ?: return
-        val presentation = match?.takeIf { loaded.parentEventId != null }
+        val presentation = matchingMatch(loaded)
             ?.resolveOutcomePresentation(
                 marketId = market.id,
                 assetId = outcome.assetId,

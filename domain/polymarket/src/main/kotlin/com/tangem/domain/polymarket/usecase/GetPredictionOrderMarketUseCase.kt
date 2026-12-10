@@ -5,7 +5,6 @@ import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PredictionBuyMarket
 import com.tangem.domain.polymarket.model.PredictionSellMarket
-import com.tangem.domain.polymarket.model.findChildMarket
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
 
@@ -37,11 +36,22 @@ class GetPredictionOrderMarketUseCase(
             val match = getSoccerEvent(userWalletId = userWalletId, eventId = parentEventId).getOrNull() ?: return null
             return PredictionSellMarket.OfMatch(
                 match = match,
-                market = position.marketId?.let { match.findChildMarket(marketId = it) },
+                market = position.marketId?.let { match.findMarket(marketId = it) },
             )
         }
         val eventId = position.eventId ?: return null
         val event = getEvent(userWalletId = userWalletId, eventId = eventId).getOrNull() ?: return null
-        return PredictionSellMarket.OfEvent(event = event, market = event.findMarket(position))
+        val market = event.findMarket(position)
+        val marketId = position.marketId
+        if (market != null || marketId == null) {
+            return PredictionSellMarket.OfEvent(event = event, market = market)
+        }
+        val match = getSoccerEvent(userWalletId = userWalletId, eventId = eventId).getOrNull()
+        val matchMarket = match?.findMarket(marketId = marketId)
+        return if (match != null && matchMarket != null) {
+            PredictionSellMarket.OfMatch(match = match, market = matchMarket)
+        } else {
+            PredictionSellMarket.OfEvent(event = event, market = null)
+        }
     }
 }

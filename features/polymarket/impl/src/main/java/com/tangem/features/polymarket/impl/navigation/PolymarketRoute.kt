@@ -97,7 +97,8 @@ internal sealed interface PolymarketRoute : Route {
      * producer of that answer, and the flow reads it itself before it lets an order be placed.
      *
      * @property market the market as the opening screen has loaded it; the flow then requests no event. A match
-     *  hands over the markets of its child events only, which cannot be read by [eventId]
+     *  hands over its loaded markets directly because child events and sport-specific markets (e.g. NFL spreads
+     *  and totals) are absent from `GET /events/{id}`
      */
     data class PlacePrediction(
         val userWalletId: UserWalletId,
