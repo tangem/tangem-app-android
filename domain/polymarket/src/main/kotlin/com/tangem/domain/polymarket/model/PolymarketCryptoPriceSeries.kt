@@ -16,7 +16,10 @@ data class PolymarketCryptoPriceSeries(
         WAITING,
         LIVE,
 
-        /** No credentials, a refused subscription or a connection that was given up; [points] are whatever was seen */
+        /** Updates stopped arriving (offline, silence, or exhausted auth retry); [points] are kept. */
+        STALE,
+
+        /** No credentials, a refused subscription, initial timeout or a stopped connection; [points] are kept. */
         UNAVAILABLE,
     }
 }

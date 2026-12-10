@@ -20,6 +20,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCas
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -65,6 +66,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     private var isResumed = false
     private var quickBetAssetId: String? = null
     private var isBalanceHidden = false
+    private val staleReporter = PolymarketStaleDataReporter(::showStaleMessage)
 
     private val controller = PolymarketCryptoEventController(
         scope = modelScope,
@@ -79,9 +81,8 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             observeHeldPositions = observeHeldPositions,
         ),
         clock = clock,
-        onStaleData = {
-            messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
-        },
+        onStaleData = staleReporter::report,
+        onPriceRecovered = staleReporter::reset,
     )
 
     private val converter = PolymarketCryptoEventUMConverter(
@@ -223,6 +224,10 @@ internal class PolymarketCryptoEventModel @Inject constructor(
                 )
             }
         }
+    }
+
+    private fun showStaleMessage() {
+        messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
     }
 
     private fun openOrdinaryScreen() {

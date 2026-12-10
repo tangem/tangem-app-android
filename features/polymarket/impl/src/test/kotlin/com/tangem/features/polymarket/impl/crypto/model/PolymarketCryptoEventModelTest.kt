@@ -19,6 +19,8 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
+import com.tangem.domain.polymarket.model.PolymarketCryptoPriceFeed
+import com.tangem.domain.polymarket.model.PolymarketCryptoPricePoint
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceSeries
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
@@ -67,8 +69,9 @@ import java.math.BigDecimal
 internal class PolymarketCryptoEventModelTest {
 
     private val getEvent: GetPolymarketEventUseCase = mockk()
+    private val priceFlow = MutableStateFlow(PolymarketCryptoPriceSeries())
     private val observePrices: ObservePolymarketCryptoPricesUseCase = mockk {
-        every { this@mockk(any(), any()) } returns MutableStateFlow(PolymarketCryptoPriceSeries())
+        every { this@mockk(any(), any()) } returns priceFlow
     }
     private val quoteFlow = MutableStateFlow(emptyMap<String, PolymarketLiveQuote>())
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
@@ -550,6 +553,82 @@ internal class PolymarketCryptoEventModelTest {
         assertThat(model.uiState.value).isInstanceOf(PolymarketCryptoEventUM.Content::class.java)
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN price stream and REST both turn stale together WHEN offline THEN snackbar is deduplicated through shared reporter`() =
+        runModelTest {
+            // Arrange
+            val feed = PolymarketCryptoPriceFeed(
+                channel = "price.crypto.twap",
+                symbol = "btcusd",
+                provider = "chainlink",
+                windowSeconds = 60,
+            )
+            val event = createCryptoEvent(index = 1, priceFeed = feed)
+            coEvery { getEvent(WALLET, "w1") } returns event.right()
+            val model = createModel(this)
+            model.onResume()
+            priceFlow.value = PolymarketCryptoPriceSeries(
+                points = listOf(PolymarketCryptoPricePoint(duringCryptoWindow(1) - 2_000, BigDecimal("100"))),
+                status = PolymarketCryptoPriceSeries.Status.LIVE,
+            )
+            runCurrent()
+            coEvery { getEvent(WALLET, "w1") } returns PolymarketEventError.Network.left()
+
+            // Act
+            priceFlow.value = priceFlow.value.copy(status = PolymarketCryptoPriceSeries.Status.STALE)
+            advanceTimeBy(POLL_INTERVAL_MILLIS + RETRY_DELAY_MILLIS)
+            runCurrent()
+
+            // Assert
+            val content = model.uiState.value as PolymarketCryptoEventUM.Content
+            assertThat(content.isLive).isFalse()
+            verify(exactly = 1) {
+                messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
+            }
+        }
+
+    @Test
+    fun `GIVEN price stream recovers from stale WHEN a second outage happens immediately THEN snackbar is shown again`() =
+        runModelTest {
+            // Arrange
+            val feed = PolymarketCryptoPriceFeed(
+                channel = "price.crypto.twap",
+                symbol = "btcusd",
+                provider = "chainlink",
+                windowSeconds = 60,
+            )
+            coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1, priceFeed = feed).right()
+            val model = createModel(this)
+            model.onResume()
+            priceFlow.value = PolymarketCryptoPriceSeries(
+                points = listOf(PolymarketCryptoPricePoint(duringCryptoWindow(1) - 3_000, BigDecimal("100"))),
+                status = PolymarketCryptoPriceSeries.Status.LIVE,
+            )
+            runCurrent()
+
+            // Act
+            priceFlow.value = priceFlow.value.copy(status = PolymarketCryptoPriceSeries.Status.STALE)
+            runCurrent()
+            priceFlow.value = PolymarketCryptoPriceSeries(
+                points = listOf(
+                    PolymarketCryptoPricePoint(duringCryptoWindow(1) - 3_000, BigDecimal("100")),
+                    PolymarketCryptoPricePoint(duringCryptoWindow(1) - 2_000, BigDecimal("101")),
+                ),
+                status = PolymarketCryptoPriceSeries.Status.LIVE,
+            )
+            runCurrent()
+            val afterRecovery = model.uiState.value as PolymarketCryptoEventUM.Content
+            priceFlow.value = priceFlow.value.copy(status = PolymarketCryptoPriceSeries.Status.STALE)
+            runCurrent()
+
+            // Assert
+            assertThat(afterRecovery.isLive).isTrue()
+            assertThat((model.uiState.value as PolymarketCryptoEventUM.Content).isLive).isFalse()
+            verify(exactly = 2) {
+                messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
+            }
+        }
 
     @Test
     fun `GIVEN content WHEN read more, the source and back are tapped THEN each does its own`() = runTest {

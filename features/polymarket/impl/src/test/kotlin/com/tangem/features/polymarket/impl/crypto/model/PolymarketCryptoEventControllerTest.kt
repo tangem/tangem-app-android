@@ -378,6 +378,91 @@ internal class PolymarketCryptoEventControllerTest {
                 assertThat(reports).isEqualTo(2)
                 assertThat(controller.content().windows.shown).isEqualTo(event(index = 0))
             }
+
+        @Test
+        fun `GIVEN live prices on screen WHEN stream turns stale and recovers THEN stale flag toggles and each drop reports once`() =
+            runTest {
+                // Arrange
+                answer(index = 0)
+                val controller = loaded()
+                controller.onResume()
+                priceFlow.value = live(points(1_000, 2_000))
+                runCurrent()
+
+                // Act
+                priceFlow.value = PolymarketCryptoPriceSeries(
+                    points = points(1_000, 2_000),
+                    status = PolymarketCryptoPriceSeries.Status.STALE,
+                )
+                runCurrent()
+                val firstStale = controller.content().isPriceStale
+                val reportsFirstDrop = reports
+
+                priceFlow.value = live(points(1_000, 2_000, 3_000))
+                runCurrent()
+                val afterRecovery = controller.content().isPriceStale
+
+                priceFlow.value = PolymarketCryptoPriceSeries(
+                    points = points(1_000, 2_000, 3_000),
+                    status = PolymarketCryptoPriceSeries.Status.STALE,
+                )
+                runCurrent()
+
+                // Assert
+                assertThat(firstStale).isTrue()
+                assertThat(reportsFirstDrop).isEqualTo(1)
+                assertThat(afterRecovery).isFalse()
+                assertThat(controller.content().isPriceStale).isTrue()
+                assertThat(controller.content().points).isEqualTo(points(1_000, 2_000, 3_000))
+                assertThat(reports).isEqualTo(2)
+            }
+
+        @Test
+        fun `GIVEN no prices yet WHEN stream turns stale or unavailable THEN no stale snackbar is reported`() =
+            runTest {
+                // Arrange
+                answer(index = 0)
+                val controller = loaded()
+                controller.onResume()
+                runCurrent()
+
+                // Act
+                priceFlow.value = PolymarketCryptoPriceSeries(status = PolymarketCryptoPriceSeries.Status.STALE)
+                runCurrent()
+                val afterStale = controller.content().isPriceStale to controller.content().isPriceUnavailable
+                priceFlow.value = PolymarketCryptoPriceSeries(status = PolymarketCryptoPriceSeries.Status.UNAVAILABLE)
+                runCurrent()
+
+                // Assert
+                assertThat(afterStale).isEqualTo(false to false)
+                assertThat(controller.content().isPriceStale).isFalse()
+                assertThat(controller.content().isPriceUnavailable).isTrue()
+                assertThat(reports).isEqualTo(0)
+            }
+
+        @Test
+        fun `GIVEN prices from before pause WHEN stream fails after resume THEN points stay and price turns stale`() =
+            runTest {
+                // Arrange
+                answer(index = 0)
+                val controller = loaded()
+                controller.onResume()
+                priceFlow.value = live(points(1_000, 2_000))
+                runCurrent()
+                controller.onPause()
+                priceFlow.value = PolymarketCryptoPriceSeries()
+                controller.onResume()
+                runCurrent()
+
+                // Act
+                priceFlow.value = PolymarketCryptoPriceSeries(status = PolymarketCryptoPriceSeries.Status.UNAVAILABLE)
+                runCurrent()
+
+                // Assert
+                assertThat(controller.content().points).isEqualTo(points(1_000, 2_000))
+                assertThat(controller.content().isPriceStale).isTrue()
+                assertThat(reports).isEqualTo(1)
+            }
     }
 
     @Nested

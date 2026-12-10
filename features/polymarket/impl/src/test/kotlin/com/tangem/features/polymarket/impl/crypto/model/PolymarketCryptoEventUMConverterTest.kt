@@ -93,6 +93,28 @@ internal class PolymarketCryptoEventUMConverterTest {
             ).containsExactly(stringReference("Bitcoin Up or Down"), "https://icon", stringReference("Crypto"), null, true)
                 .inOrder()
         }
+
+        @Test
+        fun `GIVEN live window with stale price WHEN convert THEN Live badge is hidden, price stays, and chart freezes at last point`() {
+            // Arrange
+            val event = createCryptoEvent(index = 1, priceToBeat = BigDecimal("100"), priceFeed = FEED)
+            val nowMillis = duringCryptoWindow(1)
+            val points = listOf(point(nowMillis - 12_000, "101"), point(nowMillis - 11_000, "102.5"))
+
+            // Act
+            val actual = converter.convert(
+                state(event, nowMillis, points, isPriceStale = true),
+                isDescriptionExpanded = false,
+            )
+
+            // Assert
+            assertThat(actual.isLive).isFalse()
+            assertThat(actual.currentPrice).isEqualTo(value("$102.500"))
+            assertThat(actual.priceMove).isEqualTo(move("$2.500", TangemPriceChange.Direction.Up))
+            val chart = actual.body as PolymarketCryptoBodyUM.Chart
+            assertThat(chart.points).hasSize(2)
+            assertThat(chart.freezeAtMillis).isEqualTo(nowMillis - 11_000)
+        }
     }
 
     @Nested
@@ -651,6 +673,7 @@ internal class PolymarketCryptoEventUMConverterTest {
         nowMillis: Long = duringCryptoWindow(1),
         points: List<PolymarketCryptoPricePoint> = emptyList(),
         isPriceUnavailable: Boolean = false,
+        isPriceStale: Boolean = false,
         quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
         windows: PolymarketCryptoWindows = requireNotNull(PolymarketCryptoWindows.of(event)),
     ) = PolymarketCryptoEventState.Content(
@@ -658,6 +681,7 @@ internal class PolymarketCryptoEventUMConverterTest {
         nowMillis = nowMillis,
         points = points,
         isPriceUnavailable = isPriceUnavailable,
+        isPriceStale = isPriceStale,
         quotes = quotes,
     )
 
