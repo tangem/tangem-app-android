@@ -44,7 +44,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
-internal fun PolymarketBets(
+internal fun PolymarketPredictions(
     bets: ImmutableList<PolymarketBetUM>,
     onCashOutClick: (PolymarketBetUM) -> Unit,
     modifier: Modifier = Modifier,
@@ -262,9 +262,9 @@ private val TierGap = 8.dp
 @Preview(name = "Dark", widthDp = 360, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Narrow Large Font", widthDp = 320, fontScale = 1.5f, showBackground = true)
 @Composable
-private fun PolymarketBetsPreview() {
+private fun PolymarketPredictionsPreview() {
     TangemThemePreviewRedesign {
-        PolymarketBets(
+        PolymarketPredictions(
             modifier = Modifier
                 .background(TangemTheme.colors3.bg.secondary)
                 .padding(16.dp),

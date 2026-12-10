@@ -27,7 +27,7 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
-import com.tangem.features.polymarket.impl.common.positions.PolymarketBets
+import com.tangem.features.polymarket.impl.common.positions.PolymarketPredictions
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.features.polymarket.impl.common.ui.PolymarketOutcomeButton
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketDetailsMarketUM
@@ -111,7 +111,7 @@ private fun MarketCard(
             }
             if (state.bets.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
-                PolymarketBets(bets = state.bets, onCashOutClick = onCashOutClick)
+                PolymarketPredictions(bets = state.bets, onCashOutClick = onCashOutClick)
             }
         }
     }

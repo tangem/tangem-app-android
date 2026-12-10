@@ -34,7 +34,7 @@ import com.tangem.features.polymarket.impl.common.ui.PolymarketEventCardFrame
 import com.tangem.features.polymarket.impl.common.ui.PolymarketOutcomeButton
 import com.tangem.features.polymarket.impl.common.ui.counter.PolymarketCounter
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
-import com.tangem.features.polymarket.impl.common.positions.PolymarketBets
+import com.tangem.features.polymarket.impl.common.positions.PolymarketPredictions
 import kotlinx.collections.immutable.ImmutableList
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 
@@ -94,7 +94,7 @@ internal fun PolymarketSoccerCard(
         }
         if (state.bets.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            PolymarketBets(bets = state.bets, onCashOutClick = onCashOutClick)
+            PolymarketPredictions(bets = state.bets, onCashOutClick = onCashOutClick)
         }
     }
 }
