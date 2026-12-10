@@ -88,6 +88,7 @@ import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
+import com.tangem.domain.polymarket.usecase.SyncPredictionSharesBalanceUseCase
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
@@ -480,9 +481,22 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
+    fun provideSyncPredictionSharesBalanceUseCase(
+        polymarketRepository: PolymarketRepository,
+        getApiCredentials: GetPolymarketApiCredentialsUseCase,
+        credentialsLock: PolymarketCredentialsLock,
+    ): SyncPredictionSharesBalanceUseCase = SyncPredictionSharesBalanceUseCase(
+        polymarketRepository = polymarketRepository,
+        getApiCredentials = getApiCredentials,
+        credentialsLock = credentialsLock,
+    )
+
+    @Provides
+    @Singleton
     fun provideSubmitPredictionOrderInteractor(
         signOrder: SignPredictionOrderInteractor,
         placeOrder: PlacePredictionOrderUseCase,
+        syncShares: SyncPredictionSharesBalanceUseCase,
         getSigningRoute: GetPredictionOrderSigningRouteUseCase,
         confirmPreparedSigning: ConfirmPreparedSessionKeySigningUseCase,
         reportSessionKeyRefused: ReportPolymarketSessionKeyRefusedUseCase,
@@ -491,6 +505,7 @@ internal object PolymarketDomainModule {
     ): SubmitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
         signOrder = signOrder,
         placeOrder = placeOrder,
+        syncShares = syncShares,
         getSigningRoute = getSigningRoute,
         confirmPreparedSigning = confirmPreparedSigning,
         reportSessionKeyRefused = reportSessionKeyRefused,
