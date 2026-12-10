@@ -9,11 +9,9 @@ import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_20
-import com.tangem.utils.annotations.RemoveWithToggle
 
 @Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-internal fun BuyNotSupportedBannerDs(messageUM: MessageBannerUM, modifier: Modifier = Modifier) {
+internal fun BuyNotSupportedBanner(messageUM: MessageBannerUM, modifier: Modifier = Modifier) {
     MessageBanner(
         state = messageUM.copy(
             variant = TangemMessageBanner.Variant.Warning,

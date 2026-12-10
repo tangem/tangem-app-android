@@ -18,11 +18,11 @@ internal class UpdateCountryItemsTransformer(
 
     override fun transform(prevState: CountryListUM): CountryListUM {
         return maybeCountries.fold(
-            ifLeft = { CountryListUM.Error(searchBarUM = prevState.searchBarUM, onRetry = onRetry) },
+            ifLeft = { CountryListUM.Error(search = prevState.search, onRetry = onRetry) },
             ifRight = { countries ->
                 val countriesListItems = countries.filterByQuery().toUiModels()
                 CountryListUM.Content(
-                    searchBarUM = prevState.searchBarUM,
+                    search = prevState.search,
                     items = countriesListItems.toImmutableList(),
                 )
             },

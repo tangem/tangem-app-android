@@ -1,18 +1,24 @@
 package com.tangem.features.onramp.selectcountry
 
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
+import com.tangem.core.ui.ds2.modal.TangemModal
+import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.selectcountry.model.OnrampSelectCountryModel
-import com.tangem.features.onramp.selectcountry.ui.OnrampCountryListDs
-import com.tangem.features.onramp.selectcountry.ui.SelectCountryBottomSheet
+import com.tangem.features.onramp.selectcountry.ui.OnrampCountryList
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -31,6 +37,12 @@ internal class DefaultSelectCountryComponent @AssistedInject constructor(
     @Composable
     override fun BottomSheet() {
         val state by model.state.collectAsStateWithLifecycle()
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
+        LaunchedEffect(Unit) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
         val bottomSheetConfig = remember(key1 = this) {
             TangemBottomSheetConfig(
                 isShown = true,
@@ -38,11 +50,20 @@ internal class DefaultSelectCountryComponent @AssistedInject constructor(
                 content = TangemBottomSheetConfigContent.Empty,
             )
         }
-        SelectCountryBottomSheet(
+        TangemModal<TangemBottomSheetConfigContent.Empty>(
             config = bottomSheetConfig,
-            addBottomInsets = false,
+            scrollableContent = false,
+            title = {
+                TangemModal.TopNavigation(
+                    title = resourceReference(R.string.tangempay_order_data_country),
+                    onClose = ::dismiss,
+                )
+            },
             content = {
-                OnrampCountryListDs(state = state, onCloseClick = ::dismiss, modifier = Modifier.fillMaxSize())
+                OnrampCountryList(
+                    state = state,
+                    modifier = Modifier.modalHeightFromMeasure(isFullHeight = true),
+                )
             },
         )
     }

@@ -37,11 +37,9 @@ import com.tangem.features.onramp.main.entity.OnrampAllOffersButtonConfig
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
 import com.tangem.features.onramp.paymentmethod.ui.themedImageUrl
-import com.tangem.utils.annotations.RemoveWithToggle
 
 @Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-internal fun OnrampAllOffersButtonDs(config: OnrampAllOffersButtonConfig) {
+internal fun OnrampAllOffersButton(config: OnrampAllOffersButtonConfig) {
     val focusManager = LocalFocusManager.current
     TangemButton(
         modifier = Modifier.fillMaxWidth(),
@@ -55,8 +53,7 @@ internal fun OnrampAllOffersButtonDs(config: OnrampAllOffersButtonConfig) {
 }
 
 @Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-internal fun OfferDs(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier, roundBottom: Boolean = true) {
+internal fun Offer(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier, roundBottom: Boolean = true) {
     val shape = if (roundBottom) {
         RoundedCornerShape(24.dp)
     } else {
@@ -94,7 +91,7 @@ internal fun OfferDs(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier
                 )
             }
             SpacerH(28.dp)
-            PaymentBlockInOfferDs(
+            PaymentBlockInOffer(
                 paymentMethod = onrampOfferUM.paymentMethod,
                 providerName = onrampOfferUM.providerName,
                 providerImageUrl = onrampOfferUM.providerImageUrl,
@@ -105,8 +102,7 @@ internal fun OfferDs(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier
 }
 
 @Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-private fun PaymentBlockInOfferDs(
+private fun PaymentBlockInOffer(
     paymentMethod: OnrampPaymentMethod,
     providerName: String,
     providerImageUrl: String,

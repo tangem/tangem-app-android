@@ -23,11 +23,9 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.TopAppBarTestTags
 import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.OnrampCountryButtonUM
-import com.tangem.utils.annotations.RemoveWithToggle
 
 @Composable
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-internal fun CountryButtonDs(state: OnrampCountryButtonUM, modifier: Modifier = Modifier) {
+internal fun CountryButton(state: OnrampCountryButtonUM, modifier: Modifier = Modifier) {
     val residenceClickLabel = stringResourceSafe(R.string.onramp_settings_residence)
     RoundGlassSurface(
         modifier = modifier

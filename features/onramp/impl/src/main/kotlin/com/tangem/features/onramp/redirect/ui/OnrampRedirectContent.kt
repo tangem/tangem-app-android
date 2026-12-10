@@ -53,14 +53,9 @@ import com.tangem.core.ui.test.TopAppBarTestTags
 import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.redirect.entity.OnrampRedirectTopBarUM
 import com.tangem.features.onramp.redirect.entity.OnrampRedirectUM
-import com.tangem.utils.annotations.RemoveWithToggle
 
 @Composable
-@RemoveWithToggle(
-    toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED",
-    description = "Rename over the old file",
-)
-internal fun OnrampRedirectContentDs(state: OnrampRedirectUM, modifier: Modifier = Modifier) {
+internal fun OnrampRedirectContent(state: OnrampRedirectUM, modifier: Modifier = Modifier) {
     TangemTopBarScaffold(
         modifier = modifier.fillMaxSize().imePadding(),
         topBar = {
@@ -215,7 +210,7 @@ private const val MATERIAL_BORDER_MID_END_STOP = 0.6f
 @Composable
 private fun Preview_OnrampRedirectContentDs() {
     TangemThemePreviewRedesign {
-        OnrampRedirectContentDs(
+        OnrampRedirectContent(
             state = OnrampRedirectUM(
                 topBarConfig = OnrampRedirectTopBarUM(
                     title = stringReference("Buy Tether"),

@@ -9,6 +9,6 @@ internal class UpdateCountryItemsLoadingTransformer(
     private val loadingItems: ImmutableList<CountryItemState.Loading>,
 ) : Transformer<CountryListUM> {
     override fun transform(prevState: CountryListUM): CountryListUM {
-        return CountryListUM.Loading(searchBarUM = prevState.searchBarUM, items = loadingItems)
+        return CountryListUM.Loading(search = prevState.search, items = loadingItems)
     }
 }

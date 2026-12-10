@@ -45,9 +45,11 @@ internal class DefaultConfirmResidencyComponent @AssistedInject constructor(
     override fun BottomSheet() {
         val state by model.state.collectAsStateWithLifecycle()
         val bottomSheet by bottomSheetSlot.subscribeAsState()
-        val bottomSheetConfig = remember(key1 = this) {
+        val isSelectCountryShown = bottomSheet.child != null
+        // The country modal draws in the activity window, under this sheet's dialog window, so this sheet steps aside
+        val bottomSheetConfig = remember(key1 = this, key2 = isSelectCountryShown) {
             TangemBottomSheetConfig(
-                isShown = true,
+                isShown = !isSelectCountryShown,
                 onDismissRequest = ::dismiss,
                 content = TangemBottomSheetConfigContent.Empty,
             )

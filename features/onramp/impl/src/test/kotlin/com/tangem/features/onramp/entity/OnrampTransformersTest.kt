@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
+import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.onramp.model.OnrampCountry
 import com.tangem.domain.onramp.model.OnrampCurrencies
@@ -31,12 +32,20 @@ internal class OnrampTransformersTest {
         onActiveChange = {},
     )
 
+    private val search = TangemSearch.State(
+        placeholderText = TextReference.EMPTY,
+        query = "old",
+        onQueryChange = {},
+        isActive = true,
+        onActiveChange = {},
+    )
+
     @Test
     fun `GIVEN supported and unsupported countries WHEN transformed THEN availability and selection are preserved`() {
         // Arrange
         val selected = country(id = "se", name = "Sweden", available = true)
         val unavailable = country(id = "no", name = "Norway", available = false)
-        val state = CountryListUM.Loading(searchBar, persistentListOf())
+        val state = CountryListUM.Loading(search, persistentListOf())
 
         // Act
         val result = UpdateCountryItemsTransformer(
@@ -49,7 +58,7 @@ internal class OnrampTransformersTest {
 
         // Assert
         val content = result as CountryListUM.Content
-        assertThat(content.searchBarUM).isEqualTo(searchBar)
+        assertThat(content.search).isEqualTo(search)
         val selectedItem = content.items.first() as CountryItemState.WithContent.Content
         assertThat(content.items).containsExactly(
             CountryItemState.WithContent.Content("se", "", "Sweden", true, selectedItem.onClick),
@@ -61,7 +70,7 @@ internal class OnrampTransformersTest {
     fun `GIVEN country error WHEN transformed THEN retry state is preserved`() {
         // Arrange
         val retry = mockk<() -> Unit>(relaxed = true)
-        val state = CountryListUM.Loading(searchBar, persistentListOf())
+        val state = CountryListUM.Loading(search, persistentListOf())
 
         // Act
         val result = UpdateCountryItemsTransformer(
@@ -83,7 +92,7 @@ internal class OnrampTransformersTest {
         // Arrange
         val usd = currency("US Dollar", "USD")
         val eur = currency("Euro", "EUR")
-        val state = CurrenciesListUM.Loading(searchBar, persistentListOf())
+        val state = CurrenciesListUM.Loading(search, persistentListOf())
 
         // Act
         val result = UpdateCurrencyItemsTransformer(

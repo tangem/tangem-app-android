@@ -39,7 +39,9 @@ internal fun OnrampMainScreen(
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
-        modifier = modifier.systemBarsPadding(),
+        modifier = modifier
+            .background(TangemTheme.colors3.bg.primary)
+            .systemBarsPadding(),
         topBar = { OnrampTopBar(config = state.topBarConfig) },
         contentWindowInsets = WindowInsetsZero,
         containerColor = TangemTheme.colors3.bg.primary,
@@ -55,7 +57,7 @@ internal fun OnrampMainScreen(
 }
 
 @Composable
-private fun OnrampTopNavigationDs(
+private fun OnrampTopNavigation(
     config: OnrampMainTopBarUM,
     countryButton: OnrampCountryButtonUM,
     modifier: Modifier = Modifier,
@@ -64,8 +66,8 @@ private fun OnrampTopNavigationDs(
         modifier = modifier,
         contentAlign = TangemTopNavigation.ContentAlign.Center,
         blurBackground = false,
-        startButton = { CountryButtonDs(state = countryButton) },
-        endButton = { CloseButtonDs(state = config.startButtonUM) },
+        startButton = { CountryButton(state = countryButton) },
+        endButton = { CloseButton(state = config.startButtonUM) },
         contentColumn = {
             TangemNavigationText(
                 text = config.title,
@@ -82,7 +84,7 @@ private fun OnrampTopNavigationDs(
 private fun OnrampTopBar(config: OnrampMainTopBarUM, modifier: Modifier = Modifier) {
     val countryButton = config.countryButtonUM
     if (countryButton != null) {
-        OnrampTopNavigationDs(config = config, countryButton = countryButton, modifier = modifier)
+        OnrampTopNavigation(config = config, countryButton = countryButton, modifier = modifier)
     } else {
         TangemTopAppBar(
             modifier = modifier,
@@ -202,7 +204,7 @@ private fun Content(
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OnrampAmountContentDs(state = state)
+        OnrampAmountContent(state = state)
         RegionRestrictionBanner(state)
 
         TangemThemeRedesign {
@@ -231,7 +233,7 @@ private fun OnrampNotifications(state: OnrampMainComponentUM, modifier: Modifier
     val errorNotification = state.errorNotification
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (buyNotSupportedMessage != null) {
-            BuyNotSupportedBannerDs(messageUM = buyNotSupportedMessage)
+            BuyNotSupportedBanner(messageUM = buyNotSupportedMessage)
         }
         if (errorNotification != null) {
             Notification(config = errorNotification.config)
