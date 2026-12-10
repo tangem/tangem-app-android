@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import java.math.BigDecimal
 
 internal class PredictionsAnalyticsEventTest {
 
@@ -404,7 +405,7 @@ internal class PredictionsAnalyticsEventTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN order outcome WHEN OrderResult created THEN id and params match spec`(
+        fun `GIVEN order outcome WHEN OrderResult created THEN id, params and numericParams match spec`(
             model: OrderResultModel,
         ) {
             // Act
@@ -412,11 +413,13 @@ internal class PredictionsAnalyticsEventTest {
                 order = sampleOrder,
                 result = model.result,
                 errorCode = model.errorCode,
+                amounts = model.amounts,
             )
 
             // Assert
             assertThat(actual.id).isEqualTo("[Predictions] Order Result")
             assertThat(actual.params).isEqualTo(model.expectedParams)
+            assertThat(actual.numericParams).isEqualTo(model.expectedNumericParams)
         }
 
         private fun provideTestModels(): List<OrderResultModel> {
@@ -428,22 +431,38 @@ internal class PredictionsAnalyticsEventTest {
                 "Event Slug" to "btc-5m",
                 "Event Type" to "crypto_up_down",
             )
+            val openAmounts = PredictionsAnalytics.OrderAmounts(
+                amountUsd = BigDecimal("100.5051"),
+                toWinUsd = BigDecimal("210.004"),
+            )
+            val closeAmounts = PredictionsAnalytics.OrderAmounts(
+                amountUsd = BigDecimal("42.999"),
+                toWinUsd = null,
+            )
             return listOf(
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.Filled,
+                    amounts = openAmounts,
                     expectedParams = base + ("Result" to "Filled"),
+                    expectedNumericParams = mapOf("Amount USD" to 100.51, "To Win USD" to 210.0),
                 ),
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.PartiallyFilled,
+                    amounts = closeAmounts,
                     expectedParams = base + ("Result" to "Partially Filled"),
+                    expectedNumericParams = mapOf("Amount USD" to 43.0),
                 ),
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.NotFilled,
+                    amounts = openAmounts,
                     expectedParams = base + ("Result" to "Not Filled"),
+                    expectedNumericParams = mapOf("Amount USD" to 100.51, "To Win USD" to 210.0),
                 ),
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.Processing,
+                    amounts = openAmounts,
                     expectedParams = base + ("Result" to "Processing"),
+                    expectedNumericParams = mapOf("Amount USD" to 100.51, "To Win USD" to 210.0),
                 ),
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.Canceled,
@@ -452,7 +471,9 @@ internal class PredictionsAnalyticsEventTest {
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.Failed,
                     errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+                    amounts = openAmounts,
                     expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Rejected"),
+                    expectedNumericParams = mapOf("Amount USD" to 100.51, "To Win USD" to 210.0),
                 ),
                 OrderResultModel(
                     result = PredictionsAnalytics.OrderResult.Failed,
@@ -611,7 +632,9 @@ internal class PredictionsAnalyticsEventTest {
     internal data class OrderResultModel(
         val result: PredictionsAnalytics.OrderResult,
         val errorCode: PredictionsAnalytics.OrderErrorCode? = null,
+        val amounts: PredictionsAnalytics.OrderAmounts? = null,
         val expectedParams: Map<String, String>,
+        val expectedNumericParams: Map<String, Double> = emptyMap(),
     )
 
     internal data class WithdrawModel(

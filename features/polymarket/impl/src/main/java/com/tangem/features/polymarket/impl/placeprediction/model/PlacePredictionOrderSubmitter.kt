@@ -193,7 +193,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         onKeyLost: () -> Unit,
     ): PlaceResultUM? = when (error) {
         is PredictionSubmitOrderError.NotSigned -> {
-            error.toOrderResultAnalyticsEvent(order = params.analyticsOrder)?.let(analyticsEventHandler::send)
+            error.toOrderResultAnalyticsEvent(
+                order = params.analyticsOrder,
+                quote = prepared.quote.quote,
+            )?.let(analyticsEventHandler::send)
             onSignFailure(failure = error.failure)
             null
         }
@@ -204,7 +207,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         )
         PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
         PredictionSubmitOrderError.MarketClosed -> {
-            error.toOrderResultAnalyticsEvent(order = params.analyticsOrder)?.let(analyticsEventHandler::send)
+            error.toOrderResultAnalyticsEvent(
+                order = params.analyticsOrder,
+                quote = prepared.quote.quote,
+            )?.let(analyticsEventHandler::send)
             onWindowEnded()
         }
         is PredictionSubmitOrderError.Unanswered -> onUnanswered(
@@ -278,15 +284,21 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             }
             is PredictionPlaceOrderError.Unauthorized -> {
                 logger.e("The exchange refused the credentials, leaving the gate to reconnect: $error")
-                analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
+                analyticsEventHandler.send(
+                    error.toOrderResultAnalyticsEvent(order = params.analyticsOrder, quote = prepared.quote.quote),
+                )
                 returnToIdle()
             }
             is PredictionPlaceOrderError.InsufficientBalance -> {
-                analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
+                analyticsEventHandler.send(
+                    error.toOrderResultAnalyticsEvent(order = params.analyticsOrder, quote = prepared.quote.quote),
+                )
                 onBalanceRefusal(error = error, addresses = addresses, frozen = prepared.quote)
             }
             else -> {
-                analyticsEventHandler.send(error.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
+                analyticsEventHandler.send(
+                    error.toOrderResultAnalyticsEvent(order = params.analyticsOrder, quote = prepared.quote.quote),
+                )
                 showPlaceFailure(reason = "Order refused: $error", reportAnalytics = false)
             }
         }
@@ -402,7 +414,9 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     }
 
     private fun showResult(result: PlaceResultUM, prepared: PreparedPrediction): PlaceResultUM {
-        analyticsEventHandler.send(result.toOrderResultAnalyticsEvent(order = params.analyticsOrder))
+        analyticsEventHandler.send(
+            result.toOrderResultAnalyticsEvent(order = params.analyticsOrder, quote = prepared.quote.quote),
+        )
         if (result.movesBalance()) {
             refreshBalanceAndPositions(result = result, prepared = prepared)
         }

@@ -282,7 +282,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN filled order WHEN placed THEN sends OrderResult Filled`() = runAnalyticsTest {
+        fun `GIVEN filled order WHEN placed THEN sends OrderResult Filled with amounts`() = runAnalyticsTest {
             // Arrange
             val params = BUY_PARAMS.copy(
                 orderOrigin = PredictionsAnalytics.Origin.discovery(
@@ -299,11 +299,12 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             verifyOrderResult(
                 order = params.analyticsOrder,
                 result = PredictionsAnalytics.OrderResult.Filled,
+                amounts = EXPECTED_OPEN_AMOUNTS,
             )
         }
 
         @Test
-        fun `GIVEN filled sell order WHEN placed THEN sends OrderResult Filled with Close action`() =
+        fun `GIVEN filled sell order WHEN placed THEN sends OrderResult Filled with Amount USD only`() =
             runAnalyticsTest {
                 // Arrange
                 coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
@@ -328,11 +329,15 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 verifyOrderResult(
                     order = params.analyticsOrder,
                     result = PredictionsAnalytics.OrderResult.Filled,
+                    amounts = PredictionsAnalytics.OrderAmounts(
+                        amountUsd = BigDecimal("10.48"),
+                        toWinUsd = null,
+                    ),
                 )
             }
 
         @Test
-        fun `GIVEN partially filled order WHEN placed THEN sends OrderResult PartiallyFilled`() =
+        fun `GIVEN partially filled order WHEN placed THEN sends OrderResult PartiallyFilled with amounts`() =
             runAnalyticsTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult(
@@ -346,11 +351,14 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
-                verifyOrderResult(result = PredictionsAnalytics.OrderResult.PartiallyFilled)
+                verifyOrderResult(
+                    result = PredictionsAnalytics.OrderResult.PartiallyFilled,
+                    amounts = EXPECTED_OPEN_AMOUNTS,
+                )
             }
 
         @Test
-        fun `GIVEN anomalous order result WHEN placed THEN sends OrderResult Failed Unknown`() =
+        fun `GIVEN anomalous order result WHEN placed THEN sends OrderResult Failed Unknown without amounts`() =
             runAnalyticsTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
@@ -369,7 +377,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN NoLiquidity place error WHEN placed THEN sends OrderResult NotFilled`() =
+        fun `GIVEN NoLiquidity place error WHEN placed THEN sends OrderResult NotFilled with amounts`() =
             runAnalyticsTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
@@ -381,11 +389,14 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
-                verifyOrderResult(result = PredictionsAnalytics.OrderResult.NotFilled)
+                verifyOrderResult(
+                    result = PredictionsAnalytics.OrderResult.NotFilled,
+                    amounts = EXPECTED_OPEN_AMOUNTS,
+                )
             }
 
         @Test
-        fun `GIVEN unanswered order WHEN delayed lookup is unconfirmed THEN sends OrderResult Processing`() =
+        fun `GIVEN unanswered order WHEN delayed lookup is unconfirmed THEN sends OrderResult Processing with amounts`() =
             runAnalyticsTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
@@ -399,7 +410,10 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
-                verifyOrderResult(result = PredictionsAnalytics.OrderResult.Processing)
+                verifyOrderResult(
+                    result = PredictionsAnalytics.OrderResult.Processing,
+                    amounts = EXPECTED_OPEN_AMOUNTS,
+                )
             }
 
         @ParameterizedTest
@@ -408,6 +422,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             delayed: DelayedPredictionOrderOutcome,
             expectedResult: PredictionsAnalytics.OrderResult,
             expectedErrorCode: PredictionsAnalytics.OrderErrorCode?,
+            expectedAmounts: PredictionsAnalytics.OrderAmounts?,
         ) = runAnalyticsTest {
             // Arrange
             coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult(
@@ -426,11 +441,12 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             verifyOrderResult(
                 result = expectedResult,
                 errorCode = expectedErrorCode,
+                amounts = expectedAmounts,
             )
         }
 
         @Test
-        fun `GIVEN unanswered order WHEN delayed lookup matches THEN sends OrderResult Filled`() =
+        fun `GIVEN unanswered order WHEN delayed lookup matches THEN sends OrderResult Filled with amounts`() =
             runAnalyticsTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
@@ -450,7 +466,10 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
-                verifyOrderResult(result = PredictionsAnalytics.OrderResult.Filled)
+                verifyOrderResult(
+                    result = PredictionsAnalytics.OrderResult.Filled,
+                    amounts = EXPECTED_OPEN_AMOUNTS,
+                )
             }
 
         @ParameterizedTest
@@ -477,6 +496,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         fun `GIVEN place error WHEN placed THEN sends expected OrderResult once`(
             error: PredictionPlaceOrderError,
             expectedErrorCode: PredictionsAnalytics.OrderErrorCode,
+            expectedAmounts: PredictionsAnalytics.OrderAmounts?,
         ) = runAnalyticsTest {
             // Arrange
             coEvery { placeOrderUseCase(any(), any(), any()) } returns error.left()
@@ -490,6 +510,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             verifyOrderResult(
                 result = PredictionsAnalytics.OrderResult.Failed,
                 errorCode = expectedErrorCode,
+                amounts = expectedAmounts,
             )
         }
 
@@ -581,6 +602,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 ),
                 PredictionsAnalytics.OrderResult.Filled,
                 null,
+                EXPECTED_OPEN_AMOUNTS,
             ),
             Arguments.of(
                 DelayedPredictionOrderOutcome.Matched(
@@ -593,21 +615,25 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 ),
                 PredictionsAnalytics.OrderResult.PartiallyFilled,
                 null,
+                EXPECTED_OPEN_AMOUNTS,
             ),
             Arguments.of(
                 DelayedPredictionOrderOutcome.NotFilled,
                 PredictionsAnalytics.OrderResult.NotFilled,
                 null,
+                EXPECTED_OPEN_AMOUNTS,
             ),
             Arguments.of(
                 DelayedPredictionOrderOutcome.Unconfirmed,
                 PredictionsAnalytics.OrderResult.Processing,
                 null,
+                EXPECTED_OPEN_AMOUNTS,
             ),
             Arguments.of(
                 DelayedPredictionOrderOutcome.Failed(detail = "canceled"),
                 PredictionsAnalytics.OrderResult.Failed,
                 PredictionsAnalytics.OrderErrorCode.Unknown,
+                null,
             ),
         )
 
@@ -637,30 +663,37 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             Arguments.of(
                 PredictionPlaceOrderError.Rejected(detail = "invalid"),
                 PredictionsAnalytics.OrderErrorCode.Rejected,
+                EXPECTED_OPEN_AMOUNTS,
             ),
             Arguments.of(
                 PredictionPlaceOrderError.NotSent(detail = "timeout"),
                 PredictionsAnalytics.OrderErrorCode.NotSent,
+                null,
             ),
             Arguments.of(
                 PredictionPlaceOrderError.NoConnection,
                 PredictionsAnalytics.OrderErrorCode.NotSent,
+                null,
             ),
             Arguments.of(
                 PredictionPlaceOrderError.Unauthorized(detail = null),
                 PredictionsAnalytics.OrderErrorCode.Unknown,
+                null,
             ),
             Arguments.of(
                 PredictionPlaceOrderError.SessionKeyRefused(httpCode = 400, reason = "bad sig"),
                 PredictionsAnalytics.OrderErrorCode.Unknown,
+                null,
             ),
             Arguments.of(
                 PredictionPlaceOrderError.MarketClosed,
                 PredictionsAnalytics.OrderErrorCode.Unknown,
+                null,
             ),
             Arguments.of(
                 PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
                 PredictionsAnalytics.OrderErrorCode.Rejected,
+                EXPECTED_OPEN_AMOUNTS,
             ),
         )
     }
@@ -669,6 +702,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         order: PredictionsAnalytics.Order = BUY_PARAMS.analyticsOrder,
         result: PredictionsAnalytics.OrderResult,
         errorCode: PredictionsAnalytics.OrderErrorCode? = null,
+        amounts: PredictionsAnalytics.OrderAmounts? = null,
     ) {
         verify(exactly = 1) {
             analyticsEventHandler.send(
@@ -676,6 +710,7 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                     order = order,
                     result = result,
                     errorCode = errorCode,
+                    amounts = amounts,
                 ),
             )
         }
@@ -736,5 +771,9 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         const val NEXT_EVENT_ID = "next-event"
         const val WINDOW_MILLIS = 300_000L
         const val QUOTE_STALE_AGE_MILLIS = 30_001L
+        val EXPECTED_OPEN_AMOUNTS = PredictionsAnalytics.OrderAmounts(
+            amountUsd = BigDecimal("10.4"),
+            toWinUsd = BigDecimal("23.8"),
+        )
     }
 }

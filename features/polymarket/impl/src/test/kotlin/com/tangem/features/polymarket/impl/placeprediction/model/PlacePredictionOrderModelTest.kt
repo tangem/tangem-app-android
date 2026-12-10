@@ -2755,6 +2755,14 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         order = params.analyticsOrder,
         result = PredictionsAnalytics.OrderResult.Failed,
         errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+        amounts = PredictionsAnalytics.OrderAmounts.from(
+            quote = if (params is PlacePredictionComponent.Params.Sell) {
+                createSellQuote(shares = HELD)
+            } else {
+                createQuote()
+            },
+            action = params.analyticsOrder.action,
+        ),
     )
 
     private companion object {

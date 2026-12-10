@@ -629,6 +629,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                 PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance").left()
             }
             val model = openSheet()
+            val submittedQuote = (model.uiState.value.order.quote as QuoteUM.Content).signable.quote
             val holdResetKey = model.uiState.value.order.holdResetKey
 
             // Act
@@ -651,6 +652,10 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                         order = BUY_ORDER.analyticsOrder,
                         result = PredictionsAnalytics.OrderResult.Failed,
                         errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+                        amounts = PredictionsAnalytics.OrderAmounts.from(
+                            quote = submittedQuote,
+                            action = BUY_ORDER.analyticsOrder.action,
+                        ),
                     ),
                 )
             }
@@ -1300,13 +1305,14 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     }
 
     @Test
-    fun `GIVEN quick buy order WHEN placed and filled THEN sends OrderResult Filled`() = runSheetTest {
+    fun `GIVEN quick buy order WHEN placed and filled THEN sends OrderResult Filled with amounts`() = runSheetTest {
         // Arrange
         val origin = PredictionsAnalytics.Origin.eventDetails(
             PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
         )
         val order = BUY_ORDER.copy(orderOrigin = origin)
         val model = openSheet(order = order)
+        val submittedQuote = (model.uiState.value.order.quote as QuoteUM.Content).signable.quote
 
         // Act
         model.tapPlace()
@@ -1318,6 +1324,10 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                 PredictionsAnalyticsEvent.OrderResult(
                     order = order.analyticsOrder,
                     result = PredictionsAnalytics.OrderResult.Filled,
+                    amounts = PredictionsAnalytics.OrderAmounts.from(
+                        quote = submittedQuote,
+                        action = order.analyticsOrder.action,
+                    ),
                 ),
             )
         }
