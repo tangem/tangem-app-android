@@ -4,12 +4,14 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.data.staking.StakeKitRepositoryFixtures.apiError
 import com.tangem.datasource.local.preferences.utils.getObjectListSync
 import com.tangem.domain.staking.model.UnsubmittedTransactionMetadata
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.grow.datasource.stakekit.StakeKitApi
 import com.tangem.grow.datasource.stakekit.models.request.SubmitTransactionHashRequestBody
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -20,6 +22,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
 internal class DefaultStakeKitTransactionHashRepositoryTest {
 
@@ -123,7 +127,79 @@ internal class DefaultStakeKitTransactionHashRepositoryTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ApiErrorOnRetry {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN saved hashes and first submit fails WHEN sendUnsubmittedHashes THEN failed hash removed only on not found`(
+            model: ApiErrorModel,
+        ) = runTest {
+            // Arrange
+            seed(A, B)
+            coEvery { stakeKitApi.submitTransactionHash("tx-a", any()) } returns apiError(model.cause)
+            coEvery { stakeKitApi.submitTransactionHash("tx-b", any()) } returns ApiResponse.Success(Unit)
+
+            // Act
+            repository.sendUnsubmittedHashes()
+
+            // Assert
+            assertThat(stored()).isEqualTo(model.expectedStored)
+        }
+
+        private fun provideTestModels() = listOf(
+            ApiErrorModel(cause = ApiResponseError.NetworkException(), expectedStored = listOf(A)),
+            ApiErrorModel(cause = ApiResponseError.TimeoutException(), expectedStored = listOf(A)),
+            ApiErrorModel(
+                cause = ApiResponseError.UnknownException(IllegalStateException("boom")),
+                expectedStored = listOf(A),
+            ),
+            ApiErrorModel(cause = httpError(Code.INTERNAL_SERVER_ERROR), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.SERVICE_UNAVAILABLE), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.UNAUTHORIZED), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.FORBIDDEN), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.REQUEST_TIMEOUT), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.TOO_MANY_REQUESTS), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.BAD_REQUEST), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.NOT_FOUND), expectedStored = emptyList()),
+            ApiErrorModel(cause = httpError(Code.CONFLICT), expectedStored = listOf(A)),
+            ApiErrorModel(cause = httpError(Code.UNPROCESSABLE_ENTITY), expectedStored = listOf(A)),
+        )
+
+        private fun httpError(code: Code) =
+            ApiResponseError.HttpException(code = code, message = null, errorBody = null)
+    }
+
+    data class ApiErrorModel(
+        val cause: ApiResponseError,
+        val expectedStored: List<UnsubmittedTransactionMetadata>,
+    ) {
+        override fun toString(): String = when (cause) {
+            is ApiResponseError.HttpException -> "HTTP ${cause.code.numericCode}"
+            else -> cause::class.simpleName.orEmpty()
+        }
+    }
+
+    @Nested
     inner class RetryRoundTrip {
+
+        @Test
+        fun `GIVEN retry fails with network error WHEN sendUnsubmittedHashes called again with success THEN hash removed after second retry`() =
+            runTest {
+                // Arrange
+                repository.storeUnsubmittedHash(A)
+                coEvery { stakeKitApi.submitTransactionHash(any(), any()) } returns
+                    apiError(ApiResponseError.NetworkException()) andThen ApiResponse.Success(Unit)
+
+                // Act
+                repository.sendUnsubmittedHashes()
+                val afterFirstRetry = stored()
+                repository.sendUnsubmittedHashes()
+
+                // Assert
+                assertThat(afterFirstRetry).containsExactly(A)
+                assertThat(stored()).isEmpty()
+            }
 
         @Test
         fun `GIVEN retry throws WHEN sendUnsubmittedHashes called again with success THEN hash submitted on second retry and removed`() =
