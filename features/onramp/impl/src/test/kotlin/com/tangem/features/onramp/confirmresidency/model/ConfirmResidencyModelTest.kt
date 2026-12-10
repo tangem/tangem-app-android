@@ -88,6 +88,64 @@ internal class ConfirmResidencyModelTest : OnrampModelTestBase() {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN country WHEN model created THEN residence confirm screen opened sent`() = runTest {
+        // Act
+        val model = createModel(country(isAvailable = true), io.mockk.mockk(), io.mockk.mockk(relaxed = true))
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(OnrampAnalyticsEvent.ResidenceConfirmScreenOpened(residence = "Sweden"))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN supported country WHEN confirm clicked THEN residence confirm sent`() = runTest {
+        // Arrange
+        val country = country(isAvailable = true)
+        val saveCountry = io.mockk.mockk<OnrampSaveDefaultCountryUseCase>()
+        coEvery { saveCountry(country) } returns Unit.right()
+        val model = createModel(country, saveCountry, io.mockk.mockk(relaxed = true))
+
+        // Act
+        model.state.value.primaryButtonConfig.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.OnResidenceConfirm(residence = "Sweden")) }
+        verify(exactly = 0) { analyticsEventHandler.send(OnrampAnalyticsEvent.CloseOnramp()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN unsupported country WHEN close clicked THEN close onramp sent instead of confirm`() = runTest {
+        // Arrange
+        val model = createModel(country(isAvailable = false), io.mockk.mockk(), io.mockk.mockk(relaxed = true))
+
+        // Act
+        model.state.value.primaryButtonConfig.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.CloseOnramp()) }
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.OnResidenceConfirm>()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN residency sheet WHEN change clicked THEN residence change sent`() = runTest {
+        // Arrange
+        val model = createModel(country(isAvailable = true), io.mockk.mockk(), io.mockk.mockk(relaxed = true))
+
+        // Act
+        model.state.value.secondaryButtonConfig.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.OnResidenceChange()) }
+        model.onDestroy()
+    }
+
     private fun kotlinx.coroutines.test.TestScope.createModel(
         country: OnrampCountry,
         saveCountry: OnrampSaveDefaultCountryUseCase,

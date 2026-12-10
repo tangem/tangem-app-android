@@ -7,11 +7,13 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.onramp.OnrampModelTestBase
 import com.tangem.features.onramp.selecttoken.OnrampOperationAnalyticsEvent
 import com.tangem.features.onramp.selecttoken.OnrampOperationComponent
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -22,6 +24,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class OnrampOperationModelAnalyticsTest : OnrampModelTestBase() {
@@ -120,20 +123,22 @@ internal class OnrampOperationModelAnalyticsTest : OnrampModelTestBase() {
         model.onDestroy()
     }
 
-    @Test
-    fun `GIVEN sell operation WHEN back clicked THEN close with Sell source is sent`() = runTest {
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN operation WHEN back clicked THEN close with the operation source is sent`(
+        closeModel: CloseModel,
+    ) = runTest {
         // Arrange
-        val model = createModel(params = OnrampOperationComponent.Params.Sell(userWalletId))
+        val model = createModel(params = closeModel.createParams(userWalletId))
 
         // Act
         model.state.value.onBackClick()
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(
-                OnrampOperationAnalyticsEvent.ButtonClose(source = AnalyticsParam.ScreensSources.Sell),
-            )
+            analyticsEventHandler.send(OnrampOperationAnalyticsEvent.ButtonClose(source = closeModel.source))
         }
+        verify(exactly = 1) { router.pop() }
         model.onDestroy()
     }
 
@@ -153,7 +158,20 @@ internal class OnrampOperationModelAnalyticsTest : OnrampModelTestBase() {
         )
     }
 
-    private companion object {
-        const val SYMBOL = "BTC"
+    data class CloseModel(
+        val source: AnalyticsParam.ScreensSources,
+        val createParams: (UserWalletId) -> OnrampOperationComponent.Params,
+    ) {
+        override fun toString() = source.name
+    }
+
+    companion object {
+        private const val SYMBOL = "BTC"
+
+        @JvmStatic
+        fun provideTestModels() = listOf(
+            CloseModel(AnalyticsParam.ScreensSources.Buy) { OnrampOperationComponent.Params.Buy(it) },
+            CloseModel(AnalyticsParam.ScreensSources.Sell) { OnrampOperationComponent.Params.Sell(it) },
+        )
     }
 }

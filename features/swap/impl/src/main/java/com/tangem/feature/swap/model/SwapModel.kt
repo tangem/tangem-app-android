@@ -3807,7 +3807,7 @@ internal class SwapModel @Inject constructor(
     }
 
     private fun sendGivePermissionClickedEvent() {
-        val sendTokenSymbol = dataState.toSwapCurrencyStatus?.currency?.symbol ?: return
+        val sendTokenSymbol = dataState.fromSwapCurrencyStatus?.currency?.symbol ?: return
         val receiveTokenSymbol = dataState.toSwapCurrencyStatus?.currency?.symbol ?: return
         val provider = dataState.selectedProvider ?: return
         analyticsEventHandler.send(
