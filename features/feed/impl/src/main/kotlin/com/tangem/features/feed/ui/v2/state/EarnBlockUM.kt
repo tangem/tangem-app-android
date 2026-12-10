@@ -10,11 +10,13 @@ import androidx.compose.runtime.Immutable
  *
  * @property pitch what the card says
  * @property target where a tap goes
+ * @property rewards what the balance not earning yet could bring; replaces the pitch's line when known
  */
 @Immutable
 internal data class EarnBlockUM(
     val pitch: Pitch = Pitch.Plain,
     val target: Target = Target.EarnTab,
+    val rewards: Rewards? = null,
 ) {
 
     sealed interface Pitch {
@@ -27,6 +29,18 @@ internal data class EarnBlockUM(
 
         /** Already earning: the best rate among the user's own holdings, and the token it belongs to. */
         data class Growth(val apy: String, val tokenSymbol: String) : Pitch
+    }
+
+    /** @property yearlyAmount formatted in the app currency */
+    sealed interface Rewards {
+
+        val yearlyAmount: String
+
+        /** Nothing earns yet: the whole balance could. */
+        data class Potential(override val yearlyAmount: String) : Rewards
+
+        /** Something earns already, the rest of the balance could too. */
+        data class Remaining(override val yearlyAmount: String) : Rewards
     }
 
     enum class Target {
