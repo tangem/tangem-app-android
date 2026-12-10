@@ -2040,9 +2040,10 @@ internal class SwapModel @Inject constructor(
                         )
                         sendSwapInProgressEvent()
                         openPredictionFundingWindow()
-                        lastLoadedQuotesState.swapDataModel?.transaction?.txId?.let { txId ->
-                            notifySwapExecuted(userWalletId = fromSwapCurrencyStatus.userWalletId, txId = txId)
-                        }
+                        notifySwapExecuted(
+                            userWalletId = fromSwapCurrencyStatus.userWalletId,
+                            txId = swapTransactionState.txId,
+                        )
 
                         router.replaceAll(SwapRoute.Success)
                     }

@@ -150,7 +150,7 @@ internal class SwapModelIntentTest : SwapModelTestBase() {
                 customSlippage = any(),
                 intentId = any(),
             )
-        } returns SwapTransactionState.TxSent(txHash = TX_HASH, timestamp = 0L)
+        } returns SwapTransactionState.TxSent(txHash = TX_HASH, txId = "tx-id", timestamp = 0L)
         every { getExplorerTransactionUrlUseCase(txHash = any(), currency = any()) } returns EXPLORER_URL.right()
 
         val model = createModel(params, dispatchers = deferredDispatchers())
