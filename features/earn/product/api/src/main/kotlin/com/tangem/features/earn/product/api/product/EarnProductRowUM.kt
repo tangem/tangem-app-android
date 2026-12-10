@@ -22,7 +22,7 @@ data class EarnProductRowUM(
 
 /**
  * `/earn/markets` sends Lending on Aave as a `vault` item without its product name and risk, so both follow from the
- * type. A vault the vault feature adds to the list brings its own.
+ * type. A row the vault feature adds carries its own name and risk.
  */
 fun EarnToken.toProductRowUM(): EarnProductRowUM? = when (type) {
     EarnType.VAULT -> vault?.let(::vaultRow) ?: lendingOnAaveRow(tokenSymbol)

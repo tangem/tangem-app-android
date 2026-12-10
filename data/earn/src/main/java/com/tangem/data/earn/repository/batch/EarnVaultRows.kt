@@ -5,8 +5,8 @@ import java.math.BigDecimal
 
 /**
  * The server sorts the Earn list by APY, descending, so a vault row goes right before the first server row with a lower
- * APY: on a tie the server row stays first. A vault row no loaded page has room for yet waits for the next one, and
- * the last page takes all that are left.
+ * APY: on a tie the server row stays first. A vault row that fits no loaded page yet waits for the next page; the last
+ * page takes all remaining rows.
  */
 internal object EarnVaultRows {
 
