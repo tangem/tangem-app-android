@@ -104,6 +104,11 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         observeQuotes = observeQuotes,
     )
 
+    private val liveQuotes = PolymarketEventDetailsLiveQuotes(
+        scope = modelScope,
+        observeQuotes = observeQuotes,
+    )
+
     private val orders = PolymarketEventOrders(
         userWalletId = params.userWalletId,
         router = router,
@@ -123,6 +128,9 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         modelScope.launch {
             positions.state.collect { if (uiState.value is PolymarketEventDetailsUM.Content) refreshContent() }
         }
+        modelScope.launch {
+            liveQuotes.state.collect { if (uiState.value is PolymarketEventDetailsUM.Content) refreshContent() }
+        }
         load()
     }
 
@@ -137,7 +145,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         if (redirectToOwnScreen()) return
         chartController.onResume()
         if (uiState.value is PolymarketEventDetailsUM.Content) startPolling(refreshNow = true)
-        updatePositions()
+        updateLiveSources()
     }
 
     fun onPause() {
@@ -145,6 +153,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         pollJob.cancel()
         chartController.onPause()
         positions.pause()
+        liveQuotes.pause()
     }
 
     private fun load() {
@@ -208,26 +217,34 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             chartController.onPause()
             positions.pause()
             positions.follow(emptyMap())
+            liveQuotes.pause()
+            liveQuotes.follow(emptySet())
             redirectToOwnScreen()
             return
         }
         chartController.update(loaded)
-        updatePositions()
+        updateLiveSources()
         refreshContent()
     }
 
     private fun isTrackingPositions(): Boolean =
         event?.tracksLivePositions(isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled) == true
 
-    private fun updatePositions() {
+    private fun updateLiveSources() {
         val loaded = event
         if (loaded == null || !isTrackingPositions()) {
             positions.pause()
             positions.follow(emptyMap())
+            liveQuotes.pause()
+            liveQuotes.follow(emptySet())
             return
         }
         positions.follow(loaded.markets.asSequence().conditionIdsByAssetId())
-        if (isResumed) positions.resume()
+        liveQuotes.follow(loaded.tradableAssetIds())
+        if (isResumed) {
+            positions.resume()
+            liveQuotes.resume()
+        }
     }
 
     private fun heldOutcomes(): PolymarketHeldOutcomes =
@@ -278,6 +295,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             onClosedMarketsClick = ::onClosedMarketsClick,
             onReadMoreClick = ::onReadMoreClick,
             onResolutionSourceClick = urlOpener::openUrl,
+            quotes = if (isTrackingPositions()) liveQuotes.state.value else emptyMap(),
             held = heldOutcomes(),
             onCashOutClick = ::onCashOutClick,
         )

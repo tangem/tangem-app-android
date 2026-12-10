@@ -4,12 +4,14 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketDisplayMode
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting.formatEasternDate
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting.transformChange24h
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeButtonTitle
+import com.tangem.features.polymarket.impl.common.buyPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.polymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.positions.PolymarketBetConverter
@@ -48,6 +50,7 @@ internal class PolymarketEventDetailsContentTransformer(
     private val onResolutionSourceClick: (String) -> Unit = {},
     private val categoryLabel: String? = null,
     private val isTeamAbbreviationEnabled: Boolean = false,
+    private val quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
     private val held: PolymarketHeldOutcomes = PolymarketHeldOutcomes(),
     private val onCashOutClick: (PolymarketBetUM) -> Unit = {},
 ) : Transformer<PolymarketEventDetailsUM> {
@@ -136,7 +139,7 @@ internal class PolymarketEventDetailsContentTransformer(
         return PolymarketDetailsOutcomeUM(
             assetId = outcome.assetId,
             title = stringReference(title),
-            price = stringReference(outcome.probability.formatPolymarketPrice()),
+            price = stringReference(quotes[outcome.assetId].buyPrice(outcome.probability).formatPolymarketPrice()),
             onClick = { onOutcomeClick(market.id, outcome.assetId) },
             hasPrediction = held.hasPrediction(outcome.assetId),
         )
