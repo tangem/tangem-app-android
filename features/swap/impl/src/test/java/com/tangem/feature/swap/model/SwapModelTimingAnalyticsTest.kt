@@ -139,7 +139,7 @@ internal class SwapModelTimingAnalyticsTest : SwapModelTestBase() {
             coEvery { swapInteractor.getUnfulfilledReceiveRequirement(any()) } returns null
             coEvery {
                 swapInteractor.onSwap(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-            } returns SwapTransactionState.TxSent(txHash = "tx-hash", timestamp = 0L)
+            } returns SwapTransactionState.TxSent(txHash = "tx-hash", txId = "tx-id", timestamp = 0L)
             every { getExplorerTransactionUrlUseCase(txHash = any(), currency = any()) } returns "".right()
             val swapModel = createLoadedModel(swapData = mockk(relaxed = true) { every { transaction } returns model.tx })
             swapModel.feeSelectorRepository.state.value = feeContent(fee = model.fee)

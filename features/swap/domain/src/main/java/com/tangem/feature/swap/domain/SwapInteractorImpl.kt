@@ -1524,6 +1524,7 @@ internal class SwapInteractorImpl @Inject constructor(
                     ),
                     toAmountValue = exchangeData.toTokenAmount.value,
                     txHash = txHash,
+                    txId = exchangeDataCex.txId,
                     txExternalUrl = txExternalUrl,
                     timestamp = timestamp,
                 )
@@ -1779,6 +1780,7 @@ internal class SwapInteractorImpl @Inject constructor(
             ),
             toAmountValue = swapData.toTokenAmount.value,
             txHash = txHash,
+            txId = swapData.transaction.txId,
             timestamp = timestamp,
         )
     }
