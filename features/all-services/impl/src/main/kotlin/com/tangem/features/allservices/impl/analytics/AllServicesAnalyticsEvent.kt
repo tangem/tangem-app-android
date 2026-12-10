@@ -20,6 +20,7 @@ internal sealed class AllServicesAnalyticsEvent(
         Account("Account"),
         Payments("Payments"),
         Earn("Earn"),
+        InvestAndTrade("Invest & Trade"),
     }
 
     enum class Item(val value: String, val category: Category) {
@@ -29,5 +30,9 @@ internal sealed class AllServicesAnalyticsEvent(
         UsdAccount("USD account", Category.Payments),
         Staking("Staking", Category.Earn),
         YieldMode("Yield mode", Category.Earn),
+        Cryptocurrencies("Cryptocurrencies", Category.InvestAndTrade),
+        RealWorldAssets("Real World Assets", Category.InvestAndTrade),
+        Predictions("Predictions", Category.InvestAndTrade),
+        Packs("Packs", Category.InvestAndTrade),
     }
 }

@@ -32,6 +32,8 @@ dependencies {
     implementation(projects.features.jointAccount.api)
     implementation(projects.features.account.api)
     implementation(projects.features.feed.api)
+    implementation(projects.features.collectibles.api)
+    implementation(projects.features.polymarket.api)
     implementation(projects.features.hotWallet.api)
     implementation(projects.features.tangempay.onboarding.api)
 
