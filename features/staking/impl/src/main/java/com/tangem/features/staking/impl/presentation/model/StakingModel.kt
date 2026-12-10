@@ -625,6 +625,7 @@ internal class StakingModel @Inject constructor(
                 InnerConfirmationStakingState.ASSENT -> {
                     if (!isApprovalInProgress) {
                         stakingStateRouter.onPrevClick()
+                        stakingAnalyticSender.resetShownNotifications()
                         stateController.update(
                             SetConfirmationStateResetAssentTransformer(cryptoCurrencyStatus = cryptoCurrencyStatus),
                         )
@@ -958,7 +959,16 @@ internal class StakingModel @Inject constructor(
                     integration = integration,
                 ),
             )
+            stakingAnalyticSender.sendShownNotifications(
+                notifications = shownConfirmationNotifications(),
+                cryptoCurrencyStatus = cryptoCurrencyStatus,
+            )
         }
+    }
+
+    private fun shownConfirmationNotifications(): List<NotificationUM> {
+        if (value.currentStep != StakingStep.Confirmation) return emptyList()
+        return (value.confirmationState as? StakingStates.ConfirmationState.Data)?.notifications.orEmpty()
     }
 
     override fun onAmountReduceByClick(
@@ -1186,24 +1196,6 @@ internal class StakingModel @Inject constructor(
                 },
             )
         }
-    }
-
-    override fun onActivateTonAccountNotificationShow() {
-        analyticsEventHandler.send(
-            StakingAnalyticsEvent.UninitializedAddress(
-                token = cryptoCurrencyStatus.currency.symbol,
-            ),
-        )
-    }
-
-    override fun onNotEnoughFeeNotificationShow() {
-        analyticsEventHandler.send(
-            StakingAnalyticsEvent.NotEnoughFee(
-                token = cryptoCurrencyStatus.currency.symbol,
-                blockchain = cryptoCurrencyStatus.currency.network.name,
-                balance = AnalyticsParam.TokenBalanceState.fromAmount(cryptoCurrencyStatus.value.amount),
-            ),
-        )
     }
 
     override fun onActivateTonAccountClick() {
