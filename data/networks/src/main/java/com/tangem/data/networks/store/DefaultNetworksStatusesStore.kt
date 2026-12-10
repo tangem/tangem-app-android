@@ -65,6 +65,9 @@ internal class DefaultNetworksStatusesStore(
 
     override fun get(userWalletId: UserWalletId): Flow<Set<SimpleNetworkStatus>> {
         return runtimeStore.get().mapNotNull { it[userWalletId.stringValue] }
+            // All wallets share one map, so an update of another wallet re-emits this unchanged set and restarts the
+            // throttle of this wallet
+            .distinctUntilChanged()
             .adaptiveThrottle(isSettled = { statuses -> statuses.none { it.value.source == StatusSource.CACHE } })
             .conflate()
     }
