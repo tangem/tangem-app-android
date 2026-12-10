@@ -100,7 +100,6 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningPreferenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
 import com.tangem.domain.polymarket.usecase.ConfirmPreparedSessionKeySigningUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketSessionKeyRefusedUseCase
@@ -450,11 +449,6 @@ internal object PolymarketDomainModule {
         tradingStore = tradingStore,
         stateService = stateService,
     )
-
-    @Provides
-    @Singleton
-    fun provideGetPredictionOrderSigningPreferenceUseCase(): GetPredictionOrderSigningPreferenceUseCase =
-        GetPredictionOrderSigningPreferenceUseCase()
 
     @Provides
     @Singleton

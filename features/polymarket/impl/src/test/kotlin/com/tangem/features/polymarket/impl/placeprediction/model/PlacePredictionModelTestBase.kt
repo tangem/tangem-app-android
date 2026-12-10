@@ -21,7 +21,6 @@ import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningPreferenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
 import com.tangem.domain.polymarket.model.PredictionOrderSessionKeyWindow
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
@@ -362,7 +361,6 @@ internal abstract class PlacePredictionModelTestBase {
             reportPolymarketOrderUseCase = reportOrderUseCase,
             analyticsEventHandler = analyticsEventHandler,
             featureToggles = featureToggles,
-            getPredictionOrderSigningPreferenceUseCase = GetPredictionOrderSigningPreferenceUseCase(),
         )
     }
 
