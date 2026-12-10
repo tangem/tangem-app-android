@@ -7,47 +7,84 @@ import com.tangem.core.navigation.Router
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.main.PolymarketPositionsPreviewComponent
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsPreviewUM
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsSectionUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.positionresult.model.canOpenPositionResult
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @ModelScoped
+@Suppress("LongParameterList")
 internal class PolymarketPositionsPreviewModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val router: Router,
     override val dispatchers: CoroutineDispatcherProvider,
     private val loader: PolymarketPositionsPreviewLoader,
+    private val myPredictionsLoader: PolymarketMyPredictionsLoader,
+    private val toggles: PolymarketFeatureToggles,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketPositionsPreviewComponent.Params>()
 
-    val uiState: StateFlow<PolymarketPositionsPreviewUM> = combine(
-        loader.state,
-        getBalanceHidingSettingsUseCase.isBalanceHidden(),
-    ) { state, isBalanceHidden ->
-        if (state is PolymarketPositionsPreviewUM.Content) state.copy(isBalanceHidden = isBalanceHidden) else state
-    }.stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = loader.state.value)
+    private val isCompactRowEnabled = MutableStateFlow(toggles.isPolymarketMainScreenEnabled)
+
+    val uiState: StateFlow<PolymarketPositionsSectionUM> = combine(
+        flow = isCompactRowEnabled,
+        flow2 = loader.state,
+        flow3 = myPredictionsLoader.state,
+        flow4 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
+    ) { isCompact, previewState, rowState, isBalanceHidden ->
+        when {
+            isCompact -> PolymarketPositionsSectionUM.Summary(rowState.copy(isBalanceHidden = isBalanceHidden))
+            previewState is PolymarketPositionsPreviewUM.Content -> PolymarketPositionsSectionUM.Legacy(
+                previewState.copy(isBalanceHidden = isBalanceHidden),
+            )
+            else -> PolymarketPositionsSectionUM.Legacy(previewState)
+        }
+    }.stateIn(
+        scope = modelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = if (isCompactRowEnabled.value) {
+            PolymarketPositionsSectionUM.Summary(myPredictionsLoader.state.value)
+        } else {
+            PolymarketPositionsSectionUM.Legacy(loader.state.value)
+        },
+    )
 
     init {
         params.blocksRefresh.register {
-            loader.refresh(modelScope, params.userWalletId, ::openPosition)
+            if (isCompactRowEnabled.value) {
+                myPredictionsLoader.refresh(modelScope, params.userWalletId)
+            } else {
+                loader.refresh(modelScope, params.userWalletId, ::openPosition)
+            }
         }
     }
 
     fun onResume() {
-        loader.resume(modelScope, params.userWalletId, ::openPosition)
+        val isCompact = toggles.isPolymarketMainScreenEnabled
+        isCompactRowEnabled.value = isCompact
+        if (isCompact) {
+            loader.pause()
+            myPredictionsLoader.resume(modelScope, params.userWalletId)
+        } else {
+            myPredictionsLoader.pause()
+            loader.resume(modelScope, params.userWalletId, ::openPosition)
+        }
     }
 
     fun onPause() {
         loader.pause()
+        myPredictionsLoader.pause()
     }
 
     fun onActiveClick() {

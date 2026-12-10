@@ -52,6 +52,8 @@ internal class DefaultPolymarketFeatureTogglesTest {
         "SoccerMatch, false",
         "AmericanFootballMatch, true",
         "AmericanFootballMatch, false",
+        "MainScreen, true",
+        "MainScreen, false",
     )
     fun `GIVEN other toggles in the opposite state WHEN a toggle is read THEN it follows its own key alone`(
         ownToggle: OwnToggle,
@@ -76,6 +78,10 @@ internal class DefaultPolymarketFeatureTogglesTest {
         AmericanFootballMatch(
             FeatureToggles.TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED,
             { it.isPolymarketAmericanFootballMatchEnabled },
+        ),
+        MainScreen(
+            FeatureToggles.TWI_1917_POLYMARKET_MAIN_SCREEN_ENABLED,
+            { it.isPolymarketMainScreenEnabled },
         ),
     }
 

@@ -19,6 +19,7 @@ import com.tangem.domain.polymarket.model.PolymarketHeldShares
 import com.tangem.domain.polymarket.model.PolymarketHeldSharesSnapshot
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PolymarketPositionsCount
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketPositionsListConfig
 import com.tangem.domain.polymarket.model.PolymarketPositionsPage
@@ -160,6 +161,24 @@ internal class DefaultPolymarketPositionsRepository @Inject constructor(
     ): Either<PolymarketPositionsError, BigDecimal> = read(
         call = { dataApi.getPositionsValue(user = addresses.depositWalletAddress) },
         convert = { it.data.value },
+    )
+
+    override suspend fun getPositionsCount(
+        addresses: PolymarketAddresses,
+    ): Either<PolymarketPositionsError, PolymarketPositionsCount> = read(
+        call = {
+            api.getPositionsCount(
+                walletId = addresses.userWalletId.stringValue,
+                depositWalletAddress = addresses.depositWalletAddress,
+            )
+        },
+        convert = { response ->
+            PolymarketPositionsCount(
+                active = response.active,
+                resolved = response.resolved,
+                hasMore = response.hasMore,
+            )
+        },
     )
 
     private suspend fun <R : Any, T> read(

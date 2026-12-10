@@ -14,6 +14,7 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketOrderQuoteResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionResponse
+import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsCountResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketRedeemCallResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketRelayedBatchRequest
@@ -103,6 +104,16 @@ internal class ObservedPolymarketApi(
             depositWalletAddress = depositWalletAddress,
             conditionId = conditionId,
             assetId = assetId,
+        )
+    }
+
+    override suspend fun getPositionsCount(
+        walletId: String,
+        depositWalletAddress: String,
+    ): ApiResponse<PolymarketPositionsCountResponse> = observe {
+        delegate.getPositionsCount(
+            walletId = walletId,
+            depositWalletAddress = depositWalletAddress,
         )
     }
 
