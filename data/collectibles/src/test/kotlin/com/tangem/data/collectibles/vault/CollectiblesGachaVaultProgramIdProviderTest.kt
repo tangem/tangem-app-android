@@ -46,7 +46,7 @@ internal class CollectiblesGachaVaultProgramIdProviderTest {
     }
 
     private companion object {
-        const val PROD_PROGRAM_ID = "AQEdKVxXZ8UCVP9WNEoiVgnCMpDy5JcQgbSnvVU5sbLk"
+        const val PROD_PROGRAM_ID = "5Lye9HdqHFKPPY2PiusFJ5VTmRFZMWfgCzPyLNsCLQYM"
         const val DEV_PROGRAM_ID = "AQEdKVxXZ8UCVP9WNEoiVgnCMpDy5JcQgbSnvVU5sbLk"
     }
 }

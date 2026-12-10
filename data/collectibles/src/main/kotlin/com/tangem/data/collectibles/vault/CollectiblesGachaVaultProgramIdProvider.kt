@@ -25,8 +25,7 @@ internal class CollectiblesGachaVaultProgramIdProvider @Inject constructor(
     }
 
     private companion object {
+        const val PROD_PROGRAM_ID = "5Lye9HdqHFKPPY2PiusFJ5VTmRFZMWfgCzPyLNsCLQYM"
         const val DEV_PROGRAM_ID = "AQEdKVxXZ8UCVP9WNEoiVgnCMpDy5JcQgbSnvVU5sbLk"
-        // TODO: the prod deployment address once it is out
-        const val PROD_PROGRAM_ID = DEV_PROGRAM_ID
     }
 }
