@@ -18,9 +18,7 @@ internal class UnderscoreAnalyticsEventConverter {
 
     fun mergeEventParams(params: Map<String, String>, numericParams: Map<String, Double>): Map<String, Any> = buildMap {
         putAll(convertEventParams(params))
-        convertNumericEventParams(numericParams)
-            .filterValues(Double::isFinite)
-            .let(::putAll)
+        putAll(convertNumericEventParams(numericParams).filterValues(Double::isFinite))
     }
 
     private fun convertString(string: String, maxLength: Int): String {
