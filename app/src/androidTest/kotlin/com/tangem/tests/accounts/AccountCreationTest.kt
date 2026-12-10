@@ -63,7 +63,7 @@ class AccountCreationTest : BaseTestCase() {
             step("Assert error dialog details") {
                 assertErrorDialog(
                     expectedTitle = getResourceString(R.string.common_something_went_wrong),
-                    expectedMessage = getResourceString(com.tangem.core.ui.R.string.account_generic_error_dialog_message),
+                    expectedMessage = getResourceString(com.tangem.core.res.R.string.account_generic_error_dialog_message),
                 )
             }
             step("Dismiss error dialog") { dismissErrorDialog() }

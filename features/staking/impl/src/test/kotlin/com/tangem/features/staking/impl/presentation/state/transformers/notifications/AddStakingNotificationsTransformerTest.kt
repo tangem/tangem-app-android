@@ -1,6 +1,7 @@
 package com.tangem.features.staking.impl.presentation.state.transformers.notifications
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.fee
 import com.tangem.blockchain.common.Blockchain
@@ -26,7 +27,6 @@ import com.tangem.domain.tokens.model.blockchains.UtxoAmountLimit
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyCheck
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyWarning
 import com.tangem.domain.transaction.error.GetFeeError
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.features.staking.impl.fixtures.ethFee

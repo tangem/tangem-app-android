@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.HoldToConfirmButton
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenuCheckboxItem
@@ -37,6 +37,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 private const val LEARN_MORE_TAG = "LEARN_MORE"
 
@@ -156,7 +157,7 @@ private fun ApprovalRow(
 @Composable
 private fun SelectIcon() {
     Icon(
-        painter = painterResource(R.drawable.ic_select_18_24),
+        painter = painterResource(CoreUiR.drawable.ic_select_18_24),
         contentDescription = null,
         tint = TangemTheme.colors3.icon.tertiary,
         modifier = Modifier.size(width = 18.dp, height = 24.dp),

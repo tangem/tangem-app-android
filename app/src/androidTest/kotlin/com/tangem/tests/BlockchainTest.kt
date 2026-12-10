@@ -4,8 +4,8 @@ import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.CARDANO_ADDRESS
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.extensions.pullToRefresh
-import com.tangem.common.ui.R
 import com.tangem.common.utils.setWireMockScenarioState
+import com.tangem.core.res.R
 import com.tangem.scenarios.checkSendWarning
 import com.tangem.scenarios.openMainScreen
 import com.tangem.scenarios.openSendScreen

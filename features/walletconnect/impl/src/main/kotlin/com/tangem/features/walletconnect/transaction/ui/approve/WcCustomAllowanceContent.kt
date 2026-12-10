@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.TangemSwitch
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -39,9 +40,9 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.approve.WcSpendAllowanceUM
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WcCustomAllowanceContent(
@@ -68,7 +69,7 @@ internal fun WcCustomAllowanceContent(
         title = {
             TangemModalBottomSheetTitle(
                 title = resourceReference(R.string.wc_custom_allowance_title),
-                startIconRes = R.drawable.ic_back_24,
+                startIconRes = CoreUiR.drawable.ic_back_24,
                 onStartClick = onBack,
             )
         },
@@ -193,8 +194,8 @@ private fun TokenWithNetworkIcon(
                 .clip(CircleShape)
                 .align(Alignment.Center)
                 .padding(8.dp),
-            placeholder = painterResource(R.drawable.ic_nft_placeholder_20),
-            error = painterResource(R.drawable.ic_nft_placeholder_20),
+            placeholder = painterResource(CoreUiR.drawable.ic_nft_placeholder_20),
+            error = painterResource(CoreUiR.drawable.ic_nft_placeholder_20),
         )
 
         if (networkIconRes != null) {
@@ -230,7 +231,7 @@ internal fun PreviewWcCustomAllowanceContent(
                     title = resourceReference(R.string.wc_custom_allowance_title),
                     endIconRes = null,
                     onEndClick = {},
-                    startIconRes = R.drawable.ic_back_24,
+                    startIconRes = CoreUiR.drawable.ic_back_24,
                     onStartClick = {},
                 )
             },
@@ -249,7 +250,7 @@ internal fun PreviewWcCustomAllowanceContent(
 private class WcCustomAllowanceStateProvider : CollectionPreviewParameterProvider<WcSpendAllowanceUM>(
     listOf(
         WcSpendAllowanceUM(
-            networkIconRes = R.drawable.img_eth_22,
+            networkIconRes = CoreUiR.drawable.img_eth_22,
             tokenImageUrl = "https://tangem.com",
             amountText = TextReference.Str("100"),
             amountValue = BigDecimal("100"),

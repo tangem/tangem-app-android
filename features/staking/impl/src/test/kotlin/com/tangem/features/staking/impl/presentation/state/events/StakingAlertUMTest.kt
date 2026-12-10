@@ -1,9 +1,9 @@
 package com.tangem.features.staking.impl.presentation.state.events
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.staking.impl.R
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
 

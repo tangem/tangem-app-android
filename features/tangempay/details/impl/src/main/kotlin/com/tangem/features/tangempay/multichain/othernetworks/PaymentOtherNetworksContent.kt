@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -26,7 +27,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_28
-import com.tangem.features.tangempay.details.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun PaymentOtherNetworksContent(state: PaymentOtherNetworksUM) {
@@ -45,7 +46,7 @@ internal fun PaymentOtherNetworksContent(state: PaymentOtherNetworksUM) {
                 type = TangemTopBarType.BottomSheet,
                 endContent = {
                     TangemButton(
-                        iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_close_24),
+                        iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_close_24),
                         onClick = state.onClose,
                         size = TangemButton.Size.X11,
                         variant = TangemButton.Variant.Material,

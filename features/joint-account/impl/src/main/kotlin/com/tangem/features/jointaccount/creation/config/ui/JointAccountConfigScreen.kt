@@ -26,6 +26,7 @@ import com.tangem.common.ui.account.AccountIcon
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.common.ui.account.picker.AccountColorPicker
 import com.tangem.common.ui.account.picker.AccountIconPicker
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.fields.SimpleTextField
 import com.tangem.core.ui.ds.image.DeviceIconUM
@@ -51,7 +52,6 @@ import com.tangem.core.ui.res.generated.icons.ic_chevron_down_16
 import com.tangem.core.ui.test.accounts.JointAccountCreationTestTags
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.features.jointaccount.creation.config.ui.state.JointAccountConfigUM
-import com.tangem.features.jointaccount.impl.R
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable

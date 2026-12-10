@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.audits.AuditLabelUM
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
@@ -39,7 +40,6 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TokenElementsTestTags
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.market.detailed.state.ExchangeItemUM
 import com.tangem.features.feed.ui.market.detailed.state.ExchangesBottomSheetContent
 import kotlinx.collections.immutable.toImmutableList
@@ -152,7 +152,7 @@ private fun Error(content: ExchangesBottomSheetContent.Error, modifier: Modifier
 
         TangemButton(
             variant = TangemButton.Variant.Secondary,
-            text = resourceReference(com.tangem.core.ui.R.string.try_to_load_data_again_button_title),
+            text = resourceReference(com.tangem.core.res.R.string.try_to_load_data_again_button_title),
             size = TangemButton.Size.X8,
             onClick = content.onRetryClick,
         )

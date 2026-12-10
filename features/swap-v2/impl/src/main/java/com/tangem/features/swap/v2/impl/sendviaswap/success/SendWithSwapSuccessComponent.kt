@@ -15,18 +15,19 @@ import com.tangem.common.ui.navigationButtons.NavigationButton
 import com.tangem.common.ui.navigationButtons.NavigationModelCallback
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.appbar.AppBarWithBackButtonAndIcon
 import com.tangem.core.ui.decompose.ComposableModularContentComponent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.common.entity.ConfirmUM
 import com.tangem.features.swap.v2.impl.sendviaswap.entity.SendWithSwapUM
 import com.tangem.features.swap.v2.impl.sendviaswap.success.model.SendWithSwapSuccessModel
 import com.tangem.features.swap.v2.impl.sendviaswap.success.ui.SendWithSwapSuccessContent
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.res.R as CoreResR
 
 internal class SendWithSwapSuccessComponent(
     appComponentContext: AppComponentContext,
@@ -66,17 +67,17 @@ internal class SendWithSwapSuccessComponent(
         ) {
             DoneButtons(
                 (NavigationButton(
-                    textReference = resourceReference(R.string.common_explore),
+                    textReference = resourceReference(CoreResR.string.common_explore),
                     iconRes = R.drawable.ic_web_24,
                     onClick = model::onExploreClick,
                 ) to NavigationButton(
-                    textReference = resourceReference(R.string.common_share),
+                    textReference = resourceReference(CoreResR.string.common_share),
                     iconRes = R.drawable.ic_share_24,
                     onClick = model::onShareClick,
                 )).takeUnless { (state.confirmUM as? ConfirmUM.Success)?.txUrl.isNullOrBlank() },
             )
             PrimaryButton(
-                text = stringResourceSafe(R.string.common_close),
+                text = stringResourceSafe(CoreResR.string.common_close),
                 onClick = router::pop,
                 modifier = Modifier.fillMaxWidth(),
             )

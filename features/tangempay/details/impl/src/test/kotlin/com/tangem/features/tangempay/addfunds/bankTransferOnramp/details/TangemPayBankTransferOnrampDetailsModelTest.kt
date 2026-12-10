@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.TextReference
@@ -34,7 +35,6 @@ import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayO
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.isEmpty
 import com.tangem.features.tangempay.bankCredentials
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.onrampFee
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider

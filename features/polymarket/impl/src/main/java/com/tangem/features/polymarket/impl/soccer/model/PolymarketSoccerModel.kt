@@ -9,6 +9,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.polymarket.model.PolymarketEvent
@@ -29,7 +30,6 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.matchPickPresentation
 import com.tangem.features.polymarket.impl.common.resolveMatchPick
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter

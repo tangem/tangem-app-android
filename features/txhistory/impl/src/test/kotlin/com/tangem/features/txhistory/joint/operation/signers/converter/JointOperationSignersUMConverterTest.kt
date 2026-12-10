@@ -7,7 +7,7 @@ import com.tangem.domain.jointaccount.model.JointOperationSignerState
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
 import com.tangem.features.txhistory.joint.operation.signers.ui.state.JointOperationSignersUM
 import org.junit.jupiter.api.Test
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class JointOperationSignersUMConverterTest {
 
@@ -19,7 +19,7 @@ internal class JointOperationSignersUMConverterTest {
         val actual = convert(signer(answer = Answer.CREATED, at = AT))
 
         // Assert
-        assertThat(actual.statusResId()).isEqualTo(CoreUiR.string.joint_operation_created_at)
+        assertThat(actual.statusResId()).isEqualTo(CoreResR.string.joint_operation_created_at)
         assertThat(actual.mark).isEqualTo(JointOperationSignersUM.Mark.Signed)
     }
 
@@ -29,7 +29,7 @@ internal class JointOperationSignersUMConverterTest {
         val actual = convert(signer(answer = Answer.SIGNED, at = AT))
 
         // Assert
-        assertThat(actual.statusResId()).isEqualTo(CoreUiR.string.joint_operation_signed_at)
+        assertThat(actual.statusResId()).isEqualTo(CoreResR.string.joint_operation_signed_at)
         assertThat(actual.mark).isEqualTo(JointOperationSignersUM.Mark.Signed)
     }
 
@@ -39,7 +39,7 @@ internal class JointOperationSignersUMConverterTest {
         val actual = convert(signer(answer = Answer.DECLINED, at = AT))
 
         // Assert
-        assertThat(actual.statusResId()).isEqualTo(CoreUiR.string.joint_operation_declined_at)
+        assertThat(actual.statusResId()).isEqualTo(CoreResR.string.joint_operation_declined_at)
         assertThat(actual.mark).isEqualTo(JointOperationSignersUM.Mark.Declined)
     }
 
@@ -49,7 +49,7 @@ internal class JointOperationSignersUMConverterTest {
         val actual = convert(signer(answer = Answer.DECLINED, at = null))
 
         // Assert
-        assertThat(actual.statusResId()).isEqualTo(CoreUiR.string.joint_operation_declined)
+        assertThat(actual.statusResId()).isEqualTo(CoreResR.string.joint_operation_declined)
         assertThat(actual.mark).isEqualTo(JointOperationSignersUM.Mark.Declined)
     }
 
@@ -59,7 +59,7 @@ internal class JointOperationSignersUMConverterTest {
         val actual = convert(signer(answer = Answer.WAITING, at = null))
 
         // Assert
-        assertThat(actual.statusResId()).isEqualTo(CoreUiR.string.joint_operation_waiting_to_sign)
+        assertThat(actual.statusResId()).isEqualTo(CoreResR.string.joint_operation_waiting_to_sign)
         assertThat(actual.mark).isNull()
     }
 
@@ -69,7 +69,7 @@ internal class JointOperationSignersUMConverterTest {
         val actual = convert(signer(answer = Answer.WAITING, at = null), isVotingClosed = true)
 
         // Assert
-        assertThat(actual.statusResId()).isEqualTo(CoreUiR.string.joint_operation_no_response)
+        assertThat(actual.statusResId()).isEqualTo(CoreResR.string.joint_operation_no_response)
         assertThat(actual.mark).isNull()
     }
 

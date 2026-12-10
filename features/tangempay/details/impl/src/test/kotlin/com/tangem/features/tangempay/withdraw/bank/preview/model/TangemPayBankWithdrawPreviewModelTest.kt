@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -28,7 +29,6 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
@@ -85,7 +85,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
-import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() {
@@ -379,7 +378,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             summary(previewModel).onSendClick()
 
             // Act
-            tapLastMessageButton(text = resourceReference(CoreUiR.string.common_got_it))
+            tapLastMessageButton(text = resourceReference(R.string.common_got_it))
             lastBottomSheet().onDismissRequest()
 
             // Assert
@@ -1308,7 +1307,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             val model = createModel(draft = sepaDraft(), sourceAccount = EUR_ACCOUNT)
 
             // Act
-            tapLastMessageButton(text = resourceReference(CoreUiR.string.tangempay_withdraw_bank_cancel_transfer))
+            tapLastMessageButton(text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer))
 
             // Assert
             coVerify(exactly = 1) { completion.cancelOrder() }

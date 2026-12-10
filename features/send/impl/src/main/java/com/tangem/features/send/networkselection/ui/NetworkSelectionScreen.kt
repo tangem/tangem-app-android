@@ -41,6 +41,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.send.networkselection.entity.AccountGroupUM
 import com.tangem.features.send.networkselection.entity.NetworkSelectionUM
 import com.tangem.features.send.networkselection.entity.WalletGroupUM
+import com.tangem.core.res.R as CoreResR
 
 private const val CHEVRON_EXPANDED_ROTATION = 180f
 private const val CHEVRON_COLLAPSED_ROTATION = 0f
@@ -62,7 +63,7 @@ internal fun NetworkSelectionScreen(state: NetworkSelectionUM, onDismiss: () -> 
                 .imePadding(),
         ) {
             TangemTopAppBar(
-                title = stringResourceSafe(R.string.common_token_send),
+                title = stringResourceSafe(CoreResR.string.common_token_send),
                 startButton = TopAppBarButtonUM.Icon(
                     iconRes = R.drawable.ic_close_24,
                     onClicked = onDismiss,
@@ -91,7 +92,7 @@ private fun NetworkSelectionEmpty(modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp),
     ) {
         Text(
-            text = stringResourceSafe(R.string.common_no_results),
+            text = stringResourceSafe(CoreResR.string.common_no_results),
             style = TangemTheme.typography.body2,
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,
@@ -277,7 +278,7 @@ private fun HiddenTokensFooter(count: Int, modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = pluralStringResourceSafe(
-                    id = R.plurals.send_network_selection_hidden_tokens,
+                    id = CoreResR.plurals.send_network_selection_hidden_tokens,
                     count = count,
                     count,
                 ),

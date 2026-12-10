@@ -40,7 +40,6 @@ import com.tangem.features.marketing.api.MarketingBannerRequest
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyActiveComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.core.res.R as CoreResR
 import com.tangem.features.yield.supply.impl.YieldBoostStoryPreloader
 import com.tangem.domain.yield.supply.models.YieldSupplyClaimOrigin
@@ -140,12 +139,12 @@ internal class YieldSupplyActiveModel @Inject constructor(
             YieldSupplyActiveContentUM(
                 totalEarnings = stringReference("0"),
                 availableBalance = null,
-                providerTitle = resourceReference(R.string.yield_module_provider),
+                providerTitle = resourceReference(CoreResR.string.yield_module_provider),
                 subtitle = resourceReference(
-                    id = R.string.yield_module_earn_sheet_provider_description,
+                    id = CoreResR.string.yield_module_earn_sheet_provider_description,
                     formatArgs = wrappedList(cryptoCurrency.symbol, AAVEV3_PREFIX + cryptoCurrency.symbol),
                 ),
-                subtitleLink = resourceReference(R.string.common_read_more),
+                subtitleLink = resourceReference(CoreResR.string.common_read_more),
                 notifications = persistentListOf(),
                 minAmount = null,
                 currentFee = null,

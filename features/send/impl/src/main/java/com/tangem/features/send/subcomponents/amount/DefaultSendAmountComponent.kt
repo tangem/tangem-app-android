@@ -11,18 +11,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.appbar.AppBarWithBackButtonAndIcon
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.send.api.subcomponents.amount.SendAmountComponent
 import com.tangem.features.send.api.subcomponents.amount.SendAmountComponentParams
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.subcomponents.amount.model.SendAmountModel
 import com.tangem.features.send.subcomponents.amount.ui.SendAmountContent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import com.tangem.core.ui.R as CoreUiR
 
 internal class DefaultSendAmountComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
@@ -41,9 +42,9 @@ internal class DefaultSendAmountComponent @AssistedInject constructor(
                 params.callback.onBackClick(params.route)
             },
             backIconRes = if (params.route.isEditMode) {
-                R.drawable.ic_back_24
+                CoreUiR.drawable.ic_back_24
             } else {
-                R.drawable.ic_close_24
+                CoreUiR.drawable.ic_close_24
             },
             backgroundColor = TangemTheme.colors3.bg.primary,
             modifier = Modifier.height(56.dp),

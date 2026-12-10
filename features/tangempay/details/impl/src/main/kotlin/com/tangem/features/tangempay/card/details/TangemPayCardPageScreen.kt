@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.button.Back
@@ -47,7 +48,6 @@ import com.tangem.features.tangempay.card.view.TangemPayCard
 import com.tangem.features.tangempay.card.view.TangemPayCardDetailsUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.features.tangempay.common.PayMenuButton
-import com.tangem.features.tangempay.details.impl.R
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf

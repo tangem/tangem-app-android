@@ -20,7 +20,7 @@ import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId
 import io.qameta.allure.kotlin.junit4.DisplayName
 import org.junit.Test
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @HiltAndroidTest
 class AssetsDiscoveryTest : BaseTestCase() {
@@ -131,7 +131,7 @@ class AssetsDiscoveryTest : BaseTestCase() {
     fun manualTokenAddDuringDiscoveryNoDuplicateTest() {
         val tetherTitle = "Tether"
         val ethereumNetworkTitle = "ETHEREUM"
-        val accountName = getResourceString(CoreUiR.string.account_main_account_title)
+        val accountName = getResourceString(CoreResR.string.account_main_account_title)
         val expectedTokensCount = 4
 
         setupHooks(

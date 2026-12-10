@@ -3,6 +3,7 @@ package com.tangem.features.staking.impl.presentation.state.utils
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
@@ -10,7 +11,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.staking.model.common.RewardSchedule
 import com.tangem.domain.staking.model.common.RewardType
-import com.tangem.features.staking.impl.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns.MINUS
 import com.tangem.utils.StringsSigns.NON_BREAKING_SPACE

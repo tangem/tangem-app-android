@@ -13,6 +13,7 @@ import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -79,7 +80,6 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter

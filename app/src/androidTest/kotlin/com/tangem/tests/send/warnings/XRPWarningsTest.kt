@@ -5,6 +5,7 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.constants.TestConstants.XRP_ACTIVATED_RECIPIENT_ADDRESS
 import com.tangem.common.constants.TestConstants.XRP_NON_ACTIVATED_RECIPIENT_ADDRESS
 import com.tangem.common.extensions.clickWithAssertion
+import com.tangem.core.res.R
 import com.tangem.scenarios.checkSendWarning
 import com.tangem.scenarios.openSendConfirmScreenViaContinueButton
 import com.tangem.scenarios.openSendConfirmScreenViaNextButton
@@ -12,7 +13,6 @@ import com.tangem.scenarios.openSendScreen
 import com.tangem.screens.onSendAddressScreen
 import com.tangem.screens.onSendConfirmScreen
 import com.tangem.screens.onSendScreen
-import com.tangem.wallet.R
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId

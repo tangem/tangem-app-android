@@ -28,10 +28,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import com.tangem.common.ui.R
 import com.tangem.common.ui.account.AccountIcon
 import com.tangem.common.ui.account.AccountIconPreviewData
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.account.AccountIconSize
@@ -51,6 +51,7 @@ import com.tangem.core.ui.test.WalletSettingsScreenTestTags
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import com.tangem.utils.StringsSigns.DOT
 import com.tangem.utils.StringsSigns.THREE_STARS
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 fun UserWalletItem(
@@ -484,7 +485,7 @@ private class UserWalletItemUMPreviewProvider : PreviewParameterProvider<UserWal
                 id = "user_wallet_5",
                 name = stringReference("Family savings"),
                 titleBadge = TangemBadgeUM(
-                    text = resourceReference(R.string.common_joint),
+                    text = resourceReference(CoreResR.string.common_joint),
                     size = TangemBadge.Size.X4,
                 ),
                 information = UserWalletItemUM.Information.Loaded(stringReference("9 tokens")),
@@ -501,10 +502,10 @@ private class UserWalletItemUMPreviewProvider : PreviewParameterProvider<UserWal
                 id = "user_wallet_6",
                 name = stringReference("This is my second wallet"),
                 titleBadge = TangemBadgeUM(
-                    text = resourceReference(R.string.details_wallet_seed_badge),
+                    text = resourceReference(CoreResR.string.details_wallet_seed_badge),
                     size = TangemBadge.Size.X4,
                 ),
-                information = UserWalletItemUM.Information.Loaded(resourceReference(R.string.hw_mobile_wallet)),
+                information = UserWalletItemUM.Information.Loaded(resourceReference(CoreResR.string.hw_mobile_wallet)),
                 balance = UserWalletItemUM.Balance.Loaded(value = "$16.99", isFlickering = false),
                 imageState = UserWalletItemUM.ImageState.MobileWallet,
                 isEnabled = true,
@@ -515,7 +516,7 @@ private class UserWalletItemUMPreviewProvider : PreviewParameterProvider<UserWal
 
     private fun getInformation(cardCount: Int): UserWalletItemUM.Information.Loaded {
         val text = TextReference.PluralRes(
-            id = R.plurals.card_label_card_count,
+            id = CoreResR.plurals.card_label_card_count,
             count = cardCount,
             formatArgs = wrappedList(cardCount),
         )

@@ -3,7 +3,7 @@ package com.tangem.screens
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasText as withText
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.test.BaseButtonTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -15,7 +15,7 @@ class BiometryDialogPageObject(semanticsProvider: SemanticsNodeInteractionsProvi
 
     val dontAllowButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasAnyDescendant(withText(getResourceString(CoreUiR.string.save_user_wallet_agreement_dont_allow)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.save_user_wallet_agreement_dont_allow)))
         useUnmergedTree = true
     }
 }

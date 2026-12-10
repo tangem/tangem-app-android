@@ -3,12 +3,12 @@ package com.tangem.features.feed.model.market.list.statemanager
 import androidx.compose.runtime.Stable
 import com.tangem.common.ui.markets.models.MarketsListItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
 import com.tangem.core.ui.event.consumedEvent
 import com.tangem.core.ui.event.triggeredEvent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.model.feed.analytics.FeedAnalyticsEvent
 import com.tangem.features.feed.model.market.list.state.*
 import com.tangem.features.feed.ui.feed.state.FeedListSearchBar

@@ -1,5 +1,6 @@
 package com.tangem.features.send.subcomponents.destination.model.converters
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -11,7 +12,6 @@ import com.tangem.core.ui.utils.toDateFormatWithTodayYesterday
 import com.tangem.core.ui.utils.toTimeFormat
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.subcomponents.destination.model.transformers.RECENT_DEFAULT_COUNT
 import com.tangem.features.send.subcomponents.destination.model.transformers.RECENT_KEY_TAG
 import com.tangem.features.send.subcomponents.destination.model.transformers.emptyListState
@@ -20,6 +20,7 @@ import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.isZero
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SendRecipientHistoryListConverter(
     private val cryptoCurrency: CryptoCurrency,
@@ -76,9 +77,9 @@ internal class SendRecipientHistoryListConverter(
     }
 
     private fun TxInfo.extractIconRes() = if (isOutgoing) {
-        R.drawable.ic_arrow_up_24
+        CoreUiR.drawable.ic_arrow_up_24
     } else {
-        R.drawable.ic_arrow_down_24
+        CoreUiR.drawable.ic_arrow_down_24
     }
 
     private fun TxInfo.getAmount(cryptoCurrency: CryptoCurrency): String {

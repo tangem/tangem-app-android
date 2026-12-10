@@ -18,6 +18,7 @@ import com.tangem.common.ui.navigationButtons.NavigationModelCallback
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.appbar.AppBarWithBackButtonAndIcon
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
@@ -25,13 +26,13 @@ import com.tangem.core.ui.decompose.ComposableModularContentComponent
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.express.models.ExpressRateType
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
 import com.tangem.features.swap.v2.impl.amount.model.SwapAmountModel
 import com.tangem.features.swap.v2.impl.amount.ui.SwapAmountContent
 import com.tangem.features.swap.v2.impl.sendviaswap.rateinfo.SwapRateInfoComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SwapAmountComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
@@ -65,9 +66,9 @@ internal class SwapAmountComponent @AssistedInject constructor(
                 params.callback.onBackClick(params.route)
             },
             backIconRes = if (params.route.isEditMode) {
-                R.drawable.ic_back_24
+                CoreUiR.drawable.ic_back_24
             } else {
-                R.drawable.ic_close_24
+                CoreUiR.drawable.ic_close_24
             },
             backgroundColor = TangemTheme.colors3.bg.primary,
             modifier = Modifier.height(56.dp),

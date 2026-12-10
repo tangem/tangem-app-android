@@ -7,6 +7,7 @@ import com.tangem.common.ui.expressStatus.toIconState
 import com.tangem.common.ui.notifications.ExpressNotificationsUM
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -24,10 +25,10 @@ import com.tangem.domain.onramp.model.OnrampStatus
 import com.tangem.domain.onramp.model.cache.OnrampTransaction
 import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.feature.tokendetails.presentation.tokendetails.model.ExpressTransactionsClickIntents
-import com.tangem.features.tokendetails.impl.R
 import com.tangem.utils.Provider
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 internal class TokenDetailsOnrampTransactionStateConverter(
     private val clickIntents: ExpressTransactionsClickIntents,
@@ -88,7 +89,7 @@ internal class TokenDetailsOnrampTransactionStateConverter(
                 fromAmountSymbol = value.fromCurrency.code,
                 fromCurrencyIcon = CurrencyIconState.FiatIcon(
                     url = value.fromCurrency.image,
-                    fallbackResId = R.drawable.ic_currency_24,
+                    fallbackResId = CoreUiR.drawable.ic_currency_24,
                 ),
                 fromAmountDecimals = value.fromCurrency.precision,
                 fromAddress = null,
@@ -264,7 +265,7 @@ internal class TokenDetailsOnrampTransactionStateConverter(
     private fun getStatusLink(externalTxUrl: String?): ExpressLinkUM {
         if (externalTxUrl == null) return ExpressLinkUM.Empty
         return ExpressLinkUM.Content(
-            icon = R.drawable.ic_arrow_top_right_24,
+            icon = CoreUiR.drawable.ic_arrow_top_right_24,
             text = resourceReference(R.string.common_go_to_provider),
             onClick = {
                 analyticsEventHandler.send(TokenOnrampAnalyticsEvent.GoToProvider())

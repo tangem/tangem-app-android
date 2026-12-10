@@ -19,6 +19,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
@@ -29,10 +30,10 @@ import com.tangem.domain.onramp.model.OnrampPaymentMethod
 import com.tangem.domain.onramp.model.OnrampProcessingTime
 import com.tangem.domain.onramp.model.PaymentMethodType
 import com.tangem.features.marketing.api.MarketingBannerComponent
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.*
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnrampOffersContent(
@@ -158,7 +159,7 @@ internal fun OfferHeader(advantage: OnrampOfferAdvantagesUM) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_best_rate_16),
+                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_best_rate_16),
                     tint = TangemTheme.colors3.icon.accent.blue,
                     contentDescription = null,
                     modifier = Modifier.testTag(OnrampOffersBlockTestTags.BEST_RATE_ICON),

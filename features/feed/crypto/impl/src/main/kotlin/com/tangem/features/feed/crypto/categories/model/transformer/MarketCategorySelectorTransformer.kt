@@ -1,5 +1,6 @@
 package com.tangem.features.feed.crypto.categories.model.transformer
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.MarketCategory
@@ -8,7 +9,6 @@ import com.tangem.features.feed.crypto.categories.model.converter.FeaturedCatego
 import com.tangem.features.feed.crypto.categories.model.converter.MarketCategoryItemConverter
 import com.tangem.features.feed.crypto.categories.ui.state.MarketCategoryListUM
 import com.tangem.features.feed.crypto.categories.ui.state.MarketCategorySelectorUM
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.utils.transformer.Transformer
 
 /**

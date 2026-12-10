@@ -1,10 +1,10 @@
 package com.tangem.features.details.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.features.details.impl.R
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify

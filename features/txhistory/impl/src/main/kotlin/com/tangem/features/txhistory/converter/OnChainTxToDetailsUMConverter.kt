@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter
 
 import androidx.annotation.StringRes
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TxIcon
 import com.tangem.core.ui.extensions.TextReference
@@ -27,7 +28,6 @@ import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.domain.staking.model.StakingTarget
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.features.txhistory.model.mayCarryStakingTarget
@@ -36,6 +36,7 @@ import com.tangem.utils.StringsSigns
 import com.tangem.utils.extensions.isZero
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 /** Website the "Explore Aave" menu row opens — the hard-wired Aave integration's home page. */
 private const val AAVE_WEBSITE = "https://aave.com/"
@@ -307,10 +308,10 @@ internal class OnChainTxToDetailsUMConverter(
     private fun TxInfo.amountIcon(): TxHistoryDetailsUM.AmountIconUM {
         val asset = TxHistoryDetailsUM.AmountIconUM.Item.Currency(iconStateConverter.convert(currency))
         if (type is TransactionType.IncentiveClaim && currency is CryptoCurrency.Token) {
-            val merkl = TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_merkl_22)
+            val merkl = TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_merkl_22)
             return TxHistoryDetailsUM.AmountIconUM.OverlappingPair(leading = asset, trailing = merkl)
         }
-        val aave = TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22)
+        val aave = TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_aave_22)
         return when (val type = type) {
             is TransactionType.YieldSupply.Enter ->
                 TxHistoryDetailsUM.AmountIconUM.OverlappingPair(leading = aave, trailing = asset)
@@ -516,7 +517,7 @@ private fun TxInfo.yieldSupplyIcon(type: TransactionType.YieldSupply): TxIcon = 
     is TransactionType.YieldSupply.Exit,
     -> TxIcon.Vector(Icons.ic_chart_line_vertical_20)
     is TransactionType.YieldSupply.DeployContract -> TxIcon.Vector(Icons.ic_document_20)
-    is TransactionType.YieldSupply.InitializeToken -> TxIcon.Res(R.drawable.ic_gear_24)
+    is TransactionType.YieldSupply.InitializeToken -> TxIcon.Res(CoreUiR.drawable.ic_gear_24)
     is TransactionType.YieldSupply.ReactivateToken -> TxIcon.Vector(Icons.ic_arrow_refresh_20)
     // A non-withdraw Send is a plain transfer — directional arrow. A withdraw stays a yield operation and keeps the
     // lightning glyph; it only drops the validator/counterparty.

@@ -45,7 +45,7 @@ import io.qameta.allure.kotlin.Allure.step
 import java.math.BigDecimal
 import java.math.RoundingMode
 import org.junit.Assume.assumeTrue
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 fun BaseTestCase.waitForMainScreenLoaded() {
     step("Wait until the main screen is loaded") {
@@ -164,7 +164,7 @@ private fun BaseTestCase.openManageTokensForSecondAccount() {
 }
 
 private fun BaseTestCase.secondAccountName(): String {
-    val mainName = getResourceString(CoreUiR.string.account_main_account_title)
+    val mainName = getResourceString(CoreResR.string.account_main_account_title)
     var name = ""
     awaitSuccess {
         onMainScreen { name = accountTitles().firstOrNull { it != mainName }.orEmpty() }
@@ -264,7 +264,7 @@ private fun BaseTestCase.enableInManageTokensAndReturn(searchQuery: String, toke
 
 private fun BaseTestCase.openManageTokensForE2e() {
     step("Open 'Manage Tokens'") {
-        val accountName = getResourceString(CoreUiR.string.account_main_account_title)
+        val accountName = getResourceString(CoreResR.string.account_main_account_title)
         // Non-empty portfolio opens it via 'Add & Manage'; an empty account via its 'Add tokens' button.
         val viaAddAndManage = runCatching { onMainScreen { clickDisplayedAddAndManageButton() } }.isSuccess
         if (viaAddAndManage) {
@@ -345,7 +345,7 @@ fun BaseTestCase.revealTokenOnMain(tokenTitle: String) {
 }
 
 fun BaseTestCase.assertTokenBalanceLoadedAndNonNegative(tokenTitle: String) {
-    val unreachable = getResourceString(CoreUiR.string.common_unreachable)
+    val unreachable = getResourceString(CoreResR.string.common_unreachable)
     step("Assert '$tokenTitle' balance is loaded (not '$DASH_SIGN', not '$unreachable') and >= 0") {
         awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
             lateinit var fiat: String
@@ -441,7 +441,7 @@ private fun BaseTestCase.performSendFromRicherAccount(
     // The on-screen account order is reorderable (ApplyAccountListSortingUseCase), so map the recipient by account
     // identity, not display position: the catalog addresses are ordered by account index (0 = main, 1 = second).
     // This keeps the recipient the *other* account and rules out a self-transfer that would pass trivially.
-    val mainName = getResourceString(CoreUiR.string.account_main_account_title)
+    val mainName = getResourceString(CoreResR.string.account_main_account_title)
     val recipientAddress =
         if (senderName == mainName) accountAddresses[1] else accountAddresses[0]
     TangemLogger.i(
@@ -496,8 +496,8 @@ private fun BaseTestCase.performSendFromRicherAccount(
 // networks and would not show the change). Market/custom values are reported as step names for the Allure report.
 private fun BaseTestCase.setCustomFeeAboveMarket(percent: Int) {
     // EIP-1559 networks expose a "Max fee" custom field; legacy-gas networks (e.g. ZENIQ) a single "Gas price".
-    val maxFeeTitle = getResourceString(CoreUiR.string.send_custom_evm_max_fee)
-    val gasPriceTitle = getResourceString(CoreUiR.string.send_gas_price)
+    val maxFeeTitle = getResourceString(CoreResR.string.send_custom_evm_max_fee)
+    val gasPriceTitle = getResourceString(CoreResR.string.send_gas_price)
     step("Open the fee selector and select Custom") {
         // The fee keeps computing after the confirm screen appears; the selector is a no-op until it is ready.
         // The ⇕ select-fee icon renders only once the fee is loaded and selectable, so wait for it before tapping.

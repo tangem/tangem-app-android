@@ -1,6 +1,7 @@
 package com.tangem.features.yield.supply.impl.main.model
 
 import arrow.core.getOrElse
+import com.tangem.core.res.R
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
@@ -43,7 +44,6 @@ import com.tangem.domain.yield.supply.promo.usecase.IsYieldBoostPromoEnabledForT
 import com.tangem.domain.yield.supply.usecase.*
 import com.tangem.features.yield.supply.api.YieldSupplyComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.YieldBoostStoryPreloader
 import com.tangem.features.yield.supply.impl.common.formatter.formatApy
 import com.tangem.common.ui.earn.EarnBlockUM
@@ -61,7 +61,6 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.properties.Delegates
-import com.tangem.core.res.R as CoreResR
 
 @Suppress("LongParameterList", "LargeClass")
 @ModelScoped
@@ -98,7 +97,7 @@ internal class YieldSupplyModel @Inject constructor(
     private val availableButtonText: TextReference by lazy {
         val isEnableButton = params.account == AccountKind.Portfolio &&
             getYieldModeButtonVariantUseCase() == YieldModeButtonVariant.TREATMENT
-        resourceReference(if (isEnableButton) CoreResR.string.common_enable else CoreResR.string.common_more)
+        resourceReference(if (isEnableButton) R.string.common_enable else R.string.common_more)
     }
 
     private val earnBlockConverter = YieldSupplyToEarnBlockConverter(availableButtonText = { availableButtonText })

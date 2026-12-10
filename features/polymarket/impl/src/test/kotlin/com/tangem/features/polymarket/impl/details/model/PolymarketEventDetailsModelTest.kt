@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.details.model
 
+import com.tangem.core.res.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.model.PolymarketHeldPositions
@@ -38,7 +39,6 @@ import com.tangem.domain.polymarket.model.PolymarketPricePoint
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess

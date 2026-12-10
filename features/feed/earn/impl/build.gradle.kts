@@ -45,6 +45,7 @@ dependencies {
     implementation(projects.core.pagination)
     implementation(projects.core.remote)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /* Project - Common */

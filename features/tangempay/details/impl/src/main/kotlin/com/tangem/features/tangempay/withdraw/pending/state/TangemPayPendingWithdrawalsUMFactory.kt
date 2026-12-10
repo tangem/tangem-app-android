@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.withdraw.pending.state
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
@@ -7,7 +8,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.getJavaCurrencyByCode
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
 import com.tangem.features.tangempay.withdraw.bank.model.truncatedToCents
 import com.tangem.features.tangempay.withdraw.pending.model.PendingWithdrawal

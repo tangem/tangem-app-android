@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
@@ -50,7 +51,7 @@ import com.tangem.core.ui.res.LocalWindowSize
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.feed.components.market.details.portfolioblock.ui.state.PortfolioBlockUM
-import com.tangem.features.feed.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun PortfolioBlock(state: PortfolioBlockUM, modifier: Modifier = Modifier) {
@@ -147,7 +148,7 @@ private fun ContentBlock(state: PortfolioBlockUM.Content, modifier: Modifier = M
                 modifier = Modifier.layoutId(TangemRowLayoutId.END_TOP),
                 variant = TangemButton.Variant.Secondary,
                 size = TangemButton.Size.X9,
-                iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_down_20),
+                iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_arrow_down_20),
                 text = resourceReference(R.string.common_add_funds),
                 onClick = {
                     hapticManager.perform(TangemHapticEffect.View.ContextClick)
@@ -161,7 +162,7 @@ private fun ContentBlock(state: PortfolioBlockUM.Content, modifier: Modifier = M
                     .padding(start = 12.dp),
                 variant = TangemButton.Variant.Secondary,
                 size = TangemButton.Size.X9,
-                iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_expand_24),
+                iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_arrow_expand_24),
                 onClick = {
                     hapticManager.perform(TangemHapticEffect.View.ContextClick)
                     state.onRowClick()

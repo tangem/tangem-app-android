@@ -8,7 +8,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.PopUpMenuTestTags

@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.error.UniversalError
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.SnackbarMessage
@@ -23,7 +24,6 @@ import com.tangem.domain.tangempay.model.TangemPayCardDetails
 import com.tangem.domain.tangempay.repository.TangemPayCardDetailsRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.features.tangempay.card.view.CardDataType
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns
 import io.mockk.*

@@ -1,5 +1,6 @@
 package com.tangem.features.promobanners.impl.campaigns.v2.converters
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
@@ -7,7 +8,6 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.promo.models.PromoCampaign
-import com.tangem.features.promobanners.impl.R
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoCampaignStatusUM
 import com.tangem.features.promobanners.impl.campaigns.v2.model.PromoRegistrationOutcome
 import com.tangem.features.promobanners.impl.campaigns.v2.model.PromoRegistrationOutcome.Coverage

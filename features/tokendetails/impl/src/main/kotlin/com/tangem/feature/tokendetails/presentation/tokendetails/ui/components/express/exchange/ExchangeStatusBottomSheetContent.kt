@@ -19,7 +19,7 @@ import com.tangem.common.ui.expressStatus.state.ExpressLinkUM
 import com.tangem.common.ui.expressStatus.state.ExpressStatusItemState
 import com.tangem.common.ui.expressStatus.state.ExpressStatusItemUM
 import com.tangem.common.ui.expressStatus.state.ExpressStatusUM
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH10
@@ -36,6 +36,7 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.state.component
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.express.ExchangeStatusState
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.express.ExchangeUM
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun ExchangeStatusBottomSheetContent(state: ExchangeUM, extraContent: (@Composable () -> Unit)? = null) {
@@ -101,7 +102,7 @@ private fun ExchangeUM.toExpressStatusUM(): ExpressStatusUM = ExpressStatusUM(
     title = resourceReference(R.string.express_exchange_status_title),
     link = if (shouldShowProviderLink) {
         ExpressLinkUM.Content(
-            icon = R.drawable.ic_arrow_top_right_24,
+            icon = CoreUiR.drawable.ic_arrow_top_right_24,
             text = resourceReference(R.string.common_go_to_provider),
             onClick = { info.onGoToProviderClick(info.txExternalUrl.orEmpty()) },
         )

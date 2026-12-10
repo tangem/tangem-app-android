@@ -2,6 +2,7 @@ package com.tangem.feature.swap.component.slippage.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -10,7 +11,6 @@ import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.feature.swap.model.formatSlippagePercent
 import com.tangem.feature.swap.models.states.SwapSlippageBottomSheetConfig
-import com.tangem.feature.swap.presentation.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import kotlinx.coroutines.test.TestScope

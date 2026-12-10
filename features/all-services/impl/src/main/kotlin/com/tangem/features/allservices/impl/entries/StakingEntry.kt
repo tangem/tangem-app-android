@@ -6,12 +6,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.res.generated.assets.il_account_staking
 import com.tangem.domain.models.earn.EarnType
-import com.tangem.features.allservices.impl.R
 import com.tangem.features.allservices.impl.entries.model.EarnOfferEntryModel
 import com.tangem.features.allservices.impl.ui.AllServicesEntryIcon
 import com.tangem.features.allservices.impl.ui.AllServicesEntryRow

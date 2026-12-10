@@ -1,6 +1,7 @@
 package com.tangem.features.send.sendnft
 
 import androidx.activity.compose.BackHandler
+import com.tangem.core.res.R
 import com.tangem.domain.models.account.derivationIndex
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +28,6 @@ import com.tangem.features.send.api.subcomponents.destination.SendDestinationCom
 import com.tangem.features.send.common.CommonSendRoute
 import com.tangem.features.send.common.ui.SendModularContent
 import com.tangem.features.send.common.ui.state.ConfirmUM
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.sendnft.confirm.NFTSendConfirmComponent
 import com.tangem.features.send.sendnft.model.NFTSendModel
 import com.tangem.features.send.sendnft.success.NFTSendSuccessComponent

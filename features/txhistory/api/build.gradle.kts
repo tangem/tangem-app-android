@@ -19,6 +19,7 @@ dependencies {
     /** Project - Core */
     api(projects.core.decompose)
     api(projects.core.ui)
+    implementation(projects.core.res)
 
     /** Domain models */
     api(projects.domain.models)

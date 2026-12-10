@@ -1,11 +1,11 @@
 package com.tangem.features.swap.v2.impl.amount.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.atoms.text.TextEllipsis
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.amount.entity.SendSubtitleUM
 import java.math.BigDecimal
 

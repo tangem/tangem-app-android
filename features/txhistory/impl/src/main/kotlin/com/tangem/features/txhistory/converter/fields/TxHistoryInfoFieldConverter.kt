@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter.fields
 
 import com.tangem.common.ui.account.toUM
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
@@ -56,7 +57,6 @@ import com.tangem.features.txhistory.converter.toPortfolioAvatar
 import com.tangem.features.txhistory.converter.toSubtitle
 import com.tangem.features.txhistory.converter.toTitle
 import com.tangem.features.txhistory.converter.toUiStatus
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.features.txhistory.model.resolveCounterparty
@@ -65,6 +65,7 @@ import com.tangem.utils.StringsSigns
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
 import java.math.BigInteger
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Converts a merged [TxHistoryInfo] row to [TransactionItemUM] **cell by cell**.
@@ -225,7 +226,7 @@ internal class TxHistoryInfoFieldConverter(
             symbol = row.tx.fromFiat.currencySymbol,
             icon = CurrencyIconState.FiatIcon(
                 url = row.tx.fiatCurrency?.image,
-                fallbackResId = R.drawable.ic_currency_24,
+                fallbackResId = CoreUiR.drawable.ic_currency_24,
             ),
         )
         is JointOperationTx.Transfer -> recipientSubtitle(address = row.transfer.intent.recipient)
@@ -235,7 +236,7 @@ internal class TxHistoryInfoFieldConverter(
         is EarnVaultTx -> ContentSubtitle.Provider(
             direction = if (row.isIncoming) ContentSubtitle.Direction.FROM else ContentSubtitle.Direction.TO,
             name = resourceReference(R.string.transaction_history_vault_provider_name),
-            iconResId = R.drawable.img_gauntlet_22,
+            iconResId = CoreUiR.drawable.img_gauntlet_22,
         )
     }
 

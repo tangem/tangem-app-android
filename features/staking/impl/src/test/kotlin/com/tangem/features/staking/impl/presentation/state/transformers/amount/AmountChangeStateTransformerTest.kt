@@ -11,7 +11,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.staking.model.StakingIntegration
 import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.features.staking.impl.fixtures.stakeKitIntegration
@@ -24,7 +23,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.util.Locale
-import com.tangem.common.ui.R as CommonUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class AmountChangeStateTransformerTest {
 
@@ -62,7 +61,7 @@ internal class AmountChangeStateTransformerTest {
         // Assert
         assertThat(actual.amountTextField.isError).isTrue()
         assertThat(actual.amountTextField.error)
-            .isEqualTo(resourceReference(CommonUiR.string.common_insufficient_balance))
+            .isEqualTo(resourceReference(CoreResR.string.common_insufficient_balance))
         assertThat(actual.isPrimaryButtonEnabled).isFalse()
     }
 
@@ -88,7 +87,7 @@ internal class AmountChangeStateTransformerTest {
         // Assert
         assertThat(actual.amountTextField.isWarning).isTrue()
         assertThat(actual.amountTextField.error)
-            .isEqualTo(resourceReference(R.string.staking_amount_tron_integer_error, wrappedList("1")))
+            .isEqualTo(resourceReference(CoreResR.string.staking_amount_tron_integer_error, wrappedList("1")))
     }
 
     @Test
@@ -103,7 +102,7 @@ internal class AmountChangeStateTransformerTest {
         // Assert
         assertThat(actual.amountTextField.isError).isTrue()
         assertThat((actual.amountTextField.error as TextReference.Res).id)
-            .isEqualTo(CommonUiR.string.transfer_notification_invalid_minimum_transaction_amount_text)
+            .isEqualTo(CoreResR.string.transfer_notification_invalid_minimum_transaction_amount_text)
     }
 
     @Test
@@ -123,7 +122,7 @@ internal class AmountChangeStateTransformerTest {
         // Assert
         assertThat(actual.amountTextField.isError).isTrue()
         assertThat(actual.amountTextField.error)
-            .isEqualTo(resourceReference(CommonUiR.string.common_insufficient_balance))
+            .isEqualTo(resourceReference(CoreResR.string.common_insufficient_balance))
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.decorations.RoundedItemGroupGlowRing
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
@@ -36,7 +37,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
 import com.tangem.core.ui.test.MainScreenTestTags
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.TangemPayGroupUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletUM
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent

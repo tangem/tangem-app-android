@@ -1,9 +1,9 @@
 package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.tangempay.model.BankCredentials
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf

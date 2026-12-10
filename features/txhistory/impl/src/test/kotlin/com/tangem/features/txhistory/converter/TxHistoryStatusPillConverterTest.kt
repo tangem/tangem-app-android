@@ -1,6 +1,7 @@
 package com.tangem.features.txhistory.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.extensions.TextReference
@@ -10,7 +11,6 @@ import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.features.txhistory.converter.TxHistoryStatusPillConverter.Input
-import com.tangem.features.txhistory.impl.R
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.mockk
 import io.mockk.verify
@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TxHistoryStatusPillConverterTest {
@@ -286,7 +287,7 @@ internal class TxHistoryStatusPillConverterTest {
             TransactionItemUM.PillSubtitle.Provider(
                 direction = TransactionItemUM.ContentSubtitle.Direction.TO,
                 name = resRef(R.string.yield_module_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         )
     }
@@ -326,7 +327,7 @@ internal class TxHistoryStatusPillConverterTest {
             TransactionItemUM.PillSubtitle.Provider(
                 direction = TransactionItemUM.ContentSubtitle.Direction.FROM,
                 name = resRef(R.string.yield_module_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         )
     }

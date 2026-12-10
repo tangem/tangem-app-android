@@ -1,8 +1,8 @@
 package com.tangem.features.hotwallet.addexistingwallet.entry
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.hotwallet.addexistingwallet.entry.routing.AddExistingWalletRoute
-import com.tangem.features.hotwallet.impl.R
 import com.tangem.features.hotwallet.stepper.api.HotWalletStepperComponent
 
 internal class AddExistingWalletStepperStateManager {

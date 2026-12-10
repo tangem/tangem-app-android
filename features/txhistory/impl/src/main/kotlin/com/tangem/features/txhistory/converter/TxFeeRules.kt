@@ -1,5 +1,6 @@
 package com.tangem.features.txhistory.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -13,7 +14,6 @@ import com.tangem.domain.txhistory.model.EarnVaultOperation
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.explorerHash
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.extensions.isZero
 import kotlinx.collections.immutable.ImmutableList

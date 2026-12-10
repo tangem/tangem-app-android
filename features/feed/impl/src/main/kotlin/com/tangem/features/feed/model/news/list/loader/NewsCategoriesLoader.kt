@@ -1,6 +1,6 @@
 package com.tangem.features.feed.model.news.list.loader
 
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.chip.entity.ChipUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.news.ArticleCategory

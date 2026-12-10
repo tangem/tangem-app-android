@@ -1,5 +1,6 @@
 package com.tangem.features.onboarding.v2.twin.impl.model
 
+import com.tangem.core.res.R
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.common.CompletionResult
@@ -31,7 +32,6 @@ import com.tangem.domain.wallets.usecase.DeleteWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.onboarding.v2.common.ui.interruptBackupDialog
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.twin.api.OnboardingTwinComponent
 import com.tangem.features.onboarding.v2.twin.api.OnboardingTwinComponent.Params.Mode
 import com.tangem.features.onboarding.v2.twin.impl.DefaultOnboardingTwinComponent

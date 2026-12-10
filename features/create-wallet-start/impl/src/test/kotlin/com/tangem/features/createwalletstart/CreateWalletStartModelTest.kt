@@ -10,7 +10,7 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -45,6 +45,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CreateWalletStartModelTest {
@@ -412,20 +413,20 @@ internal class CreateWalletStartModelTest {
         assert(
             state.featureItems == persistentListOf(
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_shield_check_16,
+                    iconResId = CoreUiR.drawable.ic_shield_check_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_seamless),
                 ),
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_flash_16,
+                    iconResId = CoreUiR.drawable.ic_flash_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_one_tap),
                 ),
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_stack_fill_new_16,
+                    iconResId = CoreUiR.drawable.ic_stack_fill_new_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_assets),
                 ),
             )
         )
-        assert(state.imageResId == R.drawable.img_mobile_wallet)
+        assert(state.imageResId == CoreUiR.drawable.img_mobile_wallet)
         assert(state.primaryButtonText == resourceReference(R.string.welcome_create_wallet_mobile_title))
         assert(state.otherMethodTitle == resourceReference(R.string.welcome_create_wallet_use_hardware_title))
         assert(state.otherMethodDescription == resourceReference(R.string.welcome_create_wallet_use_hardware_description))

@@ -14,7 +14,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH16
@@ -134,12 +134,12 @@ private class SelectApprovalTypeContentPreviewProvider : PreviewParameterProvide
                 uiState = SelectApprovalTypeUM(
                     subtitle = combinedReference(
                         resourceReference(
-                            id = com.tangem.common.ui.R.string.give_permission_swap_subtitle_v2,
+                            id = com.tangem.core.res.R.string.give_permission_swap_subtitle_v2,
                             // Arg is only used in iOS
                             formatArgs = wrappedList(""),
                         ),
                         styledResourceReference(
-                            id = com.tangem.common.ui.R.string.common_learn_more,
+                            id = com.tangem.core.res.R.string.common_learn_more,
                             spanStyleReference = {
                                 TangemTheme.typography.caption2
                                     .copy(color = TangemTheme.colors3.text.accent.blue)

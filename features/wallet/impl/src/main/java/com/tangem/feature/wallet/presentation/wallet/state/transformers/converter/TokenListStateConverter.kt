@@ -3,6 +3,7 @@ package com.tangem.feature.wallet.presentation.wallet.state.transformers.convert
 import com.tangem.common.ui.account.AccountCryptoPortfolioItemStateConverter
 import com.tangem.common.ui.account.TokensListPortfolioItemConverter
 import com.tangem.common.ui.tokens.TokenItemStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.tokenlist.state.PortfolioItemContentUM
 import com.tangem.core.ui.components.tokenlist.state.PortfolioTokensListItemUM
 import com.tangem.core.ui.components.tokenlist.state.TokensListItemUM
@@ -19,7 +20,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletClickIntents
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListState
 import com.tangem.common.ui.tokens.TokenConverterParams
 import com.tangem.common.ui.tokens.TokenItemGrouping.toGroupedItems
@@ -28,6 +28,7 @@ import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toPersistentList
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListState.OrganizeTokensButtonConfig as WalletOrganizeTokensButtonConfig
 
 @Suppress("LongParameterList")
@@ -178,7 +179,7 @@ internal class TokenListStateConverter(
 
     private fun organizeButtonTextRes(): Int = R.string.main_add_and_manage_tokens
 
-    private fun organizeButtonIconRes(): Int = R.drawable.ic_filter_default_24
+    private fun organizeButtonIconRes(): Int = CoreUiR.drawable.ic_filter_default_24
 
     private fun isSingleCurrencyWalletWithToken(): Boolean {
         return selectedWallet is UserWallet.Cold &&

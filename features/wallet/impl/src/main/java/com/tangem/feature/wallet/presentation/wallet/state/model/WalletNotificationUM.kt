@@ -13,7 +13,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.feature.wallet.impl.R
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
@@ -42,8 +41,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data object SomeNetworksUnreachable : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "SomeNetworksUnreachableNotification",
-            title = resourceReference(id = R.string.warning_some_networks_unreachable_title),
-            description = resourceReference(id = R.string.warning_some_networks_unreachable_message),
+            title = resourceReference(id = CoreResR.string.warning_some_networks_unreachable_title),
+            description = resourceReference(id = CoreResR.string.warning_some_networks_unreachable_message),
             variant = TangemMessageBanner.Variant.Light,
             shouldShowGlowRing = false,
             icon = TangemIconUM.Icon(
@@ -58,7 +57,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data object UsedOutdatedData : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "UsedOutdatedDataNotification",
-            title = resourceReference(R.string.warning_outdated_data_message),
+            title = resourceReference(CoreResR.string.warning_outdated_data_message),
             variant = TangemMessageBanner.Variant.Default,
             shouldShowGlowRing = false,
             icon = TangemIconUM.Icon(
@@ -73,8 +72,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data object FailedCardValidation : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "FailedCardValidationNotification",
-            title = resourceReference(id = R.string.warning_failed_to_verify_card_title),
-            description = resourceReference(id = R.string.warning_failed_to_verify_card_message),
+            title = resourceReference(id = CoreResR.string.warning_failed_to_verify_card_title),
+            description = resourceReference(id = CoreResR.string.warning_failed_to_verify_card_message),
             variant = TangemMessageBanner.Variant.Error,
             shouldShowGlowRing = false,
             icon = TangemIconUM.Icon(
@@ -89,8 +88,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data object DevCard : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "DevCardNotification",
-            title = resourceReference(id = R.string.warning_developer_card_title),
-            description = resourceReference(id = R.string.warning_developer_card_message),
+            title = resourceReference(id = CoreResR.string.warning_developer_card_title),
+            description = resourceReference(id = CoreResR.string.warning_developer_card_message),
             variant = TangemMessageBanner.Variant.Light,
             shouldShowGlowRing = false,
             icon = TangemIconUM.Icon(
@@ -105,8 +104,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data object TestnetCard : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "TestnetCardNotification",
-            title = resourceReference(id = R.string.warning_testnet_card_title),
-            description = resourceReference(id = R.string.warning_testnet_card_message),
+            title = resourceReference(id = CoreResR.string.warning_testnet_card_title),
+            description = resourceReference(id = CoreResR.string.warning_testnet_card_message),
             variant = TangemMessageBanner.Variant.Light,
             shouldShowGlowRing = false,
             icon = TangemIconUM.Icon(
@@ -121,8 +120,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data object DemoCard : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "DemoCardNotification",
-            title = resourceReference(id = R.string.warning_demo_mode_title),
-            description = resourceReference(id = R.string.warning_demo_mode_message),
+            title = resourceReference(id = CoreResR.string.warning_demo_mode_title),
+            description = resourceReference(id = CoreResR.string.warning_demo_mode_message),
             variant = TangemMessageBanner.Variant.Light,
             shouldShowGlowRing = false,
             icon = TangemIconUM.Icon(
@@ -139,8 +138,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data class BackupError(val onClick: () -> Unit) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "BackupErrorNotification",
-            title = resourceReference(id = R.string.warning_incomplete_backup_notification_title),
-            description = resourceReference(id = R.string.warning_incomplete_backup_notification_message),
+            title = resourceReference(id = CoreResR.string.warning_incomplete_backup_notification_title),
+            description = resourceReference(id = CoreResR.string.warning_incomplete_backup_notification_message),
             variant = TangemMessageBanner.Variant.Error,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_error_20_filled,
@@ -148,7 +147,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.common_contact_support),
+                text = resourceReference(id = CoreResR.string.common_contact_support),
                 onClick = onClick,
             ),
         ),
@@ -158,8 +157,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data class MissingBackup(val onClick: () -> Unit) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "MissingBackupNotification",
-            title = resourceReference(id = R.string.warning_no_backup_title),
-            description = resourceReference(id = R.string.warning_no_backup_message),
+            title = resourceReference(id = CoreResR.string.warning_no_backup_title),
+            description = resourceReference(id = CoreResR.string.warning_no_backup_message),
             variant = TangemMessageBanner.Variant.Error,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_warning_20_filled,
@@ -167,7 +166,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.button_start_backup_process),
+                text = resourceReference(id = CoreResR.string.button_start_backup_process),
                 onClick = onClick,
             ),
         ),
@@ -177,9 +176,9 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data class LowSignatures(val count: Int) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "LowSignaturesNotification",
-            title = resourceReference(id = R.string.warning_low_signatures_title),
+            title = resourceReference(id = CoreResR.string.warning_low_signatures_title),
             description = resourceReference(
-                id = R.string.warning_low_signatures_message,
+                id = CoreResR.string.warning_low_signatures_message,
                 formatArgs = wrappedList(count.toString()),
             ),
             variant = TangemMessageBanner.Variant.Warning,
@@ -199,11 +198,11 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "FinishWalletActivationNotification",
-            title = resourceReference(R.string.hw_activation_need_title),
+            title = resourceReference(CoreResR.string.hw_activation_need_title),
             description = if (isBackupExists) {
-                resourceReference(R.string.hw_activation_need_warning_description)
+                resourceReference(CoreResR.string.hw_activation_need_warning_description)
             } else {
-                resourceReference(R.string.hw_activation_need_description)
+                resourceReference(CoreResR.string.hw_activation_need_description)
             },
             variant = TangemMessageBanner.Variant.Warning,
             icon = TangemIconUM.Icon(
@@ -212,7 +211,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(R.string.hw_activation_need_finish),
+                text = resourceReference(CoreResR.string.hw_activation_need_finish),
                 onClick = onClick,
             ),
         ),
@@ -222,8 +221,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data class NumberOfSignedHashesIncorrect(val onCloseClick: () -> Unit) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "NumberOfSignedHashesIncorrectNotification",
-            title = resourceReference(id = R.string.warning_number_of_signed_hashes_incorrect_title),
-            description = resourceReference(id = R.string.warning_number_of_signed_hashes_incorrect_message),
+            title = resourceReference(id = CoreResR.string.warning_number_of_signed_hashes_incorrect_title),
+            description = resourceReference(id = CoreResR.string.warning_number_of_signed_hashes_incorrect_message),
             variant = TangemMessageBanner.Variant.Error,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_error_20_filled,
@@ -245,12 +244,12 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "MissingAddressesNotification",
-            title = resourceReference(id = R.string.warning_missing_derivation_title),
+            title = resourceReference(id = CoreResR.string.warning_missing_derivation_title),
             description = pluralReference(
                 id = if (isHotWallet) {
-                    R.plurals.warning_missing_derivation_no_nfc_message
+                    CoreResR.plurals.warning_missing_derivation_no_nfc_message
                 } else {
-                    R.plurals.warning_missing_derivation_message
+                    CoreResR.plurals.warning_missing_derivation_message
                 },
                 count = missingAddressesCount,
                 formatArgs = wrappedList(missingAddressesCount),
@@ -262,7 +261,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             primaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.common_generate_addresses),
+                text = resourceReference(id = CoreResR.string.common_generate_addresses),
                 onClick = onGenerateClick,
                 iconEnd = tangemIcon?.let {
                     TangemIconUM.Icon(
@@ -278,9 +277,9 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data class NoAccount(val network: String, val symbol: String, val amount: String) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "NoAccountNotification",
-            title = resourceReference(id = R.string.warning_no_account_title),
+            title = resourceReference(id = CoreResR.string.warning_no_account_title),
             description = resourceReference(
-                id = R.string.no_account_generic,
+                id = CoreResR.string.no_account_generic,
                 wrappedList(network, amount, symbol),
             ),
             variant = TangemMessageBanner.Variant.Light,
@@ -297,11 +296,11 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data class UnlockWallets(val onClick: () -> Unit) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "UnlockWalletsNotification",
-            title = resourceReference(id = R.string.common_access_denied),
+            title = resourceReference(id = CoreResR.string.common_access_denied),
             description = resourceReference(
-                id = R.string.warning_access_denied_message,
+                id = CoreResR.string.warning_access_denied_message,
                 formatArgs = wrappedList(
-                    resourceReference(R.string.common_biometrics),
+                    resourceReference(CoreResR.string.common_biometrics),
                 ),
             ),
             variant = TangemMessageBanner.Variant.Light,
@@ -311,7 +310,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             primaryButton = TangemMessageBanner.Button(
-                text = resourceReference(R.string.common_unlock),
+                text = resourceReference(CoreResR.string.common_unlock),
                 onClick = onClick,
             ),
         ),
@@ -326,8 +325,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "TangemPayRefreshNeeded",
-            title = resourceReference(id = R.string.tangempay_sync_needed_title),
-            description = resourceReference(id = R.string.tangempay_sync_needed_body),
+            title = resourceReference(id = CoreResR.string.tangempay_sync_needed_title),
+            description = resourceReference(id = CoreResR.string.tangempay_sync_needed_body),
             variant = TangemMessageBanner.Variant.Light,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_warning_20_filled,
@@ -338,7 +337,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
                 text = buttonText,
                 onClick = onRefreshClick,
                 iconEnd = TangemIconUM.Icon(
-                    iconRes = R.drawable.ic_tangem_24,
+                    iconRes = CoreUiR.drawable.ic_tangem_24,
                     tintReference = { TangemTheme.colors3.icon.inverse },
                 ).takeIf { isColdWallet },
                 isLoading = shouldShowProgress,
@@ -355,12 +354,12 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "LinkWalletToDeviceNotification",
-            title = resourceReference(id = R.string.warning_link_wallet_title),
+            title = resourceReference(id = CoreResR.string.warning_link_wallet_title),
             description = resourceReference(
                 id = if (isHotWallet) {
-                    R.string.warning_link_wallet_hot_message
+                    CoreResR.string.warning_link_wallet_hot_message
                 } else {
-                    R.string.warning_link_wallet_cold_message
+                    CoreResR.string.warning_link_wallet_cold_message
                 },
             ),
             variant = TangemMessageBanner.Variant.Light,
@@ -371,7 +370,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             iconSize = 20.dp,
             primaryButton = TangemMessageBanner.Button(
                 text = resourceReference(
-                    id = if (isHotWallet) R.string.common_confirm else R.string.common_scan_card,
+                    id = if (isHotWallet) CoreResR.string.common_confirm else CoreResR.string.common_scan_card,
                 ),
                 onClick = onLinkClick,
                 iconEnd = tangemIcon?.let {
@@ -389,8 +388,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data object TangemPayUnreachable : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "TangemPayUnreachable",
-            title = resourceReference(id = R.string.tangempay_temporarily_unavailable),
-            description = resourceReference(id = R.string.tangempay_service_unreachable_try_later),
+            title = resourceReference(id = CoreResR.string.tangempay_temporarily_unavailable),
+            description = resourceReference(id = CoreResR.string.tangempay_service_unreachable_try_later),
             variant = TangemMessageBanner.Variant.Light,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_warning_20_filled,
@@ -445,16 +444,16 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     data class NoteMigration(val onClick: () -> Unit) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "NoteMigrationNotification",
-            title = resourceReference(R.string.wallet_promo_banner_title),
-            description = resourceReference(R.string.wallet_promo_banner_description),
+            title = resourceReference(CoreResR.string.wallet_promo_banner_title),
+            description = resourceReference(CoreResR.string.wallet_promo_banner_description),
             variant = TangemMessageBanner.Variant.Light,
             icon = TangemIconUM.Image(
-                imageRes = R.drawable.img_banner_note_migration_64,
+                imageRes = CoreUiR.drawable.img_banner_note_migration_64,
             ),
             iconSize = 64.dp,
             isIconTrailing = true,
             primaryButton = TangemMessageBanner.Button(
-                text = resourceReference(R.string.wallet_promo_banner_button_title),
+                text = resourceReference(CoreResR.string.wallet_promo_banner_button_title),
                 onClick = onClick,
             ),
         ),
@@ -467,18 +466,18 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "TangemPayPromo",
-            title = resourceReference(id = R.string.tangempay_onboarding_banner_title),
-            description = resourceReference(id = R.string.tangempay_get_banner_description),
+            title = resourceReference(id = CoreResR.string.tangempay_onboarding_banner_title),
+            description = resourceReference(id = CoreResR.string.tangempay_get_banner_description),
             variant = TangemMessageBanner.Variant.Light,
-            icon = TangemIconUM.Image(imageRes = R.drawable.ic_visa_in_banner),
+            icon = TangemIconUM.Image(imageRes = CoreUiR.drawable.ic_visa_in_banner),
             iconSize = 40.dp,
             isIconTrailing = true,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.common_later),
+                text = resourceReference(id = CoreResR.string.common_later),
                 onClick = onLaterClick,
             ),
             primaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.common_learn_more),
+                text = resourceReference(id = CoreResR.string.common_learn_more),
                 onClick = onLearnMoreClick,
             ),
         ),
@@ -491,18 +490,18 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "UpgradeHotWalletPromo",
-            title = resourceReference(id = R.string.hw_upgrade_to_cold_banner_title),
-            description = resourceReference(id = R.string.hw_upgrade_to_cold_banner_description),
+            title = resourceReference(id = CoreResR.string.hw_upgrade_to_cold_banner_title),
+            description = resourceReference(id = CoreResR.string.hw_upgrade_to_cold_banner_description),
             variant = TangemMessageBanner.Variant.Light,
-            icon = TangemIconUM.Image(imageRes = R.drawable.img_tangem_wallet_72),
+            icon = TangemIconUM.Image(imageRes = CoreUiR.drawable.img_tangem_wallet_72),
             iconSize = 64.dp,
             isIconTrailing = true,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.common_later),
+                text = resourceReference(id = CoreResR.string.common_later),
                 onClick = onLaterClick,
             ),
             primaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.hw_upgrade),
+                text = resourceReference(id = CoreResR.string.hw_upgrade),
                 onClick = onUpgradeClick,
             ),
         ),
@@ -549,8 +548,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "RateAppNotification",
-            title = resourceReference(id = R.string.warning_rate_app_title),
-            description = resourceReference(id = R.string.warning_rate_app_message),
+            title = resourceReference(id = CoreResR.string.warning_rate_app_title),
+            description = resourceReference(id = CoreResR.string.warning_rate_app_message),
             variant = TangemMessageBanner.Variant.Light,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_logo_tangem_20,
@@ -558,11 +557,11 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.warning_button_could_be_better),
+                text = resourceReference(id = CoreResR.string.warning_button_could_be_better),
                 onClick = onDislikeClick,
             ),
             primaryButton = TangemMessageBanner.Button(
-                text = resourceReference(id = R.string.warning_button_like_it),
+                text = resourceReference(id = CoreResR.string.warning_button_like_it),
                 onClick = onLikeClick,
             ),
             onCloseClick = onCloseClick,
@@ -578,8 +577,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "PushNotificationsNotification",
-            title = resourceReference(R.string.user_push_notification_banner_title),
-            description = resourceReference(R.string.user_push_notification_banner_subtitle),
+            title = resourceReference(CoreResR.string.user_push_notification_banner_title),
+            description = resourceReference(CoreResR.string.user_push_notification_banner_subtitle),
             variant = TangemMessageBanner.Variant.Light,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_bell_20,
@@ -587,11 +586,11 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(R.string.common_later),
+                text = resourceReference(CoreResR.string.common_later),
                 onClick = onCloseClick,
             ),
             primaryButton = TangemMessageBanner.Button(
-                text = resourceReference(R.string.common_enable),
+                text = resourceReference(CoreResR.string.common_enable),
                 onClick = onEnabledClick,
             ),
         ),
@@ -603,8 +602,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "CloreMigrationNotification",
-            title = resourceReference(R.string.warning_clore_migration_title),
-            description = resourceReference(R.string.warning_clore_migration_description),
+            title = resourceReference(CoreResR.string.warning_clore_migration_title),
+            description = resourceReference(CoreResR.string.warning_clore_migration_description),
             variant = TangemMessageBanner.Variant.Light,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_warning_20_filled,
@@ -612,7 +611,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(R.string.warning_clore_migration_button),
+                text = resourceReference(CoreResR.string.warning_clore_migration_button),
                 onClick = onStartMigrationClick,
             ),
         ),
@@ -625,8 +624,8 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
     ) : WalletNotificationUM(
         messageUM = MessageBannerUM(
             id = "AssetsDiscoveryCompletedNotification",
-            title = resourceReference(R.string.initial_wallet_sync_banner_title),
-            description = resourceReference(R.string.initial_wallet_sync_banner_description),
+            title = resourceReference(CoreResR.string.initial_wallet_sync_banner_title),
+            description = resourceReference(CoreResR.string.initial_wallet_sync_banner_description),
             variant = TangemMessageBanner.Variant.Light,
             icon = TangemIconUM.Icon(
                 imageVector = Icons.ic_success_20,
@@ -634,7 +633,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
             ),
             iconSize = 20.dp,
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(R.string.main_manage_tokens),
+                text = resourceReference(CoreResR.string.main_manage_tokens),
                 onClick = onManageTokensClick,
             ),
             onCloseClick = onCloseClick,

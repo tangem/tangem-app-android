@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.marketprice.PriceChangeInPercent
 import com.tangem.core.ui.components.marketprice.PriceChangeType
@@ -50,6 +50,7 @@ import com.tangem.features.foryou.impl.ui.components.GradientScaleBarState
 import com.tangem.features.foryou.model.ForYouPeriod
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TokenSummaryContent(
@@ -386,7 +387,7 @@ private fun OutlookTitle(
         if (isInfoVisible) {
             Icon(
                 modifier = Modifier.size(16.dp),
-                painter = painterResource(id = R.drawable.ic_information_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_information_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.tertiary,
             )
@@ -470,7 +471,7 @@ private fun SentimentCardBody(
 private fun EmptySentimentCard(tokenSentiment: TokenSentimentUM.Empty, modifier: Modifier = Modifier) {
     val icon = when (tokenSentiment) {
         is TokenSentimentUM.Empty.NotEnoughIndicators -> TangemAvatar.UiState.Icon(imageVector = Icons.ic_binoculars_20)
-        else -> TangemAvatar.UiState.Icon(iconRes = R.drawable.ic_alert_24)
+        else -> TangemAvatar.UiState.Icon(iconRes = CoreUiR.drawable.ic_alert_24)
     }
 
     OutlookCard(
@@ -612,7 +613,7 @@ private fun IndicatorRowTitle(indicator: TokenIndicatorUM, onInfoClick: () -> Un
             )
             Icon(
                 modifier = Modifier.size(16.dp),
-                painter = painterResource(id = R.drawable.ic_information_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_information_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.tertiary,
             )

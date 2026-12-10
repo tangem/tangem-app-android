@@ -37,7 +37,6 @@ import com.tangem.common.utils.findWireMockRequestQueryParamValues
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.BaseDialogTestTags
 import com.tangem.core.ui.test.HotWalletAccessCodeTestTags
@@ -981,8 +980,8 @@ fun BaseTestCase.confirmTangemPayWithdrawByHolding(accessCode: String? = null) {
         !hasAnyAncestor(hasTestTag(BaseDialogTestTags.CONTAINER)) and
         hasAnyAncestor(hasTestTag(SwapTokenScreenTestTags.CONTAINER))
     val accessCodeInput = hasTestTag(HotWalletAccessCodeTestTags.ACCESS_CODE_INPUT)
-    val inProgressTitle = hasText(getResourceString(CoreUiR.string.swap_in_progress)) or
-        hasText(getResourceString(CoreUiR.string.transfer_in_progress_title))
+    val inProgressTitle = hasText(getResourceString(CoreResR.string.swap_in_progress)) or
+        hasText(getResourceString(CoreResR.string.transfer_in_progress_title))
     val withdrawErrorDialog = hasTestTag(BaseDialogTestTags.CONTAINER) and
         hasAnyDescendant(hasText(getResourceString(CoreResR.string.common_unknown_error)))
     // The tree is briefly gone while the success screen replaces the swap screen.
@@ -1626,7 +1625,7 @@ fun BaseTestCase.awaitTangemPayStatusOfSelectedWallet(
 }
 
 fun BaseTestCase.awaitMainTotalBalanceIncludingTangemPay(moneyAccountBalance: String? = null): String {
-    revealAccountTokensOnMain(getResourceString(CoreUiR.string.account_main_account_title))
+    revealAccountTokensOnMain(getResourceString(CoreResR.string.account_main_account_title))
     var totalBalance = ""
     var lastMismatch: Throwable? = null
     val isMatched = runCatching {

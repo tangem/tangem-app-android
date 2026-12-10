@@ -18,6 +18,7 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
 import com.tangem.common.ui.blockaid.BlockaidBottomSheetComponent
 import com.tangem.common.ui.cosign.CosignRequestBanner
+import com.tangem.core.ui.R
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.decompose.context.AppComponentContext
@@ -34,7 +35,6 @@ import com.tangem.core.ui.test.YieldSupplyTestTags
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorComponent
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.YieldSupplyFeeCurrencySelector
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
@@ -43,6 +43,7 @@ import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSu
 import com.tangem.features.yield.supply.impl.subcomponents.startearning.model.YieldSupplyStartEarningModel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import com.tangem.core.res.R as CoreResR
 
 internal class YieldSupplyStartEarningComponent(
     private val appComponentContext: AppComponentContext,
@@ -140,9 +141,9 @@ internal class YieldSupplyStartEarningComponent(
     override fun Footer() {
         val state by model.uiState.collectAsStateWithLifecycle()
         val textRes = if (model.isJointRequest) {
-            R.string.joint_account_send_create_request
+            CoreResR.string.joint_account_send_create_request
         } else {
-            R.string.yield_module_start_earning
+            CoreResR.string.yield_module_start_earning
         }
         val text = stringResourceSafe(textRes)
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.common.ui.account.AccountIconPreviewData
 import com.tangem.common.ui.account.AccountTitle
 import com.tangem.common.ui.account.AccountTitleUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.UnableToLoadData
 import com.tangem.core.ui.components.fields.SearchBar
@@ -39,9 +40,9 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.NFTCollectionsScreenTestTags
 import com.tangem.features.nft.collections.entity.*
-import com.tangem.features.nft.impl.R
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @Composable
@@ -404,7 +405,7 @@ private class PreviewProvider : PreviewParameterProvider<NFTCollectionsUM.Conten
                 config = NotificationConfig(
                     title = TextReference.Res(R.string.nft_collections_warning_title),
                     subtitle = TextReference.Res(R.string.nft_collections_warning_subtitle),
-                    iconResId = R.drawable.ic_alert_triangle_20,
+                    iconResId = CoreUiR.drawable.ic_alert_triangle_20,
                 ),
             ),
         )
@@ -414,7 +415,7 @@ private class PreviewProvider : PreviewParameterProvider<NFTCollectionsUM.Conten
             id = UUID.randomUUID().toString(),
             name = "Nethers",
             logoUrl = "",
-            networkIconId = R.drawable.img_eth_22,
+            networkIconId = CoreUiR.drawable.img_eth_22,
             description = TextReference.Str("3 items"),
             assets = NFTCollectionAssetsListUM.Content(persistentListOf()),
             isExpanded = false,

@@ -7,11 +7,11 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.features.onboarding.v2.common.navigation.InnerNavigation
 import com.tangem.features.onboarding.v2.common.navigation.InnerNavigationHolder
 import com.tangem.features.onboarding.v2.common.navigation.InnerNavigationState
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.features.onboarding.v2.twin.api.OnboardingTwinComponent
 import com.tangem.features.onboarding.v2.twin.impl.model.OnboardingTwinModel

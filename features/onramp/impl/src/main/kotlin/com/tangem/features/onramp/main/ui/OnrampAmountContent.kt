@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.tangem.common.ui.amountScreen.models.AmountFieldModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.fields.AmountTextField
 import com.tangem.core.ui.components.fields.TangemAmountTextFieldColors
@@ -31,10 +32,10 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.BuyTokenDetailsScreenTestTags
 import com.tangem.core.ui.utils.rememberDecimalFormat
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.OnrampCurrencyUM
 import com.tangem.features.onramp.main.entity.OnrampMainComponentUM
 import com.tangem.features.onramp.main.entity.OnrampSecondaryFieldErrorUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnrampAmountContent(state: OnrampMainComponentUM.Content, modifier: Modifier = Modifier) {
@@ -181,7 +182,7 @@ private fun OnrampCurrencyIcon(currencyUM: OnrampCurrencyUM, modifier: Modifier 
                 modifier = Modifier
                     .size(16.dp)
                     .testTag(BuyTokenDetailsScreenTestTags.EXPAND_FIAT_LIST_BUTTON),
-                painter = painterResource(id = R.drawable.ic_chevron_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_chevron_24),
                 tint = TangemTheme.colors3.icon.secondary,
                 contentDescription = null,
             )

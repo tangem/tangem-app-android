@@ -1,6 +1,6 @@
 package com.tangem.features.hotwallet.createcloudbackup.model
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.core.ui.message.bottomSheetMessage
 import com.tangem.domain.cloudbackup.models.CloudBackupError
+import com.tangem.core.ui.R as CoreUiR
 
 internal data class CloudBackupErrorSpec(val title: TextReference, val body: TextReference, val isRetryable: Boolean)
 
@@ -49,7 +50,7 @@ internal fun cloudBackupErrorSheet(
     return bottomSheetMessage {
         onDismiss { if (!isActionTaken) onClosed() }
         infoBlock {
-            icon(R.drawable.ic_alert_triangle_20) {
+            icon(CoreUiR.drawable.ic_alert_triangle_20) {
                 type = MessageBottomSheetUM.Icon.Type.Warning
                 backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
             }

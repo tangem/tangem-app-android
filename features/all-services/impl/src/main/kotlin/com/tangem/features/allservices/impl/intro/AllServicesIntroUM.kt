@@ -16,6 +16,7 @@ import com.tangem.core.ui.res.generated.icons.ic_search_20
 import com.tangem.features.allservices.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 @Immutable
 internal data class AllServicesIntroUM(
@@ -42,58 +43,58 @@ internal val AllServicesMarket.illustration: ImageVector
 
 internal val AllServicesMarket.title: TextReference
     get() = when (this) {
-        AllServicesMarket.Crypto -> resourceReference(R.string.all_services_cryptocurrencies_title)
-        AllServicesMarket.RealWorldAssets -> resourceReference(R.string.all_services_rwa_title)
+        AllServicesMarket.Crypto -> resourceReference(CoreResR.string.all_services_cryptocurrencies_title)
+        AllServicesMarket.RealWorldAssets -> resourceReference(CoreResR.string.all_services_rwa_title)
     }
 
 internal fun allServicesIntroUM(market: AllServicesMarket): AllServicesIntroUM = when (market) {
     AllServicesMarket.Crypto -> AllServicesIntroUM(
         heroResId = R.drawable.ill_all_services_crypto_intro_hero,
         title = market.title,
-        subtitle = resourceReference(R.string.all_services_crypto_intro_subtitle_google_pay),
+        subtitle = resourceReference(CoreResR.string.all_services_crypto_intro_subtitle_google_pay),
         points = persistentListOf(
             point(
                 id = "rate",
                 icon = Icons.ic_chart_ascending_20,
-                lead = R.string.all_services_crypto_intro_rate_title,
-                description = R.string.all_services_crypto_intro_rate_description,
+                lead = CoreResR.string.all_services_crypto_intro_rate_title,
+                description = CoreResR.string.all_services_crypto_intro_rate_description,
             ),
             point(
                 id = "bitcoin",
                 icon = Icons.ic_arrow_refresh_20,
-                lead = R.string.all_services_crypto_intro_bitcoin_title,
-                description = R.string.all_services_crypto_intro_bitcoin_description,
+                lead = CoreResR.string.all_services_crypto_intro_bitcoin_title,
+                description = CoreResR.string.all_services_crypto_intro_bitcoin_description,
             ),
             point(
                 id = "news",
                 icon = Icons.ic_document_20,
-                lead = R.string.all_services_crypto_intro_news_title,
-                description = R.string.all_services_crypto_intro_news_description,
+                lead = CoreResR.string.all_services_crypto_intro_news_title,
+                description = CoreResR.string.all_services_crypto_intro_news_description,
             ),
         ),
     )
     AllServicesMarket.RealWorldAssets -> AllServicesIntroUM(
         heroResId = R.drawable.ill_all_services_rwa_intro_hero,
         title = market.title,
-        subtitle = resourceReference(R.string.all_services_rwa_intro_subtitle),
+        subtitle = resourceReference(CoreResR.string.all_services_rwa_intro_subtitle),
         points = persistentListOf(
             point(
                 id = "discovery",
                 icon = Icons.ic_search_20,
-                lead = R.string.all_services_rwa_intro_discovery_title,
-                description = R.string.all_services_rwa_intro_discovery_description,
+                lead = CoreResR.string.all_services_rwa_intro_discovery_title,
+                description = CoreResR.string.all_services_rwa_intro_discovery_description,
             ),
             point(
                 id = "hours",
                 icon = Icons.ic_clock_20,
-                lead = R.string.all_services_rwa_intro_hours_title,
-                description = R.string.all_services_rwa_intro_hours_description,
+                lead = CoreResR.string.all_services_rwa_intro_hours_title,
+                description = CoreResR.string.all_services_rwa_intro_hours_description,
             ),
             point(
                 id = "prices",
                 icon = Icons.ic_chart_ascending_20,
-                lead = R.string.all_services_rwa_intro_prices_title,
-                description = R.string.all_services_rwa_intro_prices_description,
+                lead = CoreResR.string.all_services_rwa_intro_prices_title,
+                description = CoreResR.string.all_services_rwa_intro_prices_description,
             ),
         ),
     )

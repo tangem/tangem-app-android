@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -7,7 +8,6 @@ import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.message.modal.messageModalUM
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_28
-import com.tangem.features.tangempay.details.impl.R
 
 @Suppress("LongParameterList")
 internal fun closeCardConfirmModalUM(

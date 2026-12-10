@@ -11,6 +11,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.notifications.SystemNotificationsStateProvider
 import com.tangem.core.navigation.settings.SettingsManager
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -31,7 +32,6 @@ import com.tangem.domain.wallets.usecase.SetNotificationsEnabledUseCase
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.features.pushnotificationsettings.component.PushNotificationSettingsComponent
-import com.tangem.features.pushnotificationsettings.impl.R
 import com.tangem.features.pushnotificationsettings.impl.entity.AllowPushNotificationsBannerUM
 import com.tangem.features.pushnotificationsettings.impl.entity.NetworksAvailableForNotificationBSConfig
 import com.tangem.features.pushnotificationsettings.impl.entity.PushNotificationSettingsUM

@@ -30,7 +30,7 @@ import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId
 import io.qameta.allure.kotlin.junit4.DisplayName
 import org.junit.Test
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @HiltAndroidTest
 class SwapDexTest : BaseTestCase() {
@@ -46,11 +46,11 @@ class SwapDexTest : BaseTestCase() {
     private val providerUrl = "https://blockchair.com/polygon/transaction/mock-external-tx-id-004"
     private val sentSign = "-"
     private val receivedSign = "+"
-    private val swappedTitle = getResourceString(CoreUiR.string.common_swapped)
-    private val rateLabel = getResourceString(CoreUiR.string.common_rate)
-    private val swapIdMenuItem = getResourceString(CoreUiR.string.express_swap_id)
-    private val swapIdCopiedMessage = getResourceString(CoreUiR.string.express_swap_id_copied)
-    private val shareMenuItem = getResourceString(CoreUiR.string.common_share)
+    private val swappedTitle = getResourceString(CoreResR.string.common_swapped)
+    private val rateLabel = getResourceString(CoreResR.string.common_rate)
+    private val swapIdMenuItem = getResourceString(CoreResR.string.express_swap_id)
+    private val swapIdCopiedMessage = getResourceString(CoreResR.string.express_swap_id_copied)
+    private val shareMenuItem = getResourceString(CoreResR.string.common_share)
     private val userTokensState = "HotWalletSvS"
     private val quotesState = "PolygonUSDC"
     private val assetsScenarioName = "express_api_assets"
@@ -203,7 +203,7 @@ class SwapDexTest : BaseTestCase() {
         val rateSign = "≈"
         // The wallet's POL is the ERC-20 token, so the fee is paid in the Ethereum network coin.
         val feeCoinSymbol = "ETH"
-        val marketFeeTitle = getResourceString(CoreUiR.string.common_fee_selector_option_market)
+        val marketFeeTitle = getResourceString(CoreResR.string.common_fee_selector_option_market)
 
         setupHooks().run {
             step("Set WireMock scenario '$USER_TOKENS_API_SCENARIO' to '$userTokensState'") {

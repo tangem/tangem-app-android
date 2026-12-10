@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.tangem.common.ui.notifications.MessageBanner
 import com.tangem.common.ui.notifications.NotificationUM
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -60,7 +60,6 @@ import com.tangem.features.onramp.alloffers.entity.AllOffersPaymentMethodUM
 import com.tangem.features.onramp.alloffers.entity.AllOffersStateUM
 import com.tangem.features.onramp.alloffers.entity.OnrampPaymentMethodConfig
 import com.tangem.features.onramp.alloffers.entity.OnrampRegionRestrictionNotification
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
 import com.tangem.features.onramp.main.entity.OnrampOfferCategoryUM
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
@@ -270,7 +269,7 @@ private fun NavigationDiscButton(icon: ImageVector, onClick: () -> Unit, modifie
 
 @Composable
 private fun CloseDiscButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val closeDescription = stringResourceSafe(CoreUiR.string.common_close)
+    val closeDescription = stringResourceSafe(R.string.common_close)
     HeaderDisc(
         icon = Icons.ic_cross_24,
         onClick = onClick,

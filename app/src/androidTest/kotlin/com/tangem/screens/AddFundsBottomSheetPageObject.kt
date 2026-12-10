@@ -8,7 +8,7 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.performScrollToIndex
 import com.tangem.common.BaseTestCase
 import com.tangem.common.utils.LazyListItemNode
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
 import com.tangem.core.ui.test.BuyTokenScreenTestTags
 import com.tangem.core.ui.test.MarketsTestTags

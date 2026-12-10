@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
+import com.tangem.core.res.R
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.features.addressbook.AddressBookFeatureEntry
@@ -57,7 +58,6 @@ import com.tangem.features.txhistory.converter.TxHistoryInfoToTxHistoryDetailsUM
 import com.tangem.features.txhistory.converter.copyIdLabels
 import com.tangem.features.txhistory.converter.fiatCode
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
@@ -81,6 +81,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Stable
 @ModelScoped
@@ -338,7 +339,7 @@ internal class TxHistoryDetailsModel @Inject constructor(
         uiMessageSender.send(
             SnackbarMessage(
                 message = resourceReference(R.string.address_book_address_copied),
-                startIconId = R.drawable.ic_check_24,
+                startIconId = CoreUiR.drawable.ic_check_24,
             ),
         )
     }

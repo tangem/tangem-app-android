@@ -1,10 +1,10 @@
 package com.tangem.features.onramp.hottokens.portfolio.entity
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.onramp.impl.R
 
 /**
  * Onramp add to portfolio UM

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.label.Label
 import com.tangem.core.ui.components.label.entity.LabelStyle
@@ -39,10 +40,10 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.YieldSupplyTestTags
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.promo.entity.YieldSupplyPromoUM
 import com.tangem.features.yield.supply.impl.promo.model.YieldSupplyPromoClickIntents
 import com.tangem.utils.StringsSigns
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun YieldSupplyPromoContent(
@@ -99,7 +100,7 @@ private fun ColumnScope.Content(yieldSupplyPromoUM: YieldSupplyPromoUM, clickInt
                 modifier = Modifier.padding(horizontal = 20.dp),
             ) {
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_analytics_up_24),
+                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_analytics_up_24),
                     tint = TangemTheme.colors3.icon.accent.blue,
                     contentDescription = null,
                     modifier = Modifier
@@ -129,7 +130,7 @@ private fun ColumnScope.Content(yieldSupplyPromoUM: YieldSupplyPromoUM, clickInt
                     state = LabelUM(
                         text = yieldSupplyPromoUM.subtitle,
                         style = LabelStyle.REGULAR,
-                        icon = R.drawable.ic_information_24,
+                        icon = CoreUiR.drawable.ic_information_24,
                         onClick = clickIntents::onVariableRateInfoClick,
                         onIconClick = clickIntents::onVariableRateInfoClick,
                     ),
@@ -164,7 +165,7 @@ private fun YieldStatusAppBar(onBackClick: () -> Unit, onHowItWorksClick: () -> 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_back_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_back_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.primary,
             modifier = Modifier.clickable(
@@ -186,13 +187,13 @@ private fun YieldStatusAppBar(onBackClick: () -> Unit, onHowItWorksClick: () -> 
 @Composable
 private fun PromoItems(tokenSymbol: String) {
     PromoItem(
-        icon = R.drawable.ic_flash_new_24,
+        icon = CoreUiR.drawable.ic_flash_new_24,
         title = resourceReference(R.string.yield_module_promo_screen_cash_out_title),
         subtitle = resourceReference(R.string.yield_module_promo_screen_cash_out_subtitle),
     )
     SpacerH24()
     PromoItem(
-        icon = R.drawable.ic_repeat_24,
+        icon = CoreUiR.drawable.ic_repeat_24,
         title = resourceReference(R.string.yield_module_promo_screen_auto_balance_title),
         subtitle = resourceReference(
             R.string.yield_module_promo_screen_auto_balance_subtitle_v2,
@@ -201,7 +202,7 @@ private fun PromoItems(tokenSymbol: String) {
     )
     SpacerH24()
     PromoItem(
-        icon = R.drawable.ic_security_check_24,
+        icon = CoreUiR.drawable.ic_security_check_24,
         title = resourceReference(R.string.yield_module_promo_screen_self_custodial_title),
         subtitle = resourceReference(R.string.yield_module_promo_screen_self_custodial_subtitle),
     )
@@ -285,7 +286,7 @@ private fun PromoBoostCard(baseApy: String, boostedApy: String, onLearnMoreClick
             .padding(12.dp),
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_gift_promo_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_gift_promo_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.primary,
         )

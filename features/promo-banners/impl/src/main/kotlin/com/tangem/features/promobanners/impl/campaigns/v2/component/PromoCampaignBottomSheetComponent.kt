@@ -19,6 +19,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.inner.InnerRouter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.decompose.ComposableContentComponent
@@ -31,7 +32,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.promo.models.PromoCampaign
 import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenComponent
-import com.tangem.features.promobanners.impl.R
 import com.tangem.features.promobanners.impl.campaigns.v2.model.PromoCampaignModel
 import com.tangem.features.promobanners.impl.campaigns.v2.ui.PromoCampaignContent
 import com.tangem.features.promobanners.impl.campaigns.v2.ui.PromoCampaignStatusContent

@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.bottomsheets.sheet.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -21,7 +22,7 @@ import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun PassphraseInfoBottomSheet(config: TangemBottomSheetConfig) {
@@ -45,7 +46,7 @@ fun PassphraseInfoBottomSheetContent(onDismiss: () -> Unit) {
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 40.dp)
                 .size(48.dp),
-            painter = painterResource(id = R.drawable.ic_information_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_information_24),
             tint = TangemTheme.colors3.icon.accent.blue,
             contentDescription = null,
         )

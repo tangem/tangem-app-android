@@ -2,7 +2,7 @@ package com.tangem.features.tokenreceive.ui
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.tangem.common.ui.notifications.NotificationUM
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference

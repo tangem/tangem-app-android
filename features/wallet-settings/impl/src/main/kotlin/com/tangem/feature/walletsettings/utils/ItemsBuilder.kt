@@ -1,6 +1,7 @@
 package com.tangem.feature.walletsettings.utils
 
 import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.components.label.entity.LabelStyle
 import com.tangem.core.ui.components.label.entity.LabelUM
@@ -8,12 +9,12 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM
-import com.tangem.feature.walletsettings.impl.R
 import com.tangem.hot.sdk.model.HotWalletId
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @ModelScoped
 internal class ItemsBuilder @Inject constructor() {
@@ -119,7 +120,7 @@ internal class ItemsBuilder @Inject constructor() {
                 val hasBackup = isWalletBackedUp
                 val backupBlock = BlockUM(
                     text = resourceReference(R.string.common_backup),
-                    iconRes = R.drawable.ic_more_cards_24,
+                    iconRes = CoreUiR.drawable.ic_more_cards_24,
                     onClick = { onBackupClick() },
                     endContent = if (hasBackup) {
                         BlockUM.EndContent.None
@@ -139,7 +140,7 @@ internal class ItemsBuilder @Inject constructor() {
             if (isManageTokensAvailable) {
                 val manageTokensBlock = BlockUM(
                     text = resourceReference(R.string.add_tokens_title),
-                    iconRes = R.drawable.ic_tether_24,
+                    iconRes = CoreUiR.drawable.ic_tether_24,
                     onClick = onManageTokensClick,
                 )
 
@@ -149,7 +150,7 @@ internal class ItemsBuilder @Inject constructor() {
             if (isLinkMoreCardsAvailable) {
                 val linkMoreCardsBlock = BlockUM(
                     text = resourceReference(R.string.details_row_title_create_backup),
-                    iconRes = R.drawable.ic_more_cards_24,
+                    iconRes = CoreUiR.drawable.ic_more_cards_24,
                     onClick = onLinkMoreCardsClick,
                 )
 
@@ -159,7 +160,7 @@ internal class ItemsBuilder @Inject constructor() {
             if (!isHotWallet) {
                 val deviceSettingsBlock = BlockUM(
                     text = resourceReference(R.string.card_settings_title),
-                    iconRes = R.drawable.ic_card_settings_24,
+                    iconRes = CoreUiR.drawable.ic_card_settings_24,
                     onClick = { onCardSettingsClick() },
                 )
 
@@ -169,7 +170,7 @@ internal class ItemsBuilder @Inject constructor() {
             if (isReferralAvailable) {
                 val referralBlock = BlockUM(
                     text = resourceReference(R.string.details_referral_title),
-                    iconRes = R.drawable.ic_add_friends_24,
+                    iconRes = CoreUiR.drawable.ic_add_friends_24,
                     onClick = onReferralClick,
                 )
 
@@ -178,7 +179,7 @@ internal class ItemsBuilder @Inject constructor() {
 
             val notificationSettingsBlock = BlockUM(
                 text = resourceReference(R.string.push_notification_settings_title),
-                iconRes = R.drawable.ic_push_notification_settings_24,
+                iconRes = CoreUiR.drawable.ic_push_notification_settings_24,
                 onClick = onNotificationSettingsClick,
             )
 
@@ -192,7 +193,7 @@ internal class ItemsBuilder @Inject constructor() {
         blocks = persistentListOf(
             BlockUM(
                 text = resourceReference(R.string.settings_forget_wallet),
-                iconRes = R.drawable.ic_card_foget_24,
+                iconRes = CoreUiR.drawable.ic_card_foget_24,
                 onClick = forgetWallet,
                 accentType = BlockUM.AccentType.WARNING,
             ),
@@ -241,7 +242,7 @@ internal class ItemsBuilder @Inject constructor() {
                         } else {
                             resourceReference(R.string.wallet_settings_set_access_code_title)
                         },
-                        iconRes = R.drawable.ic_lock_24,
+                        iconRes = CoreUiR.drawable.ic_lock_24,
                         onClick = onItemClick,
                         accentType = BlockUM.AccentType.ACCENT,
                     ),

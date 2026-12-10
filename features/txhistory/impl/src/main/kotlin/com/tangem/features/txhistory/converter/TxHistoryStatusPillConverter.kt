@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.PillKind
 import com.tangem.core.ui.extensions.TextReference
@@ -15,8 +16,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.domain.txhistory.model.JointOperationTx
-import com.tangem.features.txhistory.impl.R
 import com.tangem.utils.converter.Converter
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Builds the compact status pill of a staking / yield / approve row. The row's click is the caller's — the pill is
@@ -188,7 +189,7 @@ internal val YieldSupplySpec = PillSpec(
     provider = PillProvider(
         direction = TransactionItemUM.ContentSubtitle.Direction.TO,
         name = R.string.yield_module_provider,
-        iconResId = R.drawable.img_aave_22,
+        iconResId = CoreUiR.drawable.img_aave_22,
     ),
 )
 internal val YieldWithdrawSpec = PillSpec(
@@ -202,7 +203,7 @@ internal val YieldWithdrawSpec = PillSpec(
     provider = PillProvider(
         direction = TransactionItemUM.ContentSubtitle.Direction.FROM,
         name = R.string.yield_module_provider,
-        iconResId = R.drawable.img_aave_22,
+        iconResId = CoreUiR.drawable.img_aave_22,
     ),
 )
 internal val YieldEnterSpec = PillSpec(

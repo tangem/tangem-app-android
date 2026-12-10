@@ -4,10 +4,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
 import com.tangem.common.utils.LazyListItemNode
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.DeviceSettingsScreenTestTags
 import com.tangem.core.ui.utils.LazyListItemPositionSemantics
-import com.tangem.wallet.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode

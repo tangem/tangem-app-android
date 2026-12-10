@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -15,7 +16,6 @@ import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.resolveCounterparty
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.collections.immutable.persistentListOf

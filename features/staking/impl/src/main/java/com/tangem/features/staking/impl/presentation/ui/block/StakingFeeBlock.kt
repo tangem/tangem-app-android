@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.AmountType
 import com.tangem.blockchain.common.transaction.Fee
-import com.tangem.common.ui.R
 import com.tangem.common.ui.amountScreen.utils.getFiatReference
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.rows.SelectorRowItem
 import com.tangem.core.ui.extensions.resourceReference
@@ -34,6 +34,7 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.features.staking.impl.presentation.state.FeeState
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun StakingFeeBlock(feeState: FeeState) {
@@ -58,7 +59,7 @@ internal fun StakingFeeBlock(feeState: FeeState) {
                     val feeAmount = feeState.fee?.amount
                     SelectorRowItem(
                         title = resourceReference(R.string.common_fee_selector_option_market),
-                        iconRes = R.drawable.ic_bird_24,
+                        iconRes = CoreUiR.drawable.ic_bird_24,
                         preDot = stringReference(
                             feeAmount?.value.format {
                                 crypto(
@@ -82,7 +83,7 @@ internal fun StakingFeeBlock(feeState: FeeState) {
                 is FeeState.Loading -> {
                     SelectorRowItem(
                         title = resourceReference(R.string.common_fee_selector_option_market),
-                        iconRes = R.drawable.ic_bird_24,
+                        iconRes = CoreUiR.drawable.ic_bird_24,
                         isSelected = true,
                         paddingValues = PaddingValues(),
                         showDivider = false,
@@ -92,7 +93,7 @@ internal fun StakingFeeBlock(feeState: FeeState) {
                 is FeeState.Error -> {
                     SelectorRowItem(
                         title = resourceReference(R.string.common_fee_selector_option_market),
-                        iconRes = R.drawable.ic_bird_24,
+                        iconRes = CoreUiR.drawable.ic_bird_24,
                         isSelected = true,
                         paddingValues = PaddingValues(),
                         showDivider = false,

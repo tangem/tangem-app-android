@@ -22,6 +22,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 
 @HiltViewModel
 internal class BlockchainProvidersViewModel @Inject constructor(
@@ -42,7 +43,7 @@ internal class BlockchainProvidersViewModel @Inject constructor(
                     ),
                 ),
                 searchBar = SearchBarUM(
-                    placeholderText = resourceReference(R.string.manage_tokens_search_placeholder),
+                    placeholderText = resourceReference(CoreResR.string.manage_tokens_search_placeholder),
                     query = "",
                     onQueryChange = {
                         searchQuery.value = it.trim()

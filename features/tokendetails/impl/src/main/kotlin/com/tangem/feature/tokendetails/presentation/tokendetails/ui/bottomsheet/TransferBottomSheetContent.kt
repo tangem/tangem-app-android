@@ -15,6 +15,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TransferUM
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreR
 
 @Composable
@@ -38,8 +39,8 @@ private fun SendActionRow(state: TransferUM) {
     if (state is TransferUM.Content && row == null) return
     ActionRow(
         iconRes = CoreR.drawable.ic_arrow_up_24,
-        title = resourceReference(CoreR.string.common_send),
-        description = resourceReference(CoreR.string.quick_action_send_description),
+        title = resourceReference(CoreResR.string.common_send),
+        description = resourceReference(CoreResR.string.quick_action_send_description),
         row = row,
         isLoading = state is TransferUM.Loading,
     )
@@ -51,8 +52,8 @@ private fun SwapActionRow(state: TransferUM) {
     if (state is TransferUM.Content && row == null) return
     ActionRow(
         iconRes = CoreR.drawable.ic_exchange_mini_24,
-        title = resourceReference(CoreR.string.common_swap),
-        description = resourceReference(CoreR.string.quick_action_swap_description),
+        title = resourceReference(CoreResR.string.common_swap),
+        description = resourceReference(CoreResR.string.quick_action_swap_description),
         row = row,
         isLoading = state is TransferUM.Loading,
     )
@@ -64,8 +65,8 @@ private fun SwapAndSendActionRow(state: TransferUM) {
     if (state is TransferUM.Content && row == null) return
     ActionRow(
         iconRes = CoreR.drawable.ic_exchange_mini_24,
-        title = resourceReference(CoreR.string.send_with_swap_confirm_title),
-        description = resourceReference(CoreR.string.quick_action_send_and_swap_description),
+        title = resourceReference(CoreResR.string.send_with_swap_confirm_title),
+        description = resourceReference(CoreResR.string.quick_action_send_and_swap_description),
         row = row,
         isLoading = state is TransferUM.Loading,
     )
@@ -77,8 +78,8 @@ private fun SellActionRow(state: TransferUM) {
     if (state is TransferUM.Content && row == null) return
     ActionRow(
         iconRes = CoreR.drawable.ic_currency_24,
-        title = resourceReference(CoreR.string.common_sell),
-        description = resourceReference(CoreR.string.quick_action_sell_description),
+        title = resourceReference(CoreResR.string.common_sell),
+        description = resourceReference(CoreResR.string.quick_action_sell_description),
         row = row,
         isLoading = state is TransferUM.Loading,
     )

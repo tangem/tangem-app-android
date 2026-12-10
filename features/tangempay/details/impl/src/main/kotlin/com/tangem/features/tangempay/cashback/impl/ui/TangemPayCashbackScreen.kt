@@ -60,6 +60,7 @@ import com.tangem.features.tangempay.cashback.impl.ui.state.TangemPayCashbackUM
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 private const val GLOW_RADIUS_FACTOR = 0.585f
@@ -72,7 +73,7 @@ internal fun TangemPayCashbackScreen(state: TangemPayCashbackScreenUM, modifier:
         modifier = modifier,
         topBar = {
             TangemTopNavigation(
-                title = resourceReference(CoreUiR.string.tangempay_cashback_title),
+                title = resourceReference(CoreResR.string.tangempay_cashback_title),
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
                 onClose = state.onCloseClick,
             )
@@ -155,14 +156,14 @@ private fun CashbackError(onReloadClick: () -> Unit, modifier: Modifier = Modifi
         ) {
             Icon(
                 imageVector = Icons.ic_arrow_refresh_20,
-                contentDescription = resourceReference(CoreUiR.string.common_reload).resolveReference(),
+                contentDescription = resourceReference(CoreResR.string.common_reload).resolveReference(),
                 tint = TangemTheme.colors3.icon.inverse,
                 modifier = Modifier.size(20.dp),
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = resourceReference(CoreUiR.string.tangempay_cashback_error_title).resolveReference(),
+            text = resourceReference(CoreResR.string.tangempay_cashback_error_title).resolveReference(),
             style = TangemTheme.typography3.caption.medium,
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,

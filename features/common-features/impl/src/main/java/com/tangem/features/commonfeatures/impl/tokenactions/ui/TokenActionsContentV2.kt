@@ -26,6 +26,7 @@ import com.tangem.common.ui.account.getUiColor
 import com.tangem.common.ui.markets.action.QuickActionUM
 import com.tangem.common.ui.markets.action.QuickActions
 import com.tangem.common.ui.tokenaction.TokenActionRow
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH16
 import com.tangem.core.ui.components.SpacerH24
@@ -45,12 +46,12 @@ import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TokenActionsTestTags
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.tokenactions.ui.state.PortfolioBadgeUM
 import com.tangem.features.commonfeatures.impl.tokenactions.ui.state.TokenActionsUM
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
 import java.util.UUID
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun TokenActionsContentV2(state: TokenActionsUM, modifier: Modifier = Modifier) {
@@ -307,7 +308,7 @@ private class TokenActionsContentPreviewProviderV2 : PreviewParameterProvider<To
                     onQuickActionLongClick = {},
                 ),
                 token = tokenState,
-                bottomActionText = resourceReference(R.string.common_later),
+                bottomActionText = resourceReference(CoreResR.string.common_later),
                 onBottomActionClick = {},
                 portfolioBadge = PortfolioBadgeUM.Wallet(
                     name = stringReference("Wallet 2"),

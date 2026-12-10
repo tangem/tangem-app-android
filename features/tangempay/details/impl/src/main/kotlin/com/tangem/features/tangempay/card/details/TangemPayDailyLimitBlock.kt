@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
@@ -29,7 +30,7 @@ import com.tangem.core.ui.res.*
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_32
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.features.tangempay.details.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TangemPayDailyLimitBlock(state: TangemPayDailyLimitBlockState, modifier: Modifier = Modifier) {
@@ -121,14 +122,14 @@ private fun LimitHeadIcon(state: TangemPayDailyLimitBlockState, modifier: Modifi
             TangemPayDailyLimitBlockState.Loading,
             -> {
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_limit_new_20),
+                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_limit_new_20),
                     contentDescription = null,
                     tint = TangemTheme.colors3.icon.brand,
                 )
             }
             is TangemPayDailyLimitBlockState.Error -> {
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_warning_20),
+                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_warning_20),
                     contentDescription = null,
                     tint = TangemTheme.colors3.icon.status.warning,
                 )

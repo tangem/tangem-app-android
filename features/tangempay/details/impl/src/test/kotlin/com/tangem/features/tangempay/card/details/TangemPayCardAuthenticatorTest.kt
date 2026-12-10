@@ -10,7 +10,6 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.core.ui.message.SnackbarMessage
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
@@ -19,7 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayCardAuthenticatorTest {
@@ -106,16 +105,16 @@ internal class TangemPayCardAuthenticatorTest {
     private fun failure(error: BiometricAuthError) = BiometricAuthManager.Result.Failure(error = error, message = null)
 
     private fun provideTestModels() = listOf(
-        FailureModel(BiometricAuthError.HardwareUnavailable, snackbar(CoreUiR.string.common_unknown_error)),
-        FailureModel(BiometricAuthError.NoForegroundActivity, snackbar(CoreUiR.string.common_unknown_error)),
-        FailureModel(BiometricAuthError.Unknown, snackbar(CoreUiR.string.common_unknown_error)),
+        FailureModel(BiometricAuthError.HardwareUnavailable, snackbar(CoreResR.string.common_unknown_error)),
+        FailureModel(BiometricAuthError.NoForegroundActivity, snackbar(CoreResR.string.common_unknown_error)),
+        FailureModel(BiometricAuthError.Unknown, snackbar(CoreResR.string.common_unknown_error)),
         FailureModel(
             BiometricAuthError.LockedOutPermanently,
-            snackbar(CoreUiR.string.biometric_lockout_permanent_warning_title),
+            snackbar(CoreResR.string.biometric_lockout_permanent_warning_title),
         ),
         FailureModel(
             BiometricAuthError.SecurityUpdateRequired,
-            snackbar(CoreUiR.string.alert_authentication_error_message),
+            snackbar(CoreResR.string.alert_authentication_error_message),
         ),
         FailureModel(BiometricAuthError.LockedOut),
         FailureModel(BiometricAuthError.SystemCancelled),
@@ -135,6 +134,6 @@ internal class TangemPayCardAuthenticatorTest {
     )
 
     private companion object {
-        val TITLE: TextReference = resourceReference(R.string.tangempay_card_details_title)
+        val TITLE: TextReference = resourceReference(CoreResR.string.tangempay_card_details_title)
     }
 }

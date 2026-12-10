@@ -2,7 +2,7 @@ package com.tangem.features.addressbook.addaddress.state.transformers
 
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.getSupportedTransactionExtras
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.network.Network

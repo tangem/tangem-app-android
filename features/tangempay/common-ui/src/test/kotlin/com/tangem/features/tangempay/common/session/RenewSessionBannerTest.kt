@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.common.session
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
@@ -13,6 +13,7 @@ import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import com.tangem.core.ui.R as CoreUiR
 
 internal class RenewSessionBannerTest {
 
@@ -35,7 +36,7 @@ internal class RenewSessionBannerTest {
             primaryButton = TangemMessageBanner.Button(
                 text = resourceReference(R.string.tangempay_sync_needed_button),
                 onClick = onRenewClick,
-                iconEnd = TangemIconUM.Icon(iconRes = R.drawable.ic_tangem_24).copy(tint = null)
+                iconEnd = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_tangem_24).copy(tint = null)
                     .takeIf { isColdWallet },
             ),
             iconStart = TangemIconUM.Icon(imageVector = Icons.ic_warning_20_filled),

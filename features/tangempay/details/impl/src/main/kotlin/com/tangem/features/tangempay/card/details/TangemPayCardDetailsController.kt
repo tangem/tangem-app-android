@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.card.details
 import androidx.compose.runtime.Stable
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.SnackbarMessage
@@ -24,7 +25,6 @@ import com.tangem.features.tangempay.card.view.DetailsRevealProgressStateTransfo
 import com.tangem.features.tangempay.card.view.DetailsRevealedStateTransformer
 import com.tangem.features.tangempay.card.view.TangemPayCardDetailsBlockStateFactory
 import com.tangem.features.tangempay.card.view.TangemPayCardDetailsUM
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn

@@ -3,6 +3,7 @@ package com.tangem.features.managetokens.component.preview
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -10,11 +11,11 @@ import com.tangem.features.managetokens.component.CustomTokenFormComponent
 import com.tangem.features.managetokens.entity.customtoken.ClickableFieldUM
 import com.tangem.features.managetokens.entity.customtoken.CustomTokenFormUM
 import com.tangem.features.managetokens.entity.customtoken.TextInputFieldUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.ui.CustomTokenFormContent
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
+import com.tangem.core.ui.R as CoreUiR
 
 internal class PreviewCustomTokenFormComponent(
     networkName: ClickableFieldUM = PreviewCustomTokenFormComponent.networkName,
@@ -91,7 +92,7 @@ internal class PreviewCustomTokenFormComponent(
                 config = NotificationConfig(
                     title = stringReference(value = "Note that tokens can be created by anyone"),
                     subtitle = stringReference(value = "Be aware of adding scam tokens, they can cost nothing"),
-                    iconResId = R.drawable.img_attention_20,
+                    iconResId = CoreUiR.drawable.img_attention_20,
                 ),
             ),
         )

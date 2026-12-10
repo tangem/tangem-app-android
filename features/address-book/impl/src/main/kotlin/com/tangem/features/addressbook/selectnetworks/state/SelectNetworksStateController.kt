@@ -1,7 +1,7 @@
 package com.tangem.features.addressbook.selectnetworks.state
 
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.search.TangemSearch

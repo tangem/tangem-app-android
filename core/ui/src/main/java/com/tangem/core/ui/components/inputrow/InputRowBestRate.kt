@@ -32,6 +32,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.TransactionSuccessScreenTestTags
+import com.tangem.core.res.R as CoreResR
 
 /**
  * [Input Row Best Rate](https://www.figma.com/file/14ISV23YB1yVW1uNVwqrKv/Android?type=design&node-id=2100-889&mode=dev)
@@ -124,7 +125,7 @@ private fun InnerTitle(title: TextReference, titleExtra: TextReference, showTag:
         )
         if (showTag) {
             Text(
-                text = stringResourceSafe(R.string.express_provider_best_rate),
+                text = stringResourceSafe(CoreResR.string.express_provider_best_rate),
                 style = TangemTheme.typography.caption1,
                 color = TangemTheme.colors3.icon.accent.blue,
                 modifier = Modifier

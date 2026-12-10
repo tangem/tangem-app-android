@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds2.surface.TangemSurface
@@ -31,7 +32,6 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.components.state.*
 import com.tangem.features.foryou.impl.ui.components.AiInsightContent
 import kotlinx.collections.immutable.persistentListOf

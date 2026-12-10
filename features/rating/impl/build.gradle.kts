@@ -20,6 +20,7 @@ dependencies {
     api(projects.core.decompose)
     implementation(projects.core.navigation)
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.utils)
 
     api(deps.compose.foundation)

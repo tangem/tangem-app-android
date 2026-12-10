@@ -24,6 +24,7 @@ import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.orZero
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Maps one earn-eligible portfolio holding to a token row: network subtitle, projected yearly earn
@@ -55,7 +56,7 @@ internal class ForYouEarnOpportunitiesTokenRowConverter(
             titleUM = TangemTokenRowUM.TitleUM.Content(text = stringReference(cryptoCurrencyStatus.currency.name)),
             subtitleUM = Content(
                 text = resourceReference(
-                    R.string.wallet_network_group_title,
+                    CoreResR.string.wallet_network_group_title,
                     wrappedList(cryptoCurrencyStatus.currency.network.name),
                 ),
             ),
@@ -97,7 +98,7 @@ internal class ForYouEarnOpportunitiesTokenRowConverter(
                         TextReference.EMPTY
                     },
                     resourceReference(
-                        R.string.for_you_earn_per_year,
+                        CoreResR.string.for_you_earn_per_year,
                         wrappedList(possibleEarn),
                     ),
                 ),

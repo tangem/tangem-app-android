@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.AdditionalTextInputDialogUM
 import com.tangem.core.ui.components.DialogButtonUM
 import com.tangem.core.ui.components.TextInputDialog
@@ -16,7 +17,6 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.managetokens.component.CustomTokenDerivationInputComponent
 import com.tangem.features.managetokens.component.preview.PreviewCustomTokenDerivationInputComponent
 import com.tangem.features.managetokens.entity.customtoken.CustomDerivationInputUM
-import com.tangem.features.managetokens.impl.R
 
 @Composable
 internal fun CustomDerivationInputDialog(model: CustomDerivationInputUM, onDismiss: () -> Unit) {

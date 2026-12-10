@@ -18,6 +18,7 @@ import com.tangem.common.ui.account.AccountTitle
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.common.ui.navigationButtons.DoneButtons
 import com.tangem.common.ui.navigationButtons.NavigationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.appbar.AppBarWithBackButton
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
@@ -32,10 +33,10 @@ import com.tangem.core.ui.test.TransactionSuccessScreenTestTags
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toTimeFormat
 import com.tangem.feature.swap.models.SwapSuccessStateHolder
-import com.tangem.feature.swap.presentation.R
 import com.tangem.feature.swap.preview.SwapSuccessStatePreview
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.common.ui.FeeBlockSuccess
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun SwapSuccessScreen(state: SwapSuccessStateHolder, feeSelectorUM: FeeSelectorUM?, onBack: () -> Unit) {
@@ -59,7 +60,7 @@ fun SwapSuccessScreen(state: SwapSuccessStateHolder, feeSelectorUM: FeeSelectorU
             )
             AppBarWithBackButton(
                 onBackClick = onBack,
-                iconRes = R.drawable.ic_close_24,
+                iconRes = CoreUiR.drawable.ic_close_24,
             )
         }
         SwapSuccessScreenButtons(
@@ -217,7 +218,7 @@ private fun SwapSuccessScreenButtons(
                         SpacerW12()
                         SecondaryButtonIconStart(
                             text = stringResourceSafe(id = R.string.express_provider),
-                            iconResId = R.drawable.ic_arrow_top_right_24,
+                            iconResId = CoreUiR.drawable.ic_arrow_top_right_24,
                             onClick = state.onStatusButtonClick,
                             modifier = Modifier.weight(1f),
                         )

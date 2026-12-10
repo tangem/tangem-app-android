@@ -3,6 +3,7 @@ package com.tangem.features.txhistory.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TxIcon
@@ -16,7 +17,6 @@ import com.tangem.domain.express.models.ExpressOnrampStatus
 import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TestContacts
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
@@ -26,6 +26,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import kotlin.time.Duration.Companion.minutes
+import com.tangem.core.ui.R as CoreUiR
 
 internal class ExpressTxToDetailsUMConverterTest : TxDetailsConverterTestBase() {
 
@@ -498,7 +499,7 @@ internal class ExpressTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val providerRow = result.rows.first()
         // Swap provider rows append the provider type (fixture defaults to CEX).
         assertThat(providerRow.value.resolveString()).isEqualTo("Mercuryo • CEX")
-        assertThat(providerRow.trailingIconRes).isEqualTo(R.drawable.ic_arrow_top_right_24)
+        assertThat(providerRow.trailingIconRes).isEqualTo(CoreUiR.drawable.ic_arrow_top_right_24)
         providerRow.onClick?.invoke()
         assertThat(openedUrls).containsExactly(EXTERNAL_URL)
     }

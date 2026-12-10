@@ -49,6 +49,8 @@ import com.tangem.feature.tester.presentation.providers.entity.BlockchainProvide
 import com.tangem.feature.tester.presentation.providers.entity.BlockchainProvidersUM.ProviderUM
 import com.tangem.feature.tester.presentation.providers.entity.BlockchainProvidersUM.ProvidersUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.R as CoreUiR
 
 private const val CHEVRON_ROTATION_EXPANDED = 180f
 private const val CHEVRON_ROTATION_COLLAPSED = 0f
@@ -179,7 +181,7 @@ private fun BlockchainRow(state: ProvidersUM, onExpandStateChange: () -> Unit) {
             modifier = Modifier
                 .rotate(rotation)
                 .size(24.dp),
-            painter = painterResource(id = R.drawable.ic_chevron_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_chevron_24),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
         )
@@ -285,7 +287,7 @@ private fun ProviderItem(
 @Composable
 private fun RemoveProviderButton(onClick: () -> Unit) {
     Icon(
-        painter = painterResource(id = R.drawable.ic_trash_24),
+        painter = painterResource(id = CoreUiR.drawable.ic_trash_24),
         contentDescription = "Remove provider",
         tint = TangemTheme.colors3.icon.secondary,
         modifier = Modifier
@@ -324,7 +326,7 @@ private fun AddProviderButton(state: BlockchainProvidersUM.AddPublicProviderDial
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_plus_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_plus_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.accent.blue,
             )
@@ -346,7 +348,7 @@ private fun AddPublicProviderDialog(state: BlockchainProvidersUM.AddPublicProvid
     TextInputDialog(
         fieldValue = value,
         confirmButton = DialogButtonUM(
-            title = stringResourceSafe(R.string.common_save),
+            title = stringResourceSafe(CoreResR.string.common_save),
             isEnabled = value.text.isNotBlank() && !state.hasError,
             onClick = {
                 state.onSaveClick(
@@ -372,7 +374,7 @@ private fun AddPublicProviderDialog(state: BlockchainProvidersUM.AddPublicProvid
         ),
         title = "Public provider",
         dismissButton = DialogButtonUM(
-            title = stringResourceSafe(id = R.string.common_cancel),
+            title = stringResourceSafe(id = CoreResR.string.common_cancel),
             onClick = onDismiss,
         ),
     )
@@ -436,7 +438,7 @@ private fun Preview_BlockchainProvidersScreen() {
                     ),
                 ),
                 searchBar = SearchBarUM(
-                    placeholderText = resourceReference(R.string.manage_tokens_search_placeholder),
+                    placeholderText = resourceReference(CoreResR.string.manage_tokens_search_placeholder),
                     query = "",
                     onQueryChange = {},
                     isActive = false,

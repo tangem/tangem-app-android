@@ -22,6 +22,7 @@ import com.tangem.utils.notifications.NotificationIdGenerator
 import com.tangem.wallet.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 class PushNotificationDelegate @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -56,7 +57,7 @@ class PushNotificationDelegate @Inject constructor(
         )
 
         val notificationBuilder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_tangem_24)
+            .setSmallIcon(CoreUiR.drawable.ic_tangem_24)
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(priority)

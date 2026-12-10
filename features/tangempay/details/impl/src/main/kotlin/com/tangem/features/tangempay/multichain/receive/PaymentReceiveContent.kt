@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -53,9 +54,9 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.*
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.features.tangempay.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 private val CurrencyIconInset = 2.dp
 
@@ -177,7 +178,7 @@ private fun AddressBlock(state: PaymentReceiveUM, onShowQr: () -> Unit, modifier
         TangemButton(
             modifier = Modifier.testTag(TangemPayTestTags.RECEIVE_SHOW_QR_BUTTON),
             text = resourceReference(R.string.token_receive_show_qr_code_title),
-            iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_qrcode_new_24),
+            iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_qrcode_new_24),
             onClick = onShowQr,
             variant = TangemButton.Variant.Ghost,
             size = TangemButton.Size.X10,

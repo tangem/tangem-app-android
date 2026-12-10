@@ -3,6 +3,7 @@ package com.tangem.features.onramp.tokenlist.entity.transformer
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -11,7 +12,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.tokenlist.entity.AccountAvailabilityUM
 import com.tangem.features.onramp.tokenlist.entity.AccountCurrencyUM
 import com.tangem.features.onramp.tokenlist.entity.OnrampTokenGroupUM

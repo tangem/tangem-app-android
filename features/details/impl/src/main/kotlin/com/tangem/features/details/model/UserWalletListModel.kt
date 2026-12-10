@@ -7,6 +7,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
@@ -16,7 +17,6 @@ import com.tangem.domain.wallets.usecase.UnlockWalletUseCase
 import com.tangem.feature.walletsettings.component.WalletSettingsFeatureEntry
 import com.tangem.features.details.entity.UserWalletListUM
 import com.tangem.features.details.entity.WalletReorderUM
-import com.tangem.features.details.impl.R
 import com.tangem.features.details.utils.UserWalletSaver
 import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.wallet.utils.UserWalletsFetcher

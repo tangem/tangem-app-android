@@ -43,6 +43,7 @@ import com.tangem.features.jointaccount.impl.R
 import com.tangem.features.jointaccount.creation.promo.ui.state.JointAccountPromoUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 private const val HERO_ASPECT_RATIO = 402f / 568f
 
@@ -181,7 +182,7 @@ private fun Footer(isContinueLoading: Boolean, onContinueClick: () -> Unit, modi
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
             isLoading = isContinueLoading,
-            text = resourceReference(R.string.common_continue),
+            text = resourceReference(CoreResR.string.common_continue),
             onClick = onContinueClick,
         )
     }
@@ -201,8 +202,8 @@ private fun Preview_JointAccountPromoScreen(
 private class JointAccountPromoStateProvider : CollectionPreviewParameterProvider<JointAccountPromoUM>(
     collection = listOf(
         JointAccountPromoUM(
-            title = resourceReference(R.string.common_joint_account),
-            subtitle = resourceReference(R.string.joint_account_onboarding_subtitle),
+            title = resourceReference(CoreResR.string.common_joint_account),
+            subtitle = resourceReference(CoreResR.string.joint_account_onboarding_subtitle),
             points = persistentListOf(
                 JointAccountPromoUM.PointUM(
                     id = "members",

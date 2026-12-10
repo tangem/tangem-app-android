@@ -67,6 +67,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -228,7 +229,7 @@ internal class JointAccountConfirmAddressModelTest {
         // Assert
         assertThat(model.uiState.value.shareMessage).isEqualTo(
             resourceReference(
-                id = CoreUiR.string.joint_account_confirm_address_share_message,
+                id = CoreResR.string.joint_account_confirm_address_share_message,
                 formatArgs = wrappedList(SAFE_ADDRESS),
             ),
         )

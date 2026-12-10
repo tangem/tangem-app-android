@@ -9,8 +9,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.artwork.ArtworkUM
-import com.tangem.features.onboarding.v2.impl.R
 
 @Composable
 internal fun WalletCard(artwork: ArtworkUM?, modifier: Modifier = Modifier) {

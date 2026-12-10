@@ -1,9 +1,9 @@
 package com.tangem.features.feed.model.search.state
 
 import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.model.search.state.transformers.SearchUMTransformer
 import com.tangem.features.feed.ui.feed.state.MarketChartUM
 import com.tangem.features.feed.ui.search.state.SearchContentUM

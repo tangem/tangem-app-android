@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.tangempay.TangemPayImage
@@ -16,7 +17,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.OUTCOME_UNKNOWN_ERRORS
 import com.tangem.features.tangempay.tangemPayCard
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayCardActivationModelTest : TangemPayModelTestBase() {
@@ -315,7 +314,7 @@ internal class TangemPayCardActivationModelTest : TangemPayModelTestBase() {
             assertThat(state.isLoading).isFalse()
             assertThat(state.isHintError).isFalse()
             assertThat(state.lastDigits).isEqualTo("8252")
-            assertThat(lastMessageTitle()).isEqualTo(resourceReference(CoreUiR.string.common_something_went_wrong))
+            assertThat(lastMessageTitle()).isEqualTo(resourceReference(R.string.common_something_went_wrong))
             verify(exactly = 0) { router.pop() }
         }
 

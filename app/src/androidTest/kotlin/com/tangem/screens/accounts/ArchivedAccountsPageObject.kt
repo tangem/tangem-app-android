@@ -2,7 +2,7 @@ package com.tangem.screens.accounts
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.TopAppBarTestTags
 import com.tangem.core.ui.test.accounts.AccountRowTestTags
 import com.tangem.core.ui.test.accounts.ArchivedAccountsScreenTestTags

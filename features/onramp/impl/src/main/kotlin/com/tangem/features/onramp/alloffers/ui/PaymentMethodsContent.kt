@@ -22,6 +22,7 @@ import androidx.compose.ui.util.fastForEach
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.ds2.surface.TangemSurface
@@ -40,7 +41,6 @@ import com.tangem.domain.onramp.model.PaymentMethodType
 import com.tangem.features.onramp.alloffers.entity.AllOffersPaymentMethodUM
 import com.tangem.features.onramp.alloffers.entity.OnrampPaymentMethodConfig
 import com.tangem.features.onramp.alloffers.entity.OnrampRegionRestrictionNotification
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
 import com.tangem.features.onramp.main.entity.OnrampOfferCategoryUM
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
@@ -48,6 +48,7 @@ import com.tangem.features.onramp.main.ui.TimingBlock
 import com.tangem.features.onramp.paymentmethod.ui.themedImageUrl
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun PaymentMethodsContent(methods: ImmutableList<AllOffersPaymentMethodUM>, notification: NotificationUM?) {
@@ -215,7 +216,7 @@ private fun PaymentMethodInfoBlock(
             when {
                 isBestRate -> {
                     Image(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_best_rate_12),
+                        imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_best_rate_12),
                         contentDescription = null,
                         modifier = Modifier.testTag(SelectPaymentMethodBottomSheetTestTags.BEST_RATE_ICON),
                     )

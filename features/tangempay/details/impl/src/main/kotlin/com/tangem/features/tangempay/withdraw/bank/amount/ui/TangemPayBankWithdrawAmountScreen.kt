@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.fields.AmountTextField
 import com.tangem.core.ui.components.fields.TangemAmountTextFieldColors
@@ -75,7 +76,6 @@ import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.core.ui.utils.rememberDecimalFormat
 import com.tangem.features.tangempay.common.MoonpayEurDisclaimer
 import com.tangem.features.tangempay.common.TangemPayReloadContent
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteRowUM

@@ -1,6 +1,7 @@
 package com.tangem.feature.tokendetails.presentation.tokendetails.model
 
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -11,7 +12,6 @@ import com.tangem.domain.transaction.error.SignCloreMessageError
 import com.tangem.domain.transaction.usecase.SignCloreMessageUseCase
 import com.tangem.feature.tokendetails.presentation.router.InnerTokenDetailsRouter
 import com.tangem.feature.tokendetails.presentation.tokendetails.ui.components.clore.CloreMigrationBottomSheetConfig
-import com.tangem.features.tokendetails.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow

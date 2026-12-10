@@ -6,6 +6,7 @@ import com.tangem.features.storiesv2.impl.R
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Stories that ship inside the apk: available before the first response of any api, and working offline from the
@@ -31,7 +32,7 @@ internal class BundledStoryV2ContentSource @Inject constructor() {
                 label = resourceReference(CoreResR.string.introduction_stories_button_primary),
                 style = StoryV2Action.Style.PRIMARY,
                 target = StoryV2Action.Target.Screen(key = SCAN_WALLET_SCREEN),
-                icon = StoryV2MediaRef.DrawableResource(R.drawable.ic_tangem_24),
+                icon = StoryV2MediaRef.DrawableResource(CoreUiR.drawable.ic_tangem_24),
             ),
         ),
         slides = listOf(

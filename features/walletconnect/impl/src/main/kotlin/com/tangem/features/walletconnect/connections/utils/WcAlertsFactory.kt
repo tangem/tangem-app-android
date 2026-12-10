@@ -1,12 +1,13 @@
 package com.tangem.features.walletconnect.connections.utils
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM.Icon.Type
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.walletconnect.transaction.routes.WcTransactionRoutes
+import com.tangem.core.ui.R as CoreUiR
 
 internal object WcAlertsFactory {
 
@@ -31,7 +32,7 @@ internal object WcAlertsFactory {
     fun createUnknownDomainAlert(activeButtonOnClick: (() -> Unit)? = null): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.img_knight_shield_32) {
+                icon(CoreUiR.drawable.img_knight_shield_32) {
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                 }
                 title = resourceReference(R.string.security_alert_title)
@@ -56,7 +57,7 @@ internal object WcAlertsFactory {
     fun createInvalidDomainAlert(onDismiss: () -> Unit): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.ic_wallet_connect_24) {
+                icon(CoreUiR.drawable.ic_wallet_connect_24) {
                     type = Type.Informative
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -74,7 +75,7 @@ internal object WcAlertsFactory {
     fun createUnsafeDomainAlert(activeButtonOnClick: (() -> Unit)? = null): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.img_knight_shield_32) {
+                icon(CoreUiR.drawable.img_knight_shield_32) {
                     type = Type.Warning
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Warning
                 }
@@ -100,7 +101,7 @@ internal object WcAlertsFactory {
     fun createUnsupportedDomainAlert(appName: String, onDismiss: () -> Unit): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.ic_wallet_connect_24) {
+                icon(CoreUiR.drawable.ic_wallet_connect_24) {
                     type = Type.Informative
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -118,7 +119,7 @@ internal object WcAlertsFactory {
     fun createUriAlreadyUsedAlert(onDismiss: () -> Unit): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.ic_wallet_connect_24) {
+                icon(CoreUiR.drawable.ic_wallet_connect_24) {
                     type = Type.Informative
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -136,7 +137,7 @@ internal object WcAlertsFactory {
     fun createUriExpiredAlert(onDismiss: () -> Unit): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.ic_wallet_connect_24) {
+                icon(CoreUiR.drawable.ic_wallet_connect_24) {
                     type = Type.Informative
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -154,7 +155,7 @@ internal object WcAlertsFactory {
     fun createTimeoutExceptionAlert(onDismiss: () -> Unit): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.ic_wallet_connect_24) {
+                icon(CoreUiR.drawable.ic_wallet_connect_24) {
                     type = Type.Informative
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -171,7 +172,7 @@ internal object WcAlertsFactory {
     fun createUnsupportedChainAlert(appName: String, onDismiss: () -> Unit): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.ic_network_new_24) {
+                icon(CoreUiR.drawable.ic_network_new_24) {
                     type = Type.Informative
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -193,7 +194,7 @@ internal object WcAlertsFactory {
     ): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.img_attention_20) {
+                icon(CoreUiR.drawable.img_attention_20) {
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                 }
                 title = resourceReference(R.string.wc_alert_unknown_error_title)
@@ -226,7 +227,7 @@ internal object WcAlertsFactory {
     ): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.img_knight_shield_32) {
+                icon(CoreUiR.drawable.img_knight_shield_32) {
                     type = iconType
                     backgroundType = iconBgType
                 }
@@ -249,7 +250,7 @@ internal object WcAlertsFactory {
     fun createVerifiedDomainAlert(appName: String): MessageBottomSheetUM {
         return messageBottomSheetUM {
             infoBlock {
-                icon(R.drawable.img_approvale2_20) {
+                icon(CoreUiR.drawable.img_approvale2_20) {
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Accent
                 }
                 title = resourceReference(R.string.wc_alert_verified_domain_title)

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.account.PortfolioSelectRow
 import com.tangem.common.ui.account.PortfolioSelectRowPreviewData
 import com.tangem.common.ui.account.PortfolioSelectUM
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -43,9 +44,9 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.WalletConnectBottomSheetTestTags
 import com.tangem.features.walletconnect.connections.entity.*
-import com.tangem.features.walletconnect.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun WcAppInfoModalBottomSheet(state: WcAppInfoUM, onBack: () -> Unit, onDismiss: () -> Unit) {
@@ -59,7 +60,7 @@ internal fun WcAppInfoModalBottomSheet(state: WcAppInfoUM, onBack: () -> Unit, o
         onBack = onBack,
         title = {
             TangemModalBottomSheetTitle(
-                title = resourceReference(R.string.wc_wallet_connect),
+                title = resourceReference(CoreResR.string.wc_wallet_connect),
                 endIconRes = R.drawable.ic_close_24,
                 onEndClick = onDismiss,
                 modifier = Modifier.testTag(WalletConnectBottomSheetTestTags.TITLE),
@@ -170,7 +171,7 @@ private fun ConnectionRequestBlock(expanded: Boolean, modifier: Modifier = Modif
                 .padding(start = 4.dp)
                 .weight(1f)
                 .testTag(WalletConnectBottomSheetTestTags.CONNECTION_REQUEST_TEXT),
-            text = stringResourceSafe(R.string.wc_connection_request),
+            text = stringResourceSafe(CoreResR.string.wc_connection_request),
             style = TangemTheme.typography.body1,
             color = TangemTheme.colors3.text.primary,
         )
@@ -190,20 +191,20 @@ private fun ConnectionRequestBlock(expanded: Boolean, modifier: Modifier = Modif
 private fun ConnectionRequestDescription(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
-            text = stringResourceSafe(R.string.wc_connection_reqeust_would_like),
+            text = stringResourceSafe(CoreResR.string.wc_connection_reqeust_would_like),
             style = TangemTheme.typography.caption1,
             color = TangemTheme.colors3.text.secondary,
         )
         ConnectionRequestDescriptionRow(
             iconPainter = painterResource(R.drawable.ic_check_24),
             tint = TangemTheme.colors3.icon.accent.blue,
-            text = stringResourceSafe(R.string.wc_connection_reqeust_can_view_balance),
+            text = stringResourceSafe(CoreResR.string.wc_connection_reqeust_can_view_balance),
             backgroundColor = TangemTheme.colors3.icon.accent.blue,
         )
         ConnectionRequestDescriptionRow(
             iconPainter = painterResource(R.drawable.ic_check_24),
             tint = TangemTheme.colors3.icon.accent.blue,
-            text = stringResourceSafe(R.string.wc_connection_reqeust_request_approval),
+            text = stringResourceSafe(CoreResR.string.wc_connection_reqeust_request_approval),
             backgroundColor = TangemTheme.colors3.icon.accent.blue,
         )
         HorizontalDivider(
@@ -213,14 +214,14 @@ private fun ConnectionRequestDescription(modifier: Modifier = Modifier) {
         )
         Text(
             modifier = Modifier.padding(top = 12.dp),
-            text = stringResourceSafe(R.string.wc_connection_reqeust_will_not),
+            text = stringResourceSafe(CoreResR.string.wc_connection_reqeust_will_not),
             style = TangemTheme.typography.caption1,
             color = TangemTheme.colors3.text.secondary,
         )
         ConnectionRequestDescriptionRow(
             iconPainter = painterResource(R.drawable.ic_close_24),
             tint = TangemTheme.colors3.icon.accent.red,
-            text = stringResourceSafe(R.string.wc_connection_reqeust_cant_sign),
+            text = stringResourceSafe(CoreResR.string.wc_connection_reqeust_cant_sign),
             backgroundColor = TangemTheme.colors3.icon.accent.red,
         )
     }
@@ -286,8 +287,8 @@ private fun WcAppInfoSecondBlock(state: WcAppInfoUM.Content, modifier: Modifier 
                 Notification(
                     config = NotificationConfig(
                         iconResId = R.drawable.ic_alert_circle_24,
-                        title = resourceReference(R.string.wc_specify_networks_title),
-                        subtitle = resourceReference(R.string.wc_specify_networks_subtitle),
+                        title = resourceReference(CoreResR.string.wc_specify_networks_title),
+                        subtitle = resourceReference(CoreResR.string.wc_specify_networks_subtitle),
                     ),
                     iconTint = TangemTheme.colors3.icon.accent.yellow,
                     containerColor = TangemTheme.colors3.bg.secondary,
@@ -298,9 +299,9 @@ private fun WcAppInfoSecondBlock(state: WcAppInfoUM.Content, modifier: Modifier 
                 Notification(
                     config = NotificationConfig(
                         iconResId = R.drawable.ic_alert_circle_24,
-                        title = resourceReference(R.string.wc_missing_required_network_title),
+                        title = resourceReference(CoreResR.string.wc_missing_required_network_title),
                         subtitle = resourceReference(
-                            R.string.wc_missing_required_network_description,
+                            CoreResR.string.wc_missing_required_network_description,
                             wrappedList(state.networksInfo.networks),
                         ),
                     ),
@@ -346,7 +347,7 @@ private fun SelectNetworksBlock(networksInfo: WcNetworksInfo, modifier: Modifier
                 .padding(start = 4.dp)
                 .weight(1f)
                 .testTag(WalletConnectBottomSheetTestTags.NETWORKS_TITLE),
-            text = stringResourceSafe(R.string.wc_common_networks),
+            text = stringResourceSafe(CoreResR.string.wc_common_networks),
             style = TangemTheme.typography.body1,
             color = TangemTheme.colors3.text.primary,
         )
@@ -431,14 +432,14 @@ private fun WcAppInfoButtons(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            text = stringResourceSafe(R.string.common_cancel),
+            text = stringResourceSafe(CoreResR.string.common_cancel),
             onClick = onDismiss,
         )
         PrimaryButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            text = stringResourceSafe(R.string.wc_common_connect),
+            text = stringResourceSafe(CoreResR.string.wc_common_connect),
             onClick = connectButtonConfig.onClick,
             showProgress = connectButtonConfig.shouldShowProgress,
             enabled = connectButtonConfig.isEnabled,
@@ -522,7 +523,7 @@ private fun WcAppInfoSecondLoadingBlock(portfolioName: TextReference, modifier: 
                 modifier = Modifier
                     .padding(start = 4.dp)
                     .weight(1f),
-                text = stringResourceSafe(R.string.wc_common_networks),
+                text = stringResourceSafe(CoreResR.string.wc_common_networks),
                 style = TangemTheme.typography.body1,
                 color = TangemTheme.colors3.text.primary,
             )

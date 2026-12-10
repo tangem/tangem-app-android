@@ -12,7 +12,6 @@ import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.MarketsTestTags
 import com.tangem.core.ui.test.PredictionTestTags
 import com.tangem.core.ui.test.TopAppBarTestTags
-import com.tangem.features.onramp.impl.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
@@ -70,7 +69,7 @@ class MarketsPageObject(private val semanticsProvider: SemanticsNodeInteractions
 
     val addButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.common_add))
+        hasText(getResourceString(CoreResR.string.common_add))
         useUnmergedTree = true
     }
 
@@ -99,7 +98,7 @@ class MarketsPageObject(private val semanticsProvider: SemanticsNodeInteractions
     }
 
     val listedOnEmptyText: KNode = child {
-        hasText(getResourceString(R.string.markets_token_details_empty_exchanges))
+        hasText(getResourceString(CoreResR.string.markets_token_details_empty_exchanges))
         useUnmergedTree = true
     }
 
@@ -108,7 +107,7 @@ class MarketsPageObject(private val semanticsProvider: SemanticsNodeInteractions
      * placeholder it exposes as its content description.
      */
     val searchField: KNode = child {
-        hasContentDescription(getResourceString(R.string.markets_search_title_placeholder))
+        hasContentDescription(getResourceString(CoreResR.string.markets_search_title_placeholder))
         useUnmergedTree = true
     }
 

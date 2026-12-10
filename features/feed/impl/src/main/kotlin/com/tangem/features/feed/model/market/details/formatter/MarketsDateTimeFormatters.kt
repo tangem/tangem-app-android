@@ -1,5 +1,6 @@
 package com.tangem.features.feed.model.market.details.formatter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -7,7 +8,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.formatAsDateTime
 import com.tangem.domain.markets.PriceChangeInterval
-import com.tangem.features.feed.impl.R
 import com.tangem.utils.H24_MILLIS
 import com.tangem.utils.WEEK_MILLIS
 import org.joda.time.DateTime

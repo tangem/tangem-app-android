@@ -48,6 +48,7 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
 
     /* Common */
     implementation(projects.common.uiMarkets)

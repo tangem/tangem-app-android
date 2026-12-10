@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -25,9 +26,9 @@ import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.market.detailed.state.InfoBottomSheetContent
 import dev.jeziellago.compose.markdowntext.MarkdownText
+import com.tangem.core.res.R as CoreResR
 
 @Suppress("LongMethod")
 @Composable
@@ -88,7 +89,7 @@ internal fun InfoBottomSheet(config: TangemBottomSheetConfig) {
                             modifier = Modifier
                                 .padding(start = 4.dp)
                                 .layoutId(TangemRowLayoutId.START_TOP),
-                            text = stringResourceSafe(R.string.information_generated_with_ai),
+                            text = stringResourceSafe(CoreResR.string.information_generated_with_ai),
                             style = TangemTheme.typography3.caption.medium,
                             color = TangemTheme.colors3.text.primary,
                         )

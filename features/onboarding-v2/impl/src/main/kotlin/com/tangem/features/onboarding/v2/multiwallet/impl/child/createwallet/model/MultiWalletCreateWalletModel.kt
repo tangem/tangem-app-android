@@ -10,6 +10,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.card.repository.CardRepository
@@ -24,7 +25,6 @@ import com.tangem.domain.wallets.models.backup.WalletCardBackup
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.createwallet.ui.state.MultiWalletCreateWalletUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBackupReporter

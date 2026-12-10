@@ -1,10 +1,10 @@
 package com.tangem.features.commonfeatures.impl.tokenactions.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.commonfeatures.impl.R
 import org.junit.jupiter.api.Test
 import java.util.Locale
 

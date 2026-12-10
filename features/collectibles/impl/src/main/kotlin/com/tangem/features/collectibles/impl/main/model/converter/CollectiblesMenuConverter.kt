@@ -1,12 +1,12 @@
 package com.tangem.features.collectibles.impl.main.model.converter
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_20
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.generated.icons.ic_mail_20
-import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.persistentListOf

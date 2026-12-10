@@ -1,6 +1,6 @@
 package com.tangem.features.staking.impl.presentation.state.transformers.ton
 
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.staking.impl.presentation.state.FeeState

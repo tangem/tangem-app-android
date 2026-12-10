@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.UnableToLoadData
 import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds.topbar.TangemTopBar
@@ -42,7 +43,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.features.tangempay.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -349,7 +349,7 @@ private fun PlanCard(imageUrl: String?, modifier: Modifier = Modifier) {
     ) {
         Image(
             modifier = Modifier.matchParentSize(),
-            painter = painterResource(R.drawable.img_tangem_pay_card_placeholder),
+            painter = painterResource(CoreUiR.drawable.img_tangem_pay_card_placeholder),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
         )

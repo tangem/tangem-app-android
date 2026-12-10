@@ -1,10 +1,10 @@
 package com.tangem.features.promobanners.impl.campaigns.v2.converters
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.promobanners.impl.R
 import com.tangem.features.promobanners.impl.campaigns.v2.createPromoCampaign
 import org.junit.jupiter.api.Test
 

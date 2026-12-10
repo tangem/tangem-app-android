@@ -34,7 +34,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_20
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.features.jointaccount.main.JointAccountMembersUM.MemberAvatarUM
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun MemberCardModal(
@@ -110,7 +110,7 @@ private fun MemberCardContent(
                 TangemButton(
                     variant = TangemButton.Variant.Secondary,
                     size = TangemButton.Size.X9,
-                    text = resourceReference(CoreUiR.string.common_copy_address),
+                    text = resourceReference(CoreResR.string.common_copy_address),
                     iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_copy_20),
                     onClick = onCopyClick,
                 )
@@ -123,7 +123,7 @@ private fun MemberCardContent(
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_close),
+            text = resourceReference(CoreResR.string.common_close),
             onClick = onCloseClick,
         )
     }

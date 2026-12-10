@@ -2,6 +2,7 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state.componen
 
 import androidx.compose.runtime.Immutable
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.common.ui.extensions.networkIconResId
@@ -12,7 +13,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyWarning
-import com.tangem.features.tokendetails.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Immutable
 internal sealed class TokenDetailsNotification(val config: NotificationConfig) {
@@ -20,7 +21,7 @@ internal sealed class TokenDetailsNotification(val config: NotificationConfig) {
     sealed class Warning(
         title: TextReference,
         subtitle: TextReference,
-        iconResId: Int = R.drawable.img_attention_20,
+        iconResId: Int = CoreUiR.drawable.img_attention_20,
         buttonsState: NotificationConfig.ButtonsState? = null,
         onCloseClick: (() -> Unit)? = null,
     ) : TokenDetailsNotification(
@@ -41,7 +42,7 @@ internal sealed class TokenDetailsNotification(val config: NotificationConfig) {
         config = NotificationConfig(
             title = title,
             subtitle = subtitle,
-            iconResId = R.drawable.ic_alert_circle_24,
+            iconResId = CoreUiR.drawable.ic_alert_circle_24,
             onCloseClick = onCloseClick,
         ),
     )
@@ -214,7 +215,7 @@ internal sealed class TokenDetailsNotification(val config: NotificationConfig) {
             id = R.string.warning_kaspa_unfinished_token_transaction_message,
             formatArgs = wrappedList(amount, currencySymbol),
         ),
-        iconResId = R.drawable.ic_alert_circle_red_20,
+        iconResId = CoreUiR.drawable.ic_alert_circle_red_20,
         buttonsState = NotificationConfig.ButtonsState.SecondaryButtonConfig(
             text = resourceReference(R.string.alert_button_try_again),
             onClick = onRetryIncompleteTransactionClick,
@@ -265,7 +266,7 @@ internal sealed class TokenDetailsNotification(val config: NotificationConfig) {
     data object UsedOutdatedData : TokenDetailsNotification(
         config = NotificationConfig(
             subtitle = resourceReference(R.string.warning_some_token_balances_not_updated),
-            iconResId = R.drawable.ic_error_sync_24,
+            iconResId = CoreUiR.drawable.ic_error_sync_24,
         ),
     )
 

@@ -1,7 +1,7 @@
 package com.tangem.feature.swap.converters
 
-import com.tangem.common.ui.R
 import com.tangem.common.ui.alerts.TransactionErrorDialogFactory
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage

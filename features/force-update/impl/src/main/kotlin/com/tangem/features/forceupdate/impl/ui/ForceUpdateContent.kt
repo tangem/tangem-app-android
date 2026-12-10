@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
@@ -32,7 +33,6 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_24
 import com.tangem.core.ui.res.generated.icons.ic_warning_24
-import com.tangem.features.forceupdate.impl.R
 import com.tangem.features.forceupdate.ForceUpdateComponent
 import com.tangem.features.forceupdate.impl.ui.state.ForceUpdateUM
 import com.tangem.features.forceupdate.impl.ui.state.ForceUpdateUM.Accent

@@ -1,5 +1,6 @@
 package com.tangem.features.swap.v2.impl.chooseprovider.ui.preview
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.audits.AuditLabelUM
 import com.tangem.core.ui.components.provider.entity.ProviderChooseUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -8,7 +9,6 @@ import com.tangem.domain.express.models.ProviderFilterType
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.express.models.ExpressRateType
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.chooseprovider.entity.SwapChooseProviderBottomSheetContent
 import com.tangem.features.swap.v2.impl.chooseprovider.entity.SwapProviderListItem
 import com.tangem.features.swap.v2.impl.chooseprovider.entity.SwapProviderState

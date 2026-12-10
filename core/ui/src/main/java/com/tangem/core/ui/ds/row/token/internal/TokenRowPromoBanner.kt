@@ -35,6 +35,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cross_circle_16_filled
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun TokenRowPromoBanner(promoBannerUM: TangemTokenRowUM.PromoBannerUM, modifier: Modifier = Modifier) {
@@ -119,7 +120,7 @@ internal fun TokenRowPromoBanner(promoBannerUM: TangemTokenRowUM.PromoBannerUM.C
 
 @Composable
 private fun PromoCloseButton(status: TangemBadge.Status, onClick: () -> Unit) {
-    val closeDescription = stringResourceSafe(R.string.common_close)
+    val closeDescription = stringResourceSafe(CoreResR.string.common_close)
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))

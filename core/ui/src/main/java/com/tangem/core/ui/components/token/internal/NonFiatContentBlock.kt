@@ -13,13 +13,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.OrganizeTokensScreenTestTags
 import org.burnoutcrew.reorderable.ReorderableLazyListState
 import org.burnoutcrew.reorderable.detectReorder
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun NonFiatContentBlock(
@@ -61,7 +62,7 @@ private fun DraggableImage(reorderableTokenListState: ReorderableLazyListState?)
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_drag_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_drag_24),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
         )

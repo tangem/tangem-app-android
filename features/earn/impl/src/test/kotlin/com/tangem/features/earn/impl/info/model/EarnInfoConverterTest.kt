@@ -23,7 +23,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
 import com.tangem.features.earn.impl.fake.createFakeEarnProduct
@@ -301,10 +300,10 @@ internal class EarnInfoConverterTest {
             // Assert
             val expected = EarnInfoUM.RewardsUM(
                 title = resourceReference(
-                    R.string.yield_module_rewards_banner_title,
+                    CoreR.string.yield_module_rewards_banner_title,
                     wrappedList(fiatText(rewards.amount.multiply(RATE))),
                 ),
-                description = resourceReference(R.string.yield_module_rewards_banner_subtitle),
+                description = resourceReference(CoreR.string.yield_module_rewards_banner_subtitle),
                 claim = TangemButtonUM(
                     text = rewards.claimAction.label,
                     variant = TangemButton.Variant.Primary,
@@ -373,7 +372,7 @@ internal class EarnInfoConverterTest {
 
             // Assert
             val expected = resourceReference(
-                R.string.token_summary_last_update_subtitle,
+                CoreR.string.token_summary_last_update_subtitle,
                 wrappedList(asOf.toEpochMilliseconds().formatAsDateTime(DateTimeFormatters.dateTimeMMMdYYYY)),
             )
             assertThat(actual.lastUpdate).isEqualTo(expected)
@@ -391,7 +390,7 @@ internal class EarnInfoConverterTest {
 
             // Assert
             val expected = resourceReference(
-                R.string.token_summary_last_update_subtitle,
+                CoreR.string.token_summary_last_update_subtitle,
                 wrappedList(asOf.toEpochMilliseconds().formatAsDateTime(DateTimeFormatters.dateTimeMMMdYYYY)),
             )
             assertThat(actual.lastUpdate).isEqualTo(expected)
@@ -550,7 +549,7 @@ internal class EarnInfoConverterTest {
 
             // Assert
             val expected = resourceReference(
-                R.string.earn_vault_earned,
+                CoreR.string.earn_vault_earned,
                 wrappedList(fiatText(BigDecimal("0.01").multiply(RATE))),
             )
             assertThat(actual.earned).isEqualTo(expected)
@@ -565,7 +564,7 @@ internal class EarnInfoConverterTest {
             val actual = requireNotNull(convert(ready = state, status = status(fiatRate = null)))
 
             // Assert
-            val expected = resourceReference(R.string.earn_vault_earned, wrappedList(cryptoText(BigDecimal("0.01"))))
+            val expected = resourceReference(CoreR.string.earn_vault_earned, wrappedList(cryptoText(BigDecimal("0.01"))))
             assertThat(actual.earned).isEqualTo(expected)
         }
 
@@ -602,7 +601,7 @@ internal class EarnInfoConverterTest {
             val actual = requireNotNull(convert(ready = state, isBalanceHidden = true))
 
             // Assert
-            assertThat(actual.earned).isEqualTo(resourceReference(R.string.earn_vault_earned, wrappedList("***")))
+            assertThat(actual.earned).isEqualTo(resourceReference(CoreR.string.earn_vault_earned, wrappedList("***")))
         }
 
         @Test
@@ -615,7 +614,7 @@ internal class EarnInfoConverterTest {
                 .containsExactly(
                     stringReference("***"),
                     stringReference("***"),
-                    resourceReference(R.string.yield_module_rewards_banner_title, wrappedList("***")),
+                    resourceReference(CoreR.string.yield_module_rewards_banner_title, wrappedList("***")),
                 )
                 .inOrder()
         }
@@ -1032,7 +1031,7 @@ internal class EarnInfoConverterTest {
         val NEWER: Instant = Instant.parse("2026-11-09T12:00:00Z")
         val PRODUCT_BLOCK = EarnBlock(reason = stringReference("blocked"))
         val OUT_OF_DATE_BLOCK = EarnBlock(
-            reason = resourceReference(R.string.token_button_unavailability_reason_out_of_date_balance),
+            reason = resourceReference(CoreR.string.token_button_unavailability_reason_out_of_date_balance),
         )
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.SpacerWMax
@@ -32,11 +33,11 @@ import com.tangem.core.ui.res.generated.icons.ic_lightning_24
 import com.tangem.core.ui.test.OnrampOffersBlockTestTags
 import com.tangem.domain.onramp.model.OnrampPaymentMethod
 import com.tangem.domain.onramp.model.OnrampProcessingTime
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.OnrampAllOffersButtonConfig
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
 import com.tangem.features.onramp.paymentmethod.ui.themedImageUrl
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnrampAllOffersButton(config: OnrampAllOffersButtonConfig) {
@@ -113,7 +114,7 @@ private fun PaymentBlockInOffer(
             modifier = Modifier
                 .size(16.dp)
                 .testTag(OnrampOffersBlockTestTags.TIMING_ICON),
-            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_clock_24),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
         )

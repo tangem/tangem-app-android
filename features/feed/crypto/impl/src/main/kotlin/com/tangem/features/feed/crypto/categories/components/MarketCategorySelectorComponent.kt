@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.state.BottomSheetState
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
@@ -19,7 +20,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.feed.crypto.categories.MarketCategorySelectorRoute
 import com.tangem.features.feed.crypto.categories.model.MarketCategorySelectorModel
 import com.tangem.features.feed.crypto.categories.ui.MarketCategorySelectorContent
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.features.feed.nav.FeedScreenComponent
 import com.tangem.features.feed.nav.expandingSheetClick
 import dagger.assisted.Assisted

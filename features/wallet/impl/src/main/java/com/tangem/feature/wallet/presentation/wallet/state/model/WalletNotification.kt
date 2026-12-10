@@ -12,7 +12,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.feature.wallet.child.wallet.model.WalletActivationBannerType
-import com.tangem.feature.wallet.impl.R
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
@@ -34,26 +33,26 @@ sealed class WalletNotification(val config: NotificationConfig) {
         config = NotificationConfig(
             title = title,
             subtitle = subtitle,
-            iconResId = R.drawable.ic_alert_circle_24,
+            iconResId = CoreUiR.drawable.ic_alert_circle_24,
             buttonsState = buttonsState,
         ),
     ) {
 
         data object DevCard : Critical(
-            title = resourceReference(id = R.string.warning_developer_card_title),
-            subtitle = resourceReference(id = R.string.warning_developer_card_message),
+            title = resourceReference(id = CoreResR.string.warning_developer_card_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_developer_card_message),
         )
 
         data object FailedCardValidation : Critical(
-            title = resourceReference(id = R.string.warning_failed_to_verify_card_title),
-            subtitle = resourceReference(id = R.string.warning_failed_to_verify_card_message),
+            title = resourceReference(id = CoreResR.string.warning_failed_to_verify_card_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_failed_to_verify_card_message),
         )
 
         data class BackupError(val onSupportClick: () -> Unit) : Critical(
-            title = resourceReference(R.string.warning_backup_error_attention_title),
-            subtitle = resourceReference(R.string.warning_backup_error_attention_message),
+            title = resourceReference(CoreResR.string.warning_backup_error_attention_title),
+            subtitle = resourceReference(CoreResR.string.warning_backup_error_attention_message),
             buttonsState = ButtonsState.PrimaryButtonConfig(
-                text = resourceReference(id = R.string.common_contact_support),
+                text = resourceReference(id = CoreResR.string.common_contact_support),
                 onClick = onSupportClick,
             ),
         )
@@ -69,7 +68,7 @@ sealed class WalletNotification(val config: NotificationConfig) {
         config = NotificationConfig(
             title = title,
             subtitle = subtitle,
-            iconResId = R.drawable.img_attention_20,
+            iconResId = CoreUiR.drawable.img_attention_20,
             buttonsState = buttonsState,
             onClick = onClick,
             onCloseClick = onCloseClick,
@@ -77,46 +76,46 @@ sealed class WalletNotification(val config: NotificationConfig) {
     ) {
 
         data class MissingBackup(val onStartBackupClick: () -> Unit) : Warning(
-            title = resourceReference(id = R.string.warning_no_backup_title),
-            subtitle = resourceReference(id = R.string.warning_no_backup_message),
+            title = resourceReference(id = CoreResR.string.warning_no_backup_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_no_backup_message),
             buttonsState = NotificationConfig.ButtonsState.SecondaryButtonConfig(
-                text = resourceReference(id = R.string.button_start_backup_process),
+                text = resourceReference(id = CoreResR.string.button_start_backup_process),
                 onClick = onStartBackupClick,
             ),
         )
 
         data object NetworksUnreachable : Warning(
-            title = resourceReference(id = R.string.warning_network_unreachable_title),
-            subtitle = resourceReference(id = R.string.warning_network_unreachable_message),
+            title = resourceReference(id = CoreResR.string.warning_network_unreachable_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_network_unreachable_message),
         )
 
         data object SomeNetworksUnreachable : Warning(
-            title = resourceReference(id = R.string.warning_some_networks_unreachable_title),
-            subtitle = resourceReference(id = R.string.warning_some_networks_unreachable_message),
+            title = resourceReference(id = CoreResR.string.warning_some_networks_unreachable_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_some_networks_unreachable_message),
         )
 
         data class NumberOfSignedHashesIncorrect(val onCloseClick: () -> Unit) : Warning(
-            title = resourceReference(id = R.string.warning_number_of_signed_hashes_incorrect_title),
-            subtitle = resourceReference(id = R.string.warning_number_of_signed_hashes_incorrect_message),
+            title = resourceReference(id = CoreResR.string.warning_number_of_signed_hashes_incorrect_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_number_of_signed_hashes_incorrect_message),
             onCloseClick = onCloseClick,
         )
 
         data object TestNetCard : Warning(
-            title = resourceReference(id = R.string.warning_testnet_card_title),
-            subtitle = resourceReference(id = R.string.warning_testnet_card_message),
+            title = resourceReference(id = CoreResR.string.warning_testnet_card_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_testnet_card_message),
         )
 
         data class LowSignatures(val count: Int) : Warning(
-            title = resourceReference(id = R.string.warning_low_signatures_title),
+            title = resourceReference(id = CoreResR.string.warning_low_signatures_title),
             subtitle = resourceReference(
-                id = R.string.warning_low_signatures_message,
+                id = CoreResR.string.warning_low_signatures_message,
                 formatArgs = wrappedList(count),
             ),
         )
 
         data object YeildSupplyApprove : Warning(
-            title = resourceReference(R.string.yield_module_main_view_approve_notification_title),
-            subtitle = resourceReference(R.string.yield_module_main_view_approve_notification_description),
+            title = resourceReference(CoreResR.string.yield_module_main_view_approve_notification_title),
+            subtitle = resourceReference(CoreResR.string.yield_module_main_view_approve_notification_description),
         )
     }
 
@@ -128,7 +127,7 @@ sealed class WalletNotification(val config: NotificationConfig) {
         config = NotificationConfig(
             title = title,
             subtitle = subtitle,
-            iconResId = R.drawable.ic_alert_circle_24,
+            iconResId = CoreUiR.drawable.ic_alert_circle_24,
             buttonsState = buttonsState,
         ),
     ) {
@@ -138,43 +137,43 @@ sealed class WalletNotification(val config: NotificationConfig) {
             val missingAddressesCount: Int,
             val onGenerateClick: () -> Unit,
         ) : Informational(
-            title = resourceReference(id = R.string.warning_missing_derivation_title),
+            title = resourceReference(id = CoreResR.string.warning_missing_derivation_title),
             subtitle = pluralReference(
-                id = R.plurals.warning_missing_derivation_message,
+                id = CoreResR.plurals.warning_missing_derivation_message,
                 count = missingAddressesCount,
                 formatArgs = wrappedList(missingAddressesCount),
             ),
             buttonsState = NotificationConfig.ButtonsState.PrimaryButtonConfig(
-                text = resourceReference(id = R.string.common_generate_addresses),
+                text = resourceReference(id = CoreResR.string.common_generate_addresses),
                 iconResId = tangemIcon,
                 onClick = onGenerateClick,
             ),
         )
 
         data class NoAccount(val network: String, val symbol: String, val amount: String) : Informational(
-            title = resourceReference(id = R.string.warning_no_account_title),
+            title = resourceReference(id = CoreResR.string.warning_no_account_title),
             subtitle = resourceReference(
-                id = R.string.no_account_generic,
+                id = CoreResR.string.no_account_generic,
                 wrappedList(network, amount, symbol),
             ),
         )
 
         data object DemoCard : Informational(
-            title = resourceReference(id = R.string.warning_demo_mode_title),
-            subtitle = resourceReference(id = R.string.warning_demo_mode_message),
+            title = resourceReference(id = CoreResR.string.warning_demo_mode_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_demo_mode_message),
         )
     }
 
     data class UnlockWallets(val onClick: () -> Unit) : WalletNotification(
         config = NotificationConfig(
-            title = resourceReference(id = R.string.common_access_denied),
+            title = resourceReference(id = CoreResR.string.common_access_denied),
             subtitle = resourceReference(
-                id = R.string.warning_access_denied_message,
+                id = CoreResR.string.warning_access_denied_message,
                 formatArgs = wrappedList(
-                    resourceReference(R.string.common_biometrics),
+                    resourceReference(CoreResR.string.common_biometrics),
                 ),
             ),
-            iconResId = R.drawable.ic_locked_24,
+            iconResId = CoreUiR.drawable.ic_locked_24,
             onClick = onClick,
         ),
     )
@@ -185,13 +184,13 @@ sealed class WalletNotification(val config: NotificationConfig) {
         val onCloseClick: () -> Unit,
     ) : WalletNotification(
         config = NotificationConfig(
-            title = resourceReference(id = R.string.warning_rate_app_title),
-            subtitle = resourceReference(id = R.string.warning_rate_app_message),
-            iconResId = R.drawable.ic_star_24,
+            title = resourceReference(id = CoreResR.string.warning_rate_app_title),
+            subtitle = resourceReference(id = CoreResR.string.warning_rate_app_message),
+            iconResId = CoreUiR.drawable.ic_star_24,
             buttonsState = NotificationConfig.ButtonsState.PairButtonsConfig(
-                primaryText = resourceReference(id = R.string.warning_button_like_it),
+                primaryText = resourceReference(id = CoreResR.string.warning_button_like_it),
                 onPrimaryClick = onLikeClick,
-                secondaryText = resourceReference(id = R.string.warning_button_could_be_better),
+                secondaryText = resourceReference(id = CoreResR.string.warning_button_could_be_better),
                 onSecondaryClick = onDislikeClick,
             ),
             onCloseClick = onCloseClick,
@@ -200,11 +199,11 @@ sealed class WalletNotification(val config: NotificationConfig) {
 
     data class NoteMigration(val onClick: () -> Unit) : WalletNotification(
         config = NotificationConfig(
-            title = resourceReference(R.string.wallet_promo_banner_title),
-            subtitle = resourceReference(R.string.wallet_promo_banner_description),
-            iconResId = R.drawable.banner_note_migration,
+            title = resourceReference(CoreResR.string.wallet_promo_banner_title),
+            subtitle = resourceReference(CoreResR.string.wallet_promo_banner_description),
+            iconResId = CoreUiR.drawable.banner_note_migration,
             buttonsState = NotificationConfig.ButtonsState.SecondaryButtonConfig(
-                text = resourceReference(R.string.wallet_promo_banner_button_title),
+                text = resourceReference(CoreResR.string.wallet_promo_banner_button_title),
                 onClick = onClick,
             ),
         ),
@@ -225,8 +224,8 @@ sealed class WalletNotification(val config: NotificationConfig) {
 
     data object UsedOutdatedData : WalletNotification(
         config = NotificationConfig(
-            subtitle = resourceReference(R.string.warning_some_token_balances_not_updated),
-            iconResId = R.drawable.ic_error_sync_24,
+            subtitle = resourceReference(CoreResR.string.warning_some_token_balances_not_updated),
+            iconResId = CoreUiR.drawable.ic_error_sync_24,
         ),
     )
 
@@ -236,13 +235,13 @@ sealed class WalletNotification(val config: NotificationConfig) {
         val isBackupExists: Boolean,
     ) : WalletNotification(
         config = NotificationConfig(
-            title = resourceReference(R.string.hw_activation_need_title),
+            title = resourceReference(CoreResR.string.hw_activation_need_title),
             subtitle = if (isBackupExists) {
-                resourceReference(R.string.hw_activation_need_warning_description)
+                resourceReference(CoreResR.string.hw_activation_need_warning_description)
             } else {
-                resourceReference(R.string.hw_activation_need_description)
+                resourceReference(CoreResR.string.hw_activation_need_description)
             },
-            iconResId = R.drawable.img_knight_shield_32,
+            iconResId = CoreUiR.drawable.img_knight_shield_32,
             iconTint = when (type) {
                 WalletActivationBannerType.Attention -> IconTint.Attention
                 WalletActivationBannerType.Warning -> IconTint.Warning
@@ -256,14 +255,14 @@ sealed class WalletNotification(val config: NotificationConfig) {
         val onEnabledClick: () -> Unit,
     ) : WalletNotification(
         config = NotificationConfig(
-            title = resourceReference(R.string.user_push_notification_banner_title),
-            subtitle = resourceReference(R.string.user_push_notification_banner_subtitle),
-            iconResId = R.drawable.img_push_reminder,
+            title = resourceReference(CoreResR.string.user_push_notification_banner_title),
+            subtitle = resourceReference(CoreResR.string.user_push_notification_banner_subtitle),
+            iconResId = CoreUiR.drawable.img_push_reminder,
             onCloseClick = onCloseClick,
             buttonsState = NotificationConfig.ButtonsState.PairButtonsConfig(
-                primaryText = resourceReference(id = R.string.common_enable),
+                primaryText = resourceReference(id = CoreResR.string.common_enable),
                 onPrimaryClick = onEnabledClick,
-                secondaryText = resourceReference(id = R.string.common_later),
+                secondaryText = resourceReference(id = CoreResR.string.common_later),
                 onSecondaryClick = onCloseClick,
             ),
             iconSize = 54.dp,
@@ -276,7 +275,7 @@ sealed class WalletNotification(val config: NotificationConfig) {
         config = NotificationConfig(
             title = resourceReference(com.tangem.core.res.R.string.warning_clore_migration_title),
             subtitle = resourceReference(com.tangem.core.res.R.string.warning_clore_migration_description),
-            iconResId = R.drawable.img_attention_20,
+            iconResId = CoreUiR.drawable.img_attention_20,
             buttonsState = NotificationConfig.ButtonsState.SecondaryButtonConfig(
                 text = resourceReference(com.tangem.core.res.R.string.warning_clore_migration_button),
                 onClick = onStartMigrationClick,
@@ -310,13 +309,13 @@ sealed class WalletNotification(val config: NotificationConfig) {
         val onManageTokensClick: () -> Unit,
     ) : WalletNotification(
         config = NotificationConfig(
-            title = resourceReference(R.string.initial_wallet_sync_banner_title),
-            subtitle = resourceReference(R.string.initial_wallet_sync_banner_description),
-            iconResId = R.drawable.ic_check_circle_24,
+            title = resourceReference(CoreResR.string.initial_wallet_sync_banner_title),
+            subtitle = resourceReference(CoreResR.string.initial_wallet_sync_banner_description),
+            iconResId = CoreUiR.drawable.ic_check_circle_24,
             iconTint = IconTint.Accent,
             onCloseClick = onCloseClick,
             buttonsState = ButtonsState.SecondaryButtonConfig(
-                text = resourceReference(R.string.main_manage_tokens),
+                text = resourceReference(CoreResR.string.main_manage_tokens),
                 onClick = onManageTokensClick,
             ),
         ),

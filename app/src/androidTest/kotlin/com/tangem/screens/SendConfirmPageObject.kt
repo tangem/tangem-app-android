@@ -5,7 +5,6 @@ import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.text.LinkAnnotation
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.*
-import com.tangem.wallet.R
 import io.github.kakaocup.compose.intercept.operation.ComposeOperationType
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -14,7 +13,6 @@ import io.github.kakaocup.kakao.common.utilities.getResourceString
 import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
 import com.tangem.core.res.R as CoreResR
-import com.tangem.core.ui.R as CoreUiR
 
 class SendConfirmPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<SendConfirmPageObject>(semanticsProvider = semanticsProvider) {
@@ -31,7 +29,7 @@ class SendConfirmPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
 
     val sendButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_send)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_send)))
         useUnmergedTree = true
     }
 
@@ -64,7 +62,7 @@ class SendConfirmPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
     }
 
     val fcaWarning: KNode = child {
-        hasText(getResourceString(R.string.express_provider_in_fca_warning_list))
+        hasText(getResourceString(CoreResR.string.express_provider_in_fca_warning_list))
         useUnmergedTree = true
     }
 
@@ -82,13 +80,13 @@ class SendConfirmPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
 
     fun leaveDepositButton(amount: String): KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.send_notification_leave_button, amount)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.send_notification_leave_button, amount)))
         useUnmergedTree = true
     }
 
     fun reduceAmountButton(amount: String): KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.send_notification_reduce_by, amount)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.send_notification_reduce_by, amount)))
         useUnmergedTree = true
     }
 
@@ -158,7 +156,7 @@ class SendConfirmPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
     }
 
     val provider: KNode = child {
-        hasText(getResourceString(R.string.express_provider))
+        hasText(getResourceString(CoreResR.string.express_provider))
         useUnmergedTree = true
     }
 
@@ -224,7 +222,7 @@ class SendConfirmPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
 
     val refreshButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasText(getResourceString(CoreUiR.string.warning_button_refresh))
+        hasText(getResourceString(CoreResR.string.warning_button_refresh))
     }
 
 }

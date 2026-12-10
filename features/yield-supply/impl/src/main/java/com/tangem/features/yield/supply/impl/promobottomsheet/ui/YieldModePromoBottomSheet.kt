@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -48,11 +49,11 @@ import com.tangem.core.ui.res.LocalIsInDarkTheme
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.YieldSupplyTestTags
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.promobottomsheet.entity.YieldModePromoBottomSheetUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.exp
+import com.tangem.core.ui.R as CoreUiR
 
 private val ASSET_ICON_SIZE = 36.dp
 private val ASSET_ICON_STEP = 24.dp
@@ -165,7 +166,7 @@ private fun HeaderArt() {
     ) {
         // VectorDrawable can't blur, so the design's glow is drawn in code
         Image(
-            imageVector = ImageVector.vectorResource(R.drawable.img_yield_promo_graph_104),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.img_yield_promo_graph_104),
             contentDescription = null,
             modifier = Modifier
                 .padding(top = 111.dp)

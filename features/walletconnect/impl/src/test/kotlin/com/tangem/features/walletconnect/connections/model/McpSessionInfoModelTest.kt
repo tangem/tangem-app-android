@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.core.utils.lceContent
@@ -16,7 +17,6 @@ import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.io.IOException
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -101,7 +102,7 @@ internal class McpSessionInfoModelTest {
         val message = slot<SnackbarMessage>()
         verify(exactly = 1) { messageSender.send(capture(message)) }
         assertThat(message.captured.message).isEqualTo(resourceReference(R.string.mcp_session_revoked))
-        assertThat(message.captured.startIconId).isEqualTo(R.drawable.ic_success_20)
+        assertThat(message.captured.startIconId).isEqualTo(CoreUiR.drawable.ic_success_20)
         assertThat(message.captured.isIconTinted).isFalse()
         model.onDestroy()
     }

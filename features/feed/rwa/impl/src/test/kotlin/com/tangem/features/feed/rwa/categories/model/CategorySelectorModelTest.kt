@@ -3,7 +3,7 @@ package com.tangem.features.feed.rwa.categories.model
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.navigation.Router
 import com.tangem.domain.markets.CoinCategory

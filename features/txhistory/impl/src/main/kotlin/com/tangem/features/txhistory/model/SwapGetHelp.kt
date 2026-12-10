@@ -1,10 +1,10 @@
 package com.tangem.features.txhistory.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 
 internal fun TxHistoryDetailsUM.withSwapGetHelp(
     txInfo: TxHistoryInfo,

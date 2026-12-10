@@ -2,9 +2,10 @@ package com.tangem.feature.swap.ui
 
 import com.tangem.common.ui.navigationButtons.NavigationButton
 import com.tangem.common.ui.navigationButtons.NavigationUM
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.feature.swap.presentation.R
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Builds the [NavigationUM] for the swap success screen, mirroring
@@ -21,7 +22,7 @@ internal fun swapSuccessNavigation(
     shareClick: (() -> Unit)? = null,
 ): NavigationUM {
     val exploreButton = NavigationButton(
-        textReference = resourceReference(R.string.common_explore),
+        textReference = resourceReference(CoreResR.string.common_explore),
         iconRes = R.drawable.ic_web_24,
         onClick = exploreClick,
     )
@@ -29,7 +30,7 @@ internal fun swapSuccessNavigation(
         ?.takeIf { txUrl.isNotEmpty() }
         ?.let { onShare ->
             exploreButton to NavigationButton(
-                textReference = resourceReference(R.string.common_share),
+                textReference = resourceReference(CoreResR.string.common_share),
                 iconRes = R.drawable.ic_share_24,
                 onClick = onShare,
             )

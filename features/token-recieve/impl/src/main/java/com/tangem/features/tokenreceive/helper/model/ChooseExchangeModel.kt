@@ -3,6 +3,7 @@ package com.tangem.features.tokenreceive.helper.model
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.generated.assets.*
@@ -12,7 +13,6 @@ import com.tangem.features.tokenreceive.helper.component.ChooseExchangeComponent
 import com.tangem.features.tokenreceive.helper.ui.state.ChooseExchangeItemUM
 import com.tangem.features.tokenreceive.helper.ui.state.ChooseExchangeUM
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperExchangeIconUM
-import com.tangem.features.tokenreceive.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
 import javax.inject.Inject

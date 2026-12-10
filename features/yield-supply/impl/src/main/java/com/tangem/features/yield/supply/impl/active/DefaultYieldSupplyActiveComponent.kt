@@ -1,6 +1,7 @@
 package com.tangem.features.yield.supply.impl.active
 
 import androidx.activity.compose.BackHandler
+import com.tangem.core.res.R
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorComponent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -26,7 +27,6 @@ import com.tangem.core.ui.test.YieldSupplyTestTags
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.marketing.api.MarketingBannerComponent
 import com.tangem.features.yield.supply.api.YieldSupplyActiveComponent
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.active.model.YieldSupplyActiveModel
 import com.tangem.features.yield.supply.impl.active.model.YieldSupplyActiveRoute
 import com.tangem.features.yield.supply.impl.active.ui.YieldSupplyActiveContent

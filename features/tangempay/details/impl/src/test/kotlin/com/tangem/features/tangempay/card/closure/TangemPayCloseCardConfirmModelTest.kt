@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.core.res.R
 import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.Either
 import arrow.core.left
@@ -24,7 +25,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardPopupDismis
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.FreezeCardClicked.Source
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks

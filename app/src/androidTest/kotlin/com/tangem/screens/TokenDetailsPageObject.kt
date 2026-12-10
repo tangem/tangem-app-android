@@ -10,7 +10,6 @@ import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.NotificationTestTags
 import com.tangem.core.ui.test.TokenDetailsScreenTestTags
 import com.tangem.core.ui.test.TokenElementsTestTags
-import com.tangem.features.tokendetails.impl.R
 import com.tangem.core.res.R as CoreResR
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -42,13 +41,13 @@ class TokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
     }
 
     fun availableStakingBlockText(apy: String): KNode = child {
-        hasText(getResourceString(R.string.token_details_earn_staking_subtitle, apy))
+        hasText(getResourceString(CoreResR.string.token_details_earn_staking_subtitle, apy))
         useUnmergedTree = true
     }
 
     val stakeButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.common_stake))
+        hasText(getResourceString(CoreResR.string.common_stake))
         useUnmergedTree = true
     }
 
@@ -78,11 +77,11 @@ class TokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
     }
 
     val stakingTitle: KNode = child {
-        hasText(getResourceString(R.string.common_staking))
+        hasText(getResourceString(CoreResR.string.common_staking))
     }
 
     val stakingEnabledTitle: KNode = child {
-        hasText(getResourceString(R.string.staking_enabled))
+        hasText(getResourceString(CoreResR.string.staking_enabled))
     }
 
     val yieldSupplyAvailableBlock: KNode = child {
@@ -137,52 +136,52 @@ class TokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
 
     val addFundsButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.tangempay_card_details_add_funds)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.tangempay_card_details_add_funds)))
         useUnmergedTree = true
     }
 
     val swapButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_swap)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_swap)))
         useUnmergedTree = true
     }
 
     val transferButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_transfer)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_transfer)))
         useUnmergedTree = true
     }
 
     /** 'Receive' row of the zero-balance actions block (Buy / Swap / Receive), shown instead of the action buttons. */
     val receiveButton: KNode = child {
-        hasText(getResourceString(R.string.common_receive))
+        hasText(getResourceString(CoreResR.string.common_receive))
     }
 
     /** 'Swap' row of the zero-balance actions block; distinct from [swapButton] which is the funded-state action button. */
     val zeroBalanceSwapButton: KNode = child {
-        hasText(getResourceString(R.string.common_swap))
+        hasText(getResourceString(CoreResR.string.common_swap))
     }
 
     fun networkFeeNotificationIcon(feeCurrencyName: String): KNode = child {
-        hasAnySibling(withText(getResourceString(R.string.warning_send_blocked_funds_for_fee_title, feeCurrencyName)))
+        hasAnySibling(withText(getResourceString(CoreResR.string.warning_send_blocked_funds_for_fee_title, feeCurrencyName)))
         hasTestTag(NotificationTestTags.ICON)
         useUnmergedTree = true
     }
 
     fun networkFeeNotificationTitle(feeCurrencyName: String): KNode = child {
         hasTestTag(NotificationTestTags.TITLE)
-        hasText(getResourceString(R.string.warning_send_blocked_funds_for_fee_title, feeCurrencyName))
+        hasText(getResourceString(CoreResR.string.warning_send_blocked_funds_for_fee_title, feeCurrencyName))
         useUnmergedTree = true
     }
 
     val topUpYourWalletNotificationTitle: KNode = child {
         hasTestTag(NotificationTestTags.TITLE)
-        hasText(getResourceString(R.string.warning_no_account_title))
+        hasText(getResourceString(CoreResR.string.warning_no_account_title))
         useUnmergedTree = true
     }
 
     val topUpYourWalletNotificationIcon: KNode = child {
-        hasAnySibling(withText(getResourceString(R.string.warning_no_account_title)))
+        hasAnySibling(withText(getResourceString(CoreResR.string.warning_no_account_title)))
         hasTestTag(NotificationTestTags.ICON)
         useUnmergedTree = true
     }
@@ -202,7 +201,7 @@ class TokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
         hasTestTag(NotificationTestTags.MESSAGE)
         hasText(
             getResourceString(
-                R.string.warning_send_blocked_funds_for_fee_message,
+                CoreResR.string.warning_send_blocked_funds_for_fee_message,
                 currencyName,
                 networkName,
                 currencyName,
@@ -221,7 +220,7 @@ class TokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
         hasTestTag(NotificationTestTags.MESSAGE)
         hasText(
             getResourceString(
-                R.string.no_account_generic,
+                CoreResR.string.no_account_generic,
                 networkName,
                 amount,
                 currencySymbol,
@@ -232,7 +231,7 @@ class TokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
 
     fun goToBuyCurrencyButton(feeCurrencySymbol: String): KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.common_buy_currency, feeCurrencySymbol))
+        hasText(getResourceString(CoreResR.string.common_buy_currency, feeCurrencySymbol))
         useUnmergedTree = true
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.account.AccountIcon
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SecondaryButtonIconStart
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.icons.identicon.IdentIcon
@@ -30,7 +31,6 @@ import com.tangem.core.ui.test.SendConfirmScreenTestTags
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationRecipientListUM
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationTextFieldUM
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationUM
-import com.tangem.features.send.impl.R
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable
@@ -59,7 +59,7 @@ internal fun DestinationBlock(
         )
         if (showAddContact) {
             SecondaryButtonIconStart(
-                text = stringResourceSafe(com.tangem.core.ui.R.string.address_book_add_contact),
+                text = stringResourceSafe(com.tangem.core.res.R.string.address_book_add_contact),
                 iconResId = com.tangem.core.ui.R.drawable.ic_plus_24,
                 onClick = onAddContactClick,
                 modifier = Modifier

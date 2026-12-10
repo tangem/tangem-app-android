@@ -22,6 +22,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheet
@@ -38,10 +39,10 @@ import com.tangem.features.onramp.hottokens.portfolio.OnrampAddTokenComponent
 import com.tangem.features.onramp.hottokens.portfolio.entity.OnrampAddToPortfolioBSConfig
 import com.tangem.features.onramp.hottokens.portfolio.entity.OnrampAddTokenRoute
 import com.tangem.features.onramp.hottokens.ui.HotCrypto
-import com.tangem.features.onramp.impl.R
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import com.tangem.core.res.R as CoreResR
 
 internal class DefaultHotCryptoComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
@@ -165,7 +166,7 @@ internal class DefaultHotCryptoComponent @AssistedInject constructor(
         modifier: Modifier = Modifier,
     ) {
         val title: TextReference = when (stack.active.configuration) {
-            OnrampAddTokenRoute.AddToken -> resourceReference(R.string.common_add_token)
+            OnrampAddTokenRoute.AddToken -> resourceReference(CoreResR.string.common_add_token)
             OnrampAddTokenRoute.Empty -> TextReference.EMPTY
             OnrampAddTokenRoute.PortfolioSelector -> (stack.active.instance as PortfolioSelectorComponent)
                 .title.collectAsStateWithLifecycle().value

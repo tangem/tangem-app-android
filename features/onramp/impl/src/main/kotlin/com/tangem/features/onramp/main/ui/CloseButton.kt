@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -20,7 +20,7 @@ import com.tangem.core.ui.test.TopAppBarTestTags
 
 @Composable
 internal fun CloseButton(state: TopAppBarButtonUM, modifier: Modifier = Modifier) {
-    val closeDescription = stringResourceSafe(CoreUiR.string.common_close)
+    val closeDescription = stringResourceSafe(CoreResR.string.common_close)
     RoundGlassSurface(
         modifier = modifier
             .size(44.dp)

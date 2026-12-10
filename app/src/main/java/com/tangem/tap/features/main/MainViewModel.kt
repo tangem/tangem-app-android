@@ -9,7 +9,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.remote.config.managers.ApiConfigsManager
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
@@ -51,6 +51,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList", "LargeClass")
 @HiltViewModel
@@ -200,7 +201,7 @@ internal class MainViewModel @Inject constructor(
                         infoBlock {
                             title = resourceReference(R.string.balance_hidden_title)
                             body = resourceReference(R.string.balance_hidden_description)
-                            icon(R.drawable.ic_eye_off_outline_24)
+                            icon(CoreUiR.drawable.ic_eye_off_outline_24)
                         }
                         onDismiss { onBottomSheetDismissed() }
                         primaryButton {
@@ -278,9 +279,9 @@ internal class MainViewModel @Inject constructor(
                     }
                 },
                 startIconId = if (settings.isBalanceHidden) {
-                    R.drawable.ic_eye_off_outline_24
+                    CoreUiR.drawable.ic_eye_off_outline_24
                 } else {
-                    R.drawable.ic_eye_outline_24
+                    CoreUiR.drawable.ic_eye_outline_24
                 },
             )
             messageSender.send(message)

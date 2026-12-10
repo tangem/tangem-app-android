@@ -1,5 +1,6 @@
 package com.tangem.features.foryou.impl.tokensummary.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -17,7 +18,6 @@ import com.tangem.domain.markets.hasEnoughIndicatorsForOutlook
 import com.tangem.domain.markets.sentimentOutlook
 import com.tangem.domain.markets.sentimentScaleMax
 import com.tangem.domain.markets.totalSentimentScore
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.tokensummary.entity.IndicatorType
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM

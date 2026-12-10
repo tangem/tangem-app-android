@@ -8,6 +8,7 @@ import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.account.getResId
 import com.tangem.common.ui.account.getUiColor
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TxIcon
 import com.tangem.core.ui.ds.image.DeviceIconUM
@@ -34,7 +35,6 @@ import com.tangem.domain.models.network.SdkAmountType
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TestContacts
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.StringsSigns
@@ -45,6 +45,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() {
@@ -613,7 +614,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         // Assert
         assertThat(amountBlock.label).isEqualTo(resourceReference(R.string.yield_module_transaction_supplied))
         val pair = amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
-        assertThat(pair.leading).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22))
+        assertThat(pair.leading).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_aave_22))
         assertThat(pair.trailing).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
         val amount = amountBlock.amount.resolveString()
         assertThat(amount).doesNotContain("+")
@@ -632,7 +633,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         assertThat(amountBlock.label).isEqualTo(resourceReference(R.string.yield_module_transaction_returned))
         val pair = amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
-        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22))
+        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_aave_22))
         val amount = amountBlock.amount.resolveString()
         assertThat(amount).doesNotContain("+")
         assertThat(amount).doesNotContain("-")
@@ -1665,7 +1666,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         ),
         YieldServiceIconModel(
             type = TransactionType.YieldSupply.InitializeToken(address = USER_ADDRESS),
-            expectedIcon = TxIcon.Res(R.drawable.ic_gear_24),
+            expectedIcon = TxIcon.Res(CoreUiR.drawable.ic_gear_24),
         ),
         YieldServiceIconModel(
             type = TransactionType.YieldSupply.ReactivateToken(address = USER_ADDRESS),
@@ -1690,7 +1691,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         // Assert — a topup mirrors a withdraw: the pair without the "Supplied"/"Returned" caption of enter/exit.
         val pair = amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
-        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22))
+        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_aave_22))
         assertThat(amountBlock.label).isNull()
     }
 
@@ -1712,7 +1713,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         // Assert
         val pair = details.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
-        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22))
+        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_aave_22))
         assertThat(details.counterparty).isNull()
         assertThat(details.header.menu.last().title)
             .isEqualTo(resourceReference(R.string.yield_module_explore_sheet_explore_aave_button_title))
@@ -1765,7 +1766,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         assertThat(result.amountBlock!!.amount.resolveString()).startsWith(INCOMING_SIGN)
         val pair = result.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
-        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_merkl_22))
+        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_merkl_22))
         assertThat(result.counterparty).isNull()
         assertThat(result.header.menu.map { it.title })
             .doesNotContain(resourceReference(R.string.yield_module_explore_sheet_explore_aave_button_title))
@@ -1955,7 +1956,7 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         assertThat(result.amountBlock!!.label).isNull()
         val pair = result.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(pair.leading).isInstanceOf(TxHistoryDetailsUM.AmountIconUM.Item.Currency::class.java)
-        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22))
+        assertThat(pair.trailing).isEqualTo(TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_aave_22))
         assertThat(result.counterparty).isNull()
         assertThat(result.rows.map { it.label })
             .doesNotContain(resourceReference(R.string.staking_validator))

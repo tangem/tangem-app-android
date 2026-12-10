@@ -41,6 +41,7 @@ dependencies {
     implementation(projects.core.navigation)
     implementation(projects.core.remote)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /** Compose */

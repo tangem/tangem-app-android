@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
@@ -60,7 +61,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_eye_20
 import com.tangem.core.ui.res.generated.icons.ic_eye_cross_20
 import com.tangem.core.ui.security.excludeFromAutofill
-import com.tangem.features.hotwallet.impl.R
 
 private val EYE_ICON_SIZE = 20.dp
 

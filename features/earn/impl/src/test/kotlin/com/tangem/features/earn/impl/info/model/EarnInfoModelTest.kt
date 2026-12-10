@@ -15,6 +15,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -35,7 +36,6 @@ import com.tangem.features.earn.api.EarnEntrySource
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.ui.EarnHowItWorksUM
 import com.tangem.features.earn.api.ui.EarnRowInfoUM
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.VAULT_OFFER_ANALYTICS
 import com.tangem.features.earn.impl.analytics.EarnAddFundsSource
 import com.tangem.features.earn.impl.analytics.EarnInfoAnalyticsEvent

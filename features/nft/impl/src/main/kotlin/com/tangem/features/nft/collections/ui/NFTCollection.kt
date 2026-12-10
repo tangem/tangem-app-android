@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
@@ -26,7 +27,6 @@ import com.tangem.core.ui.test.NFTCollectionsScreenTestTags
 import com.tangem.features.nft.collections.entity.NFTCollectionAssetsListUM
 import com.tangem.features.nft.collections.entity.NFTCollectionUM
 import com.tangem.features.nft.common.ui.NFTLogo
-import com.tangem.features.nft.impl.R
 import kotlinx.collections.immutable.persistentListOf
 
 private const val CHEVRON_ROTATION_EXPANDED = 180f

@@ -6,6 +6,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
@@ -16,7 +17,6 @@ import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.BankDetails
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.tangempay.MockBankCredentials

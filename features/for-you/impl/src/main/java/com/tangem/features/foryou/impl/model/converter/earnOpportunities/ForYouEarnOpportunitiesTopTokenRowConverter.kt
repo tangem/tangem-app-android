@@ -1,8 +1,8 @@
 package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 
 import androidx.compose.ui.text.SpanStyle
-import com.tangem.common.ui.R
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.*

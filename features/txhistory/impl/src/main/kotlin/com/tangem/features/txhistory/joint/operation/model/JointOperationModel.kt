@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
@@ -541,14 +542,14 @@ private fun blockaidSheetUM(
     onClose: () -> Unit,
 ): BlockaidSheetUM {
     val decline = BlockaidSheetUM.ButtonUM(
-        text = resourceReference(CoreUiR.string.joint_blockaid_decline_transaction),
+        text = resourceReference(CoreResR.string.joint_blockaid_decline_transaction),
         onClick = onDecline,
     )
 
     return when (kind) {
         JointBlockaidSheetKind.RISKY -> BlockaidSheetUM.risky(
             primaryButton = BlockaidSheetUM.ButtonUM(
-                text = resourceReference(CoreUiR.string.joint_blockaid_sign_anyway),
+                text = resourceReference(CoreResR.string.joint_blockaid_sign_anyway),
                 hasTangemIcon = isColdWallet,
                 onClick = onSignAnyway,
             ),
@@ -600,7 +601,7 @@ private fun JointOperationState.toContent(
 )
 
 private val canceledSnackbar = SnackbarMessage(
-    message = resourceReference(CoreUiR.string.joint_operation_cancelled_snackbar),
+    message = resourceReference(CoreResR.string.joint_operation_cancelled_snackbar),
     startIconId = CoreUiR.drawable.ic_trash_24,
 )
 

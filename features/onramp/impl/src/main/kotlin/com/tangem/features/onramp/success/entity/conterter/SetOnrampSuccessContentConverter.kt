@@ -7,6 +7,7 @@ import com.tangem.common.ui.expressStatus.state.ExpressStatusUM
 import com.tangem.common.ui.expressStatus.toActiveStatusText
 import com.tangem.common.ui.notifications.ExpressNotificationsUM
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -17,11 +18,11 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.onramp.model.OnrampStatus
 import com.tangem.domain.onramp.model.cache.OnrampTransaction
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.success.entity.OnrampSuccessComponentUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.persistentListOf
 import org.joda.time.DateTime
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SetOnrampSuccessContentConverter(
     private val cryptoCurrency: CryptoCurrency,
@@ -222,7 +223,7 @@ internal class SetOnrampSuccessContentConverter(
     private fun getStatusLink(externalTxId: String?): ExpressLinkUM {
         return if (externalTxId != null) {
             ExpressLinkUM.Content(
-                icon = R.drawable.ic_copy_24,
+                icon = CoreUiR.drawable.ic_copy_24,
                 text = resourceReference(R.string.express_transaction_id, wrappedList(externalTxId)),
                 onClick = { onCopyClick(externalTxId) },
             )

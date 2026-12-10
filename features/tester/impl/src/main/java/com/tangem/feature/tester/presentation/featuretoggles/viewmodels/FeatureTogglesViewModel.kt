@@ -86,7 +86,7 @@ internal class FeatureTogglesViewModel @Inject constructor(
 
     private fun initSearchBar(): TangemSearch.State {
         return TangemSearch.State(
-            placeholderText = resourceReference(com.tangem.core.ui.R.string.common_search),
+            placeholderText = resourceReference(com.tangem.core.res.R.string.common_search),
             query = "",
             onQueryChange = ::onQueryChange,
             isActive = false,

@@ -1,6 +1,7 @@
 package com.tangem.features.feed.earn.model.converter
 
 import androidx.compose.ui.text.SpanStyle
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -13,7 +14,6 @@ import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.models.earn.EarnRewardType
 import com.tangem.domain.models.earn.EarnToken
 import com.tangem.domain.models.earn.EarnType
-import com.tangem.features.feed.earn.impl.R
 
 internal fun EarnToken.earnValueText(): TextReference {
     val rate = apy?.parseBigDecimalOrNull()

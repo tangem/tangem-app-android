@@ -1,6 +1,7 @@
 package com.tangem.feature.wallet.child.organizetokens.ui.preview
 
 import androidx.compose.ui.text.SpanStyle
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds.row.header.TangemHeaderRowUM
 import com.tangem.core.ui.ds.row.internal.TangemRowTailUM
@@ -20,9 +21,9 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeRowItemUM
 import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeTokensUM
 import com.tangem.feature.wallet.child.organizetokens.entity.RoundingModeUM
-import com.tangem.feature.wallet.impl.R
 import kotlinx.collections.immutable.toPersistentList
 import java.util.UUID
+import com.tangem.core.res.R as CoreResR
 
 internal object OrganizeTokensPreview {
 
@@ -142,12 +143,12 @@ internal object OrganizeTokensPreview {
                 onGroupClick = {},
             ),
             cancelButton = TangemButtonUM(
-                text = resourceReference(R.string.common_cancel),
+                text = resourceReference(CoreResR.string.common_cancel),
                 onClick = {},
                 variant = TangemButton.Variant.Secondary,
             ),
             applyButton = TangemButtonUM(
-                text = resourceReference(R.string.common_apply),
+                text = resourceReference(CoreResR.string.common_apply),
                 onClick = {},
                 variant = TangemButton.Variant.Primary,
             ),

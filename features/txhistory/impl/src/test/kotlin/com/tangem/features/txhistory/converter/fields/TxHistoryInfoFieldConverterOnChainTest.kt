@@ -6,6 +6,7 @@ import com.tangem.common.ui.account.getResId
 import com.tangem.common.ui.account.getUiColor
 import com.tangem.common.ui.account.toUM
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.ContentSubtitle
 import com.tangem.core.ui.components.transactions.state.TxIcon
@@ -32,7 +33,6 @@ import com.tangem.core.ui.res.generated.icons.ic_percent_20
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TestContacts
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TxHistoryInfoFieldConverterOnChainTest {
@@ -951,7 +952,7 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
             TransactionItemUM.PillSubtitle.Provider(
                 direction = ContentSubtitle.Direction.TO,
                 name = resRef(R.string.yield_module_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         )
     }
@@ -993,7 +994,7 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
             ContentSubtitle.Provider(
                 direction = ContentSubtitle.Direction.FROM,
                 name = resRef(R.string.yield_module_incentives_provider),
-                iconResId = R.drawable.img_merkl_22,
+                iconResId = CoreUiR.drawable.img_merkl_22,
             ),
         )
     }
@@ -1038,7 +1039,7 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
             ContentSubtitle.Provider(
                 direction = ContentSubtitle.Direction.FROM,
                 name = resRef(R.string.transaction_history_lending_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         )
     }
@@ -1058,7 +1059,7 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
             ContentSubtitle.Provider(
                 direction = ContentSubtitle.Direction.TO,
                 name = resRef(R.string.transaction_history_lending_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         )
     }
@@ -1115,7 +1116,7 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
             TransactionItemUM.PillSubtitle.Provider(
                 direction = ContentSubtitle.Direction.FROM,
                 name = resRef(R.string.yield_module_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         )
     }
@@ -1232,7 +1233,7 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
         val result = coinConverter.convert(tx) as TransactionItemUM.Content
 
         assertThat(result.title).isEqualTo(resRef(R.string.yield_module_transaction_initialize))
-        assertThat(result.icon).isEqualTo(TxIcon.Res(R.drawable.ic_gear_24))
+        assertThat(result.icon).isEqualTo(TxIcon.Res(CoreUiR.drawable.ic_gear_24))
     }
 
     @Test
@@ -1271,7 +1272,7 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
             TransactionItemUM.PillSubtitle.Provider(
                 direction = ContentSubtitle.Direction.TO,
                 name = resRef(R.string.yield_module_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         )
     }

@@ -1,6 +1,7 @@
 package com.tangem.features.feed.model.converter
 
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -11,7 +12,6 @@ import com.tangem.domain.models.earn.EarnToken
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.features.earn.product.api.product.toProductRowUM
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.earn.state.EarnListItemUM
 import com.tangem.utils.converter.Converter
 

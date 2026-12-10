@@ -17,16 +17,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import coil.compose.AsyncImage
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.components.appbar.AppBarWithBackButton
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.ResidenceSettingsScreenTestTags
 import com.tangem.core.ui.utils.WindowInsetsZero
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.settings.entity.OnrampSettingsItemUM
 import com.tangem.features.onramp.settings.entity.OnrampSettingsUM
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnrampSettingsContent(state: OnrampSettingsUM, modifier: Modifier = Modifier) {
@@ -39,7 +40,7 @@ internal fun OnrampSettingsContent(state: OnrampSettingsUM, modifier: Modifier =
                 modifier = Modifier.statusBarsPadding(),
                 onBackClick = state.onBack,
                 text = stringResourceSafe(id = R.string.onramp_settings_title),
-                iconRes = R.drawable.ic_close_24,
+                iconRes = CoreUiR.drawable.ic_close_24,
             )
         },
         content = { innerPadding ->
@@ -101,7 +102,7 @@ private fun ResidenceSection(state: OnrampSettingsItemUM.Residence, modifier: Mo
                 modifier = Modifier.testTag(ResidenceSettingsScreenTestTags.COUNTRY_NAME),
             )
             Icon(
-                painter = painterResource(id = R.drawable.ic_chevron_right_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_chevron_right_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
             )

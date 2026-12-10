@@ -38,6 +38,7 @@ import com.tangem.core.ui.test.SendConfirmScreenTestTags
 import com.tangem.core.ui.test.SwapTokenScreenTestTags
 import com.tangem.feature.swap.models.states.PercentDifference
 import com.tangem.feature.swap.models.states.ProviderState
+import com.tangem.core.res.R as CoreResR
 
 // TODO: [REDACTED_TASK_KEY] — remove this UI after swap migrates to swap-v2.
 //  Layout copied from V2 `SwapChooseProviderContent`:
@@ -67,7 +68,7 @@ internal fun ProviderItemBlockSimple(state: ProviderState, modifier: Modifier = 
         )
         SpacerW8()
         Text(
-            text = stringResourceSafe(R.string.express_provider),
+            text = stringResourceSafe(CoreResR.string.express_provider),
             style = TangemTheme.typography.body2,
             color = TangemTheme.colors3.text.primary,
         )

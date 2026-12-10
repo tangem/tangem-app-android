@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter.fields
 
 import androidx.annotation.StringRes
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.ContentSubtitle
 import com.tangem.core.ui.components.transactions.state.TxIcon
@@ -32,12 +33,12 @@ import com.tangem.features.txhistory.converter.readsFailed
 import com.tangem.features.txhistory.converter.showsFeeAsAmount
 import com.tangem.features.txhistory.converter.toSubtitle
 import com.tangem.features.txhistory.converter.toUiStatus
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.features.txhistory.model.resolveCounterparty
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.extensions.isZero
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * The on-chain half of the per-field mapping: what an [TxInfo] row puts into one cell of
@@ -93,8 +94,8 @@ internal class OnChainContentFields(
             is TransactionType.YieldSupply.DeployContract,
             -> TxIcon.Vector(Icons.ic_document_20)
             is TransactionType.Staking.ClaimRewards ->
-                TxIcon.Res(R.drawable.ic_transaction_history_claim_rewards_24)
-            is TransactionType.YieldSupply.InitializeToken -> TxIcon.Res(R.drawable.ic_gear_24)
+                TxIcon.Res(CoreUiR.drawable.ic_transaction_history_claim_rewards_24)
+            is TransactionType.YieldSupply.InitializeToken -> TxIcon.Res(CoreUiR.drawable.ic_gear_24)
             is TransactionType.YieldSupply.ReactivateToken -> TxIcon.Vector(Icons.ic_arrow_refresh_20)
             is TransactionType.GaslessFee,
             is TransactionType.NetworkFee,
@@ -140,12 +141,12 @@ internal class OnChainContentFields(
             is TransactionType.IncentiveClaim -> ContentSubtitle.Provider(
                 direction = tx.subtitleDirection(),
                 name = resourceReference(R.string.yield_module_incentives_provider),
-                iconResId = R.drawable.img_merkl_22,
+                iconResId = CoreUiR.drawable.img_merkl_22,
             )
             is TransactionType.Lending -> ContentSubtitle.Provider(
                 direction = tx.subtitleDirection(),
                 name = resourceReference(R.string.transaction_history_lending_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             )
             is TransactionType.GaslessFee,
             is TransactionType.NetworkFee,

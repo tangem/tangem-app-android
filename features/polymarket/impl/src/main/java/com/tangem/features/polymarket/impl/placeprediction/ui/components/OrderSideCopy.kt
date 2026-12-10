@@ -1,7 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.ui.components
 
 import androidx.annotation.StringRes
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 
 @StringRes

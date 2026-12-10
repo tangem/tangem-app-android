@@ -12,13 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.feature.FeatureBlock
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.hotwallet.manualbackup.start.entity.ManualBackupStartUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,14 +76,14 @@ internal fun ManualBackupStartContent(state: ManualBackupStartUM, modifier: Modi
                     R.string.backup_info_save_description,
                     state.seepPhraseLength.toString(),
                 ),
-                iconRes = R.drawable.ic_lock_24,
+                iconRes = CoreUiR.drawable.ic_lock_24,
             )
             FeatureBlock(
                 modifier = Modifier
                     .padding(top = 24.dp),
                 title = stringResourceSafe(R.string.backup_info_keep_title),
                 description = stringResourceSafe(R.string.backup_info_keep_description),
-                iconRes = R.drawable.ic_settings_24,
+                iconRes = CoreUiR.drawable.ic_settings_24,
             )
             Spacer(modifier = Modifier.weight(1f))
         }

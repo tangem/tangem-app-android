@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.decompose.router.stack.ChildStack
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheet
@@ -21,8 +22,8 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.addtoportfolio.model.AddToPortfolioRoutes
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun AddToPortfolioBottomSheet(
@@ -106,11 +107,11 @@ private fun AddToPortfolioBottomSheetTitle(
     val startIconRes: Int?
     val endIconRes: Int?
     if (stack.backStack.isNotEmpty()) {
-        startIconRes = R.drawable.ic_back_24
+        startIconRes = CoreUiR.drawable.ic_back_24
         endIconRes = null
     } else {
         startIconRes = null
-        endIconRes = R.drawable.ic_close_24
+        endIconRes = CoreUiR.drawable.ic_close_24
     }
     TangemModalBottomSheetTitle(
         modifier = modifier,

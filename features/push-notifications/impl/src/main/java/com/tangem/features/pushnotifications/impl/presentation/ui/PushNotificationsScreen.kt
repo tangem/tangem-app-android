@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheet
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.components.bottomsheets.message.icon
@@ -22,9 +23,9 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.utils.requestPermission
-import com.tangem.feature.pushnotifications.impl.R
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Holds the treatment-variant "Double Ask" bottom sheet state and callbacks for the onboarding soft-ask.
@@ -60,16 +61,16 @@ internal fun PushNotificationsScreen(
     val argumentTwoSubtitleRes = R.string.user_push_notification_agreement_argument_two_subtitle_v2
 
     Showcase(
-        headerIconRes = R.drawable.ic_notification_56,
+        headerIconRes = CoreUiR.drawable.ic_notification_56,
         headerText = resourceReference(R.string.user_push_notification_agreement_header),
         showcaseItems = persistentListOf(
             ShowcaseItemModel(
-                iconRes = R.drawable.ic_notification_square_24,
+                iconRes = CoreUiR.drawable.ic_notification_square_24,
                 title = resourceReference(R.string.user_push_notification_agreement_argument_one_title),
                 subTitle = resourceReference(R.string.user_push_notification_agreement_argument_one_subtitle),
             ),
             ShowcaseItemModel(
-                iconRes = R.drawable.ic_stars_24,
+                iconRes = CoreUiR.drawable.ic_stars_24,
                 title = resourceReference(argumentTwoTitleRes),
                 subTitle = resourceReference(argumentTwoSubtitleRes),
             ),

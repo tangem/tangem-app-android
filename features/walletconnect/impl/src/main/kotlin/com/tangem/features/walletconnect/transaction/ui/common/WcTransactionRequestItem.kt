@@ -11,9 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.walletconnect.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WcTransactionRequestItem(@DrawableRes iconRes: Int, modifier: Modifier = Modifier) {
@@ -36,7 +37,7 @@ internal fun WcTransactionRequestItem(@DrawableRes iconRes: Int, modifier: Modif
             modifier = Modifier
                 .padding(start = 12.dp)
                 .size(width = 18.dp, height = 24.dp),
-            painter = painterResource(R.drawable.ic_chevron_right_24),
+            painter = painterResource(CoreUiR.drawable.ic_chevron_right_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
         )

@@ -1,6 +1,7 @@
 package com.tangem.features.feed.earn.model.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -12,7 +13,6 @@ import com.tangem.features.feed.earn.createEarnCurrency
 import com.tangem.features.feed.earn.createEarnToken
 import com.tangem.features.feed.earn.createEarnTokenCurrency
 import com.tangem.features.feed.earn.createEarnTokenWithCurrency
-import com.tangem.features.feed.earn.impl.R
 import com.tangem.test.mock.earn.MockEarn
 import org.junit.jupiter.api.Test
 import com.tangem.core.ui.R as CoreUiR

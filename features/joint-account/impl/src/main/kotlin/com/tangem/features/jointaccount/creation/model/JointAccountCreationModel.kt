@@ -6,7 +6,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
@@ -130,9 +130,9 @@ internal class JointAccountCreationModel @Inject constructor(
         analyticsEventHandler.send(JointAccountAnalyticsEvent.NoticeAccountsLimitReached(LimitSource.Create))
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.account_add_limit_dialog_title),
+                title = resourceReference(CoreResR.string.account_add_limit_dialog_title),
                 message = resourceReference(
-                    id = CoreUiR.string.account_add_limit_dialog_description,
+                    id = CoreResR.string.account_add_limit_dialog_description,
                     formatArgs = wrappedList(AccountList.MAX_JOINT_ACCOUNTS_COUNT.toString()),
                 ),
                 firstActionBuilder = { okAction() },
@@ -144,8 +144,8 @@ internal class JointAccountCreationModel @Inject constructor(
         analyticsEventHandler.send(analyticsEvent)
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.common_something_went_wrong),
-                message = resourceReference(CoreUiR.string.account_could_not_create),
+                title = resourceReference(CoreResR.string.common_something_went_wrong),
+                message = resourceReference(CoreResR.string.account_could_not_create),
             ),
         )
     }

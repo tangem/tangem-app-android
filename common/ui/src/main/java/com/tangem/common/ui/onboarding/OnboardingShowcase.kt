@@ -27,7 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.TextReference
@@ -40,6 +40,7 @@ import com.tangem.core.ui.res.generated.icons.ic_lock_20
 import com.tangem.core.ui.res.generated.icons.ic_scan_face_20
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun OnboardingShowcase(
@@ -170,7 +171,7 @@ private fun OnboardingShowcasePreview() {
             modifier = Modifier.background(TangemTheme.colors3.bg.primary),
             hero = {
                 OnboardingShowcaseHeroIcon(
-                    iconRes = R.drawable.ic_fingerprint_24,
+                    iconRes = CoreUiR.drawable.ic_fingerprint_24,
                     tint = TangemTheme.colors3.icon.secondary,
                 )
             },

@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.audits.AuditLabel
 import com.tangem.core.ui.components.audits.AuditLabelUM
 import com.tangem.core.ui.extensions.stringReference
@@ -19,7 +20,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockComponent
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
-import com.tangem.features.walletconnect.impl.R
+import com.tangem.core.res.R as CoreResR
 
 internal class PreviewFeeSelectorBlockComponent : FeeSelectorBlockComponent {
     override fun updateState(feeSelectorUM: FeeSelectorUM) {
@@ -42,7 +43,7 @@ internal class PreviewFeeSelectorBlockComponent : FeeSelectorBlockComponent {
             )
             Text(
                 modifier = Modifier.padding(start = 4.dp),
-                text = stringResourceSafe(R.string.common_network_fee_title),
+                text = stringResourceSafe(CoreResR.string.common_network_fee_title),
                 style = TangemTheme.typography.body1,
                 color = TangemTheme.colors3.text.primary,
             )

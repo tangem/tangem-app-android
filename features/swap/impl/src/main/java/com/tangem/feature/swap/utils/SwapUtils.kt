@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.utils
 
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -10,7 +11,6 @@ import com.tangem.core.ui.format.bigdecimal.simple
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.feature.swap.domain.models.SwapAmount
-import com.tangem.feature.swap.presentation.R
 
 internal fun getExpressErrorMessage(
     expressError: ExpressError,

@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.ds2.loader.TangemLoader
@@ -50,7 +51,6 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cross_24
 import com.tangem.core.ui.test.TopAppBarTestTags
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.redirect.entity.OnrampRedirectTopBarUM
 import com.tangem.features.onramp.redirect.entity.OnrampRedirectUM
 
@@ -106,7 +106,7 @@ private fun Content(state: OnrampRedirectUM, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RedirectCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val closeDescription = stringResourceSafe(CoreUiR.string.common_close)
+    val closeDescription = stringResourceSafe(CoreResR.string.common_close)
     TangemSurface(
         modifier = modifier
             .size(44.dp)
@@ -171,7 +171,7 @@ private fun LogoBlock(providerImageUrl: String, modifier: Modifier = Modifier) {
         ) {
             Icon(
                 modifier = Modifier.size(32.dp),
-                painter = painterResource(id = R.drawable.ic_tangem_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_tangem_24),
                 tint = TangemTheme.colors3.icon.secondary,
                 contentDescription = null,
             )

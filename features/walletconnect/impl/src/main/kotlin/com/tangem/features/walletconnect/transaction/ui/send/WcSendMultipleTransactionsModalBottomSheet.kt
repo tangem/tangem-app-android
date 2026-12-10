@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -29,6 +29,7 @@ import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheet
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WcSendMultipleTransactionsModalBottomSheet(
@@ -52,7 +53,7 @@ internal fun WcSendMultipleTransactionsModalBottomSheet(
                         .background(TangemTheme.colors3.icon.secondary.copy(alpha = 0.1f))
                         .padding(12.dp),
                     painter = rememberVectorPainter(
-                        ImageVector.vectorResource(R.drawable.ic_alert_24),
+                        ImageVector.vectorResource(CoreUiR.drawable.ic_alert_24),
                     ),
                     tint = TangemTheme.colors3.icon.accent.yellow,
                     contentDescription = null,
@@ -100,7 +101,7 @@ private fun WcSendTransactionBottomSheetPreview() {
                 onDismissRequest = {},
                 content = TangemBottomSheetConfigContent.Empty,
             ),
-            walletInteractionIcon = R.drawable.ic_tangem_24,
+            walletInteractionIcon = CoreUiR.drawable.ic_tangem_24,
             onConfirm = {},
             onBack = {},
         )

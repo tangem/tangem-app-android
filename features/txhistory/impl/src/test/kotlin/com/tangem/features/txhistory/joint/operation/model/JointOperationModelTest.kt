@@ -12,7 +12,7 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -651,7 +651,7 @@ internal class JointOperationModelTest {
 
             // Assert
             val cosign = (model.uiState.value as JointOperationUM.Content).operation.cosign
-            assertThat(cosign?.title).isEqualTo(resourceReference(CoreUiR.string.joint_operation_canceled_by_members))
+            assertThat(cosign?.title).isEqualTo(resourceReference(CoreResR.string.joint_operation_canceled_by_members))
             assertThat(cosign?.progress).isNull()
             assertThat(cosign?.onClick).isNotNull()
         }
@@ -1028,7 +1028,7 @@ internal class JointOperationModelTest {
 
             // Assert
             assertThat(model.blockaidSheet.value?.title)
-                .isEqualTo(resourceReference(CoreUiR.string.joint_blockaid_risky_title))
+                .isEqualTo(resourceReference(CoreResR.string.joint_blockaid_risky_title))
             assertThat(sentEvents()).containsExactly(
                 blockaidCheck(result = BlockaidResult.Warning),
                 JointAccountAnalyticsEvent.NoticeRiskyAddress(source = BlockaidSource.Sign, blockchain = blockchain),
@@ -1048,7 +1048,7 @@ internal class JointOperationModelTest {
 
             // Assert
             val sheet = model.blockaidSheet.value
-            assertThat(sheet?.title).isEqualTo(resourceReference(CoreUiR.string.joint_blockaid_malicious_title))
+            assertThat(sheet?.title).isEqualTo(resourceReference(CoreResR.string.joint_blockaid_malicious_title))
             assertThat(sheet?.secondaryButton).isNull()
             assertThat(sentEvents()).containsExactly(
                 blockaidCheck(result = BlockaidResult.Malicious),
@@ -1192,7 +1192,7 @@ internal class JointOperationModelTest {
 
             // Assert
             assertThat(model.blockaidSheet.value?.title)
-                .isEqualTo(resourceReference(CoreUiR.string.joint_blockaid_malicious_title))
+                .isEqualTo(resourceReference(CoreResR.string.joint_blockaid_malicious_title))
             verify(exactly = 0) { uiMessageSender.send(any()) }
             verify(exactly = 1) {
                 analyticsEventHandler.send(

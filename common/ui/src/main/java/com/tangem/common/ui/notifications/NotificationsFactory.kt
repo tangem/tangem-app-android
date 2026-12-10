@@ -1,10 +1,10 @@
 package com.tangem.common.ui.notifications
 
 import com.tangem.blockchain.common.BlockchainSdkError
-import com.tangem.common.ui.R
 import com.tangem.common.ui.amountScreen.models.AmountFieldModel
 import com.tangem.common.ui.amountScreen.utils.getFiatString
 import com.tangem.common.ui.extensions.networkIconResId
+import com.tangem.core.ui.R
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.uncapped

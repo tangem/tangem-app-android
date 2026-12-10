@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.account
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.domain.models.tangempay.TangemPayImage
 import com.google.common.truth.Truth.assertThat
@@ -33,7 +34,6 @@ import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.customerTariffPlan
 import com.tangem.features.tangempay.recurringFee
 import com.tangem.features.tangempay.tariffPlan
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tangemPayCard
 import com.tangem.features.tangempay.tariffPlanState
 import com.tangem.features.tangempay.withdrawButton

@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.joint.operation.signers
 
 import com.tangem.common.ui.cosign.CosignRequestRowUM
 import com.tangem.common.ui.cosign.SignatureProgressUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
@@ -16,7 +17,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.joint.operation.signers.converter.JointOperationSignersUMConverter
 import com.tangem.features.txhistory.joint.operation.signers.ui.state.JointOperationSignersUM
 import com.tangem.features.txhistory.joint.ownJointAccount

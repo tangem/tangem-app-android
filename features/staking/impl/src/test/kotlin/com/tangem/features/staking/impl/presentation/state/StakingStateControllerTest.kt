@@ -3,16 +3,15 @@ package com.tangem.features.staking.impl.presentation.state
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.navigationButtons.NavigationButtonsState
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.staking.impl.R
 import com.tangem.utils.transformer.Transformer
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
-import com.tangem.core.ui.R as CoreR
 
 internal class StakingStateControllerTest {
 
@@ -61,7 +60,7 @@ internal class StakingStateControllerTest {
 
         // Assert
         assertThat(controller.value.title).isEqualTo(resourceReference(R.string.send_amount_label))
-        assertThat(primaryText(controller)).isEqualTo(resourceReference(CoreR.string.common_next))
+        assertThat(primaryText(controller)).isEqualTo(resourceReference(R.string.common_next))
     }
 
     @Test
@@ -111,7 +110,7 @@ internal class StakingStateControllerTest {
         assertThat(actual.currentStep).isEqualTo(StakingStep.InitialInfo)
         assertThat(actual.cryptoCurrencyName).isEmpty()
         assertThat(actual.title).isEqualTo(resourceReference(R.string.staking_title_stake, wrappedList("")))
-        assertThat(primaryText(controller)).isEqualTo(resourceReference(CoreR.string.common_stake))
+        assertThat(primaryText(controller)).isEqualTo(resourceReference(R.string.common_stake))
         assertThat(actual.shouldShowHoldToConfirmButton).isFalse()
         assertThat(actual.isColdWalletInteractionIconVisible).isTrue()
     }

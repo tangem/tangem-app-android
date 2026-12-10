@@ -49,6 +49,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.features.tangempay.details.impl.R
 import kotlin.math.roundToInt
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun TangemPayAddToGoogleWalletButton(onClick: () -> Unit, isLoading: Boolean, modifier: Modifier = Modifier) {
@@ -85,7 +86,9 @@ internal fun TangemPayAddToGoogleWalletButton(onClick: () -> Unit, isLoading: Bo
         ) {
             Image(
                 painter = painterResource(R.drawable.img_add_to_google_wallet_button_content),
-                contentDescription = stringResourceSafe(R.string.tangempay_card_details_add_to_wallet_button_text),
+                contentDescription = stringResourceSafe(
+                    CoreResR.string.tangempay_card_details_add_to_wallet_button_text,
+                ),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()

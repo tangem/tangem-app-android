@@ -22,6 +22,7 @@ dependencies {
     implementation(projects.core.media)
     implementation(projects.core.media.ui)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
 
     /** Common */
     implementation(projects.common.ui)

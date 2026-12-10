@@ -39,6 +39,7 @@ import kotlinx.collections.immutable.toImmutableList
 import java.io.File
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import com.tangem.core.res.R as CoreResR
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -151,7 +152,10 @@ private fun UsedeskTtlSelectorDialog(um: UsedeskTokenTtlUM, onCustomRequest: () 
         title = stringResourceSafe(R.string.usedesk_token_ttl_title),
         items = items,
         selectedItemIndex = selectedIndex,
-        confirmButton = DialogButtonUM(title = stringResourceSafe(id = R.string.common_close), onClick = onDismiss),
+        confirmButton = DialogButtonUM(
+            title = stringResourceSafe(id = CoreResR.string.common_close),
+            onClick = onDismiss,
+        ),
         onSelect = { index ->
             val preset = um.presets.getOrNull(index)
             if (preset != null) {
@@ -186,7 +190,10 @@ private fun UsedeskTtlCustomInputDialog(um: UsedeskTokenTtlUM, onDismiss: () -> 
                 onDismiss()
             },
         ),
-        dismissButton = DialogButtonUM(title = stringResourceSafe(id = R.string.common_close), onClick = onDismiss),
+        dismissButton = DialogButtonUM(
+            title = stringResourceSafe(id = CoreResR.string.common_close),
+            onClick = onDismiss,
+        ),
         onDismissDialog = onDismiss,
     )
 }
@@ -235,7 +242,10 @@ private fun UpgradeBannerBalanceInputDialog(
                 onDismiss()
             },
         ),
-        dismissButton = DialogButtonUM(title = stringResourceSafe(id = R.string.common_close), onClick = onDismiss),
+        dismissButton = DialogButtonUM(
+            title = stringResourceSafe(id = CoreResR.string.common_close),
+            onClick = onDismiss,
+        ),
         onDismissDialog = onDismiss,
     )
 }

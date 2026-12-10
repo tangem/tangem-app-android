@@ -47,8 +47,7 @@ import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.test.TransactionSuccessScreenTestTags
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toTimeFormat
-import com.tangem.core.ui.R as CoreUiR
-import com.tangem.features.onramp.impl.R
+import com.tangem.core.res.R as CoreResR
 import com.tangem.features.onramp.success.entity.OnrampSuccessComponentUM
 import com.tangem.features.onramp.success.entity.previewdata.OnrampSuccessComponentUMPreviewData
 
@@ -63,7 +62,7 @@ internal fun OnrampStatusScreenContent(
             TangemStatusScreen(
                 modifier = modifier,
                 variant = TangemStatusScreen.Variant.Neutral,
-                title = resourceReference(CoreUiR.string.common_in_progress),
+                title = resourceReference(CoreResR.string.common_in_progress),
                 animated = false,
             )
         }
@@ -100,7 +99,7 @@ private fun StatusAsset(variant: TangemStatusScreen.Variant) {
 }
 
 private fun OnrampSuccessComponentUM.Content.timestampDescription(): TextReference = resourceReference(
-    id = CoreUiR.string.send_date_format,
+    id = CoreResR.string.send_date_format,
     formatArgs = wrappedList(
         timestamp.toTimeFormat(DateTimeFormatters.dateFormatter),
         timestamp.toTimeFormat(),
@@ -112,18 +111,18 @@ private fun Details(state: OnrampSuccessComponentUM.Content) {
     state.notification?.let { ExpressStatusNotificationBlock(it) }
     Column(modifier = Modifier.fillMaxWidth()) {
         DetailRow(
-            title = resourceReference(R.string.onramp_title_you_get),
+            title = resourceReference(CoreResR.string.onramp_title_you_get),
             value = state.toAmount,
             divider = true,
         )
         DetailRow(
-            title = resourceReference(CoreUiR.string.tx_history_you_paid),
+            title = resourceReference(CoreResR.string.tx_history_you_paid),
             value = state.fromAmount,
             divider = true,
         )
         ProviderRow(name = state.providerName, imageUrl = state.providerImageUrl)
         DetailRow(
-            title = resourceReference(CoreUiR.string.common_transaction_id),
+            title = resourceReference(CoreResR.string.common_transaction_id),
             value = stringReference(state.transactionId),
             onClick = state.onTransactionIdClick,
         )
@@ -183,7 +182,7 @@ private fun ProviderRow(name: TextReference, imageUrl: String) {
     TangemRow(
         divider = true,
         contentLead = TangemRowContentLead.Start,
-        titleSlot = { RowTitle(text = resourceReference(CoreUiR.string.express_provider)) },
+        titleSlot = { RowTitle(text = resourceReference(CoreResR.string.express_provider)) },
         valueSlot = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -225,7 +224,7 @@ private fun Footer(onCloseClick: () -> Unit) {
         extraTop = {
             Text(
                 modifier = Modifier.fillMaxWidth(),
-                text = resourceReference(R.string.onramp_transaction_status_footer_text).resolveReference(),
+                text = resourceReference(CoreResR.string.onramp_transaction_status_footer_text).resolveReference(),
                 style = TangemTheme.typography3.caption.medium,
                 color = TangemTheme.colors3.text.secondary,
                 textAlign = TextAlign.Center,
@@ -236,7 +235,7 @@ private fun Footer(onCloseClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_close),
+            text = resourceReference(CoreResR.string.common_close),
             onClick = onCloseClick,
         )
     }

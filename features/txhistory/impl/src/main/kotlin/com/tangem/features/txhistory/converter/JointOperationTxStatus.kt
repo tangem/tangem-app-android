@@ -1,10 +1,10 @@
 package com.tangem.features.txhistory.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
-import com.tangem.features.txhistory.impl.R
 
 internal fun FinishedJointOperation.Status.toUiStatus(): Status = when (this) {
     FinishedJointOperation.Status.EXECUTED -> Status.Confirmed

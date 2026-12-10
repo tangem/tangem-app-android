@@ -17,6 +17,7 @@ import com.tangem.common.ui.navigationButtons.NavigationModelCallback
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.appbar.AppBarWithBackButtonAndIcon
 import com.tangem.core.ui.decompose.ComposableModularContentComponent
@@ -32,7 +33,6 @@ import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.entity.PredefinedValues
 import com.tangem.features.send.api.subcomponents.destination.SendDestinationBlockComponent
 import com.tangem.features.send.api.subcomponents.destination.SendDestinationComponentParams.DestinationBlockParams
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.sendnft.success.model.NFTSendSuccessModel
 import com.tangem.features.send.sendnft.success.ui.NFTSendSuccessContent
 import com.tangem.features.send.sendnft.ui.state.NFTSendUM
@@ -41,6 +41,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.ui.R as CoreUiR
 
 internal class NFTSendSuccessComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
@@ -84,7 +85,7 @@ internal class NFTSendSuccessComponent @AssistedInject constructor(
     override fun Title() {
         AppBarWithBackButtonAndIcon(
             onBackClick = model::onBackClick,
-            backIconRes = R.drawable.ic_close_24,
+            backIconRes = CoreUiR.drawable.ic_close_24,
             backgroundColor = TangemTheme.colors3.bg.primary,
             modifier = Modifier.height(56.dp),
         )
@@ -116,11 +117,11 @@ internal class NFTSendSuccessComponent @AssistedInject constructor(
             DoneButtons(
                 (NavigationButton(
                     textReference = resourceReference(R.string.common_explore),
-                    iconRes = R.drawable.ic_web_24,
+                    iconRes = CoreUiR.drawable.ic_web_24,
                     onClick = model::onExploreClick,
                 ) to NavigationButton(
                     textReference = resourceReference(R.string.common_share),
-                    iconRes = R.drawable.ic_share_24,
+                    iconRes = CoreUiR.drawable.ic_share_24,
                     onClick = model::onShareClick,
                 )).takeIf { params.txUrl.isNotEmpty() },
             )

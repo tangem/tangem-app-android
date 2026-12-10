@@ -15,7 +15,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.rows.NetworkTitle
 import com.tangem.core.ui.components.tokenlist.state.TokensListItemUM
 import com.tangem.core.ui.extensions.TextReference
@@ -27,6 +27,7 @@ import com.tangem.core.ui.res.TangemThemePreview
 import org.burnoutcrew.reorderable.ReorderableLazyListState
 import org.burnoutcrew.reorderable.detectReorder
 import org.burnoutcrew.reorderable.rememberReorderableLazyListState
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Group title item
@@ -88,7 +89,7 @@ private fun DraggableIcon(reorderableTokenListState: ReorderableLazyListState) {
     ) {
         Icon(
             painter = rememberVectorPainter(
-                image = ImageVector.vectorResource(id = R.drawable.ic_group_drop_24),
+                image = ImageVector.vectorResource(id = CoreUiR.drawable.ic_group_drop_24),
             ),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,

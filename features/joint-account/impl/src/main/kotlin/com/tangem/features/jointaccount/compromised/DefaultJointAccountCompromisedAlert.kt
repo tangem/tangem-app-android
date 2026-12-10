@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class DefaultJointAccountCompromisedAlert @Inject constructor(
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
@@ -32,17 +32,17 @@ internal class DefaultJointAccountCompromisedAlert @Inject constructor(
     override fun show(userWalletId: UserWalletId) {
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.joint_account_compromised_title),
-                message = resourceReference(CoreUiR.string.joint_account_compromised_message),
+                title = resourceReference(CoreResR.string.joint_account_compromised_title),
+                message = resourceReference(CoreResR.string.joint_account_compromised_message),
                 firstActionBuilder = {
                     EventMessageAction(
-                        title = resourceReference(CoreUiR.string.common_contact_support),
+                        title = resourceReference(CoreResR.string.common_contact_support),
                         onClick = { openSupport(userWalletId) },
                     )
                 },
                 secondActionBuilder = {
                     EventMessageAction(
-                        title = resourceReference(CoreUiR.string.common_cancel),
+                        title = resourceReference(CoreResR.string.common_cancel),
                         onClick = onDismissRequest,
                     )
                 },

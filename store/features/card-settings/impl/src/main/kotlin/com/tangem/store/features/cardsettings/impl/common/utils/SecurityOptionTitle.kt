@@ -1,7 +1,7 @@
 package com.tangem.store.features.cardsettings.impl.common.utils
 
 import androidx.annotation.StringRes
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.store.features.cardsettings.impl.domain.SecurityOption
 
 @StringRes

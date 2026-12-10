@@ -1,5 +1,6 @@
 package com.tangem.feature.wallet.presentation.wallet.state.transformers.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds.row.header.TangemHeaderRowUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
@@ -19,7 +20,6 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletClickIntents
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokensListItemUM2
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListUM
 import com.tangem.feature.wallet.presentation.wallet.state.utils.isSingleCurrency
@@ -27,6 +27,7 @@ import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toPersistentList
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 internal class WalletTokensListUMConverter(
@@ -195,7 +196,7 @@ internal class WalletTokensListUMConverter(
 
     private fun getOrganizeButtonUM(accountList: AccountStatusList): TangemButtonUM? {
         val textRes = R.string.main_add_and_manage_tokens
-        val iconRes = R.drawable.ic_filter_default_24
+        val iconRes = CoreUiR.drawable.ic_filter_default_24
         return if (accountList.flattenCurrencies().isNotEmpty() && !selectedWallet.isSingleCurrency()) {
             TangemButtonUM(
                 text = resourceReference(textRes),

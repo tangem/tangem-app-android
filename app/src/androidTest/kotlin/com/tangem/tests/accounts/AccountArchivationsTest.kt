@@ -6,7 +6,7 @@ import com.tangem.common.constants.TestConstants.USER_TOKENS_API_SCENARIO
 import com.tangem.common.extensions.clickAndWaitFor
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.scenarios.*
 import com.tangem.screens.accounts.onAccountDetailsScreen
 import com.tangem.screens.accounts.onArchivedAccountsScreen

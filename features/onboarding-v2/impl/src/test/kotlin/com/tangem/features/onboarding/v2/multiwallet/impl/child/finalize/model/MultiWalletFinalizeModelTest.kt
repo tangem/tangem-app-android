@@ -624,7 +624,7 @@ internal class MultiWalletFinalizeModelTest {
         verify { tangemSdkManager.changeProductType(true) }
         verify {
             backupService.proceedBackup(
-                iconScanRes = com.tangem.features.onboarding.v2.impl.R.drawable.img_hand_scan_ring,
+                iconScanRes = com.tangem.sdk.R.drawable.img_hand_scan_ring,
                 callback = any(),
             )
         }

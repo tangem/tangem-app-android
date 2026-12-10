@@ -1,6 +1,6 @@
 package com.tangem.features.addressbook.editcontact.state.transformers
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.features.addressbook.editcontact.ui.state.EditContactUM

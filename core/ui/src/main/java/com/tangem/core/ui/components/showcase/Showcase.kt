@@ -13,7 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.showcase.model.ShowcaseButtonModel
@@ -25,6 +25,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * @param headerIconRes big header icon
@@ -123,16 +124,16 @@ fun ShowcaseButtons(
 private fun Showcase_Preview() {
     TangemThemePreview {
         Showcase(
-            headerIconRes = R.drawable.ic_notification_56,
+            headerIconRes = CoreUiR.drawable.ic_notification_56,
             headerText = resourceReference(R.string.user_push_notification_agreement_header),
             showcaseItems = persistentListOf(
                 ShowcaseItemModel(
-                    iconRes = R.drawable.ic_rocket_launch_24,
+                    iconRes = CoreUiR.drawable.ic_rocket_launch_24,
                     title = resourceReference(R.string.user_push_notification_agreement_argument_one_title),
                     subTitle = resourceReference(R.string.user_push_notification_agreement_argument_one_subtitle),
                 ),
                 ShowcaseItemModel(
-                    iconRes = R.drawable.ic_storefront_24,
+                    iconRes = CoreUiR.drawable.ic_storefront_24,
                     title = resourceReference(R.string.user_push_notification_agreement_argument_two_title),
                     subTitle = resourceReference(R.string.user_push_notification_agreement_argument_two_subtitle),
                 ),

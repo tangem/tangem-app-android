@@ -18,6 +18,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.settings.SettingsManager
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -51,7 +52,6 @@ import com.tangem.domain.wallets.usecase.*
 import com.tangem.feature.referral.api.ReferralFeatureEntry
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.*
-import com.tangem.feature.walletsettings.impl.R
 import com.tangem.feature.walletsettings.utils.AccountItemsDelegate
 import com.tangem.feature.walletsettings.utils.AccountListSortingSaver
 import com.tangem.feature.walletsettings.utils.ExportHistoryDelegate
@@ -84,6 +84,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("LongParameterList", "LargeClass")
@@ -494,7 +495,7 @@ internal class WalletSettingsModel @Inject constructor(
         }
         val message = bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_passcode_lock_32) {
+                icon(CoreUiR.drawable.ic_passcode_lock_32) {
                     type = MessageBottomSheetUM.Icon.Type.Accent
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -674,7 +675,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -728,7 +729,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -818,7 +819,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }

@@ -30,6 +30,7 @@ import com.tangem.features.tangempay.main.impl.R
 import com.tangem.features.tangempay.ui.state.TangemPayAccountsBlockUM
 import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.res.R as CoreResR
 
 private const val GROUP_KEY = "TangemPayGroup"
 private const val TANGEM_PAY_KEY = "TangemPayAccount"
@@ -162,7 +163,7 @@ private fun TangemPayGroupHeader(
             isBalanceFlickering = groupUM.isBalanceFlickering,
             showCompactBalance = false,
             isExpanded = groupUM.isExpanded,
-            collapseContentDescription = stringResourceSafe(id = R.string.common_hide),
+            collapseContentDescription = stringResourceSafe(id = CoreResR.string.common_hide),
             onClick = groupUM.onClick,
             isExpandable = true,
             shape = RectangleShape,

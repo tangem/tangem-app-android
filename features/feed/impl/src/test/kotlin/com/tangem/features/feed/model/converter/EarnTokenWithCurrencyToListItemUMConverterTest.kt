@@ -4,13 +4,13 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.earn.EarnTokenVault
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.earn.state.EarnListItemUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.earn.MockEarn
