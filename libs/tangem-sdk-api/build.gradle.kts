@@ -32,6 +32,7 @@ dependencies {
 
     // region Core modules
     api(projects.core.analytics)
+    implementation(projects.core.abTests)
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.utils)
