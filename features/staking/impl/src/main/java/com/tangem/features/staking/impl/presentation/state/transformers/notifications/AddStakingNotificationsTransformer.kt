@@ -370,6 +370,6 @@ internal class AddStakingNotificationsTransformer(
     }
 
     private companion object {
-        val TON_BALANCE_EXTRA_FEE_THRESHOLD = BigDecimal(0.2)
+        val TON_BALANCE_EXTRA_FEE_THRESHOLD = BigDecimal("0.2")
     }
 }
