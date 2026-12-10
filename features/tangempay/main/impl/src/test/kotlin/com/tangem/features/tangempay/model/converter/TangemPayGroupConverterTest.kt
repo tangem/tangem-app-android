@@ -372,6 +372,67 @@ internal class TangemPayGroupConverterTest {
         )
     }
 
+    @ParameterizedTest
+    @MethodSource("provideMainCurrenciesModels")
+    fun `GIVEN money account statuses WHEN toMainCurrencies THEN not started sorted below real accounts`(
+        model: MainCurrenciesModel,
+    ) {
+        // Act
+        val result = model.moneyStatuses.toMainCurrencies()
+
+        // Assert
+        assertThat(result).containsExactlyElementsIn(model.expected).inOrder()
+    }
+
+    private fun provideMainCurrenciesModels() = listOf(
+        MainCurrenciesModel(
+            moneyStatuses = listOf(
+                moneyStatus(notStartedValue(), MoneyAccountCurrency.USD),
+                moneyStatus(issuingValue(), MoneyAccountCurrency.EUR),
+            ),
+            expected = listOf(MoneyAccountCurrency.EUR, MoneyAccountCurrency.USD),
+        ),
+        MainCurrenciesModel(
+            moneyStatuses = listOf(
+                moneyStatus(activeValue(balance = BigDecimal.ONE), MoneyAccountCurrency.USD),
+                moneyStatus(notStartedValue(), MoneyAccountCurrency.EUR),
+            ),
+            expected = listOf(MoneyAccountCurrency.USD, MoneyAccountCurrency.EUR),
+        ),
+        MainCurrenciesModel(
+            moneyStatuses = listOf(
+                moneyStatus(activeValue(balance = BigDecimal.ONE), MoneyAccountCurrency.USD),
+                moneyStatus(issuingValue(), MoneyAccountCurrency.EUR),
+            ),
+            expected = listOf(MoneyAccountCurrency.USD, MoneyAccountCurrency.EUR),
+        ),
+        MainCurrenciesModel(
+            moneyStatuses = listOf(
+                moneyStatus(notStartedValue(), MoneyAccountCurrency.USD),
+                moneyStatus(notStartedValue(), MoneyAccountCurrency.EUR),
+            ),
+            expected = listOf(MoneyAccountCurrency.USD, MoneyAccountCurrency.EUR),
+        ),
+        MainCurrenciesModel(
+            moneyStatuses = listOf(
+                moneyStatus(notStartedValue(), MoneyAccountCurrency.USD),
+                moneyStatus(MoneyAccountStatusValue.Error.Unavailable, MoneyAccountCurrency.EUR),
+            ),
+            expected = listOf(MoneyAccountCurrency.USD),
+        ),
+    )
+
+    data class MainCurrenciesModel(
+        val moneyStatuses: List<AccountStatus.Money>,
+        val expected: List<MoneyAccountCurrency>,
+    )
+
+    private fun issuingValue() = MoneyAccountStatusValue.Onboarding.Activating(
+        source = StatusSource.ACTUAL,
+        customerId = "customer",
+        step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
+    )
+
     private fun provideMoneyAccountErrors() = listOf(
         MoneyAccountStatusValue.Error.ExposedDevice,
         MoneyAccountStatusValue.Error.Unavailable,

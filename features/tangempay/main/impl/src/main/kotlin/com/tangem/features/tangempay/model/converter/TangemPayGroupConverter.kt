@@ -120,3 +120,8 @@ internal class TangemPayGroupConverter(
 
 internal fun MoneyAccountStatusValue.isHiddenOnMain(): Boolean =
     this is MoneyAccountStatusValue.Empty || this is MoneyAccountStatusValue.Error
+
+internal fun List<AccountStatus.Money>.toMainCurrencies(): List<MoneyAccountCurrency> =
+    filterNot { it.value.isHiddenOnMain() }
+        .sortedBy { it.value is MoneyAccountStatusValue.Onboarding.NotStarted }
+        .map { it.account.currency }
