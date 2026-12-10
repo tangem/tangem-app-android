@@ -81,7 +81,7 @@ internal fun LazyListScope.tangemPayAccountsBlockItems(
     MoneyAccountCurrency.entries.indices.forEach { position ->
         item(
             key = moneyAccountKey(position),
-            contentType = MONEY_ACCOUNT_KEY
+            contentType = MONEY_ACCOUNT_KEY,
         ) {
             val blockUM by state.collectAsStateWithLifecycle()
             val currency = blockUM.moneyAccountCurrencies.getOrNull(position) ?: return@item
