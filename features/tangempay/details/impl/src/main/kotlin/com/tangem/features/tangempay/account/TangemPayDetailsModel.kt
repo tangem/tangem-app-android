@@ -16,6 +16,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig.ShowRefreshState
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
@@ -58,6 +59,7 @@ import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.account.cashback.TangemPayCashbackController
 import com.tangem.features.tangempay.account.cashback.withCashback
 import com.tangem.features.tangempay.addfunds.AddFundsListener
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineLoader
 import com.tangem.features.tangempay.common.*
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
@@ -105,6 +107,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     tangemPayCurrencyFactory: TangemPayCurrencyFactory,
     private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore,
+    deliveryLineLoader: TangemPayDeliveryLineLoader,
 ) : Model(),
     TangemPayTxHistoryUiActions,
     TangemPayDetailIntents,
@@ -141,11 +144,14 @@ internal class TangemPayDetailsModel @Inject constructor(
     private val cashback = cashbackControllerFactory.create(scope = modelScope, accountStatus = currentStatus)
 
     val uiState: StateFlow<TangemPayDetailsUM> = combine(
-        baseState,
-        cashback.state,
-        getBalanceHidingSettingsUseCase.isBalanceHidden(),
-    ) { state, cashbackState, isBalanceHidden ->
-        state.withCashback(cashbackState).copy(isBalanceHidden = isBalanceHidden)
+        flow = baseState,
+        flow2 = cashback.state,
+        flow3 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
+        flow4 = deliveryLineLoader.observe(currentStatus),
+    ) { state, cashbackState, isBalanceHidden, deliveryLines ->
+        state.withCashback(cashbackState)
+            .withDeliveryLinesIfEnabled(deliveryLines)
+            .copy(isBalanceHidden = isBalanceHidden)
     }.stateIn(modelScope, SharingStarted.Eagerly, baseState.value)
 
     private val refreshStateJobHolder = JobHolder()
@@ -204,6 +210,16 @@ internal class TangemPayDetailsModel @Inject constructor(
                 handleKycAdditionalInfo(state)
             }
             .launchIn(modelScope)
+    }
+
+    @RemoveWithToggle(
+        toggleName = "AND_20269_PAY_PLASTIC_DELIVERY_DATE_ENABLED",
+        description = "apply withDeliveryLines always, drop the old banner description from the factory",
+    )
+    private fun TangemPayDetailsUM.withDeliveryLinesIfEnabled(
+        deliveryLines: Map<String, TextReference>,
+    ): TangemPayDetailsUM {
+        return if (tangemPayFeatureToggles.isPlasticDeliveryDateEnabled) withDeliveryLines(deliveryLines) else this
     }
 
     private fun isInitialKycAdditionalInfoRequired(): Boolean =

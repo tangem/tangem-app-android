@@ -5,6 +5,7 @@ import com.google.common.truth.Truth
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -177,6 +178,20 @@ class DateTimeFormattersTest {
 
         // Assert
         Truth.assertThat(actual).isEqualTo("Jun")
+    }
+
+    @Test
+    fun `GIVEN explicit locale WHEN getBestFormatterBySkeleton THEN pattern and names follow that locale`() {
+        // Arrange
+        Locale.setDefault(Locale.US)
+        val locale = Locale("ru")
+
+        // Act
+        val formatter = DateTimeFormatters.getBestFormatterBySkeleton(skeleton = "MMM d", locale = locale)
+
+        // Assert
+        verify(exactly = 1) { DateFormat.getBestDateTimePattern(locale, "MMM d") }
+        Truth.assertThat(formatter.locale).isEqualTo(locale)
     }
 
     @Test

@@ -27,6 +27,7 @@ import com.tangem.domain.models.tangempay.isAwaitingActivation
 import com.tangem.domain.models.tangempay.isFrozen
 import com.tangem.domain.models.tangempay.thumbnailUrl
 import com.tangem.domain.tangempay.utils.isKycAdditionalInfoActionRequired
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.common.PayMenuItems
 import com.tangem.features.tangempay.common.TangemPayDropDownItemUM
 import com.tangem.features.tangempay.common.canAddFunds
@@ -220,7 +221,13 @@ internal class TangemPayDetailsStateFactory(
                 if (card.isPlaceholder) {
                     CardsProgressBannerUM.PlasticIssuing
                 } else {
-                    CardsProgressBannerUM.Delivering(onActivateClick = { intents.onActivateCardClick(card.id) })
+                    CardsProgressBannerUM.Delivering(
+                        cardId = card.id,
+                        description = TangemPayDeliveryLineUM.Text(
+                            resourceReference(R.string.tangempay_card_delivery_banner_description),
+                        ),
+                        onActivateClick = { intents.onActivateCardClick(card.id) },
+                    )
                 }
             }
             deliveringCards.size > 1 -> CardsProgressBannerUM.DeliveringMultiple

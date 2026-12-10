@@ -30,5 +30,9 @@
     {
         "name": "AND_20276_EUR_BANK_WITHDRAW_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_20269_PAY_PLASTIC_DELIVERY_DATE_ENABLED",
+        "version": "undefined"
     }
 ]

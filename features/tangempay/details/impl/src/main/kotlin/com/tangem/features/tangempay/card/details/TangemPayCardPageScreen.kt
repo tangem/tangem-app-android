@@ -35,6 +35,7 @@ import com.tangem.core.ui.utils.LastItemAtBottomArrangement
 import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.tangempay.TangemPayCardType
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.card.gpay.AddToGoogleWalletButtonState
 import com.tangem.features.tangempay.card.gpay.AddToWalletBlockState
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletButton
@@ -244,7 +245,8 @@ private fun CardDeliveryLayout(
                 )
                 is TangemPayCardDeliveryUM.OnItsWay -> TangemPayDeliveryStatusBlock(
                     title = resourceReference(R.string.tangempay_card_delivery_banner_title),
-                    description = null,
+                    description = (state.description as? TangemPayDeliveryLineUM.Text)?.text,
+                    isDescriptionLoading = state.description is TangemPayDeliveryLineUM.Loading,
                     modifier = Modifier.padding(top = CardToStatusSpacing),
                 )
             }
@@ -574,6 +576,17 @@ private class ProgressStatusPreviewProvider : CollectionPreviewParameterProvider
 private class CardDeliveryPreviewProvider : CollectionPreviewParameterProvider<TangemPayCardDeliveryUM>(
     collection = listOf(
         TangemPayCardDeliveryUM.Issuing,
-        TangemPayCardDeliveryUM.OnItsWay(onGotCardClick = {}),
+        TangemPayCardDeliveryUM.OnItsWay(description = null, onGotCardClick = {}),
+        TangemPayCardDeliveryUM.OnItsWay(description = TangemPayDeliveryLineUM.Loading, onGotCardClick = {}),
+        TangemPayCardDeliveryUM.OnItsWay(
+            description = TangemPayDeliveryLineUM.Text(
+                resourceReference(R.string.tangempay_card_delivery_expected_date, wrappedList("Nov\u00A024")),
+            ),
+            onGotCardClick = {},
+        ),
+        TangemPayCardDeliveryUM.OnItsWay(
+            description = TangemPayDeliveryLineUM.Text(resourceReference(R.string.tangempay_card_delivery_usual_time)),
+            onGotCardClick = {},
+        ),
     ),
 )

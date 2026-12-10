@@ -174,17 +174,18 @@ object DateTimeFormatters {
      * @param skeleton The skeleton is an alternative to the pattern. The difference is that the pattern rigidly
      * defines the date/time format, while the skeleton specifies only the date/time components (year, month, day, etc.)
      * So the order of the components and separators (space, comma, etc.) is not taken into account.
+     * @param locale The locale of the pattern and of the month and day names.
      * @see [dateYYYY], [dateMMMdd], [dateDDMMYYYY], [dateTimeFormatter]
      */
-    fun getBestFormatterBySkeleton(skeleton: String): DateTimeFormatter {
+    fun getBestFormatterBySkeleton(skeleton: String, locale: Locale = Locale.getDefault()): DateTimeFormatter {
         val skeletonWithLocale = skeleton.replaceHourLetters()
-        val icuPattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeletonWithLocale)
+        val icuPattern = DateFormat.getBestDateTimePattern(locale, skeletonWithLocale)
         val jodaPattern = icuPatternToJodaPattern(icuPattern)
 
         return DateTimeFormatterBuilder()
             .appendPattern(jodaPattern)
             .toFormatter()
-            .withLocale(Locale.getDefault())
+            .withLocale(locale)
     }
 
     /**

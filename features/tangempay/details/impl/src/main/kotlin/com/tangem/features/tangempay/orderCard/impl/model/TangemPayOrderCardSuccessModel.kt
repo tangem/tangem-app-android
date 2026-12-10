@@ -7,6 +7,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.orderCard.api.TangemPayOrderCardIntent
 import com.tangem.features.tangempay.orderCard.impl.TangemPayOrderCardSuccessComponent
@@ -22,6 +23,7 @@ internal class TangemPayOrderCardSuccessModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     analytics: AnalyticsEventHandler,
+    tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayOrderCardSuccessComponent.Params>()
@@ -30,7 +32,7 @@ internal class TangemPayOrderCardSuccessModel @Inject constructor(
         field = MutableStateFlow(
             TangemPayOrderCardSuccessScreenUM(
                 deliveryEtaMaxBusinessDays = params.deliveryEtaMaxBusinessDays,
-                email = params.email,
+                email = params.email.takeUnless { tangemPayFeatureToggles.isPlasticDeliveryDateEnabled },
                 buttonText = resourceReference(
                     when (params.intent) {
                         TangemPayOrderCardIntent.Issue -> R.string.tangempay_order_success_show_card
