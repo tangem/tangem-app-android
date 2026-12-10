@@ -388,7 +388,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
 
         bottomSheetNavigation.activate(
             CollectiblesAutoBuybackConverter.convert(
-                CollectiblesAutoBuybackConverter.Input(amount = step.amount, price = machine?.total, pack = step.pack),
+                CollectiblesAutoBuybackConverter.Input(amount = step.amount, price = machine?.price, pack = step.pack),
             ),
         )
     }
