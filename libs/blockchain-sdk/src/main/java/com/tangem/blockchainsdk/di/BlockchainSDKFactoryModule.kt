@@ -7,6 +7,7 @@ import com.tangem.blockchain.common.logging.BlockchainSDKLogger
 import com.tangem.blockchainsdk.BlockchainProvidersResponse
 import com.tangem.blockchainsdk.BlockchainSDKFactory
 import com.tangem.blockchainsdk.DefaultBlockchainSDKFactory
+import com.tangem.blockchainsdk.GachaVaultProgramIdProvider
 import com.tangem.blockchainsdk.WalletManagerFactoryCreator
 import com.tangem.blockchainsdk.analytics.BlockchainExceptionHandler
 import com.tangem.blockchainsdk.accountcreator.DefaultAccountCreator
@@ -97,6 +98,7 @@ internal object BlockchainSDKFactoryModule {
         blockchainSdkConfig: BlockchainSdkConfig,
         blockchainProvidersTypesManager: BlockchainProvidersTypesManager,
         walletManagerFactoryCreator: WalletManagerFactoryCreator,
+        gachaVaultProgramIdProvider: GachaVaultProgramIdProvider,
         blockchainExceptionHandler: BlockchainExceptionHandler,
         dispatchers: CoroutineDispatcherProvider,
     ): BlockchainSDKFactory {
@@ -104,6 +106,7 @@ internal object BlockchainSDKFactoryModule {
             blockchainSdkConfig = blockchainSdkConfig,
             blockchainProvidersTypesManager = blockchainProvidersTypesManager,
             walletManagerFactoryCreator = walletManagerFactoryCreator,
+            gachaVaultProgramIdProvider = gachaVaultProgramIdProvider,
             blockchainExceptionHandler = blockchainExceptionHandler,
             dispatchers = dispatchers,
         )

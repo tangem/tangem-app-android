@@ -40,6 +40,7 @@ internal class DefaultBlockchainSDKFactoryTest {
             blockchainSdkConfig = mockk(),
             blockchainProvidersTypesManager = blockchainProvidersTypesManager,
             walletManagerFactoryCreator = mockk(),
+            gachaVaultProgramIdProvider = mockk(relaxed = true),
             blockchainExceptionHandler = blockchainExceptionHandler,
             dispatchers = TestingCoroutineDispatcherProvider(),
         )
