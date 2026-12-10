@@ -11,6 +11,7 @@ import com.tangem.domain.staking.model.StakingOption
 import com.tangem.domain.staking.model.common.RewardInfo
 import com.tangem.domain.staking.model.common.RewardType
 import com.tangem.domain.staking.model.optionOrNull
+import com.tangem.domain.staking.model.stakedValidatorRewardInfo
 import com.tangem.domain.staking.model.stakingBalanceData
 import com.tangem.lib.crypto.BlockchainUtils
 import java.math.BigDecimal
@@ -92,15 +93,6 @@ class ResolveEarnRateUseCase {
             isActive = isActive,
             source = EarnRate.Source.Staking(integrationId = option.integrationId, rewardType = rewardInfo.type),
         )
-    }
-
-    /** Rate of a validator the user actually stakes with, or `null` when they stake with none. */
-    private fun StakingOption.StakeKit.stakedValidatorRewardInfo(balance: StakingBalance.Data.StakeKit?): RewardInfo? {
-        val validatorsByAddress = yield.validators.associateBy { it.address }
-        return balance?.balance
-            ?.items
-            ?.mapNotNull { it.validatorAddress }
-            ?.firstNotNullOfOrNull { address -> validatorsByAddress[address]?.rewardInfo }
     }
 
     private fun StakingOption.StakeKit.preferredValidatorRewardInfo(): RewardInfo? = yield.validators
