@@ -1,6 +1,6 @@
 package com.tangem.features.collectibles.impl.stories.ui.state
 
-import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 
@@ -27,8 +27,8 @@ internal data class CollectiblesStoriesUM(
     val onContinueClick: () -> Unit,
     val onCloseClick: () -> Unit,
     val onHoldChange: (Boolean) -> Unit,
-    val onSurfaceAttach: (SurfaceView) -> Unit,
-    val onSurfaceDetach: (SurfaceView) -> Unit,
+    val onSurfaceAttach: (TextureView) -> Unit,
+    val onSurfaceDetach: (TextureView) -> Unit,
     val isWaitingForVideo: Boolean = false,
     val isInForeground: Boolean = true,
 )
