@@ -58,33 +58,40 @@ internal fun MultiWalletAccessCodeEnter(
 
         val focusRequester = remember { FocusRequester() }
 
-        OutlineTextField(
-            isExcludedFromAutofill = true,
-            modifier = Modifier
-                .focusRequester(focusRequester)
-                .fillMaxWidth(),
-            value = if (reEnterAccessCodeState) {
-                state.accessCodeSecond
-            } else {
-                state.accessCodeFirst
-            },
-            onValueChange = if (reEnterAccessCodeState) {
-                state.onAccessCodeSecondChange
-            } else {
-                state.onAccessCodeFirstChange
-            },
-            label = stringResourceSafe(id = R.string.onboarding_wallet_info_title_third),
-            isError = state.hasCodesNotMatchError || state.hasAtLeast4CharError,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            caption = when {
-                state.hasCodesNotMatchError && reEnterAccessCodeState ->
-                    stringResourceSafe(R.string.onboarding_access_codes_doesnt_match)
-                state.hasAtLeast4CharError && !reEnterAccessCodeState ->
-                    stringResourceSafe(R.string.onboarding_access_code_too_short)
-                else -> null
-            },
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccessCodePasteGuard(isPasteAllowed = state.isPasteAllowed) {
+                OutlineTextField(
+                    isExcludedFromAutofill = true,
+                    modifier = Modifier
+                        .focusRequester(focusRequester)
+                        .fillMaxWidth(),
+                    value = if (reEnterAccessCodeState) {
+                        state.accessCodeSecond
+                    } else {
+                        state.accessCodeFirst
+                    },
+                    onValueChange = if (reEnterAccessCodeState) {
+                        state.onAccessCodeSecondChange
+                    } else {
+                        state.onAccessCodeFirstChange
+                    },
+                    label = stringResourceSafe(id = R.string.onboarding_wallet_info_title_third),
+                    isError = state.hasCodesNotMatchError || state.hasAtLeast4CharError,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    caption = when {
+                        state.hasCodesNotMatchError && reEnterAccessCodeState ->
+                            stringResourceSafe(R.string.onboarding_access_codes_doesnt_match)
+                        state.hasAtLeast4CharError && !reEnterAccessCodeState ->
+                            stringResourceSafe(R.string.onboarding_access_code_too_short)
+                        else -> null
+                    },
+                )
+            }
+            if (state.hasEdgeSpacesWarning && !reEnterAccessCodeState) {
+                AccessCodeEdgeSpacesWarning(modifier = Modifier.fillMaxWidth())
+            }
+        }
 
         LaunchedEffect(Unit) {
             delay(timeMillis = 200)

@@ -13,6 +13,7 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.child.accessCodeSource
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.sdk.api.BackupServiceProvider
+import com.tangem.sdk.api.featuretoggles.CardSdkFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,11 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
     private val backupServiceProvider: BackupServiceProvider,
     private val analyticsHandler: AnalyticsEventHandler,
     onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
+    cardSdkFeatureToggles: CardSdkFeatureToggles,
 ) : Model() {
+
+    private val keepsAccessCodeEdgeSpaces: Boolean = cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled
+    private var edgeSpacesWarnedCode: String? = null
 
     private val _uiState = MutableStateFlow(getInitialState())
     private val params = paramsContainer.require<MultiWalletChildParams>()
@@ -62,6 +67,7 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
                         step = MultiWalletAccessCodeUM.Step.Intro,
                         accessCodeFirst = TextFieldValue(""),
                         accessCodeSecond = TextFieldValue(""),
+                        hasEdgeSpacesWarning = false,
                     )
                 }
             }
@@ -81,13 +87,17 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
         onAccessCodeFirstChange = ::onAccessCodeFirstChange,
         onAccessCodeSecondChange = ::onAccessCodeSecondChange,
         onContinue = ::onContinue,
+        isPasteAllowed = !keepsAccessCodeEdgeSpaces,
     )
 
     private fun onAccessCodeFirstChange(textFieldValue: TextFieldValue) {
         _uiState.update { state ->
+            val code = normalize(textFieldValue.text)
+            if (code != edgeSpacesWarnedCode) edgeSpacesWarnedCode = null
             state.copy(
                 accessCodeFirst = textFieldValue,
                 hasAtLeast4CharError = false,
+                hasEdgeSpacesWarning = state.hasEdgeSpacesWarning && code == edgeSpacesWarnedCode,
             )
         }
     }
@@ -107,16 +117,24 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
                 _uiState.update { it.copy(step = MultiWalletAccessCodeUM.Step.AccessCode) }
             }
             MultiWalletAccessCodeUM.Step.AccessCode -> {
-                if (_uiState.value.accessCodeFirst.text.length >= MINIMUM_ACCESS_CODE_LENGTH) {
-                    _uiState.update { state ->
-                        state.copy(
-                            step = MultiWalletAccessCodeUM.Step.ConfirmAccessCode,
-                            hasAtLeast4CharError = false,
-                        )
+                val code = normalize(_uiState.value.accessCodeFirst.text)
+                when {
+                    code.isBlank() || code.length < MINIMUM_ACCESS_CODE_LENGTH -> {
+                        _uiState.update { it.copy(hasAtLeast4CharError = true) }
                     }
-                } else {
-                    _uiState.update {
-                        it.copy(hasAtLeast4CharError = true)
+                    needsEdgeSpacesWarning(code) -> {
+                        edgeSpacesWarnedCode = code
+                        _uiState.update { it.copy(hasEdgeSpacesWarning = true) }
+                        return
+                    }
+                    else -> {
+                        _uiState.update { state ->
+                            state.copy(
+                                step = MultiWalletAccessCodeUM.Step.ConfirmAccessCode,
+                                hasAtLeast4CharError = false,
+                                hasEdgeSpacesWarning = false,
+                            )
+                        }
                     }
                 }
 
@@ -124,11 +142,12 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
             }
             MultiWalletAccessCodeUM.Step.ConfirmAccessCode -> {
                 if (checkAccessCode()) {
-                    backupServiceProvider.backupService.setAccessCode(_uiState.value.accessCodeFirst.text)
+                    val code = normalize(_uiState.value.accessCodeFirst.text)
+                    backupServiceProvider.backupService.setAccessCode(code)
 
                     // make on done
                     params.multiWalletState.update {
-                        it.copy(accessCode = OnboardingMultiWalletState.AccessCode(uiState.value.accessCodeFirst.text))
+                        it.copy(accessCode = OnboardingMultiWalletState.AccessCode(code))
                     }
                     modelScope.launch { onDismiss.emit(Unit) }
                 }
@@ -138,8 +157,17 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
         }
     }
 
+    /** Must match the SDK: it trims the code on entry unless the edge spaces toggle is on. */
+    private fun normalize(code: String): String = if (keepsAccessCodeEdgeSpaces) code else code.trim()
+
+    private fun needsEdgeSpacesWarning(code: String): Boolean {
+        val hasEdgeSpaces = code.isNotEmpty() && (code.first().isWhitespace() || code.last().isWhitespace())
+        return keepsAccessCodeEdgeSpaces && hasEdgeSpaces && code != edgeSpacesWarnedCode
+    }
+
     private fun checkAccessCode(): Boolean {
-        if (_uiState.value.accessCodeFirst.text == _uiState.value.accessCodeSecond.text) {
+        val state = _uiState.value
+        if (normalize(state.accessCodeFirst.text) == normalize(state.accessCodeSecond.text)) {
             return true
         } else {
             _uiState.update {

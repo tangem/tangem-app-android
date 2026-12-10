@@ -225,25 +225,32 @@ private fun EnterContent(state: MultiWalletAccessCodeUM, isReEnter: Boolean) {
             style = TangemTheme.typography3.body.medium,
             color = TangemTheme.colors3.text.secondary,
         )
-        OutlineTextField(
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focusRequester),
-            isExcludedFromAutofill = true,
-            value = if (isReEnter) state.accessCodeSecond else state.accessCodeFirst,
-            onValueChange = if (isReEnter) state.onAccessCodeSecondChange else state.onAccessCodeFirstChange,
-            label = stringResourceSafe(id = R.string.onboarding_wallet_info_title_third),
-            isError = if (isReEnter) state.hasCodesNotMatchError else state.hasAtLeast4CharError,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            caption = when {
-                state.hasCodesNotMatchError && isReEnter ->
-                    stringResourceSafe(R.string.onboarding_access_codes_doesnt_match)
-                state.hasAtLeast4CharError && !isReEnter ->
-                    stringResourceSafe(R.string.onboarding_access_code_too_short)
-                else -> null
-            },
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccessCodePasteGuard(isPasteAllowed = state.isPasteAllowed) {
+                OutlineTextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                    isExcludedFromAutofill = true,
+                    value = if (isReEnter) state.accessCodeSecond else state.accessCodeFirst,
+                    onValueChange = if (isReEnter) state.onAccessCodeSecondChange else state.onAccessCodeFirstChange,
+                    label = stringResourceSafe(id = R.string.onboarding_wallet_info_title_third),
+                    isError = if (isReEnter) state.hasCodesNotMatchError else state.hasAtLeast4CharError,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    caption = when {
+                        state.hasCodesNotMatchError && isReEnter ->
+                            stringResourceSafe(R.string.onboarding_access_codes_doesnt_match)
+                        state.hasAtLeast4CharError && !isReEnter ->
+                            stringResourceSafe(R.string.onboarding_access_code_too_short)
+                        else -> null
+                    },
+                )
+            }
+            if (state.hasEdgeSpacesWarning && !isReEnter) {
+                AccessCodeEdgeSpacesWarning(modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 
     LaunchedEffect(Unit) {

@@ -152,6 +152,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
             activity = activity,
             featureToggles = SdkFeatureToggles(
                 isNewUserCodeUiEnabled = cardSdkFeatureToggles.isNewUserCodeFlowsEnabled,
+                isAccessCodeEdgeSpacesEnabled = cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled,
             ),
             onSupportRequested = cardSdkSupportChatRouter::request,
         )
