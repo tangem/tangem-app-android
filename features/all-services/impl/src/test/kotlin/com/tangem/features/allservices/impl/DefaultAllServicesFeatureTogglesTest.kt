@@ -14,6 +14,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 internal class DefaultAllServicesFeatureTogglesTest {
 
@@ -94,6 +96,21 @@ internal class DefaultAllServicesFeatureTogglesTest {
         // Assert
         assertThat(toggles.isAllServicesEnabled).isTrue()
         coVerify(exactly = 1) { abTestsManager.getValue(any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN phase two toggle WHEN read THEN phase two follows it`(isToggleEnabled: Boolean) {
+        // Arrange
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED)
+        } returns isToggleEnabled
+
+        // Act
+        val actual = createToggles().isPhaseTwoEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isToggleEnabled)
     }
 
     private fun stubVariant(value: String) {

@@ -9,12 +9,11 @@ import com.tangem.features.feed.earn.EarnTypeComponent
 
 internal class EarnTypeIntroComponent(
     context: AppComponentContext,
-    params: EarnTypeComponent.Params,
+    private val params: EarnTypeComponent.Params,
     private val onContinue: () -> Unit,
     private val onClose: () -> Unit,
 ) : ComposableContentComponent, AppComponentContext by context {
 
-    @Suppress("UnusedPrivateProperty")
     private val model: EarnTypeIntroModel = getOrCreateModel(params = params)
 
     private val state = earnTypeIntroUM(params.type)
@@ -23,7 +22,7 @@ internal class EarnTypeIntroComponent(
     override fun Content(modifier: Modifier) {
         EarnTypeIntroScreen(
             state = state,
-            onContinueClick = onContinue,
+            onContinueClick = if (params.shouldContinueInFeed) model::continueInFeed else onContinue,
             onCloseClick = onClose,
             modifier = modifier,
         )
