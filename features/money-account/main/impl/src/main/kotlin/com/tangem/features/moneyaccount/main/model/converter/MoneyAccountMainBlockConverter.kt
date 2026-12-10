@@ -30,7 +30,7 @@ internal class MoneyAccountMainBlockConverter(
             )
             is MoneyAccountStatusValue.Onboarding.Activating -> MoneyAccountMainUM.Onboarding(
                 subtitle = resourceReference(statusValue.step.subtitleRes()),
-                onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
+                onClick = statusValue.step.onClick(),
             )
             is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(
                 subtitle = resourceReference(R.string.tangempay_action_required_title),
@@ -85,6 +85,15 @@ internal class MoneyAccountMainBlockConverter(
                 }
             }
         }
+    }
+
+    private fun MoneyAccountStatusValue.Onboarding.Activating.Step.onClick(): () -> Unit = when (this) {
+        MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION -> {
+            moneyAccountIntents::onMoneyAccountVerificationClicked
+        }
+        MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
+        MoneyAccountStatusValue.Onboarding.Activating.Step.AWAITING_DEPOSIT,
+        -> moneyAccountIntents::onMoneyAccountActivatingClicked
     }
 
     private fun MoneyAccountStatusValue.Onboarding.Activating.Step.subtitleRes(): Int = when (this) {
