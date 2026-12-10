@@ -42,6 +42,7 @@ internal object DeepLinkPresets {
         preset("tangem://mcp.authorization", "tangem://mcp.authorization?user_code=ABCD-1234"),
         preset("tangem://intent", "tangem://intent?id=INTENT_ID&source=express&type=exchange"),
         preset("tangem://predictions", "tangem://predictions"),
+        preset("tangem://services", "tangem://services?category=earn"),
         preset("wc:", "wc:TOPIC@2?relay-protocol=irn&symKey=SYM_KEY"),
         preset("tangem://wc", "tangem://wc?uri=wc%3ATOPIC%402%3Frelay-protocol%3Dirn%26symKey%3DSYM_KEY"),
         preset("tangem://campaigns", "tangem://campaigns?campaignId=1"),

@@ -10,6 +10,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.features.allservices.api.AllServicesCategory
 import com.tangem.features.allservices.api.AllServicesComponent
 import com.tangem.features.allservices.impl.entries.AllServicesSection
 import com.tangem.features.allservices.impl.entries.CryptoAccountEntry
@@ -36,15 +37,15 @@ import dagger.assisted.AssistedInject
 @Suppress("UnusedPrivateProperty")
 internal class DefaultAllServicesComponent @AssistedInject constructor(
     @Assisted private val context: AppComponentContext,
-    @Assisted params: Unit,
+    @Assisted params: AllServicesComponent.Params,
     addWalletComponentFactory: AddWalletComponent.Factory,
 ) : AllServicesComponent, AppComponentContext by context {
 
-    private val model: AllServicesModel = getOrCreateModel()
+    private val model: AllServicesModel = getOrCreateModel(params)
 
     private val sections: List<AllServicesSection> = listOf(
         AllServicesSection(
-            key = "account",
+            category = AllServicesCategory.Account,
             title = resourceReference(R.string.common_account),
             entries = listOf(
                 CryptoAccountEntry(context = child(key = CryptoAccountEntry.KEY)),
@@ -52,7 +53,7 @@ internal class DefaultAllServicesComponent @AssistedInject constructor(
             ),
         ),
         AllServicesSection(
-            key = "payments",
+            category = AllServicesCategory.Payments,
             title = resourceReference(R.string.tangempay_unified_onboarding_payments_caption),
             entries = listOf(
                 PaymentCardEntry(context = child(key = PaymentCardEntry.KEY)),
@@ -60,7 +61,7 @@ internal class DefaultAllServicesComponent @AssistedInject constructor(
             ),
         ),
         AllServicesSection(
-            key = "invest",
+            category = AllServicesCategory.Invest,
             title = resourceReference(R.string.all_services_section_invest_trade),
             entries = listOf(
                 marketEntry(AllServicesMarket.Crypto),
@@ -70,7 +71,7 @@ internal class DefaultAllServicesComponent @AssistedInject constructor(
             ),
         ),
         AllServicesSection(
-            key = "earn",
+            category = AllServicesCategory.Earn,
             title = resourceReference(R.string.feed_tab_earn),
             entries = listOf(
                 StakingEntry(context = child(key = StakingEntry.KEY)),
@@ -109,6 +110,9 @@ internal class DefaultAllServicesComponent @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory : AllServicesComponent.Factory {
-        override fun create(context: AppComponentContext, params: Unit): DefaultAllServicesComponent
+        override fun create(
+            context: AppComponentContext,
+            params: AllServicesComponent.Params,
+        ): DefaultAllServicesComponent
     }
 }
