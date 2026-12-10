@@ -321,7 +321,7 @@
   <string name="collectibles_activity_log_load_error">Не удалось загрузить данные…</string>
   <string name="collectibles_activity_log_machine">Автомат</string>
   <string name="collectibles_activity_log_manual_buyback">Выкуп вручную</string>
-  <string name="collectibles_activity_log_purchase_pack">Купить пак</string>
+  <string name="collectibles_activity_log_purchase_pack">Покупка пака</string>
   <string name="collectibles_activity_log_received_nft">Получен NFT</string>
   <string name="collectibles_activity_log_refund_subtitle">Компенсация от нашего партнёра</string>
   <string name="collectibles_activity_log_refunded_message">Средства за эту покупку возвращены</string>
@@ -1883,18 +1883,19 @@
   <string name="money_account_main_status_dialog_failed_title">Не удалось активировать счёт</string>
   <string name="money_account_main_status_dialog_hide_account">Скрыть счёт с главного экрана</string>
   <string name="money_account_main_status_dialog_join_waitlist">Встать в лист ожидания</string>
-  <string name="money_account_main_status_dialog_not_started_description">Получайте переводы ACH по собственным реквизитам счёта в США. Отдельный баланс, карта остаётся как есть. Обычно счёт готов в течение 2 дней.</string>
+  <string name="money_account_main_status_dialog_not_started_description">Получайте переводы ACH по собственным реквизитам счёта в США. Отдельный баланс, карта остаётся как есть.</string>
   <string name="money_account_main_status_dialog_not_started_terms_link">Условия виртуального счёта Tangem Pay</string>
   <string name="money_account_main_status_dialog_not_started_terms_notice">Нажимая «Активировать», вы принимаете\n%s</string>
   <string name="money_account_main_status_dialog_verification_declined_description">К сожалению, нам не удалось подтвердить вашу личность по предоставленным данным</string>
   <string name="money_account_main_status_dialog_verification_declined_title">Не удалось подтвердить вашу личность</string>
-  <string name="money_account_main_status_dialog_verification_description">Обычно это занимает несколько минут. Статус можно посмотреть ниже</string>
+  <string name="money_account_main_status_dialog_verification_description">Обычно это занимает несколько минут</string>
   <string name="money_account_main_status_dialog_verification_title">Подтверждаем вашу личность</string>
   <string name="money_account_main_status_dialog_view_status">Посмотреть статус</string>
   <string name="money_account_main_status_failed">Ошибка</string>
   <string name="money_account_main_status_verification">Верификация в процессе…</string>
   <string name="money_account_main_status_yield_mode_disabled">Режим доходности отключён</string>
   <string name="money_account_main_status_yield_mode_enabled">Режим доходности включён</string>
+  <string name="money_account_menu_item_terms">Условия</string>
   <string name="money_account_onboarding_currency_card_caption">Валюта счёта</string>
   <string name="money_account_onboarding_description">Работает как обычный банковский счёт. Но на базе крипты и полностью под вашим контролем.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay — не банк. Реквизиты счёта предоставляет SSB Bank. Средства хранятся в виде USDC, а не вкладов в SSB Bank. USDC не застрахован FDIC.</string>
@@ -1903,7 +1904,7 @@
   <string name="money_account_onboarding_fees_notice">Переводы SWIFT не поддерживаются. Если вы отправите такой перевод, он будет возвращён</string>
   <string name="money_account_onboarding_fees_provider">Провайдер</string>
   <string name="money_account_onboarding_fees_title">Комиссии</string>
-  <string name="money_account_onboarding_secondary_button">Условия и комиссии</string>
+  <string name="money_account_onboarding_secondary_button">Условия</string>
   <string name="money_account_onboarding_success_title">Открываем ваш счёт в USD</string>
   <string name="money_account_onboarding_terms_link">Условия использования</string>
   <string name="money_account_onboarding_terms_notice">Используя сервис, вы принимаете %1$s провайдера</string>
@@ -2028,6 +2029,8 @@
   <string name="notification_yield_promo_button">Условия программы</string>
   <string name="notification_yield_promo_text">Внесите депозит от $100, удерживайте его 30 дней и получите бонус $10</string>
   <string name="notification_yield_promo_title">Подключите Режим доходности!</string>
+  <string name="offramp_usd_account_activation_description">Получайте переводы ACH по собственным реквизитам счёта в США. Отдельный баланс, карта остаётся как есть.</string>
+  <string name="offramp_usd_account_activation_title">Активировать счёт в USD</string>
   <string name="onboarding_access_code_feature_1_description">Установите единый код доступа для защиты всех ваших карт или колец</string>
   <string name="onboarding_access_code_feature_1_title">Защита</string>
   <string name="onboarding_access_code_feature_2_description">Установите индивидуальный код доступа для каждой карты или кольца позже.</string>
@@ -3554,6 +3557,7 @@
     <item quantity="other">%d счёта</item>
   </plurals>
   <string name="tangempay_main_group_title">Pay</string>
+  <string name="tangempay_main_name">Карты</string>
   <string name="tangempay_main_select_plan">Выбрать тариф</string>
   <string name="tangempay_maximum_cards_issued_description">Закройте одну карту, чтобы добавить новую</string>
   <string name="tangempay_maximum_cards_issued_for_plan_description">Перейдите на более высокий тариф, чтобы иметь больше карт</string>
@@ -3652,7 +3656,7 @@
   <string name="tangempay_other_networks_subtitle">Затем переведите на платёжный счёт, без комиссии</string>
   <string name="tangempay_other_networks_title">Отправьте USDT/USDC в любой EVM-сети на ваш Tangem Wallet</string>
   <string name="tangempay_pay_support">Поддержка</string>
-  <string name="tangempay_payment_account">Платежный аккаунт</string>
+  <string name="tangempay_payment_account">Карта</string>
   <string name="tangempay_payment_account_sync_needed">Сессия истекла</string>
   <string name="tangempay_pin_validation_error_message">Слабый ПИН: не используйте повторы или последовательности.</string>
   <string name="tangempay_plan_menu_subtitle">Текущий тариф: %s</string>
@@ -3777,8 +3781,8 @@
   <string name="tangempay_waitlist_joined_message">Вы в листе ожидания</string>
   <string name="tangempay_waitlist_marketing_consent">Я также хочу получать маркетинговые сообщения от Tangem. Вы можете отозвать согласие в любое время — см. %s</string>
   <string name="tangempay_waitlist_title">Встать в лист ожидания</string>
-  <string name="tangempay_withdraw_bank_account_type_checking">Checking</string>
-  <string name="tangempay_withdraw_bank_account_type_saving">Saving</string>
+  <string name="tangempay_withdraw_bank_account_type_checking">Текущий счёт</string>
+  <string name="tangempay_withdraw_bank_account_type_saving">Сберегательный счёт</string>
   <string name="tangempay_withdraw_bank_account_type_screen_title">Выберите тип счёта</string>
   <string name="tangempay_withdraw_bank_account_type_title">Тип счёта</string>
   <string name="tangempay_withdraw_bank_amount_error_min">Сумма вывода должна быть не меньше %s</string>
