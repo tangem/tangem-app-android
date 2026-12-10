@@ -25,16 +25,20 @@ dependencies {
     api(projects.features.jointAccount.api)
 
     /** Common */
+    implementation(projects.common)
     implementation(projects.common.ui)
 
     /** Features */
     implementation(projects.features.commonFeatures.api)
+    implementation(projects.features.introduction.api)
+    implementation(projects.features.onboardingV2.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.wallet.api)
     implementation(projects.features.usedesk.api)
 
     /** Domain */
     implementation(projects.domain.account)
+    implementation(projects.domain.appsflyer)
     implementation(projects.domain.account.status)
     implementation(projects.domain.common)
     implementation(projects.domain.jointAccount)

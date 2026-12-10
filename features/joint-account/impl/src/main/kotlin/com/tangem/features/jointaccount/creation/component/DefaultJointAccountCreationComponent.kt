@@ -43,6 +43,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
 
     private val childParams = JointAccountCreationChildParams(
         source = params.source,
+        isShortFlow = params.isShortFlow,
         draftHolder = model.draftHolder,
     )
 
@@ -109,7 +110,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
         return JointAccountConfigComponent(
             appComponentContext = childContext,
             params = childParams,
-            onCloseClick = { router.pop() },
+            onCloseClick = ::closeFlow,
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
         )
     }
@@ -118,7 +119,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
         return JointAccountCompositionComponent(
             appComponentContext = childContext,
             params = childParams,
-            onCloseClick = { router.pop() },
+            onCloseClick = ::closeFlow,
         )
     }
 
@@ -135,7 +136,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
                 buttonText = resourceReference(R.string.common_create_account),
                 initialName = draft.displayName,
                 onContinueClick = ::onDisplayNameContinue,
-                onCloseClick = { router.pop() },
+                onCloseClick = ::closeFlow,
             ),
         )
     }
@@ -147,10 +148,14 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
 
     private fun onChildBack() {
         if (stack.value.backStack.isEmpty()) {
-            router.pop()
+            closeFlow()
         } else {
             stackNavigation.pop()
         }
+    }
+
+    private fun closeFlow() {
+        model.closeFlow(isShortFlow = params.isShortFlow)
     }
 
     @AssistedFactory

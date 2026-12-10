@@ -33,6 +33,10 @@ internal class AppsFlyerDeeplinkTargetTest {
         ),
         FromModel(deepLinkValue = "PREDICTIONS", expected = null),
         FromModel(
+            deepLinkValue = "joint_short_flow",
+            expected = AppsFlyerDeeplinkTarget.Known(AppsFlyerDeeplink.JointShortFlow),
+        ),
+        FromModel(
             deepLinkValue = "tpay_for_oxford",
             expected = AppsFlyerDeeplinkTarget.TangemPayCampaign(key = "tpay_for_oxford"),
         ),

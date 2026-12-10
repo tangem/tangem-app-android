@@ -9,9 +9,16 @@ internal data class JointAccountPromoUM(
     val subtitle: TextReference,
     val points: ImmutableList<PointUM>,
     val isContinueLoading: Boolean = false,
+    val legal: LegalUM? = null,
+    val continueText: TextReference,
     val onContinueClick: () -> Unit,
-    val onCloseClick: () -> Unit,
+    val onCloseClick: (() -> Unit)?,
 ) {
+
+    data class LegalUM(
+        val onTermsOfServiceClick: () -> Unit,
+        val onPrivacyPolicyClick: () -> Unit,
+    )
 
     data class PointUM(
         val id: String,
