@@ -1,5 +1,6 @@
 package com.tangem.data.staking
 
+import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.grow.datasource.stakekit.StakeKitApi
 import com.tangem.grow.datasource.stakekit.models.request.SubmitTransactionHashRequestBody
 import com.tangem.datasource.local.preferences.AppPreferencesStore
@@ -25,7 +26,7 @@ internal class DefaultStakeKitTransactionHashRepository(
                 body = SubmitTransactionHashRequestBody(
                     hash = transactionHash,
                 ),
-            )
+            ).getOrThrow()
         }
     }
 

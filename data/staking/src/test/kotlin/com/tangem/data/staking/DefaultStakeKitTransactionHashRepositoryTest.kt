@@ -3,6 +3,8 @@ package com.tangem.data.staking
 import androidx.datastore.preferences.core.emptyPreferences
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.data.staking.StakeKitRepositoryFixtures.apiError
 import com.tangem.datasource.local.preferences.utils.getObjectListSync
 import com.tangem.domain.staking.model.UnsubmittedTransactionMetadata
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
@@ -55,6 +57,19 @@ internal class DefaultStakeKitTransactionHashRepositoryTest {
 
         // Assert
         coVerify { stakeKitApi.submitTransactionHash("tx-a", bodyOf("0xa")) }
+    }
+
+    @Test
+    fun `GIVEN api error WHEN submitHash THEN error cause thrown`() = runTest {
+        // Arrange
+        val cause = ApiResponseError.NetworkException()
+        coEvery { stakeKitApi.submitTransactionHash(any(), any()) } returns apiError(cause)
+
+        // Act
+        val actual = runCatching { repository.submitHash("tx-a", "0xa") }.exceptionOrNull()
+
+        // Assert
+        assertThat(actual).isSameInstanceAs(cause)
     }
 
     @Test
