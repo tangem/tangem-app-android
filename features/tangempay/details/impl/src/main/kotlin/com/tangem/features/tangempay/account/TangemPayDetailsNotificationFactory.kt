@@ -12,6 +12,7 @@ import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.TangemPayCustomerTariffPlan
 import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
+import com.tangem.features.tangempay.common.session.createRenewSessionBannerState
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tiers.formatNextBillingDateOrNull
 import com.tangem.features.tangempay.tiers.formatRecurringFeeOrNull
@@ -22,7 +23,10 @@ internal class TangemPayDetailsNotificationFactory(
 ) {
     fun createErrorConfig(error: PaymentAccountStatusValue.Error?): TangemMessageBanner.State? = when (error) {
         null -> null
-        PaymentAccountStatusValue.Error.NotSynced -> createRenewSessionNotificationConfig()
+        PaymentAccountStatusValue.Error.NotSynced -> createRenewSessionBannerState(
+            onRenewClick = intents::onRenewSession,
+            isColdWallet = isColdWallet,
+        )
         else -> createAccountUnavailableConfig()
     }
 
@@ -100,20 +104,6 @@ internal class TangemPayDetailsNotificationFactory(
             iconEnd = alertIcon(),
         )
     }
-
-    private fun createRenewSessionNotificationConfig() = TangemMessageBanner.State(
-        title = resourceReference(R.string.tangempay_sync_needed_title),
-        variant = TangemMessageBanner.Variant.Error,
-        description = resourceReference(R.string.tangempay_sync_needed_body),
-        secondaryButton = TangemMessageBanner.Button(
-            text = resourceReference(R.string.tangempay_sync_needed_button),
-            onClick = intents::onRenewSession,
-            iconEnd = TangemIconUM.Icon(
-                iconRes = R.drawable.ic_tangem_24,
-                tintReference = { TangemTheme.colors3.icon.primary },
-            ).takeIf { isColdWallet },
-        ),
-    )
 
     private fun createAccountUnavailableConfig() = TangemMessageBanner.State(
         title = resourceReference(R.string.tangempay_temporarily_unavailable),

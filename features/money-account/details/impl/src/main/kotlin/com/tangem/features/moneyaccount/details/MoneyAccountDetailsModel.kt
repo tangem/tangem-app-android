@@ -54,6 +54,7 @@ import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
+import com.tangem.features.tangempay.common.session.withRenewSessionProgress
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -204,13 +205,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
     private fun updateRenewSessionProgress(isLoading: Boolean) {
         uiState.update { state ->
-            val banner = state.messageBanner
-            val button = banner?.secondaryButton
-            if (banner == null || button == null) {
-                state
-            } else {
-                state.copy(messageBanner = banner.copy(secondaryButton = button.copy(isLoading = isLoading)))
-            }
+            state.copy(messageBanner = state.messageBanner?.withRenewSessionProgress(isLoading))
         }
     }
 
