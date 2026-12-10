@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -59,7 +60,8 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
             delay(IN_FLIGHT_RECHECK)
         }
         val validUntil = overview.wallet.sessionKeys.newestFor(sessionKeyAddress)?.validUntil
-        if (validUntil == null || signingWindow(validUntil) == null) {
+        val window = validUntil?.let(::signingWindow)
+        if (validUntil == null || window == null) {
             emit(null)
             return
         }
@@ -69,9 +71,10 @@ class ObservePredictionOrderSessionKeyWindowUseCase(
             return
         }
         emit(PredictionOrderSessionKeyWindow(prepared = null))
-        prepare(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress, validUntil = validUntil)
-            ?.let { prepared -> emit(PredictionOrderSessionKeyWindow(prepared = prepared)) }
-        signingWindow(validUntil)?.let { window -> delay(window.toKotlinDuration()) }
+        withTimeoutOrNull(window.toKotlinDuration()) {
+            prepare(userWalletId = userWalletId, sessionKeyAddress = sessionKeyAddress, validUntil = validUntil)
+        }?.let { prepared -> emit(PredictionOrderSessionKeyWindow(prepared = prepared)) }
+        signingWindow(validUntil)?.let { remaining -> delay(remaining.toKotlinDuration()) }
         emit(null)
     }
 

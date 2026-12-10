@@ -1365,12 +1365,12 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN the session key checks stopped WHEN the plain button is tapped THEN the last prepared signing is confirmed again`() =
+        fun `GIVEN the session key checks stopped WHEN the plain button is tapped THEN no prepared signing is passed`() =
             runOrderTest {
                 // Arrange
                 sessionKeyWindow.value = SIGNING_WINDOW
                 coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns createPlaceResult().right()
-                coEvery { confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES) } returns SESSION_ROUTE
+                coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
                 val model = createQuotedModel()
                 runCurrent()
                 model.onPause()
@@ -1380,8 +1380,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 runCurrent()
 
                 // Assert
-                coVerify(exactly = 1) { confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES) }
-                coVerify(exactly = 0) { getSigningRoute(addresses = any()) }
+                coVerify(exactly = 0) { confirmPreparedSigning(prepared = any(), addresses = any()) }
+                coVerify(exactly = 1) { getSigningRoute(addresses = ADDRESSES) }
             }
 
         @Test

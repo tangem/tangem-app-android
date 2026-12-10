@@ -48,6 +48,7 @@ import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,13 +70,7 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         every { isRefused(USER_WALLET_ID, SESSION_KEY) } answers { isRefused }
     }
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider = mockk()
-    private val useCase = ObservePredictionOrderSessionKeyWindowUseCase(
-        stateService = stateService,
-        operationRunner = operationRunner,
-        tradingStore = tradingStore,
-        sessionCredentialsProvider = sessionCredentialsProvider,
-        clock = Clock.fixed(NOW, ZoneOffset.UTC),
-    )
+    private val fixedClockUseCase = createUseCase(clock = Clock.fixed(NOW, ZoneOffset.UTC))
 
     @BeforeEach
     fun setUp() {
@@ -151,6 +146,19 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
 
         // Assert
         assertThat(windows).containsExactly(OPEN, PredictionOrderSessionKeyWindow(prepared = PREPARED), null).inOrder()
+    }
+
+    @Test
+    fun `GIVEN the session credentials hang WHEN the signing margin is reached THEN the window closes`() = runTest {
+        // Arrange
+        coEvery { sessionCredentialsProvider.get(USER_WALLET_ID) } coAnswers { awaitCancellation() }
+        val windows = collect(useCase = createUseCase(clock = virtualClock()))
+
+        // Act
+        advanceTimeBy(delayTimeMillis = WINDOW.toMillis() + 1)
+
+        // Assert
+        assertThat(windows).containsExactly(OPEN, null).inOrder()
     }
 
     @Test
@@ -429,7 +437,25 @@ internal class ObservePredictionOrderSessionKeyWindowUseCaseTest {
         coVerify(exactly = 1) { operationRunner.isInFlight(USER_WALLET_ID, SESSION_KEY) }
     }
 
-    private fun TestScope.collect(): List<PredictionOrderSessionKeyWindow?> {
+    private fun createUseCase(clock: Clock) = ObservePredictionOrderSessionKeyWindowUseCase(
+        stateService = stateService,
+        operationRunner = operationRunner,
+        tradingStore = tradingStore,
+        sessionCredentialsProvider = sessionCredentialsProvider,
+        clock = clock,
+    )
+
+    private fun TestScope.virtualClock(): Clock = object : Clock() {
+        override fun instant(): Instant = NOW.plusMillis(testScheduler.currentTime)
+
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId): Clock = this
+    }
+
+    private fun TestScope.collect(
+        useCase: ObservePredictionOrderSessionKeyWindowUseCase = fixedClockUseCase,
+    ): List<PredictionOrderSessionKeyWindow?> {
         val windows = mutableListOf<PredictionOrderSessionKeyWindow?>()
         backgroundScope.launch { useCase(USER_WALLET_ID).collect(windows::add) }
         runCurrent()

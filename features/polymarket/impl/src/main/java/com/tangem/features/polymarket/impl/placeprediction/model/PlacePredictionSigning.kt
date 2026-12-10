@@ -85,6 +85,7 @@ internal class PlacePredictionSigning @AssistedInject constructor(
 
     fun stop() {
         lookup?.cancel()
+        if (signer is PlacePredictionSigner.SessionKey) signer = PlacePredictionSigner.SessionKey(prepared = null)
     }
 
     fun recheck() {

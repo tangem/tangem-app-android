@@ -14,6 +14,7 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.every
 import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.time.Duration
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
 
@@ -177,7 +179,7 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
     }
 
     @Test
-    fun `GIVEN a prepared signing WHEN the checks stop THEN the last signer is kept`() = runTest {
+    fun `GIVEN a prepared signing WHEN the checks stop THEN the plain style stays without a prepared signing`() = runTest {
         // Arrange
         sessionKeyWindow.value = SIGNING_WINDOW
         val signing = createSigning()
@@ -191,7 +193,60 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
 
         // Assert
         assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
-        assertThat(signing.sessionKeySigning).isSameInstanceAs(PREPARED_SIGNING)
+        assertThat(uiState.value.isSignerKnown).isTrue()
+        assertThat(signing.sessionKeySigning).isNull()
+    }
+
+    @Test
+    fun `GIVEN stopped checks WHEN started again THEN the first emission replaces the last signer`() = runTest {
+        // Arrange
+        sessionKeyWindow.value = SIGNING_WINDOW
+        val signing = createSigning()
+        signing.start()
+        runCurrent()
+        signing.stop()
+        sessionKeyWindow.value = null
+
+        // Act
+        signing.start()
+        runCurrent()
+
+        // Assert
+        assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+        assertThat(signing.sessionKeySigning).isNull()
+    }
+
+    @Test
+    fun `GIVEN a prepared signing WHEN a window without a prepared signing follows THEN the prepared signing is cleared`() =
+        runTest {
+            // Arrange
+            sessionKeyWindow.value = SIGNING_WINDOW
+            val signing = createSigning()
+            signing.start()
+            runCurrent()
+
+            // Act
+            sessionKeyWindow.value = PredictionOrderSessionKeyWindow(prepared = null)
+            runCurrent()
+
+            // Assert
+            assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            assertThat(signing.sessionKeySigning).isNull()
+        }
+
+    @Test
+    fun `GIVEN a hot wallet without a signing window WHEN started THEN the hold style is known`() = runTest {
+        // Arrange
+        every { getUserWalletUseCase(any()) } returns hotWallet().right()
+        val signing = createSigning()
+
+        // Act
+        signing.start()
+        runCurrent()
+
+        // Assert
+        assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.HOLD)
+        assertThat(uiState.value.isSignerKnown).isTrue()
     }
 
     @Test
