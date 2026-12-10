@@ -44,8 +44,7 @@ internal class CardSdkSupportChatRouter @Inject constructor(
     }
 
     private suspend fun findWalletMetaInfo(request: CardSdkSupportRequest): WalletMetaInfo {
-        val cardId = (request as? CardSdkSupportRequest.EnterUserCode)?.cardId
-        val wallet = cardId?.let { findColdWallet(it) } ?: return WalletMetaInfo(userWalletId = null)
+        val wallet = request.cardIdOrNull()?.let { findColdWallet(it) } ?: return WalletMetaInfo(userWalletId = null)
         return getWalletMetaInfoUseCase(wallet.walletId).getOrNull() ?: WalletMetaInfo(userWalletId = null)
     }
 
@@ -58,5 +57,12 @@ internal class CardSdkSupportChatRouter @Inject constructor(
     private fun CardSdkSupportRequest.toScreenSource(): ScreensSources = when (this) {
         CardSdkSupportRequest.AlreadyActivated -> ScreensSources.ExistingWallet
         is CardSdkSupportRequest.EnterUserCode -> ScreensSources.AccessCode
+        is CardSdkSupportRequest.ResetUserCode -> ScreensSources.AccessCodeRecovery
+    }
+
+    private fun CardSdkSupportRequest.cardIdOrNull(): String? = when (this) {
+        CardSdkSupportRequest.AlreadyActivated -> null
+        is CardSdkSupportRequest.EnterUserCode -> cardId
+        is CardSdkSupportRequest.ResetUserCode -> cardId
     }
 }

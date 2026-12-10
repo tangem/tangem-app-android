@@ -95,6 +95,27 @@ internal class CardSdkSupportChatRouterTest {
             }
         }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN reset code request WHEN observed THEN chat opened with wallet of the card`(model: AccessCodeModel) =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            val chatRouter = createRouter()
+            chatRouter.observe(scope = backgroundScope, router = rootRouter)
+
+            // Act
+            chatRouter.request(CardSdkSupportRequest.ResetUserCode(type = UserCodeType.AccessCode, cardId = model.cardId))
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(Basic.ButtonSupport(ScreensSources.AccessCodeRecovery)) }
+            verify(exactly = 1) {
+                rootRouter.push(
+                    UsedeskFeatureEntry(walletMetaInfo = model.expected, source = ScreensSources.AccessCodeRecovery),
+                    any(),
+                )
+            }
+        }
+
     @Test
     fun `GIVEN meta info fails WHEN access code request observed THEN chat opened without wallet`() =
         runTest(UnconfinedTestDispatcher()) {
