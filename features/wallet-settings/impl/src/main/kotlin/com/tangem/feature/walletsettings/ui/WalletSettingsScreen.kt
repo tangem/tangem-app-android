@@ -146,6 +146,10 @@ private fun Content(state: WalletSettingsUM, modifier: Modifier = Modifier) {
                     modifier = itemModifier,
                     model = item,
                 )
+                is WalletSettingsItemUM.ExportHistory -> ExportHistoryBlock(
+                    modifier = itemModifier,
+                    model = item,
+                )
                 is WalletSettingsAccountsUM.Header -> AccountsHeader(item, itemModifier)
                 is WalletSettingsAccountsUM.Account -> ReorderableAccountItem(
                     id = item.id,
@@ -490,7 +494,7 @@ private fun DescriptionWithMoreBlock(
 
 private val DESCRIPTION_OFFSET = (-8).dp
 
-private val walletSettingsBlockCardColors: CardColors
+internal val walletSettingsBlockCardColors: CardColors
     @Composable
     @ReadOnlyComposable
     get() = CardColors(

@@ -47,6 +47,50 @@ internal sealed class WalletSettingsItemUM {
         val title: TextReference,
         val description: TextReference,
     ) : WalletSettingsItemUM()
+
+    data class ExportHistory(
+        override val id: String,
+        val state: State,
+    ) : WalletSettingsItemUM() {
+
+        @Immutable
+        sealed interface State {
+
+            val description: TextReference
+
+            data class Available(
+                val title: TextReference,
+                override val description: TextReference,
+                val onClick: () -> Unit,
+            ) : State
+
+            data class Unavailable(
+                val title: TextReference,
+                override val description: TextReference,
+            ) : State
+
+            data class InProgress(
+                val title: TextReference,
+                override val description: TextReference,
+            ) : State
+
+            data class Failed(
+                val title: TextReference,
+                val subtitle: TextReference,
+                override val description: TextReference,
+                val onRetryClick: () -> Unit,
+            ) : State
+
+            data class Exported(
+                val label: TextReference,
+                val fileName: String,
+                override val description: TextReference,
+                val exportAgain: TextReference,
+                val onShareClick: () -> Unit,
+                val onExportAgainClick: () -> Unit,
+            ) : State
+        }
+    }
 }
 
 @Immutable

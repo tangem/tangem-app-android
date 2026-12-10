@@ -3,6 +3,7 @@ package com.tangem.data.txhistory.di
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.txhistory.cleaner.EarnVaultHistoryUserWalletDataCleaner
 import com.tangem.data.txhistory.cleaner.JointOperationHistoryUserWalletDataCleaner
+import com.tangem.data.txhistory.csv.MockCsvHistoryLoadManager
 import com.tangem.data.txhistory.fetcher.DefaultAppTxHistoryFetcher
 import com.tangem.data.txhistory.fetcher.DefaultTxHistoryFetcherUtils
 import com.tangem.data.txhistory.fetcher.TxHistoryFetcherUtils
@@ -13,6 +14,7 @@ import com.tangem.data.txhistory.repository.DefaultTxHistoryRepository
 import com.tangem.data.txhistory.repository.RefactoredTxHistoryRepository
 import com.tangem.data.txhistory.repository.factory.DefaultTokenInfoRepository
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
+import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
 import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
 import com.tangem.domain.txhistory.list.HistoryTxListManager
 import com.tangem.domain.txhistory.repository.JointOperationHistoryRepository
@@ -71,4 +73,8 @@ internal interface TxHistoryDataModule {
 
     @Binds
     fun provideHistoryTxListManagerFactory(default: DefaultHistoryTxListManager.Factory): HistoryTxListManager.Factory
+
+    @Binds
+    @Singleton
+    fun provideCsvHistoryLoadManager(default: MockCsvHistoryLoadManager): CsvHistoryLoadManager
 }
