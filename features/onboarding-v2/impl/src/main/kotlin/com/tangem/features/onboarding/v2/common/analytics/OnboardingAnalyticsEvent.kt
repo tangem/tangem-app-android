@@ -178,6 +178,78 @@ internal sealed class OnboardingAnalyticsEvent(
         )
     }
 
+    sealed class ExistingWallet(
+        event: String,
+        params: Map<String, String> = emptyMap(),
+    ) : OnboardingAnalyticsEvent(category = "Onboarding / Existing Wallet", event = event, params = params) {
+
+        class AlreadyActivatedScreenOpened : ExistingWallet("Already Activated Screen Opened")
+
+        class ButtonActivatedEarlier : ExistingWallet("Button - Activated Earlier")
+
+        class ButtonNewWallet : ExistingWallet("Button - New Wallet")
+
+        class ButtonClose : ExistingWallet("Button - Close")
+
+        class SyncScreenOpened : ExistingWallet("Sync Screen Opened")
+
+        class ButtonSyncWallet : ExistingWallet("Button - Sync Wallet")
+
+        class SyncFinished(
+            result: Result,
+            tapsCount: Int,
+            durationMillis: Long,
+            tokensCount: Int,
+            failedAccountsCount: Int,
+            isTangemPaySynced: Boolean,
+            errorCode: Int? = null,
+        ) : ExistingWallet(
+            event = "Sync Finished",
+            params = buildMap {
+                put(RESULT, result.value)
+                put(TAPS_COUNT, "$tapsCount")
+                put(DURATION, "$durationMillis")
+                put(TOKENS_COUNT, "$tokensCount")
+                put(FAILED_ACCOUNTS_COUNT, "$failedAccountsCount")
+                put(TANGEM_PAY_SYNCED, "$isTangemPaySynced")
+                errorCode?.let { put(ERROR_CODE, "$it") }
+            },
+        ) {
+
+            enum class Result(val value: String) {
+                Success("Success"),
+                Partial("Partial"),
+                Failed("Failed"),
+                Cancelled("Cancelled"),
+            }
+        }
+
+        class SyncIncomplete(attempt: Int) : ExistingWallet(
+            event = "Error - Sync Incomplete",
+            params = mapOf(ATTEMPT to "$attempt"),
+        )
+
+        class ButtonTryAgain(attempt: Int) : ExistingWallet(
+            event = "Button - Try Again",
+            params = mapOf(ATTEMPT to "$attempt"),
+        )
+
+        class ButtonLater(attempt: Int) : ExistingWallet(
+            event = "Button - Later",
+            params = mapOf(ATTEMPT to "$attempt"),
+        )
+
+        class DoneScreenOpened(isSynced: Boolean) : ExistingWallet(
+            event = "Done Screen Opened",
+            params = mapOf(SYNCED to "$isSynced"),
+        )
+
+        class ButtonFinish(isSynced: Boolean) : ExistingWallet(
+            event = "Button - Finish",
+            params = mapOf(SYNCED to "$isSynced"),
+        )
+    }
+
     sealed class Error(
         event: String,
         params: Map<String, String> = emptyMap(),
@@ -196,3 +268,12 @@ private const val BACKUP_COUNT = "Backup Count"
 private const val ERROR_MESSAGE = "Error Message"
 private const val CLOUD_BACKUP = "Cloud Backup"
 private const val BACKUP_TYPE = "Backup Type"
+private const val RESULT = "Result"
+private const val TAPS_COUNT = "Taps Count"
+private const val DURATION = "Duration"
+private const val TOKENS_COUNT = "Tokens Count"
+private const val FAILED_ACCOUNTS_COUNT = "Failed Accounts Count"
+private const val TANGEM_PAY_SYNCED = "Tangem Pay Synced"
+private const val ERROR_CODE = "Error Code"
+private const val ATTEMPT = "Attempt"
+private const val SYNCED = "Synced"
