@@ -819,8 +819,8 @@ internal class MoneyAccountDetailsModelTest {
 
             // Assert
             assertThat(titles).containsExactly(
-                resourceReference(R.string.common_terms_of_use),
-                resourceReference(R.string.common_privacy_policy),
+                resourceReference(R.string.money_account_menu_item_terms_of_use),
+                resourceReference(R.string.money_account_menu_item_privacy_policy),
                 resourceReference(R.string.tangempay_pay_support),
             ).inOrder()
             model.onDestroy()
@@ -847,11 +847,11 @@ internal class MoneyAccountDetailsModelTest {
 
         private fun provideTestModels() = listOf(
             EurDocumentModel(
-                title = R.string.common_terms_of_use,
+                title = R.string.money_account_menu_item_terms_of_use,
                 expectedUrl = "https://www.moonpay.com/en-gb/legal/terms",
             ),
             EurDocumentModel(
-                title = R.string.common_privacy_policy,
+                title = R.string.money_account_menu_item_privacy_policy,
                 expectedUrl = "https://www.moonpay.com/legal/privacy_policy",
             ),
         )
