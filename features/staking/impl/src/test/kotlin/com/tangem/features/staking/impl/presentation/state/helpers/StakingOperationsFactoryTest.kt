@@ -28,6 +28,7 @@ internal class StakingOperationsFactoryTest {
     private val stakeKitLoader: StakeKitFeeLoader = mockk()
     private val p2pLoader: P2PEthPoolFeeLoader = mockk()
     private val stakeKitSender: StakeKitTransactionSender = mockk()
+    private val p2pSender: P2PEthPoolTransactionSender = mockk()
 
     private val provider = Provider { status(currency = solanaCoin) }
     private val userWallet = realUserWallet
@@ -123,7 +124,37 @@ internal class StakingOperationsFactoryTest {
                     isAmountSubtractAvailable = isAmountSubtractAvailable,
                 )
             }
-            verify(exactly = 0) { p2pSenderFactory.create(any(), any(), any()) }
+            verify(exactly = 0) { p2pSenderFactory.create(any(), any(), any(), any()) }
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN p2p integration and subtract flag WHEN createTransactionSender THEN p2p sender created with flag forwarded`(
+            isAmountSubtractAvailable: Boolean,
+        ) {
+            // Arrange
+            val integration = p2pIntegration()
+            every { p2pSenderFactory.create(cryptoCurrencyStatusProvider = any(), userWallet = any(), integration = any(), isAmountSubtractAvailable = any()) } returns p2pSender
+
+            // Act
+            val actual = factory.createTransactionSender(
+                cryptoCurrencyStatusProvider = provider,
+                userWallet = userWallet,
+                integration = integration,
+                isAmountSubtractAvailable = isAmountSubtractAvailable,
+            )
+
+            // Assert
+            assertThat(actual).isSameInstanceAs(p2pSender)
+            verify(exactly = 1) {
+                p2pSenderFactory.create(
+                    cryptoCurrencyStatusProvider = provider,
+                    userWallet = userWallet,
+                    integration = integration,
+                    isAmountSubtractAvailable = isAmountSubtractAvailable,
+                )
+            }
+            verify(exactly = 0) { stakeKitSenderFactory.create(any(), any(), any(), any()) }
         }
     }
 
