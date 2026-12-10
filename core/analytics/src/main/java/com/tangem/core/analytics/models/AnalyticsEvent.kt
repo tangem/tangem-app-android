@@ -2,11 +2,16 @@ package com.tangem.core.analytics.models
 
 /**
 [REDACTED_AUTHOR]
+ *
+ * @property numericParams optional numeric event properties forwarded as native numbers to analytics backends.
+ * Non-finite values (`NaN`, infinities) are omitted; if a key exists in both [params] and [numericParams],
+ * [numericParams] takes precedence.
  */
 open class AnalyticsEvent(
     val category: String,
     val event: String,
     params: Map<String, String> = emptyMap(),
+    val numericParams: Map<String, Double> = emptyMap(),
 ) {
     var params: Map<String, String> = params
         private set
@@ -32,6 +37,7 @@ open class AnalyticsEvent(
         if (category != other.category) return false
         if (event != other.event) return false
         if (params != other.params) return false
+        if (numericParams != other.numericParams) return false
         if (id != other.id) return false
 
         return true
@@ -41,6 +47,7 @@ open class AnalyticsEvent(
         var result = category.hashCode()
         result = 31 * result + event.hashCode()
         result = 31 * result + params.hashCode()
+        result = 31 * result + numericParams.hashCode()
         result = 31 * result + id.hashCode()
         return result
     }

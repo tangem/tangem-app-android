@@ -18,8 +18,8 @@ internal class FirebaseLogClient : FirebaseAnalyticsClient {
         this.userId = null
     }
 
-    override fun logEvent(event: String, params: Map<String, String>) {
-        logger.logEvent(event, params)
+    override fun logEvent(event: String, params: Map<String, String>, numericParams: Map<String, Double>) {
+        logger.logEvent(event, params, numericParams)
     }
 
     override fun logException(error: Throwable, params: Map<String, String>) {

@@ -12,8 +12,8 @@ internal class AppsFlyerLogClient(responseHandlers: Set<AppsFlyerResponseHandler
         responseHandlers.forEach(AppsFlyerResponseHandler::onResponded)
     }
 
-    override fun logEvent(event: String, params: Map<String, String>) {
-        logger.logEvent(event, params)
+    override fun logEvent(event: String, params: Map<String, String>, numericParams: Map<String, Double>) {
+        logger.logEvent(event, params, numericParams)
     }
 
     override fun setUserId(userId: String) {

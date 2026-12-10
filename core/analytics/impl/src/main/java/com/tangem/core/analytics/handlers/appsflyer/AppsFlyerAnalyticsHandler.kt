@@ -23,7 +23,7 @@ internal class AppsFlyerAnalyticsHandler(
                 TangemLogger.withTag(
                     "AppsFlyer",
                 ).i("Sending event to AppsFlyer: ${event.id} with params: ${event.params}")
-                client.logEvent(event.id, event.params)
+                client.logEvent(event.id, event.params, event.numericParams)
             }
             is AppsFlyerIncludedEvent -> {
                 TangemLogger.withTag(
@@ -33,6 +33,7 @@ internal class AppsFlyerAnalyticsHandler(
                 client.logEvent(
                     event = AnalyticsEvent(category = event.category, event = replacedEvent).id,
                     params = event.params,
+                    numericParams = event.numericParams,
                 )
             }
         }

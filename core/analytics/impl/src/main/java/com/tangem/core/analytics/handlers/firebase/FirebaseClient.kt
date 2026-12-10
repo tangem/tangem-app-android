@@ -31,10 +31,10 @@ internal class FirebaseClient : FirebaseAnalyticsClient {
         Firebase.analytics.setUserId(null)
     }
 
-    override fun logEvent(event: String, params: Map<String, String>) {
+    override fun logEvent(event: String, params: Map<String, String>, numericParams: Map<String, Double>) {
         fbAnalytics.logEvent(
             eventConverter.convertEventName(event),
-            eventConverter.convertEventParams(params).toBundle(),
+            eventConverter.mergeEventParams(params = params, numericParams = numericParams).toBundle(),
         )
     }
 
@@ -45,5 +45,5 @@ internal class FirebaseClient : FirebaseAnalyticsClient {
         }
     }
 
-    private fun Map<String, String>.toBundle(): Bundle = bundleOf(*this.toList().toTypedArray())
+    private fun Map<String, Any>.toBundle(): Bundle = bundleOf(*this.toList().toTypedArray())
 }
