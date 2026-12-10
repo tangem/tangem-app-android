@@ -5,6 +5,7 @@ import android.graphics.Matrix
 import android.view.TextureView
 import android.view.View
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -62,6 +63,8 @@ internal class DefaultCollectiblesStoryVideoPlayer(
         player.setVideoTextureView(textureView)
         textureView.addOnLayoutChangeListener(cropOnLayout)
         applyCenterCrop()
+        // A new view has an empty texture, and a paused player does not draw its last frame into it.
+        if (isParkedAtClipEnd) redrawParkedFrame()
     }
 
     override fun detachSurface(textureView: TextureView) {
@@ -87,6 +90,19 @@ internal class DefaultCollectiblesStoryVideoPlayer(
 
     override fun release() {
         player.release()
+    }
+
+    /**
+     * A paused player renders the frame it decoded after a seek late or not at all, so the last moments of the clip are
+     * played again instead: playback renders at once, and the clip pauses on its last frame as before.
+     */
+    private fun redrawParkedFrame() {
+        val durationMs = player.duration
+        if (durationMs == C.TIME_UNSET) return
+
+        isParkedAtClipEnd = false
+        player.seekTo((durationMs - REDRAW_OFFSET_MS).coerceAtLeast(0L))
+        player.playWhenReady = isRunning
     }
 
     /** A TextureView stretches the clip to its bounds and ignores the player's scaling mode, so it is cropped here. */
@@ -129,3 +145,5 @@ internal class DefaultCollectiblesStoryVideoPlayer(
         }
     }
 }
+
+private const val REDRAW_OFFSET_MS = 100L
