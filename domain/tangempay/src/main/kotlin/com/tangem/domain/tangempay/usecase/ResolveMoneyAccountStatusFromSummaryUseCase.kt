@@ -156,9 +156,10 @@ class ResolveMoneyAccountStatusFromSummaryUseCase(
         summary: CustomerSummary,
     ): MoneyAccountStatusValue {
         val orderId = summary.moneyAccountEur?.orderId
+        val isAccountCreated = summary.moneyAccountEur?.id != null
 
         if (orderId == null) {
-            return activating(summary = summary, step = step.toActivatingStep())
+            return activating(summary = summary, step = step.toActivatingStep(isAccountCreated))
         }
 
         val action = when (step) {
@@ -184,7 +185,7 @@ class ResolveMoneyAccountStatusFromSummaryUseCase(
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_WALLET_SIGNATURE -> RequiredAction.SignWalletMessage
             MoneyAccountEurActivationState.Issuing.Step.ISSUING,
             MoneyAccountEurActivationState.Issuing.Step.AWAITING_DEPOSIT,
-            -> return activating(summary = summary, step = step.toActivatingStep())
+            -> return activating(summary = summary, step = step.toActivatingStep(isAccountCreated))
         }
 
         return MoneyAccountStatusValue.Onboarding.ActionRequired(
@@ -218,14 +219,16 @@ class ResolveMoneyAccountStatusFromSummaryUseCase(
         return order?.details as? OrderDetails.AccountIssueBankingMoonpay
     }
 
-    private fun MoneyAccountEurActivationState.Issuing.Step.toActivatingStep(): ActivatingStep = when (this) {
+    private fun MoneyAccountEurActivationState.Issuing.Step.toActivatingStep(
+        isAccountCreated: Boolean,
+    ): ActivatingStep = when (this) {
         MoneyAccountEurActivationState.Issuing.Step.AWAITING_DEPOSIT -> ActivatingStep.AWAITING_DEPOSIT
         MoneyAccountEurActivationState.Issuing.Step.ISSUING,
         MoneyAccountEurActivationState.Issuing.Step.AWAITING_ADDITIONAL_KYC,
         MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE,
         MoneyAccountEurActivationState.Issuing.Step.AWAITING_VERIFICATION_ACTION,
         MoneyAccountEurActivationState.Issuing.Step.AWAITING_WALLET_SIGNATURE,
-        -> ActivatingStep.ISSUING
+        -> if (isAccountCreated) ActivatingStep.ISSUING else ActivatingStep.VERIFICATION
     }
 
     private fun notStarted(
