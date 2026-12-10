@@ -96,6 +96,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         onSendClick = ::onSendClick,
         onMenuClick = ::onMenuClick,
         onTermsClick = ::onTermsClick,
+        onDocumentClick = urlOpener::openUrl,
         onSupportClick = ::onSupportClick,
         onBackClick = ::onBackClick,
         onRefresh = ::onRefresh,

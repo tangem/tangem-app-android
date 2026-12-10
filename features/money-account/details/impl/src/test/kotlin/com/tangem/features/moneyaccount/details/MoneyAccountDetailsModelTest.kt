@@ -3,6 +3,7 @@ package com.tangem.features.moneyaccount.details
 import arrow.core.left
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
+import androidx.annotation.StringRes
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -806,6 +807,54 @@ internal class MoneyAccountDetailsModelTest {
             verify(exactly = 1) { urlOpener.openUrl(match { it.startsWith(TERMS_URL) }) }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN EUR account WHEN menu built THEN MoonPay terms and privacy precede support`() = runTest {
+            // Arrange
+            val model = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+
+            // Act
+            val titles = model.uiState.value.menuItems.map { it.title }
+
+            // Assert
+            assertThat(titles).containsExactly(
+                resourceReference(R.string.common_terms_of_use),
+                resourceReference(R.string.common_privacy_policy),
+                resourceReference(R.string.tangempay_pay_support),
+            ).inOrder()
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN EUR account menu WHEN document clicked THEN MoonPay page opened without analytics`(
+            model: EurDocumentModel,
+        ) = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+            clearMocks(analytics, answers = false)
+
+            // Act
+            detailsModel.menuItem(resourceReference(model.title)).onClick()
+
+            // Assert
+            verify(exactly = 1) { urlOpener.openUrl(model.expectedUrl) }
+            verify(exactly = 0) { analytics.send(any()) }
+            detailsModel.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            EurDocumentModel(
+                title = R.string.common_terms_of_use,
+                expectedUrl = "https://www.moonpay.com/en-gb/legal/terms",
+            ),
+            EurDocumentModel(
+                title = R.string.common_privacy_policy,
+                expectedUrl = "https://www.moonpay.com/legal/privacy_policy",
+            ),
+        )
 
         @Test
         fun `GIVEN account screen WHEN menu opened THEN account menu event sent`() = runTest {
@@ -2023,6 +2072,8 @@ internal class MoneyAccountDetailsModelTest {
         val isSendEnabled: Boolean,
         val isBalanceUnavailable: Boolean,
     )
+
+    data class EurDocumentModel(@StringRes val title: Int, val expectedUrl: String)
 
     data class AddFundsModel(val balance: MoneyAccountStatusValue.Balance?, val expectedDepositAddress: String?)
 
