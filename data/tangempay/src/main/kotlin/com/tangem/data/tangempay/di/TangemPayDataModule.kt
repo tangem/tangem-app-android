@@ -59,9 +59,9 @@ import com.tangem.spend.datasource.tangempay.entity.PaymentAccountStatusValueDM
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import com.tangem.data.tangempay.store.DefaultAcceptedTermsOrdersStore
+import com.tangem.data.tangempay.store.DefaultLocallyCompletedOrderStepsStore
 import com.tangem.data.tangempay.store.DefaultOrdersStore
-import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.ActiveOrdersRegistry
 import com.tangem.domain.tangempay.usecase.order.ApplyActiveOrdersUseCase
 import com.tangem.domain.tangempay.order.OrderPoller
@@ -751,21 +751,21 @@ internal interface TangemPayDataModule {
 
         @Provides
         @Singleton
-        fun provideAcceptedTermsOrdersStore(
+        fun provideLocallyCompletedOrderStepsStore(
             prefs: AppPreferencesStore,
             spendPreferencesKeys: SpendPreferencesKeys,
-        ): AcceptedTermsOrdersStore {
-            return DefaultAcceptedTermsOrdersStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys)
+        ): LocallyCompletedOrderStepsStore {
+            return DefaultLocallyCompletedOrderStepsStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys)
         }
 
         @Provides
         fun provideResolveMoneyAccountStatusFromSummaryUseCase(
             orderRepository: TangemPayOrderRepository,
-            acceptedTermsOrdersStore: AcceptedTermsOrdersStore,
+            locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore,
         ): ResolveMoneyAccountStatusFromSummaryUseCase {
             return ResolveMoneyAccountStatusFromSummaryUseCase(
                 orderRepository = orderRepository,
-                acceptedTermsOrdersStore = acceptedTermsOrdersStore,
+                locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
             )
         }
 

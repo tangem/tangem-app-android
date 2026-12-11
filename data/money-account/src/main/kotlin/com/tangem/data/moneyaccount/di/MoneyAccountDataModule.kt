@@ -37,7 +37,7 @@ import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
-import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
@@ -200,11 +200,17 @@ internal interface MoneyAccountDataModule {
             orderRepository: TangemPayOrderRepository,
             authDataSource: TangemPayAuthDataSource,
             userWalletsListRepository: UserWalletsListRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+            locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore,
         ): SignAccountIssueWalletMessageUseCase {
             return SignAccountIssueWalletMessageUseCase(
                 repository = orderRepository,
                 authDataSource = authDataSource,
                 userWalletsListRepository = userWalletsListRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                appCoroutineScope = appCoroutineScope,
+                locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
             )
         }
 
@@ -214,13 +220,13 @@ internal interface MoneyAccountDataModule {
             orderRepository: TangemPayOrderRepository,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
             appCoroutineScope: AppCoroutineScope,
-            acceptedTermsOrdersStore: AcceptedTermsOrdersStore,
+            locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore,
         ): AcceptMoneyAccountTermsUseCase {
             return AcceptMoneyAccountTermsUseCase(
                 orderRepository = orderRepository,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 appCoroutineScope = appCoroutineScope,
-                acceptedTermsOrdersStore = acceptedTermsOrdersStore,
+                locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
             )
         }
 

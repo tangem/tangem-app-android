@@ -11,13 +11,18 @@ import com.tangem.domain.moneyaccount.model.AccountIssueWalletSignResult
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
 import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
+import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -29,16 +34,29 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
     private val userWallet: UserWallet = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val wallets = MutableStateFlow<List<UserWallet>?>(null)
+    private val pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase = mockk()
+    private val locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore = mockk(relaxUnitFun = true)
 
     private val useCase = SignAccountIssueWalletMessageUseCase(
         repository = repository,
         authDataSource = authDataSource,
         userWalletsListRepository = userWalletsListRepository,
+        pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+        appCoroutineScope = TestAppCoroutineScope(),
+        locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(repository, authDataSource, userWallet, userWalletsListRepository)
+        clearMocks(
+            repository,
+            authDataSource,
+            userWallet,
+            userWalletsListRepository,
+            pollTangemPayAccountStatusesUseCase,
+            locallyCompletedOrderStepsStore,
+        )
+        every { pollTangemPayAccountStatusesUseCase(any()) } returns emptyFlow()
         every { userWallet.walletId } returns USER_WALLET_ID
         wallets.value = listOf(userWallet)
         every { userWalletsListRepository.userWallets } returns wallets
@@ -68,7 +86,31 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
         }
 
     @Test
-    fun `GIVEN user cancels signing WHEN invoke THEN Cancelled returned and nothing submitted`() = runTest {
+    fun `GIVEN signature submitted WHEN invoke THEN signature step marked completed and status polling started`() =
+        runTest {
+            // Arrange
+            coEvery {
+                authDataSource.signPersonalMessage(userWallet, MESSAGE, MONEY_ACCOUNT_EUR_DERIVATION_PATH)
+            } returns WithdrawalSignatureResult.Success(signature = SIGNATURE).right()
+            coEvery {
+                repository.submitAccountIssueWalletSignature(USER_WALLET_ID, ORDER_ID, MESSAGE, SIGNATURE, KEY)
+            } returns Unit.right()
+
+            // Act
+            sign()
+
+            // Assert
+            coVerify(exactly = 1) {
+                locallyCompletedOrderStepsStore.markCompleted(
+                    orderId = ORDER_ID,
+                    step = MoneyAccountEurActivationState.Issuing.Step.AWAITING_WALLET_SIGNATURE,
+                )
+            }
+            verify(exactly = 1) { pollTangemPayAccountStatusesUseCase(USER_WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN user cancels signing WHEN invoke THEN Cancelled returned and nothing submitted or marked`() = runTest {
         // Arrange
         coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE, MONEY_ACCOUNT_EUR_DERIVATION_PATH) } returns
             WithdrawalSignatureResult.Cancelled.right()
@@ -79,6 +121,8 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
         // Assert
         assertThat(actual).isEqualTo(AccountIssueWalletSignResult.Cancelled.right())
         coVerify(exactly = 0) { repository.submitAccountIssueWalletSignature(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { locallyCompletedOrderStepsStore.markCompleted(any(), any()) }
+        verify(exactly = 0) { pollTangemPayAccountStatusesUseCase(any()) }
     }
 
     @Test
@@ -110,7 +154,7 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
     }
 
     @Test
-    fun `GIVEN signature submission fails WHEN invoke THEN its error returned`() = runTest {
+    fun `GIVEN signature submission fails WHEN invoke THEN its error returned and step not marked`() = runTest {
         // Arrange
         coEvery { authDataSource.signPersonalMessage(userWallet, MESSAGE, MONEY_ACCOUNT_EUR_DERIVATION_PATH) } returns
             WithdrawalSignatureResult.Success(signature = SIGNATURE).right()
@@ -123,6 +167,8 @@ internal class SignAccountIssueWalletMessageUseCaseTest {
 
         // Assert
         assertThat(actual).isEqualTo(TangemPayApiError.ServerUnavailable.left())
+        coVerify(exactly = 0) { locallyCompletedOrderStepsStore.markCompleted(any(), any()) }
+        verify(exactly = 0) { pollTangemPayAccountStatusesUseCase(any()) }
     }
 
     @Test
