@@ -9,7 +9,7 @@ internal sealed interface CollectiblesConfirmOrderBottomSheetConfig {
     data class PackUnopened(val txId: String) : CollectiblesConfirmOrderBottomSheetConfig
 
     @Serializable
-    data object LowInventory : CollectiblesConfirmOrderBottomSheetConfig
+    data class LowInventory(val isTurboEnabled: Boolean) : CollectiblesConfirmOrderBottomSheetConfig
 
     @Serializable
     data object RefundOnTheWay : CollectiblesConfirmOrderBottomSheetConfig

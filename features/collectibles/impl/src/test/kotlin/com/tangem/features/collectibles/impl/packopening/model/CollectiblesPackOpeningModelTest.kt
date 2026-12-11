@@ -588,11 +588,14 @@ internal class CollectiblesPackOpeningModelTest {
         verify(exactly = 0) { openCollectiblePackUseCase(any(), any(), any()) }
     }
 
-    @Test
-    fun `GIVEN low inventory WHEN approve tapped THEN its sheet is shown`() = runTest {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `GIVEN low inventory WHEN approve tapped THEN its sheet is shown with the turbo state`(
+        isTurboEnabled: Boolean,
+    ) = runTest {
         // Arrange
         every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(OpenPackStep.Failed.LowInventory)
-        val model = startModel()
+        val model = startModel(isTurboEnabled = isTurboEnabled)
         var shownSheet: CollectiblesConfirmOrderBottomSheetConfig? = null
         model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
 
@@ -601,7 +604,7 @@ internal class CollectiblesPackOpeningModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.LowInventory)
+        assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.LowInventory(isTurboEnabled))
     }
 
     @Test
