@@ -162,13 +162,26 @@ internal class PolymarketCryptoPriceSeriesReducerTest {
         assertThat(actual).isEqualTo(live(point(1_000, "1.0"), point(2_000, "2.0")))
     }
 
+    @Test
+    fun `GIVEN stale series WHEN snapshot arrives without newer point THEN series stays stale`() {
+        // Arrange
+        val series = live(point(1_000, "1.0"), point(2_000, "2.0")).copy(status = Status.STALE)
+        val unchangedSnapshot = snapshot(Point(timestamp = 1_000.0, value = 1.0), Point(timestamp = 2_000.0, value = 2.0))
+
+        // Act
+        val actual = reducer.reduce(series, unchangedSnapshot)
+
+        // Assert
+        assertThat(actual).isEqualTo(series)
+    }
+
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class States {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN socket state WHEN reduced THEN only a stopped socket makes the series unavailable`(
+        fun `GIVEN socket state WHEN reduced THEN stopped makes unavailable and no network makes stale`(
             model: StateModel,
         ) {
             // Arrange
@@ -188,8 +201,21 @@ internal class PolymarketCryptoPriceSeriesReducerTest {
             StateModel(state = SocketState.Connecting(attempt = 1), expected = Status.LIVE),
             StateModel(state = SocketState.Connected, expected = Status.LIVE),
             StateModel(state = SocketState.WaitingToRetry(attempt = 1, delay = 2.seconds), expected = Status.LIVE),
-            StateModel(state = SocketState.Paused(SocketState.PauseReason.NoNetwork), expected = Status.LIVE),
+            StateModel(state = SocketState.Paused(SocketState.PauseReason.Background), expected = Status.LIVE),
+            StateModel(state = SocketState.Paused(SocketState.PauseReason.NoNetwork), expected = Status.STALE),
         )
+
+        @Test
+        fun `GIVEN unavailable series WHEN network is lost THEN unavailable status is preserved`() {
+            // Arrange
+            val series = PolymarketCryptoPriceSeries(status = Status.UNAVAILABLE)
+
+            // Act
+            val actual = reducer.reduce(series, SocketState.Paused(SocketState.PauseReason.NoNetwork))
+
+            // Assert
+            assertThat(actual).isEqualTo(series)
+        }
     }
 
     data class StateModel(val state: SocketState, val expected: Status)

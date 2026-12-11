@@ -22,6 +22,10 @@ internal class PolymarketStaleDataReporter(
         onReport()
     }
 
+    fun reset() {
+        lastReport = null
+    }
+
     private companion object {
         val REPORT_COOLDOWN = 5.minutes
     }

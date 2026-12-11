@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -503,6 +504,212 @@ internal class DefaultPolymarketCryptoPriceRepositoryTest {
             // Assert
             assertThat(values.last()).isEqualTo(PolymarketCryptoPriceSeries(status = Status.UNAVAILABLE))
         }
+
+    @Test
+    fun `GIVEN live series WHEN network is lost and returns THEN status turns stale and recovers on snapshot`() =
+        runTest {
+            // Arrange
+            val values = mutableListOf<PolymarketCryptoPriceSeries>()
+            backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+            runCurrent()
+            states.value = SocketState.Connected
+            messages.emit(snapshot(1_000.0 to "1.5"))
+            runCurrent()
+
+            // Act
+            states.value = SocketState.Paused(SocketState.PauseReason.NoNetwork)
+            runCurrent()
+            val whileOffline = values.last()
+            states.value = SocketState.Connected
+            messages.emit(snapshot(2_000.0 to "2.0"))
+            runCurrent()
+
+            // Assert
+            assertThat(whileOffline).isEqualTo(live(point(1_000, "1.5")).copy(status = Status.STALE))
+            assertThat(values.last()).isEqualTo(live(point(1_000, "1.5"), point(2_000, "2.0")))
+        }
+
+    @Test
+    fun `GIVEN live connected stream WHEN silent for ten seconds THEN it resubscribes and turns stale until ticks resume`() =
+        runTest {
+            // Arrange
+            val values = mutableListOf<PolymarketCryptoPriceSeries>()
+            backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+            runCurrent()
+            states.value = SocketState.Connected
+            messages.emit(snapshot(1_000.0 to "1.5"))
+            runCurrent()
+
+            // Act
+            advanceTimeBy(9_999)
+            runCurrent()
+            val beforeThreshold = values.last()
+            advanceTimeBy(1)
+            runCurrent()
+            val atThreshold = values.last()
+            messages.emit(tick(timestamp = 12_000.0, value = "1.8"))
+            runCurrent()
+
+            // Assert
+            assertThat(beforeThreshold).isEqualTo(live(point(1_000, "1.5")))
+            assertThat(atThreshold).isEqualTo(live(point(1_000, "1.5")).copy(status = Status.STALE))
+            assertThat(values.last()).isEqualTo(live(point(1_000, "1.5"), point(12_000, "1.8")))
+            verify(exactly = 1) { subscriptions.resubscribe(KEY) }
+        }
+
+    @Test
+    fun `GIVEN fresh stream WHEN no frame arrives for sixty seconds THEN series turns unavailable`() = runTest {
+        // Arrange
+        val values = mutableListOf<PolymarketCryptoPriceSeries>()
+        backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+        runCurrent()
+
+        // Act
+        advanceTimeBy(59_999)
+        runCurrent()
+        val beforeTimeout = values.last()
+        advanceTimeBy(1)
+        runCurrent()
+
+        // Assert
+        assertThat(beforeTimeout.status).isEqualTo(Status.STALE)
+        assertThat(values.last()).isEqualTo(PolymarketCryptoPriceSeries(status = Status.UNAVAILABLE))
+    }
+
+    @Test
+    fun `GIVEN live stream WHEN auth_invalid arrives once THEN it reconnects once and recovers on snapshot`() =
+        runTest {
+            // Arrange
+            val values = mutableListOf<PolymarketCryptoPriceSeries>()
+            backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+            runCurrent()
+            messages.emit(snapshot(1_000.0 to "1.5"))
+            runCurrent()
+
+            // Act
+            messages.emit(PolymarketPriceMessageDto(op = "error", code = "auth_invalid"))
+            runCurrent()
+            val afterFirstAuthError = values.last()
+            messages.emit(snapshot(2_000.0 to "2.5"))
+            runCurrent()
+
+            // Assert
+            assertThat(afterFirstAuthError).isEqualTo(live(point(1_000, "1.5")))
+            assertThat(values.last()).isEqualTo(live(point(1_000, "1.5"), point(2_000, "2.5")))
+            verify(exactly = 1) { subscriptions.reconnect() }
+            verify(exactly = 0) { subscriptions.invalidateAuth() }
+        }
+
+    @Test
+    fun `GIVEN live stream WHEN auth retry also fails THEN connection is invalidated, collection stops, and points stay stale`() =
+        runTest {
+            // Arrange
+            val values = mutableListOf<PolymarketCryptoPriceSeries>()
+            backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+            runCurrent()
+            messages.emit(snapshot(1_000.0 to "1.5"))
+            runCurrent()
+
+            // Act
+            messages.emit(PolymarketPriceMessageDto(op = "error", code = "auth_invalid"))
+            runCurrent()
+            messages.emit(PolymarketPriceMessageDto(op = "error", code = "auth_required", channel = FEED.channel))
+            runCurrent()
+
+            // Assert
+            assertThat(values.last()).isEqualTo(live(point(1_000, "1.5")).copy(status = Status.STALE))
+            assertThat(messages.subscriptionCount.value).isEqualTo(0)
+            verify(exactly = 1) { subscriptions.reconnect() }
+            verify(exactly = 1) { subscriptions.invalidateAuth() }
+        }
+
+    @Test
+    fun `GIVEN no prices yet WHEN auth retry fails THEN connection is invalidated and series turns unavailable`() =
+        runTest {
+            // Arrange
+            val values = mutableListOf<PolymarketCryptoPriceSeries>()
+            backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+            runCurrent()
+
+            // Act
+            messages.emit(PolymarketPriceMessageDto(op = "error", code = "auth_invalid"))
+            runCurrent()
+            messages.emit(PolymarketPriceMessageDto(op = "error", code = "auth_invalid"))
+            runCurrent()
+
+            // Assert
+            assertThat(values.last()).isEqualTo(PolymarketCryptoPriceSeries(status = Status.UNAVAILABLE))
+            assertThat(messages.subscriptionCount.value).isEqualTo(0)
+            verify(exactly = 1) { subscriptions.reconnect() }
+            verify(exactly = 1) { subscriptions.invalidateAuth() }
+        }
+
+    @Test
+    fun `GIVEN stale connected stream WHEN resubscribe returns unchanged snapshot THEN it stays stale and escalates to reconnect`() =
+        runTest {
+            // Arrange
+            val values = mutableListOf<PolymarketCryptoPriceSeries>()
+            backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+            runCurrent()
+            states.value = SocketState.Connected
+            messages.emit(snapshot(1_000.0 to "1.5"))
+            runCurrent()
+
+            // Act
+            advanceTimeBy(10_000)
+            runCurrent()
+            messages.emit(snapshot(1_000.0 to "1.5"))
+            runCurrent()
+            val afterUnchangedSnapshot = values.last()
+            advanceTimeBy(10_000)
+            runCurrent()
+            advanceTimeBy(20_000)
+            runCurrent()
+
+            // Assert
+            assertThat(afterUnchangedSnapshot).isEqualTo(live(point(1_000, "1.5")).copy(status = Status.STALE))
+            assertThat(values.last()).isEqualTo(live(point(1_000, "1.5")).copy(status = Status.STALE))
+            verify(exactly = 1) { subscriptions.resubscribe(KEY) }
+            verify(exactly = 2) { subscriptions.reconnect() }
+        }
+
+    @Test
+    fun `GIVEN disconnected silent stream WHEN ten seconds pass THEN it turns stale without resubscribe`() = runTest {
+        // Arrange
+        val values = mutableListOf<PolymarketCryptoPriceSeries>()
+        backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+        runCurrent()
+        states.value = SocketState.Connected
+        messages.emit(snapshot(1_000.0 to "1.5"))
+        runCurrent()
+        states.value = SocketState.Connecting(attempt = 1)
+        runCurrent()
+
+        // Act
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        // Assert
+        assertThat(values.last()).isEqualTo(live(point(1_000, "1.5")).copy(status = Status.STALE))
+        verify(exactly = 0) { subscriptions.resubscribe(any()) }
+        verify(exactly = 0) { subscriptions.reconnect() }
+    }
+
+    @Test
+    fun `GIVEN socket stopped with policy violation WHEN reduced THEN auth is not invalidated`() = runTest {
+        // Arrange
+        val values = mutableListOf<PolymarketCryptoPriceSeries>()
+        backgroundScope.launch { createRepository().observePrices(WALLET, FEED).toList(values) }
+        runCurrent()
+
+        // Act
+        states.value = SocketState.Stopped(code = 4008, reason = "policy")
+        runCurrent()
+
+        // Assert
+        assertThat(values.last()).isEqualTo(PolymarketCryptoPriceSeries(status = Status.UNAVAILABLE))
+        verify(exactly = 0) { subscriptions.invalidateAuth() }
+    }
 
     private fun TestScope.createConfigurationSource() = PolymarketConfigurationSource(
         polymarketApi = polymarketApi,

@@ -35,6 +35,7 @@ internal sealed interface PolymarketCryptoEventState {
         val quotes: Map<String, PolymarketLiveQuote>,
         val positions: Map<String, PolymarketHeldShares> = emptyMap(),
         val confirming: Set<String> = emptySet(),
+        val isPriceStale: Boolean = false,
     ) : PolymarketCryptoEventState {
 
         val phase: PolymarketCryptoWindowPhase get() = windows.phaseAt(nowMillis)

@@ -23,6 +23,7 @@ internal object PolymarketCryptoPriceSeriesReducer {
         if (message.op == PolymarketPriceMessageDto.OP_ERROR) return series.copy(status = Status.UNAVAILABLE)
         val payload = message.payload ?: return series
         val snapshot = payload.points
+        val previousLastTimestamp = series.points.lastOrNull()?.timestampMillis
 
         val points = if (snapshot != null) {
             val fresh = snapshot.mapNotNull { point(it.timestamp, it.fullAccuracyValue, it.value) }
@@ -32,16 +33,29 @@ internal object PolymarketCryptoPriceSeriesReducer {
             series.points.takeWhile { it.timestampMillis < start } + fresh
         } else {
             val tick = point(payload.timestamp, payload.fullAccuracyValue, payload.value) ?: return series
-            val last = series.points.lastOrNull()
-            if (last != null && tick.timestampMillis <= last.timestampMillis) return series
+            if (previousLastTimestamp != null && tick.timestampMillis <= previousLastTimestamp) return series
             series.points + tick
         }
 
-        return PolymarketCryptoPriceSeries(points = points.trimmed(), status = Status.LIVE)
+        val trimmed = points.trimmed()
+        val nextLastTimestamp = trimmed.lastOrNull()?.timestampMillis
+        val hasAdvanced = previousLastTimestamp == null ||
+            nextLastTimestamp != null && nextLastTimestamp > previousLastTimestamp
+        val status = if (series.status == Status.LIVE || hasAdvanced) Status.LIVE else series.status
+        return PolymarketCryptoPriceSeries(points = trimmed, status = status)
     }
 
-    fun reduce(series: PolymarketCryptoPriceSeries, state: SocketState): PolymarketCryptoPriceSeries {
-        return if (state is SocketState.Stopped) series.copy(status = Status.UNAVAILABLE) else series
+    fun reduce(series: PolymarketCryptoPriceSeries, state: SocketState): PolymarketCryptoPriceSeries = when (state) {
+        is SocketState.Stopped -> series.copy(status = Status.UNAVAILABLE)
+        is SocketState.Paused -> if (
+            state.reason == SocketState.PauseReason.NoNetwork &&
+            series.status != Status.UNAVAILABLE
+        ) {
+            series.copy(status = Status.STALE)
+        } else {
+            series
+        }
+        else -> series
     }
 
     private fun point(timestamp: Double?, exactValue: String?, value: Double?): PolymarketCryptoPricePoint? {
