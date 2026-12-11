@@ -714,7 +714,7 @@ internal class VaultStateMapperTest {
         freshness = freshness,
         position = position,
         title = resourceReference(R.string.earn_vault_info_title, wrappedList(title)),
-        subtitle = resourceReference(R.string.earn_vault_info_subtitle, wrappedList("Ethereum", "Ethereum")),
+        subtitle = resourceReference(R.string.earn_vault_info_subtitle, wrappedList("Ethereum", "Mainnet")),
         footerNotice = footerNotice,
         infoLayout = EarnInfoLayout.Strategy,
     )

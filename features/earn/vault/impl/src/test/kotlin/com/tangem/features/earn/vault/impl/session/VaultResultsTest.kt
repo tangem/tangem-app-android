@@ -250,7 +250,7 @@ internal class VaultResultsTest {
     private fun unwrapDone() = EarnResult(
         title = resourceReference(
             R.string.transaction_history_unwrapped,
-            wrappedList(planned.format { crypto("WETH", currency.decimals, ignoreSymbolPosition = true) }),
+            wrappedList(planned.format { crypto(currency.symbol, currency.decimals, ignoreSymbolPosition = true) }),
         ),
         subtitle = null,
         chip = null,

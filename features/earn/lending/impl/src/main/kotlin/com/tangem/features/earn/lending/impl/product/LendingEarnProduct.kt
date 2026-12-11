@@ -52,7 +52,7 @@ internal class LendingEarnProduct @Inject constructor(
 
     override val rank: Int = 0
 
-    override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Success
+    override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Info
 
     override val title: TextReference = resourceReference(R.string.earn_product_lending_on_aave)
 

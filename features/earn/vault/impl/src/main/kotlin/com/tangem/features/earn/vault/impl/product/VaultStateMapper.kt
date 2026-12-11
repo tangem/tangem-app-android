@@ -61,7 +61,7 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
                 decimals = currency.decimals,
             ),
             title = VaultTexts.vaultTitle(state.vaultName),
-            subtitle = VaultTexts.vaultSubtitle(currency.name, currency.network.name),
+            subtitle = VaultTexts.vaultSubtitle(currency),
             footerNotice = lockNoticeOf(state, now),
             infoLayout = EarnInfoLayout.Strategy,
         )

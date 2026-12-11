@@ -6,9 +6,11 @@ import com.tangem.common.ui.amountScreen.AmountScreenClickIntents
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.res.R
+import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
+import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -321,6 +323,36 @@ internal class EarnFlowConverterTest {
 
             // Assert
             assertThat(actual.tokenName).isEqualTo(testFlowProduct.title)
+        }
+
+        @Test
+        fun `GIVEN withdrawal WHEN amount THEN provider icon heads the balance row`() {
+            // Arrange
+            val product = testFlowProduct.copy(
+                provider = testFlowProduct.provider.copy(icon = ImageReference.Res(PROVIDER_ICON)),
+            )
+
+            // Act
+            val actual = amount(action = Withdraw(), product = product).amountState as AmountState.Data
+
+            // Assert
+            assertThat(actual.tokenIconState).isEqualTo(
+                CurrencyIconState.CoinIcon(
+                    url = null,
+                    fallbackResId = PROVIDER_ICON,
+                    isGrayscale = false,
+                    shouldShowCustomBadge = false,
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN deposit WHEN amount THEN currency icon heads the balance row`() {
+            // Act
+            val actual = amount(action = Deposit()).amountState as AmountState.Data
+
+            // Assert
+            assertThat(actual.tokenIconState).isEqualTo((validAmountState() as AmountState.Data).tokenIconState)
         }
 
         @Test
@@ -675,6 +707,7 @@ internal class EarnFlowConverterTest {
 }
 
 private const val TEST_EXPLORER_URL = "https://etherscan.io/tx/0xhash"
+private const val PROVIDER_ICON = 42
 private val PLAN_NOTICE = stringReference("From the plan")
 private val ACTION_NOTICE = stringReference("From the action")
 private val EARNINGS_LABEL = stringReference("Projected earnings")

@@ -251,9 +251,10 @@ private fun withdrawnAmountText(
     return if (isQueued && isInProgress) "${StringsSigns.APPROXIMATE} $formatted" else formatted
 }
 
+/** Names the coin received, as the history row does */
 private fun unwrapDoneResult(amount: BigDecimal, currency: CryptoCurrency) = EarnResult(
     title = VaultUnwrapTexts.unwrapped(
-        amount.format { crypto(WRAPPED_SYMBOL, currency.decimals, ignoreSymbolPosition = true) },
+        amount.format { crypto(currency.symbol, currency.decimals, ignoreSymbolPosition = true) },
     ),
     subtitle = null,
     chip = null,
