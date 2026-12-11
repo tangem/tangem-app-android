@@ -24,7 +24,7 @@ internal class PacksEntry(
     override fun Content(modifier: Modifier) {
         AllServicesEntryRow(
             title = resourceReference(R.string.all_services_packs_title),
-            subtitle = null,
+            subtitle = resourceReference(R.string.all_services_packs_subtitle),
             badge = resourceReference(R.string.common_new),
             onClick = model::onClick,
             modifier = modifier,

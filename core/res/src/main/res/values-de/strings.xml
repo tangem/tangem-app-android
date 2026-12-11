@@ -2121,9 +2121,9 @@
   <string name="offramp_usd_account_swap_title">Auf das USD-Konto umstellen</string>
   <string name="offramp_usd_account_transfer_description">Danach können Sie das Geld ganz einfach von Ihrem USD-Konto an jede beliebige Bank überweisen, wie gewünscht.</string>
   <string name="offramp_usd_account_zero_fees">Keine Gebühren</string>
-  <string name="onboarding_access_code_feature_1_description">Du musst einen einzigen Zugangscode einrichten, um alle deine Geräte zu schützen</string>
+  <string name="onboarding_access_code_feature_1_description">Richte einen einzigen Zugangscode ein, um alle deine Karten zu schützen.</string>
   <string name="onboarding_access_code_feature_1_title">Schützen</string>
-  <string name="onboarding_access_code_feature_2_description">Du kannst später auf jeder Karte oder Ring einen individuellen Zugangscode einrichten</string>
+  <string name="onboarding_access_code_feature_2_description">Der Zugangscode lässt sich mit einer verknüpften Karte wiederherstellen. Bewahre nicht alle Karten an einem Ort auf.</string>
   <string name="onboarding_access_code_feature_2_title">Personalisieren</string>
   <string name="onboarding_access_code_feature_3_description">Stelle den Zugangscode mit einem verknüpften Gerät wieder her. Bewahre nicht alle Deine Geräte an einem Ort auf.</string>
   <string name="onboarding_access_code_feature_3_title">Wiederherstellen</string>

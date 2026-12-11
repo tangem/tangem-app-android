@@ -189,6 +189,7 @@
   <string name="all_services_header_description">Everything available to you in one place.\nAdd what you need, when you need it.</string>
   <string name="all_services_header_title">All services</string>
   <string name="all_services_joint_account_subtitle">Share funds with group approvals</string>
+  <string name="all_services_packs_subtitle">Open your collectible pack</string>
   <string name="all_services_packs_title">Packs</string>
   <string name="all_services_payment_card_subtitle">Spend crypto with a payment card</string>
   <string name="all_services_payment_card_title">Issue a payment card</string>
@@ -2268,9 +2269,9 @@
   <string name="offramp_usd_account_swap_title">Swap into USD account</string>
   <string name="offramp_usd_account_transfer_description">After it you can easily send them from your USD account to any bank by requisite</string>
   <string name="offramp_usd_account_zero_fees">Zero fees</string>
-  <string name="onboarding_access_code_feature_1_description">Set up a single access code to protect all your devices.</string>
+  <string name="onboarding_access_code_feature_1_description">You have to set up a single access code to protect all your cards.</string>
   <string name="onboarding_access_code_feature_1_title">Protect</string>
-  <string name="onboarding_access_code_feature_2_description">Set an individual access code for each card or ring later.</string>
+  <string name="onboarding_access_code_feature_2_description">The access code can be restored with a linked card. Don\'t keep all cards in one place.</string>
   <string name="onboarding_access_code_feature_2_title">Personalize</string>
   <string name="onboarding_access_code_feature_3_description">Restore the access code with a linked card or ring. Don\'t keep all your devices in one place.</string>
   <string name="onboarding_access_code_feature_3_title">Restore</string>
@@ -3128,6 +3129,7 @@
   <string name="referral_expected_awards">Upcoming payments</string>
   <string name="referral_friends_bought_title">Your friends bought</string>
   <string name="referral_less">Less</string>
+  <string name="referral_main_button_title">Get %1$s</string>
   <string name="referral_more">More</string>
   <string name="referral_no_expected_awards">No upcoming payments</string>
   <plurals name="referral_number_of_wallets">

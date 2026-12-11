@@ -2083,9 +2083,9 @@
   <string name="notification_yield_promo_title">Participe da campanha Yield Mode!</string>
   <string name="offramp_usd_account_activation_description">Receba transferências ACH com seus próprios dados de conta nos EUA. Saldo separado, seu cartão continua como está.</string>
   <string name="offramp_usd_account_activation_title">Ativar conta em USD</string>
-  <string name="onboarding_access_code_feature_1_description">Configure um código de acesso único para proteger todos os seus dispositivos.</string>
+  <string name="onboarding_access_code_feature_1_description">Configure um código de acesso único para proteger todos os seus cartões.</string>
   <string name="onboarding_access_code_feature_1_title">Proteger</string>
-  <string name="onboarding_access_code_feature_2_description">Defina um código de acesso individual para cada cartão ou anel mais tarde.</string>
+  <string name="onboarding_access_code_feature_2_description">O código de acesso pode ser recuperado com um cartão vinculado. Não guarde todos os seus cartões no mesmo lugar.</string>
   <string name="onboarding_access_code_feature_2_title">Personalizar</string>
   <string name="onboarding_access_code_feature_3_description">Recupere o código de acesso com um cartão ou anel vinculado. Não guarde todos os seus dispositivos no mesmo lugar.</string>
   <string name="onboarding_access_code_feature_3_title">Restaurar</string>
