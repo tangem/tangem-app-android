@@ -252,6 +252,29 @@ internal class SwapInteractorImplMaxFeeCoverageTest : SwapInteractorImplTestBase
             providerType = ExchangeProviderType.CEX,
             expected = feeAdjusted("0.99"),
         ),
+        MaxFeeCoverageModel(
+            name = "GIVEN toggle off AND DEX yield-module send max with fee in the same token WHEN applySwapFee " +
+                "THEN insufficient fee as before",
+            isToggleOn = false,
+            isCoin = false,
+            isYieldModuleSend = true,
+            balance = BigDecimal("100"),
+            enteredAmount = "100",
+            isFeeInSwappedToken = true,
+            fee = BigDecimal("3"),
+            expected = SwapBalanceStatus.InsufficientFee(feeCurrencyName = "", feeCurrencySymbol = ""),
+        ),
+        MaxFeeCoverageModel(
+            name = "GIVEN toggle off AND DEX yield-module send that fits beside the fee WHEN applySwapFee THEN sufficient",
+            isToggleOn = false,
+            isCoin = false,
+            isYieldModuleSend = true,
+            balance = BigDecimal("100"),
+            enteredAmount = "50",
+            isFeeInSwappedToken = true,
+            fee = BigDecimal("3"),
+            expected = SwapBalanceStatus.Sufficient,
+        ),
     )
 
     private fun feeAdjusted(value: String) = SwapBalanceStatus.FeeAdjustedAmount(adjustedAmount = value.toSwapAmount())
