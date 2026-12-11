@@ -31,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 
 @HiltAndroidTest
 class MoneyAccountTopUpTest : BaseTestCase() {
@@ -166,7 +167,10 @@ class MoneyAccountTopUpTest : BaseTestCase() {
     @DisplayName("Money account: top-up from own Polygon USDC is a transfer that credits the account")
     @Test
     fun topUpFromOwnPolygonUsdcTest() {
-        val userTokensUsdcState = "TangemPayTransferUsdc"
+        val twoAccountsUsdcState = "TwoAccountsPolygonUsdc"
+        val walletUsdcBalanceScenario = "polygon_usdc_balance"
+        val highestUsdcBalanceAccount = "Account 2"
+        val highestUsdcBalance = "100"
         val depositAmount = "10"
 
         setupHooks(
@@ -178,10 +182,26 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             step("Set WireMock scenario '$moneyAccountScenario' to '$moneyAccountActiveState'") {
                 setWireMockScenarioState(moneyAccountScenario, moneyAccountActiveState)
             }
-            step("Set WireMock scenario '$USER_TOKENS_API_SCENARIO' to '$userTokensUsdcState'") {
-                setWireMockScenarioState(USER_TOKENS_API_SCENARIO, userTokensUsdcState)
+            step("Set WireMock scenario '$USER_TOKENS_API_SCENARIO' to '$twoAccountsUsdcState'") {
+                setWireMockScenarioState(USER_TOKENS_API_SCENARIO, twoAccountsUsdcState)
             }
-            step("Open 'Money account' screen") { openMoneyAccount() }
+            step("Set WireMock scenario '$walletUsdcBalanceScenario' to '$twoAccountsUsdcState'") {
+                setWireMockScenarioState(walletUsdcBalanceScenario, twoAccountsUsdcState)
+            }
+            step("Open 'Main' screen") { openMainWithMoneyAccountWallet() }
+            step("Synchronize addresses of '$highestUsdcBalanceAccount'") {
+                synchronizeAddresses(assertBalance = false)
+            }
+            step("Scroll to account '$highestUsdcBalanceAccount'") {
+                onMainScreen { scrollToAccountWithSubtitle(highestUsdcBalanceAccount) }
+            }
+            step("Click on account '$highestUsdcBalanceAccount'") {
+                onMainScreen { findAccountSectionByName(highestUsdcBalanceAccount).performClick() }
+            }
+            step("Assert '$highestUsdcBalanceAccount' holds '$highestUsdcBalance $usdc'") {
+                awaitTokenCryptoAmountInAccount(highestUsdcBalanceAccount, usdc, highestUsdcBalance)
+            }
+            step("Click on 'Money account' row") { clickMoneyAccountRowUntilDetailsOpen() }
             step("Open 'Add funds' sheet") { openMoneyAccountAddFunds() }
             step("Click on 'From your Tangem Wallet' option") {
                 onMoneyAccountAddFundsSheet { swapOption.performClick() }
@@ -195,14 +215,21 @@ class MoneyAccountTopUpTest : BaseTestCase() {
                     receiveTokenSymbol(usdc).assertIsDisplayed()
                 }
             }
+            step("Assert the source is taken from '$highestUsdcBalanceAccount' with the highest '$usdc' balance") {
+                onSwapTokenScreen { youSwapAccount(highestUsdcBalanceAccount).assertIsDisplayed() }
+            }
             step("Enter amount '$depositAmount'") { inputAmount(depositAmount) }
             step("Assert Transfer mode is ready without a provider") { assertTransferReady() }
             step("Assert network fee is displayed") { waitForFeeDisplayed() }
+            val usdcTransfersBefore = countPolygonUsdcTransfersToMoneyAccount()
             step("Hold to confirm the transfer") { holdToConfirmTransferUntilInProgress() }
             step("Assert 'Transfer in progress' screen is displayed") {
                 onSwapSuccessScreen {
                     flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { transferInProgressTitle.assertIsDisplayed() }
                 }
+            }
+            step("Assert a Polygon '$usdc' transfer to the account address is sent") {
+                assertEquals(usdcTransfersBefore + 1, countPolygonUsdcTransfersToMoneyAccount())
             }
             step("Click on 'Close' button") { onSwapSuccessScreen { closeButton.performClick() } }
             step("Switch WireMock scenario '$usdcBalanceScenario' to '$usdcBalanceAfterDepositState'") {
@@ -235,6 +262,10 @@ class MoneyAccountTopUpTest : BaseTestCase() {
         val expressAssetsScenario = "express_api_assets"
         val expressAssetsState = "BitcoinExchangeEnabled"
         val bitcoin = "BTC"
+        val mainAccountName = getResourceString(CoreResR.string.account_main_account_title)
+        val bitcoinName = "Bitcoin"
+        val fundedTokenNames = listOf(bitcoinName, "Ethereum", "Polygon")
+        val fiatBalances = mutableMapOf<String, BigDecimal>()
         val swapFromAmount = "0.001"
 
         setupHooks(
@@ -252,7 +283,17 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             step("Set WireMock scenario '$expressAssetsScenario' to '$expressAssetsState'") {
                 setWireMockScenarioState(expressAssetsScenario, expressAssetsState)
             }
-            step("Open 'Money account' screen") { openMoneyAccount() }
+            step("Open 'Main' screen") { openMainWithMoneyAccountWallet() }
+            step("Expand account '$mainAccountName'") { revealAccountTokensOnMain(mainAccountName) }
+            fundedTokenNames.forEach { tokenName ->
+                step("Assert '$tokenName' fiat balance is loaded") {
+                    fiatBalances[tokenName] = awaitLoadedTokenFiatBalance(tokenName)
+                }
+            }
+            step("Assert '$bitcoinName' has the highest fiat balance among the funded tokens") {
+                assertEquals(bitcoinName, fiatBalances.maxBy { it.value }.key)
+            }
+            step("Click on 'Money account' row") { clickMoneyAccountRowUntilDetailsOpen() }
             step("Open 'Add funds' sheet") { openMoneyAccountAddFunds() }
             step("Click on 'From your Tangem Wallet' option") {
                 onMoneyAccountAddFundsSheet { swapOption.performClick() }
@@ -286,7 +327,7 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             }
             step("Confirm swap by holding the button") { confirmSwapByHolding() }
             step("Assert 'Swap in progress' screen is displayed") {
-                onSwapSuccessScreen { flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { title.assertIsDisplayed() } }
+                onSwapSuccessScreen { flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { swapInProgressTitle.assertIsDisplayed() } }
             }
             step("Click on 'Close' button") { onSwapSuccessScreen { closeButton.performClick() } }
             step("Switch WireMock scenario '$usdcBalanceScenario' to '$usdcBalanceAfterDepositState'") {
@@ -496,6 +537,18 @@ class MoneyAccountTopUpTest : BaseTestCase() {
     @DisplayName("Money account: the bank transfer opens the account details with fees, copy and share")
     @Test
     fun bankTransferShowsAccountDetailsTest() {
+        val customerScenario = "tangem_pay_money_account_customer"
+        val customerWithCardVirtualAccountState = "BankingBasicCardVirtualAccount"
+        val channelsVirtualAccountState = "VirtualAccount"
+        val onrampFeesScenario = "tangem_pay_onramp_fees"
+        val onrampFeesPercentageWireState = "PercentageWire"
+        val cardAccountNumber = "1234567890"
+        val catalogFeeTypes = listOf("ACH_ONRAMP", "FEDWIRE_ONRAMP")
+        val cardAchFeeType = "ACH_ONRAMP"
+        val cardAchFeeValue = "$1.50"
+        val cardFedwireFeeType = "FEDWIRE_ONRAMP"
+        val cardFedwireFeeTitle = "FedWire"
+        val cardFedwirePercentageFee = "0.5%"
         val expectedSharedText = listOf(
             VirtualAccountRequisitesBottomSheetPageObject.ACCOUNT_NUMBER to expectedAccountNumber,
             VirtualAccountRequisitesBottomSheetPageObject.ROUTING_NUMBER to expectedRoutingNumber,
@@ -512,12 +565,22 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             step("Set WireMock scenario '$moneyAccountScenario' to '$moneyAccountActiveState'") {
                 setWireMockScenarioState(moneyAccountScenario, moneyAccountActiveState)
             }
+            step("Set WireMock scenario '$customerScenario' to '$customerWithCardVirtualAccountState'") {
+                setWireMockScenarioState(customerScenario, customerWithCardVirtualAccountState)
+            }
+            step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_CHANNELS_SCENARIO' to '$channelsVirtualAccountState'") {
+                setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_CHANNELS_SCENARIO, channelsVirtualAccountState)
+            }
+            step("Set WireMock scenario '$onrampFeesScenario' to '$onrampFeesPercentageWireState'") {
+                setWireMockScenarioState(onrampFeesScenario, onrampFeesPercentageWireState)
+            }
             step("Set WireMock scenario '$bankCredentialsScenario' to '$bankCredentialsDelayedState'") {
                 setWireMockScenarioState(bankCredentialsScenario, bankCredentialsDelayedState)
             }
             step("Open 'Money account' screen") { openMoneyAccount() }
             step("Stub the system share chooser") { stubShareChooserIntent() }
             step("Open 'Add funds' sheet") { openMoneyAccountAddFunds() }
+            val accountFeesCountBefore = countNonPaymentAccountFeesRequests()
             step("Click on 'From a bank account' option") {
                 onMoneyAccountAddFundsSheet { bankTransferOption.performClick() }
             }
@@ -570,6 +633,14 @@ class MoneyAccountTopUpTest : BaseTestCase() {
                     swiftWarning.assertIsDisplayed()
                 }
             }
+            catalogFeeTypes.forEach { feeType ->
+                step("Assert fees catalog row '$feeType' is not displayed") {
+                    onVirtualAccountRequisitesBottomSheet { feeTitle(feeType).assertDoesNotExist() }
+                }
+            }
+            step("Assert the fees catalog is not requested for the account") {
+                assertEquals(accountFeesCountBefore, countNonPaymentAccountFeesRequests())
+            }
             step("Click on 'Share' button") {
                 onVirtualAccountRequisitesBottomSheet {
                     shareButton.performClick()
@@ -577,6 +648,26 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             }
             step("Assert every banking detail is passed to the system share chooser") {
                 assertTextSharedViaChooser(expectedSharedText, times = 1)
+            }
+            step("Close 'Account details' screen") { closeMoneyAccountBankDetails() }
+            step("Return to 'Main' screen") { returnToMainFromMoneyAccount() }
+            val paymentFeesCountBefore = countPaymentAccountOnrampFeesRequests()
+            step("Click on Tangem Pay tile") { clickTangemPayTileUntilPaymentAccountOpens() }
+            step("Open the card banking details from 'Add funds'") { openTangemPayVirtualAccountRequisites() }
+            step("Assert the card has its own account number '$cardAccountNumber'") {
+                assertVirtualAccountRequisite(
+                    field = VirtualAccountRequisitesBottomSheetPageObject.ACCOUNT_NUMBER,
+                    expectedValue = cardAccountNumber,
+                )
+            }
+            step("Assert the card '$routeRail' fee is '$cardAchFeeValue' from the fees catalog") {
+                assertVirtualAccountRequisiteFee(cardAchFeeType, routeRail, cardAchFeeValue)
+            }
+            step("Assert the card '$cardFedwireFeeTitle' percentage fee '$cardFedwirePercentageFee' is displayed") {
+                assertVirtualAccountRequisiteFee(cardFedwireFeeType, cardFedwireFeeTitle, cardFedwirePercentageFee)
+            }
+            step("Assert the fees catalog is requested for the 'PAYMENT_ACCOUNT' with the 'ONRAMP' group") {
+                assertTrue(countPaymentAccountOnrampFeesRequests() > paymentFeesCountBefore)
             }
         }
     }

@@ -12,6 +12,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId
 import io.qameta.allure.kotlin.junit4.DisplayName
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @HiltAndroidTest
@@ -177,6 +178,7 @@ class TangemPayMoneyAccountOnboardingTest : BaseTestCase() {
     fun cancelPlusReturnsToVerificationAndOrdersBothProductsTest() {
         val plusAwaitingDepositState = "PlusAwaitingDeposit"
         var cancelsBefore = 0
+        var eligibilityChecksBefore = 0
         var ordersBefore = 0
 
         setupHooks().run {
@@ -210,6 +212,9 @@ class TangemPayMoneyAccountOnboardingTest : BaseTestCase() {
             step("Count the order cancellation requests sent so far") {
                 cancelsBefore = getTangemPayCancelPlanOrderRequestCount()
             }
+            step("Count the eligibility check requests sent so far") {
+                eligibilityChecksBefore = getTangemPayEligibilityCheckRequestCount()
+            }
             step("Stage the cancelled plan order in WireMock") { settleTangemPayCancelledOnboardingPlanOrder() }
             step("Click on '$cancelPlusButtonText' button") {
                 onTangemPayCurrentPlanScreen { notificationButton.clickWithAssertion() }
@@ -228,6 +233,9 @@ class TangemPayMoneyAccountOnboardingTest : BaseTestCase() {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
                     onTangemPayVerifiedScreen { description(bothProductsDescriptionText).assertIsDisplayed() }
                 }
+            }
+            step("Assert no eligibility check request is sent after cancelling Plus") {
+                assertEquals(eligibilityChecksBefore, getTangemPayEligibilityCheckRequestCount())
             }
             step("Open plan selection from 'You're verified'") { openTangemPaySelectPlanFromVerified() }
             step("Assert '$basicPlan' plan name is displayed") {
