@@ -1725,9 +1725,9 @@
   <string name="no_trustline_xlm_asset">目標帳戶沒有用於發送資產的 trustline</string>
   <string name="offramp_usd_account_activation_description">使用您專屬的美國帳戶資訊接收 ACH 轉帳。餘額獨立，您的卡片維持不變。</string>
   <string name="offramp_usd_account_activation_title">啟用美元帳戶</string>
-  <string name="onboarding_access_code_feature_1_description">設定單一存取碼以保護您的所有裝置。</string>
+  <string name="onboarding_access_code_feature_1_description">設定單一存取碼以保護您的所有卡片</string>
   <string name="onboarding_access_code_feature_1_title">保護</string>
-  <string name="onboarding_access_code_feature_2_description">您可以稍後在每張卡上設置單獨的訪問密碼</string>
+  <string name="onboarding_access_code_feature_2_description">存取碼可透過已連結的卡片還原。請勿將所有卡片放在同一處。</string>
   <string name="onboarding_access_code_feature_2_title">個人化</string>
   <string name="onboarding_access_code_feature_3_description">使用已連結的卡片或戒指來還原存取碼。請勿將所有裝置放在同一處。</string>
   <string name="onboarding_access_code_feature_3_title">恢復</string>
@@ -3407,6 +3407,9 @@
   <plurals name="top_assets_count">
     <item quantity="other">前 %d 項資產</item>
   </plurals>
+  <string name="transaction_history_account_activated">帳戶已啟用</string>
+  <string name="transaction_history_account_activation_explanation_description">您的 %1$s 帳戶現已啟用。%2$s 已保留作為網路要求的必要準備金。</string>
+  <string name="transaction_history_account_activation_explanation_title">這是什麼意思？</string>
   <string name="transaction_history_approve_high_risk_subtitle">您已連線。資金可能面臨風險。建議撤銷存取權限。</string>
   <string name="transaction_history_approve_high_risk_title">高風險</string>
   <string name="transaction_history_approved_amount">授權金額</string>

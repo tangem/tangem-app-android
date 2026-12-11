@@ -1960,9 +1960,9 @@
   <string name="notification_yield_promo_title">Yield Mode キャンペーンに参加しよう！</string>
   <string name="offramp_usd_account_activation_description">米国の専用口座情報でACH送金を受け取れます。残高は別管理で、カードに変更はありません。</string>
   <string name="offramp_usd_account_activation_title">USD口座を有効化</string>
-  <string name="onboarding_access_code_feature_1_description">すべてのデバイスを保護するには、単一のアクセスコードを設定してください。</string>
+  <string name="onboarding_access_code_feature_1_description">すべてのカードを保護するには、単一のアクセスコードを設定してください</string>
   <string name="onboarding_access_code_feature_1_title">保護する</string>
-  <string name="onboarding_access_code_feature_2_description">後で各カードおよびリングに個別のアクセスコードを設定できます。</string>
+  <string name="onboarding_access_code_feature_2_description">アクセスコードはリンクされたカードで復元できます。すべてのカードを同じ場所に保管しないでください。</string>
   <string name="onboarding_access_code_feature_2_title">パーソナライズする</string>
   <string name="onboarding_access_code_feature_3_description">リンクされたカードまたはリングを使って、アクセスコードを復元できます。すべてのデバイスを同じ場所に保管しないでください。</string>
   <string name="onboarding_access_code_feature_3_title">復元する</string>
@@ -3804,6 +3804,9 @@
   <plurals name="top_assets_count">
     <item quantity="other">上位%d資産</item>
   </plurals>
+  <string name="transaction_history_account_activated">アカウントが有効になりました</string>
+  <string name="transaction_history_account_activation_explanation_description">%1$sアカウントが有効になりました。%2$sはネットワークで必要な準備金として確保されています。</string>
+  <string name="transaction_history_account_activation_explanation_title">	これはどういう意味ですか？</string>
   <string name="transaction_history_awaiting_signatures">署名待ち</string>
   <string name="transaction_history_claiming_reward">報酬受け取り中</string>
   <string name="transaction_history_contract_address">コントラクト: %s</string>

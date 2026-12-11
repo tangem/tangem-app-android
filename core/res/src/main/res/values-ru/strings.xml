@@ -2031,9 +2031,9 @@
   <string name="notification_yield_promo_title">Подключите Режим доходности!</string>
   <string name="offramp_usd_account_activation_description">Получайте переводы ACH по собственным реквизитам счёта в США. Отдельный баланс, карта остаётся как есть.</string>
   <string name="offramp_usd_account_activation_title">Активировать счёт в USD</string>
-  <string name="onboarding_access_code_feature_1_description">Установите единый код доступа для защиты всех ваших карт или колец</string>
+  <string name="onboarding_access_code_feature_1_description">Установите единый код доступа для защиты всех ваших карт.</string>
   <string name="onboarding_access_code_feature_1_title">Защита</string>
-  <string name="onboarding_access_code_feature_2_description">Установите индивидуальный код доступа для каждой карты или кольца позже.</string>
+  <string name="onboarding_access_code_feature_2_description">Код доступа можно восстановить с помощью привязанной карты. Не храните все карты в одном месте.</string>
   <string name="onboarding_access_code_feature_2_title">Персонализация</string>
   <string name="onboarding_access_code_feature_3_description">Восстановите код доступа с помощью связанной карты или кольца. Не храните все устройства в одном месте.</string>
   <string name="onboarding_access_code_feature_3_title">Восстановление</string>
@@ -3929,6 +3929,9 @@
     <item quantity="many">%d крупнейших активов</item>
     <item quantity="other">%d крупнейших активов</item>
   </plurals>
+  <string name="transaction_history_account_activated">Аккаунт активирован</string>
+  <string name="transaction_history_account_activation_explanation_description">Ваш аккаунт %1$s активирован. %2$s удерживается в качестве обязательного резерва сети.</string>
+  <string name="transaction_history_account_activation_explanation_title">Что это значит?</string>
   <string name="transaction_history_awaiting_signatures">Ожидает подписей</string>
   <string name="transaction_history_claiming_reward">Получение награды</string>
   <string name="transaction_history_contract_address">контракт: %s</string>

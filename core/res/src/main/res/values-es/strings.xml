@@ -2003,9 +2003,9 @@
   <string name="notification_yield_promo_title">¡Únase a la campaña Yield Mode!</string>
   <string name="offramp_usd_account_activation_description">Recibe transferencias ACH con tus propios datos de cuenta de EE. UU. Saldo aparte, tu tarjeta sigue igual.</string>
   <string name="offramp_usd_account_activation_title">Activar cuenta en USD</string>
-  <string name="onboarding_access_code_feature_1_description">Configure un código de acceso único para proteger todos sus dispositivos.</string>
+  <string name="onboarding_access_code_feature_1_description">Configure un código de acceso único para proteger todas sus tarjetas.</string>
   <string name="onboarding_access_code_feature_1_title">Proteger</string>
-  <string name="onboarding_access_code_feature_2_description">Puede configurar un código de acceso individual en cada tarjeta más adelante</string>
+  <string name="onboarding_access_code_feature_2_description">El código de acceso puede restaurarse con una tarjeta vinculada. No guarde todas sus tarjetas en el mismo lugar.</string>
   <string name="onboarding_access_code_feature_2_title">Personalizar</string>
   <string name="onboarding_access_code_feature_3_description">El código de acceso puede restaurarse con una tarjeta o un anillo vinculados. No guarde todos sus dispositivos en el mismo lugar.</string>
   <string name="onboarding_access_code_feature_3_title">Restaurar</string>
@@ -3856,6 +3856,9 @@
     <item quantity="one">%d activo principal</item>
     <item quantity="other">Principales %d activos</item>
   </plurals>
+  <string name="transaction_history_account_activated">Cuenta activada</string>
+  <string name="transaction_history_account_activation_explanation_description">Tu cuenta de %1$s ya está activa. Se retiene %2$s como reserva obligatoria de la red.</string>
+  <string name="transaction_history_account_activation_explanation_title">¿Qué significa esto?</string>
   <string name="transaction_history_awaiting_signatures">Esperando firmas</string>
   <string name="transaction_history_claiming_reward">Reclamar recompensa</string>
   <string name="transaction_history_contract_address">contrato: %s</string>

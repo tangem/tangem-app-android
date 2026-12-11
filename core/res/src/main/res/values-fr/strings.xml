@@ -1908,9 +1908,9 @@
   <string name="notification_yield_promo_title">Rejoignez la campagne Yield Mode !</string>
   <string name="offramp_usd_account_activation_description">Recevez des virements ACH avec vos propres coordonnées de compte américain. Solde séparé, votre carte reste inchangée.</string>
   <string name="offramp_usd_account_activation_title">Activer le compte en USD</string>
-  <string name="onboarding_access_code_feature_1_description">Vous devez définir un seul code d\'accès pour protéger tous vos appareils.</string>
+  <string name="onboarding_access_code_feature_1_description">Définissez un seul code d\'accès pour protéger toutes vos cartes.</string>
   <string name="onboarding_access_code_feature_1_title">Protéger</string>
-  <string name="onboarding_access_code_feature_2_description">Vous pourrez définir un code d\'accès individuel sur chaque carte plus tard</string>
+  <string name="onboarding_access_code_feature_2_description">Le code d\'accès peut être restauré avec une carte liée. Ne gardez pas toutes vos cartes au même endroit.</string>
   <string name="onboarding_access_code_feature_2_title">Personnaliser</string>
   <string name="onboarding_access_code_feature_3_description">Le code d\'accès peut être restauré avec une carte ou bague liée. Ne gardez pas toutes les cartes au même endroit.</string>
   <string name="onboarding_access_code_feature_3_title">Restaurer</string>
@@ -3740,6 +3740,9 @@
     <item quantity="one">Actif principal</item>
     <item quantity="other">%d principaux actifs</item>
   </plurals>
+  <string name="transaction_history_account_activated">Compte activé</string>
+  <string name="transaction_history_account_activation_explanation_description">Votre compte %1$s est désormais actif. %2$s est conservé au titre de la réserve obligatoire du réseau.</string>
+  <string name="transaction_history_account_activation_explanation_title">Qu’est-ce que cela signifie ?</string>
   <string name="transaction_history_awaiting_signatures">En attente de signatures</string>
   <string name="transaction_history_claiming_reward">Réclamation de récompense</string>
   <string name="transaction_history_contract_address">contrat : %s</string>
