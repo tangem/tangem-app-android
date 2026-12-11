@@ -726,6 +726,66 @@ internal class DefaultEarnVaultRepositoryTest {
                 assertThat(heldDataStore.data.first()).isEqualTo(expected)
             }
 
+        @Test
+        fun `GIVEN position held on disk and no network WHEN restoreHeldPositions THEN it is emitted stale`() = runTest {
+            // Arrange
+            givenHeld(createPositionEntry(balance = "5").position, createMarketDto())
+            coEvery { api.getMarkets() } returns networkError()
+            val repository = createRepository()
+
+            // Act
+            repository.restoreHeldPositions(walletId, NETWORK, ADDRESS)
+
+            // Assert
+            val expected = EarnVaultPositions(
+                items = listOf(
+                    createPosition().copy(balance = BigDecimal("5E-18"), isStale = true, isEarnedStale = true),
+                ),
+                unavailable = emptySet(),
+            )
+            assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN positions already read WHEN restoreHeldPositions THEN the read ones stay`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            givenHeld(createPositionEntry(balance = "5").position, createMarketDto())
+            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(balance = "7"))))
+            val repository = createRepository()
+            repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+
+            // Act
+            repository.restoreHeldPositions(walletId, NETWORK, ADDRESS)
+
+            // Assert
+            val expected = EarnVaultPositions(
+                items = listOf(createPosition().copy(balance = BigDecimal("7E-18"))),
+                unavailable = emptySet(),
+            )
+            assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN restored positions WHEN updatePositions THEN backend read without reuse window`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            givenHeld(createPositionEntry(balance = "5").position, createMarketDto())
+            givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionEntry(balance = "7"))))
+            val repository = createRepository()
+            repository.restoreHeldPositions(walletId, NETWORK, ADDRESS)
+
+            // Act
+            repository.updatePositions(walletId, NETWORK, ADDRESS, refresh = false)
+
+            // Assert
+            val expected = EarnVaultPositions(
+                items = listOf(createPosition().copy(balance = BigDecimal("7E-18"))),
+                unavailable = emptySet(),
+            )
+            assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(expected)
+        }
+
         private suspend fun givenHeld(position: EarnVaultPositionDto, market: EarnVaultMarketDto) {
             val held = EarnVaultHeldPositionsDto(positions = listOf(position), markets = listOf(market))
             heldDataStore.updateData { mapOf(walletId.stringValue to mapOf(heldKey to held)) }

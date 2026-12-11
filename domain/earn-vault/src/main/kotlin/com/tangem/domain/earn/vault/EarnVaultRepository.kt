@@ -25,8 +25,9 @@ interface EarnVaultRepository {
     suspend fun updateMarkets(): Either<EarnVaultError, Unit>
 
     /**
-     * Emits null while the positions of [address] have not been read by this process. Every successful read is emitted,
-     * even one equal to the last: a reader whose own read failed tells by it that the positions are fresh again
+     * Emits null while the positions of [address] have been neither read by this process nor restored from disk. Every
+     * successful read is emitted, even one equal to the last: a reader whose own read failed tells by it that the
+     * positions are fresh again
      */
     fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?>
 
@@ -42,6 +43,12 @@ interface EarnVaultRepository {
         address: String,
         refresh: Boolean,
     ): Either<EarnVaultError, Unit>
+
+    /**
+     * Fills the positions of [address] from disk, all stale, when this process has not read them yet: without network a
+     * cold start still shows the money held. Does nothing once a read has stored positions.
+     */
+    suspend fun restoreHeldPositions(userWalletId: UserWalletId, networkId: String, address: String)
 
     /**
      * Markets of the positions last read for the wallet, kept across restarts: one gone from [marketsFlow] may still
