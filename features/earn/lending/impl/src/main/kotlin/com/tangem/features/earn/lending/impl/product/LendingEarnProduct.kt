@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.earn.api.EarnProductKeys
 import com.tangem.features.earn.api.overview.EarnBadgeAccent
 import com.tangem.features.earn.lending.impl.provider.LendingProvider
 import com.tangem.features.earn.lending.impl.supplier.LendingSnapshot
@@ -120,7 +121,7 @@ internal class LendingEarnProduct @Inject constructor(
     private fun unknownAsset() = IllegalStateException("Lending is not offered for this currency")
 
     companion object {
-        const val ID_VALUE = "lending"
+        const val ID_VALUE = EarnProductKeys.LENDING
         val ID = EarnProductId(ID_VALUE)
 
         private val NO_APY_HISTORY = EarnApyHistory(points = emptyList(), average = null)

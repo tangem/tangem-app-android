@@ -312,7 +312,7 @@ internal class EarnPickerModel @Inject constructor(
     private fun redirectToActive(currencySummaries: List<EarnProductSummary>) {
         if (!params.shouldRedirectToActive) return
 
-        val best = headlineSelector.bestActive(currencySummaries) ?: return
+        val best = activeTarget(currencySummaries) ?: return
         if (isRedirected.compareAndSet(false, true)) {
             router.redirect(
                 current = EarnPickerRoute(preselected = params.preselected, shouldRedirectToActive = true),
@@ -377,7 +377,13 @@ internal class EarnPickerModel @Inject constructor(
     private fun isRedirecting(currencySummaries: List<EarnProductSummary>, isPending: Boolean): Boolean =
         isRedirected.get() ||
             params.shouldRedirectToActive &&
-            (isPending && !hasSettled.get() || currencySummaries.any { it.position != null })
+            (isPending && !hasSettled.get() || activeTarget(currencySummaries) != null)
+
+    /** A product the user picked elsewhere is the only target: another active product must not take its place */
+    private fun activeTarget(currencySummaries: List<EarnProductSummary>): EarnProductSummary? {
+        val preselected = params.preselected ?: return headlineSelector.bestActive(currencySummaries)
+        return currencySummaries.firstOrNull { it.productId == preselected && it.position != null }
+    }
 
     private fun capacityRequest(selection: Selection?, balance: BigDecimal?): CapacityRequest? {
         val state = selection?.state as? EarnProductState.Ready ?: return null

@@ -7,6 +7,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.models.earn.EarnTokenVault
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.vault.impl.product.VaultEarnProduct
+import com.tangem.features.earn.vault.impl.product.vaultOfferId
 import com.tangem.features.earn.vault.impl.rate.displayedRate
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +39,7 @@ internal class DefaultEarnVaultOffersSupplier @Inject constructor(
     private fun toOffer(market: EarnVaultMarket): EarnVaultOffer = EarnVaultOffer(
         vault = EarnTokenVault(
             vaultId = market.id.vaultId,
+            productId = vaultOfferId(market.id.vaultId),
             name = market.name,
             risk = market.risk,
             isGauntlet = market.curator.name == VaultEarnProduct.CURATOR_NAME,

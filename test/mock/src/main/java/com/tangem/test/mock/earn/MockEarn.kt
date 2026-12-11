@@ -1,5 +1,6 @@
 package com.tangem.test.mock.earn
 
+import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.earn.EarnRewardType
 import com.tangem.domain.models.earn.EarnToken
 import com.tangem.domain.models.earn.EarnTokenVault
@@ -42,5 +43,6 @@ object MockEarn {
         name: String = "Gauntlet WETH Core",
         risk: EarnVaultRisk = EarnVaultRisk.MEDIUM,
         isGauntlet: Boolean = true,
-    ) = EarnTokenVault(vaultId = vaultId, name = name, risk = risk, isGauntlet = isGauntlet)
+        productId: EarnProductId = EarnProductId.offer(productKey = "vault", variant = vaultId),
+    ) = EarnTokenVault(vaultId = vaultId, productId = productId, name = name, risk = risk, isGauntlet = isGauntlet)
 }

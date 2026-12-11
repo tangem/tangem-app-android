@@ -7,6 +7,7 @@ import com.tangem.domain.earn.vault.EarnVaultRepository
 import com.tangem.domain.earn.vault.models.EarnVaultCurator
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.models.earn.EarnVaultRisk
+import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.earn.EarnTokenVault
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.test.mock.earn.MockEarnVault
@@ -71,6 +72,7 @@ internal class DefaultEarnVaultOffersSupplierTest {
             EarnVaultOffer(
                 vault = EarnTokenVault(
                     vaultId = "gteth",
+                    productId = EarnProductId("vault:gteth"),
                     name = "Gauntlet WETH Core",
                     risk = EarnVaultRisk.MEDIUM,
                     isGauntlet = false,
@@ -99,7 +101,13 @@ internal class DefaultEarnVaultOffersSupplierTest {
         // Assert
         assertThat(actual).containsExactly(
             EarnVaultOffer(
-                vault = EarnTokenVault(vaultId = "gteth", name = "gteth", risk = EarnVaultRisk.UNKNOWN, isGauntlet = false),
+                vault = EarnTokenVault(
+                    vaultId = "gteth",
+                    productId = EarnProductId("vault:gteth"),
+                    name = "gteth",
+                    risk = EarnVaultRisk.UNKNOWN,
+                    isGauntlet = false,
+                ),
                 networkId = "ethereum",
                 apy = null,
                 tokenSymbol = "ETH",

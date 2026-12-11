@@ -685,6 +685,41 @@ internal class EarnPickerModelTest {
         }
 
         @Test
+        fun `GIVEN preselected product with a position WHEN redirect THEN its Info replaces the picker`() = runTest {
+            // Arrange
+            val active = EarnPositionSummary(cryptoAmount = BigDecimal.ONE)
+            val frames = MutableStateFlow(frame(summary(lending), summary(vault, position = active)))
+            val transformer = slot<(List<Route>) -> List<Route>>()
+            val model = createModel(frames = frames, preselected = vault.id, shouldRedirectToActive = true)
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.navigate(capture(transformer), any()) }
+            val stack = listOf(EarnPickerRoute(preselected = vault.id, shouldRedirectToActive = true))
+            assertThat(transformer.captured(stack)).containsExactly(EarnInfoRoute(vault.id))
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN preselected product without position and another active WHEN redirect THEN the picker shows it`() =
+            runTest {
+                // Arrange
+                val active = EarnPositionSummary(cryptoAmount = BigDecimal.ONE)
+                val frames = MutableStateFlow(frame(summary(lending, position = active), summary(vault)))
+                val model = createModel(frames = frames, preselected = vault.id, shouldRedirectToActive = true)
+
+                // Act
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) { router.navigate(any(), any()) }
+                assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Ready::class.java)
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN Auto already redirected WHEN the state changes later THEN the content stays Loading`() = runTest {
             // Arrange
             val active = EarnPositionSummary(cryptoAmount = BigDecimal.ONE)
