@@ -73,14 +73,33 @@ class CardSdkAnalyticsSender @Inject constructor(
         else -> null
     }
 
-    private fun accessCodeRecoveryEvent(event: CardSdkAnalyticsEvent, source: ScreensSources?): AnalyticsEvent? = when {
-        event == CardSdkAnalyticsEvent.ResetCodesStarted -> AccessCodeRecoveryAnalyticsEvent.FlowStarted(source)
-        event.isScreenOpened(Screen.ResetCodesIntro) -> AccessCodeRecoveryAnalyticsEvent.IntroScreenOpened()
-        event.isScreenOpened(Screen.ResetCodesNewCode) -> AccessCodeRecoveryAnalyticsEvent.NewCodeScreenOpened()
-        event is ButtonTapped && event.button == Button.Continue && event.screen == Screen.ResetCodesIntro -> {
-            AccessCodeRecoveryAnalyticsEvent.IntroButtonContinue()
+    private fun accessCodeRecoveryEvent(event: CardSdkAnalyticsEvent, source: ScreensSources?): AnalyticsEvent? =
+        when (event) {
+            CardSdkAnalyticsEvent.ResetCodesStarted -> AccessCodeRecoveryAnalyticsEvent.FlowStarted(source)
+            is ScreenOpened -> accessCodeRecoveryScreenOpened(event.screen)
+            is ButtonTapped -> when {
+                event.button == Button.Continue && event.screen == Screen.ResetCodesIntro -> {
+                    AccessCodeRecoveryAnalyticsEvent.IntroButtonContinue()
+                }
+                event.button == Button.Finish && event.screen == Screen.ResetCodesCodeChanged -> {
+                    AccessCodeRecoveryAnalyticsEvent.ButtonFinish()
+                }
+                else -> null
+            }
+            is CardSdkAnalyticsEvent.ResetCodesScanFailed -> event.screen.toScanStep()?.let { step ->
+                AccessCodeRecoveryAnalyticsEvent.ScanError(step, event.errorCode)
+            }
+            is CardSdkAnalyticsEvent.ResetCodesCanceled -> {
+                event.screen.toFlowStep()?.let(AccessCodeRecoveryAnalyticsEvent::FlowCanceled)
+            }
+            else -> null
         }
-        else -> null
+
+    private fun accessCodeRecoveryScreenOpened(screen: Screen): AnalyticsEvent? = when (screen) {
+        Screen.ResetCodesIntro -> AccessCodeRecoveryAnalyticsEvent.IntroScreenOpened()
+        Screen.ResetCodesNewCode -> AccessCodeRecoveryAnalyticsEvent.NewCodeScreenOpened()
+        Screen.ResetCodesCodeChanged -> AccessCodeRecoveryAnalyticsEvent.CodeChangedScreenOpened()
+        else -> screen.toScanStep()?.let(AccessCodeRecoveryAnalyticsEvent::ScanScreenOpened)
     }
 
     private fun cardSettingsEvent(event: CardSdkAnalyticsEvent): AnalyticsEvent? =
@@ -102,6 +121,22 @@ class CardSdkAnalyticsSender @Inject constructor(
     private fun CardSdkAnalyticsEvent.InputMethod.toInputMethod(): AccessCodeAnalyticsEvent.InputMethod = when (this) {
         CardSdkAnalyticsEvent.InputMethod.Typed -> AccessCodeAnalyticsEvent.InputMethod.Typed
         CardSdkAnalyticsEvent.InputMethod.Autofill -> AccessCodeAnalyticsEvent.InputMethod.Autofill
+    }
+
+    private fun Screen.toScanStep(): AccessCodeRecoveryAnalyticsEvent.ScanStep? = when (this) {
+        Screen.ResetCodesScanTarget -> AccessCodeRecoveryAnalyticsEvent.ScanStep.Target
+        Screen.ResetCodesScanBackup -> AccessCodeRecoveryAnalyticsEvent.ScanStep.Backup
+        Screen.ResetCodesScanTargetAgain -> AccessCodeRecoveryAnalyticsEvent.ScanStep.TargetAgain
+        else -> null
+    }
+
+    private fun Screen.toFlowStep(): AccessCodeRecoveryAnalyticsEvent.FlowStep? = when (this) {
+        Screen.ResetCodesIntro -> AccessCodeRecoveryAnalyticsEvent.FlowStep.Intro
+        Screen.ResetCodesNewCode -> AccessCodeRecoveryAnalyticsEvent.FlowStep.NewCode
+        Screen.ResetCodesScanTarget -> AccessCodeRecoveryAnalyticsEvent.FlowStep.Target
+        Screen.ResetCodesScanBackup -> AccessCodeRecoveryAnalyticsEvent.FlowStep.Backup
+        Screen.ResetCodesScanTargetAgain -> AccessCodeRecoveryAnalyticsEvent.FlowStep.TargetAgain
+        else -> null
     }
 
     private fun CardSdkAnalyticsEvent.isScreenOpened(screen: Screen): Boolean =
