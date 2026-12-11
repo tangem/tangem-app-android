@@ -1,6 +1,6 @@
 package com.tangem.features.send.api.subcomponents.destination
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 
 /**
  * Common route for destination

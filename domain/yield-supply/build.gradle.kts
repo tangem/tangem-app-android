@@ -31,6 +31,7 @@ dependencies {
     // region Domain
     api(projects.domain.account)
     api(projects.domain.blockaid)
+    api(projects.domain.core)
     api(projects.domain.networks)
     api(projects.domain.quotes)
     api(projects.domain.transaction)

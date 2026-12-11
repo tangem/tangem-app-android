@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.onramp.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampQuoteResponse(
     @Json(name = "fromCurrencyCode")
@@ -46,4 +48,7 @@ data class OnrampQuoteResponse(
 
     @property:Json(name = "isRestricted")
     val isRestricted: Boolean = false,
+
+    @Json(name = "maxDuration")
+    val maxDuration: Long? = null,
 )

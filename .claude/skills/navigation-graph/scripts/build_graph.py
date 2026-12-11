@@ -177,7 +177,7 @@ def scan_factories(sources):
     return {m.group(1): m.group(2) for _, txt in sources for m in pat.finditer(txt)}
 
 def short(screen_id):
-    return screen_id.replace('FeatureEntry', '') if screen_id != 'AppRoute.Initial' else 'Initial'
+    return screen_id.replace('FeatureEntry', '') if screen_id != 'InitialRoute' else 'Initial'
 
 def entry_screens(entries):
     """Screen ids: `Type` for a plain entry, `Type.Variant` for each variant of a sealed one."""
@@ -354,7 +354,7 @@ def main():
             cfg["screenGroups"][s] = cfg["defaultGroup"]
             warns.append(f"NEW screen '{s}': group defaulted to '{cfg['defaultGroup']}' — set it in CONFIG")
     for e in entries:
-        if e['type'] not in factories and e['type'] != 'AppRoute':
+        if e['type'] not in factories and e['type'] != 'InitialRoute':  # the splash has no screen, so no factory
             warns.append(f"entry '{e['type']}' has no @ClassKey factory binding")
     stale = [s for s in cfg["screenGroups"] if s not in screens]
 

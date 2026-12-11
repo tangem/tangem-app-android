@@ -2,7 +2,10 @@ package com.tangem.domain.card.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
+import com.tangem.core.analytics.models.CardContextExcluded
 import com.tangem.core.analytics.models.CriticalEvent
+import com.tangem.core.analytics.models.TrackingContextExcludedEvent
 import com.tangem.core.analytics.models.getReferralParams
 
 sealed class IntroductionProcess(
@@ -83,6 +86,13 @@ sealed class IntroductionProcess(
         }
     }
 
+    class OfferShown(
+        offerKey: String,
+    ) : IntroductionProcess(
+        event = "Offer Shown",
+        params = mapOf(AnalyticsParam.OFFER_KEY to offerKey),
+    ), AppsFlyerIncludedEvent
+
     /**
      * Tracks the user starting wallet creation from the Introduction screen.
      */
@@ -104,7 +114,7 @@ sealed class IntroductionProcess(
             put(AnalyticsParam.PRODUCT_TYPE, AnalyticsParam.ProductType.MobileWallet.value)
             if (source != null) put(AnalyticsParam.SOURCE, source.value)
         },
-    )
+    ), CardContextExcluded
 
     /**
      * Tracks opening the Create Wallet introduction screen.
@@ -139,5 +149,5 @@ sealed class IntroductionProcess(
         params = mapOf(
             AnalyticsParam.SOURCE to source.value,
         ),
-    )
+    ), TrackingContextExcludedEvent
 }

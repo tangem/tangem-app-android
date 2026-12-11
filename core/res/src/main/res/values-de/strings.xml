@@ -210,6 +210,7 @@
   <string name="all_services_title">Dienstleistungen</string>
   <string name="all_services_tokenized_stocks_subtitle">Mit Kryptowährung in Aktien investieren</string>
   <string name="all_services_tokenized_stocks_title">Tokenisierte Aktien</string>
+  <string name="all_services_usd_account_subtitle">Holen Sie sich Ihre eigenen US-Kontodaten</string>
   <string name="all_services_yield_mode_intro_custody_description">Nur mit Ihrer Tangem-Wallet können Sie Ihr Guthaben abheben.</string>
   <string name="all_services_yield_mode_intro_interest_description">Die Zinsen stammen von Aave, einem führenden DeFi-Kreditprotokoll.</string>
   <string name="all_services_yield_mode_intro_interest_title">Verdiene jeden Tag Geld.</string>
@@ -405,6 +406,9 @@
   <string name="collectibles_machine_powered_by">Unterstützt von %s</string>
   <string name="collectibles_machine_prize_pool_load_error">Der Preispool konnte nicht geladen werden.\nZum Neuladen bitte antippen</string>
   <string name="collectibles_machine_prize_pool_section">Im Preispool</string>
+  <string name="collectibles_machine_recent_openings_load_error">Die aktuellen Stellenangebote konnten nicht geladen werden.\nZum Neuladen bitte antippen</string>
+  <string name="collectibles_machine_recent_openings_owner">von %s</string>
+  <string name="collectibles_machine_recent_openings_section">Neueste Neueröffnungen</string>
   <string name="collectibles_machine_relink_button">Konto erneut verknüpfen, um es zu nutzen</string>
   <string name="collectibles_machine_tier_common">Allgemein</string>
   <string name="collectibles_machine_tier_epic">Episch</string>
@@ -1599,7 +1603,7 @@
   <string name="joint_operation_auto_sends_footer">Wird automatisch versendet, sobald %1$s der %2$s Mitglieder unterschrieben haben</string>
   <string name="joint_operation_banner_subtitle">%1$s → %2$s</string>
   <string name="joint_operation_banner_subtitle_yield_disable">Die APY-Zinsen werden nicht mehr gutgeschrieben</string>
-  <string name="joint_operation_banner_subtitle_yield_enable">So erzielen Sie mit Aave eine jährliche Rendite (APY) von %s </string>
+  <string name="joint_operation_banner_subtitle_yield_enable">So erzielen Sie mit Aave eine jährliche Rendite (APY) von %s</string>
   <string name="joint_operation_banner_title">%1$s hat angefragt, %2$s zu senden</string>
   <string name="joint_operation_banner_title_own">Sie haben angefragt, %1$s zu senden</string>
   <string name="joint_operation_banner_title_yield_disable">%s Es wurde darum gebeten, den Yield-Modus zu deaktivieren</string>
@@ -1751,7 +1755,7 @@
   <string name="markets_loading_error_title">Die Daten konnten nicht geladen werden...</string>
   <string name="markets_loading_no_data_title">Keine Daten</string>
   <string name="markets_portfolio_block_add_token_title">**Füge dieses Produkt Deinem Portfolio hinzu**, um es zu kaufen, zu tauschen oder zu erhalten.</string>
-  <string name="markets_portfolio_block_get_token">Holen Sie sich %1$s</string>
+  <string name="markets_portfolio_block_get_token">%1$s erhalten</string>
   <string name="markets_portfolio_block_subtitle">In Deinem Portfolio</string>
   <string name="markets_portfolio_block_title">Dein Portfolio</string>
   <string name="markets_portfolio_block_token_unsupported">**Token nicht unterstützt**. Dieser Token wird derzeit in der Wallet nicht unterstützt.</string>
@@ -1930,12 +1934,18 @@
   <string name="mobile_wallet_requires_min_os_warning_body">Du musst auf die folgende Version aktualisieren: %1$s um eine mobile Wallet zu erstellen</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Mobile Wallet erfordert %1$s oder später</string>
   <string name="money_account_add_funds_bank_description">USD per ACH aus den USA, MXN per SPEI aus Mexiko</string>
+  <string name="money_account_add_funds_eur_bank_description">EUR von einem Bankkonto über SEPA erhalten</string>
+  <string name="money_account_add_funds_eur_receive_description">Erhalten Sie EURC on Base an Ihre Adresse</string>
+  <string name="money_account_add_funds_eur_swap_description">Nutzen Sie eine Krypto-Wallet, um Ihr Konto aufzuladen</string>
   <string name="money_account_add_funds_receive_description">Senden Sie USDC über Polygon an Ihre Kontoadresse</string>
   <string name="money_account_add_funds_swap_description">Nutzen Sie Krypto aus Ihrer Wallet, um Ihr USD-Konto aufzuladen</string>
   <string name="money_account_balance_unavailable_description">Wir haben Probleme beim Abrufen Ihres Guthabens. Bitte versuchen Sie es später erneut.</string>
   <string name="money_account_balance_unavailable_title">Guthaben nicht verfügbar</string>
   <string name="money_account_banner_proceed">Weiter</string>
   <string name="money_account_close_account">Konto schließen</string>
+  <string name="money_account_eur_disclaimer">Tangem Pay ist keine Bank. Die Kontodaten werden von MoonPay bereitgestellt. Die Gelder werden als EURC und nicht als Bankeinlagen verwahrt.</string>
+  <string name="money_account_eur_main_name">EUR-Konto</string>
+  <string name="money_account_eur_main_status_active">SEPA</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD-Konto</string>
   <string name="money_account_main_status_action_required">Aktion erforderlich</string>
@@ -2092,6 +2102,22 @@
   <string name="notification_yield_promo_button">Bedingungen</string>
   <string name="notification_yield_promo_text">Zahle mindestens 100 $ ein, halte den Betrag 30 Tage und erhalte 10 $.</string>
   <string name="notification_yield_promo_title">Yield-Mode-Kampagne</string>
+  <string name="offramp_usd_account_activation_description">Empfangen Sie ACH-Überweisungen mit Ihren eigenen US-Bankdaten. Separater Kontostand, Ihre Karte bleibt unverändert. In bis zu 2 Tagen einsatzbereit.</string>
+  <string name="offramp_usd_account_activation_title">USD-Konto aktivieren</string>
+  <string name="offramp_usd_account_active_status">Aktiv</string>
+  <string name="offramp_usd_account_bank_transfer_description">Wechseln Sie Geld auf Ihr USD-Konto um und überweisen Sie es auf ein beliebiges Bankkonto.</string>
+  <string name="offramp_usd_account_bank_transfer_title">Banküberweisung über ein USD-Konto</string>
+  <string name="offramp_usd_account_daily_limit">Bis zu 10.000 pro Tag</string>
+  <string name="offramp_usd_account_moonpay_description">Verkaufen Sie Kryptowährung direkt an Moonpay. Lassen Sie sich den Erlös auf eine Karte, ein Bankkonto oder über eine lokale Zahlungsmethode auszahlen.</string>
+  <string name="offramp_usd_account_moonpay_id_check">Möglicherweise ist ein Identitätsnachweis erforderlich</string>
+  <string name="offramp_usd_account_moonpay_title">Über Moonpay verkaufen</string>
+  <string name="offramp_usd_account_open_account">Auf das USD-Konto</string>
+  <string name="offramp_usd_account_portfolio">Portfolio</string>
+  <string name="offramp_usd_account_sell_title">Verkaufen %s</string>
+  <string name="offramp_usd_account_send_title">Überweisung auf ein USD-Konto</string>
+  <string name="offramp_usd_account_swap_title">Auf das USD-Konto umstellen</string>
+  <string name="offramp_usd_account_transfer_description">Danach können Sie das Geld ganz einfach von Ihrem USD-Konto an jede beliebige Bank überweisen, wie gewünscht.</string>
+  <string name="offramp_usd_account_zero_fees">Keine Gebühren</string>
   <string name="onboarding_access_code_feature_1_description">Du musst einen einzigen Zugangscode einrichten, um alle deine Geräte zu schützen</string>
   <string name="onboarding_access_code_feature_1_title">Schützen</string>
   <string name="onboarding_access_code_feature_2_description">Du kannst später auf jeder Karte oder Ring einen individuellen Zugangscode einrichten</string>
@@ -2265,8 +2291,12 @@
     <item quantity="one">bis zu %d Tag</item>
     <item quantity="other">bis zu %d Tagen</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="one">bis zu %d Stunde</item>
+    <item quantity="other">bis zu %d Stunden</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s min</string>
-  <string name="onramp_timing_minutes_range">%1$d %2$d -Minuten</string>
+  <string name="onramp_timing_minutes_range">%1$d bis %2$d Min.</string>
   <string name="onramp_title_available_from">Erhältlich ab</string>
   <string name="onramp_title_available_up_to">Verfügbar bis zu</string>
   <string name="onramp_title_you_get">Du erhältst</string>
@@ -3338,9 +3368,12 @@
   <string name="survey_demand_current_solution_cash_exchange">Bargeldtausch</string>
   <string name="survey_demand_current_solution_exchange">Krypto-Börse</string>
   <string name="survey_demand_current_solution_otc_desk">OTC-Desk</string>
+  <string name="survey_demand_current_solution_other">Sonstiges</string>
   <string name="survey_demand_current_solution_p2p">P2P</string>
   <string name="survey_demand_current_solution_question">Wo kaufst und verkaufst du derzeit Kryptowährungen?</string>
   <string name="survey_demand_footer">Unverbindlich – deine Antworten helfen uns lediglich bei der Planung des Starts.</string>
+  <string name="survey_demand_footer_privacy_policy">Datenschutzerklärung von Tangem</string>
+  <string name="survey_demand_footer_v2">Unverbindlich. Deine Antworten helfen uns bei der Planung des Starts und ermöglichen es uns, dich in der App zu benachrichtigen.</string>
   <string name="survey_demand_frequency_few_times_month">Mehrmals im Monat</string>
   <string name="survey_demand_frequency_few_times_year">Mehrmals im Jahr</string>
   <string name="survey_demand_frequency_one_off">Einmalig</string>
@@ -3363,6 +3396,7 @@
   <string name="survey_demand_optional">Optional</string>
   <string name="survey_demand_subtitle">Concierge ist für dich noch nicht verfügbar. Ein paar kurze Fragen helfen uns bei der Entscheidung, wo wir den Service als Nächstes anbieten.</string>
   <string name="survey_demand_success_description">Wir führen Concierge schrittweise in verschiedenen Ländern ein. Sobald der Service in deinem Land verfügbar ist, benachrichtigen wir dich in der App.</string>
+  <string name="survey_demand_success_description_v2">Falls Concierge in deinem Land verfügbar wird, benachrichtigen wir dich in der App.</string>
   <string name="survey_demand_success_title">Alles erledigt</string>
   <string name="survey_demand_title">Auf die Warteliste setzen</string>
   <string name="survey_demand_transaction_size_1m_plus">$1M+</string>
@@ -3519,8 +3553,10 @@
   <string name="tangempay_bank_transfer_details_daily_deposits">Tägliche Einzahlungen</string>
   <string name="tangempay_bank_transfer_details_daily_deposits_hint">Wenn Sie mehr als %s einzahlen möchten, wenden Sie sich bitte an den Support.</string>
   <string name="tangempay_bank_transfer_details_daily_deposits_left">Heute abgereist</string>
+  <string name="tangempay_bank_transfer_details_eur_limit_notice">Für Einzahlungen gilt eine persönliche Obergrenze von 12 Monaten. Wenn Sie einen höheren Betrag einzahlen möchten, wenden Sie sich bitte an den Kundensupport.</string>
   <string name="tangempay_bank_transfer_details_exchange_rate">Wechselkurs</string>
   <string name="tangempay_bank_transfer_details_fee_header">Einzahlungsmethoden und Gebühren</string>
+  <string name="tangempay_bank_transfer_details_first_party_notice">Überweisen Sie bitte ausschließlich von einem Bankkonto, das auf Ihren Namen lautet. Überweisungen von anderen Personen werden möglicherweise zurückgewiesen.</string>
   <string name="tangempay_bank_transfer_details_limitations">Einschränkungen</string>
   <string name="tangempay_bank_transfer_details_minimum_deposit">Mindesteinzahlung</string>
   <string name="tangempay_bank_transfer_details_rate_disclaimer">Richtkurs. Eine Einzahlung wird zu dem am Tag des Eingangs geltenden Kurs gutgeschrieben.</string>
@@ -3751,6 +3787,7 @@
   <string name="tangempay_declined_reason_9">Karte gesperrt</string>
   <string name="tangempay_declined_reason_reason">Grund</string>
   <string name="tangempay_digital_card">Digitale</string>
+  <string name="tangempay_eurc_on_base_network">EURC im „Base“-Netzwerk</string>
   <string name="tangempay_factory_settings_warning_title">Mir ist bewusst, dass ich den Zugriff auf meine Tangem Pay Card und alle darauf befindlichen Guthaben vollständig und ohne Möglichkeit der Wiederherstellung verliere.</string>
   <string name="tangempay_failed_to_issue_card">Kartenausstellung fehlgeschlagen</string>
   <string name="tangempay_failed_to_issue_card_retry_description">Ein technischer Fehler ist aufgetreten, bitte versuchen Sie es erneut, indem Sie auf die Schaltfläche unten klicken</string>
@@ -4022,6 +4059,7 @@
   <string name="tangempay_withdraw_bank_amount_error_min">Der Auszahlungsbetrag muss mindestens %s betragen</string>
   <string name="tangempay_withdraw_bank_amount_error_range">Bitte geben Sie einen Betrag von %1$s bis %2$s ein</string>
   <string name="tangempay_withdraw_bank_amount_not_enough_funds">Nicht genügend Mittel</string>
+  <string name="tangempay_withdraw_bank_cancel_transfer">Überweisung stornieren</string>
   <string name="tangempay_withdraw_bank_choose_transfer_method">Überweisungsart auswählen</string>
   <string name="tangempay_withdraw_bank_confirm_title">Überweisung bestätigen</string>
   <string name="tangempay_withdraw_bank_data_unreachable">Überweisungsdetails konnten nicht geladen werden. Überprüfen Sie Ihre Internetverbindung oder tippen Sie zum Aktualisieren.</string>
@@ -4044,6 +4082,8 @@
   <string name="tangempay_withdraw_bank_field_business_name">Firmenname</string>
   <string name="tangempay_withdraw_bank_field_clabe_hint">18-stellige Kontonummer der Bank des Empfängers in Mexiko</string>
   <string name="tangempay_withdraw_bank_field_error_clabe">Der CLABE-Wert ist falsch</string>
+  <string name="tangempay_withdraw_bank_field_error_iban">Die IBAN ist falsch.</string>
+  <string name="tangempay_withdraw_bank_field_error_iban_not_sepa">Es werden nur Banken im SEPA-Raum unterstützt</string>
   <string name="tangempay_withdraw_bank_field_error_invalid_format">Ungültiger Text</string>
   <string name="tangempay_withdraw_bank_field_error_routing_number">Die Bankleitzahl ist falsch.</string>
   <string name="tangempay_withdraw_bank_field_routing_number">Bankleitzahl</string>
@@ -4052,6 +4092,9 @@
   <string name="tangempay_withdraw_bank_geo_state_title">Bundesland</string>
   <string name="tangempay_withdraw_bank_network_fee_unreachable">Informationen zu den Netzwerkgebühren sind nicht verfügbar. Überprüfen Sie Ihre Internetverbindung oder tippen Sie hier, um die Seite zu aktualisieren.</string>
   <string name="tangempay_withdraw_bank_offramp_unavailable">Nicht verfügbar</string>
+  <string name="tangempay_withdraw_bank_order_checking_title">Empfänger prüfen</string>
+  <string name="tangempay_withdraw_bank_order_recipient">An: %s</string>
+  <string name="tangempay_withdraw_bank_order_rejected_title">Übertragung abgelehnt</string>
   <string name="tangempay_withdraw_bank_placeholder_address_line1">z. B. Ebunike-Straße, Wohnung 32</string>
   <string name="tangempay_withdraw_bank_placeholder_bank_name">z. B. Goldman Sachs</string>
   <string name="tangempay_withdraw_bank_placeholder_business_name">z. B. Dunder Mifflin LLC</string>
@@ -4063,6 +4106,11 @@
   <string name="tangempay_withdraw_bank_placeholder_region">Beispiel: Kalifornien</string>
   <string name="tangempay_withdraw_bank_placeholder_region_name">z. B. Bayern</string>
   <string name="tangempay_withdraw_bank_recipient_business">Wirtschaft</string>
+  <string name="tangempay_withdraw_bank_recipient_check_description">Dies kann einen Moment oder bis zu 24 Stunden dauern. Sie können diesen Bildschirm schließen und die Überweisung später in Ihrem Konto bestätigen.</string>
+  <string name="tangempay_withdraw_bank_recipient_check_later">Ich schaue später mal nach.</string>
+  <string name="tangempay_withdraw_bank_recipient_check_title">Bestätigung der Bankverbindung des Empfängers</string>
+  <string name="tangempay_withdraw_bank_recipient_failed_description">Wir konnten dieses Bankkonto nicht verifizieren. Bitte überprüfen Sie, ob die IBAN und der Name mit Ihrem Bankkonto übereinstimmen, und starten Sie dann eine neue Überweisung. Sollte das Problem weiterhin bestehen, wenden Sie sich bitte an den Support.</string>
+  <string name="tangempay_withdraw_bank_recipient_failed_title">Dieses Bankkonto konnte nicht hinzugefügt werden</string>
   <string name="tangempay_withdraw_bank_recipient_info">Empfängerinformationen</string>
   <string name="tangempay_withdraw_bank_recipients_recents_title">Aktuelles</string>
   <string name="tangempay_withdraw_bank_recipients_search_empty">Nichts gefunden. Versuchen Sie etwas anderes.</string>
@@ -4315,7 +4363,9 @@
   <string name="virtual_account_requisites_bank_name">Name der Bank</string>
   <string name="virtual_account_requisites_beneficiary_address">Adresse des Begünstigten</string>
   <string name="virtual_account_requisites_beneficiary_name">Name des Begünstigten</string>
+  <string name="virtual_account_requisites_bic">BIC-/SWIFT-Code</string>
   <string name="virtual_account_requisites_clabe">CLABE</string>
+  <string name="virtual_account_requisites_iban">IBAN</string>
   <string name="virtual_account_requisites_reference">Referenz</string>
   <string name="virtual_account_requisites_routing_number">Routingnummer</string>
   <string name="virtual_account_title">USD-Konto</string>

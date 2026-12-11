@@ -6,6 +6,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.serialization.SerializedBigDecimal
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -31,12 +32,6 @@ internal sealed class TangemPayCardNavigation {
     ) : TangemPayCardNavigation()
 
     @Serializable
-    data class CloseCard(
-        val userWalletId: UserWalletId,
-        val card: TangemPayCard,
-    ) : TangemPayCardNavigation()
-
-    @Serializable
     data class CloseCardConfirm(
         val userWalletId: UserWalletId,
         val card: TangemPayCard,
@@ -56,6 +51,7 @@ internal sealed class TangemPayCardNavigation {
         val virtualAccountOnramp: VirtualAccountOnramp?,
     ) : TangemPayCardNavigation()
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     @Serializable
     data class VaBankingDetailsError(val productInstanceId: String) : TangemPayCardNavigation()
 

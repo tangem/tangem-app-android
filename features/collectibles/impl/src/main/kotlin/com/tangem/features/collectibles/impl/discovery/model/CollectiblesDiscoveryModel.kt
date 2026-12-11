@@ -1,9 +1,9 @@
 package com.tangem.features.collectibles.impl.discovery.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchAction
@@ -16,6 +16,7 @@ import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachinesBatchFl
 import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.discovery.CollectiblesDiscoveryComponent
 import com.tangem.features.collectibles.impl.discovery.model.converter.CollectiblesDiscoveryPackConverter
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import com.tangem.features.collectibles.impl.discovery.model.converter.CollectiblesDiscoveryTabsConverter
 import com.tangem.features.collectibles.impl.discovery.model.transformer.CollectiblesDiscoveryContentTransformer
 import com.tangem.features.collectibles.impl.discovery.ui.state.CollectiblesDiscoveryUM
@@ -40,8 +41,8 @@ import kotlin.time.TimeSource
 internal class CollectiblesDiscoveryModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val getCategoriesUseCase: GetCollectibleGachaMachineCategoriesUseCase,
-    private val router: Router,
     private val clearMachinesCacheUseCase: ClearCollectibleGachaMachinesCacheUseCase,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
     getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase,
 ) : Model() {
@@ -87,8 +88,11 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
         }
     }
 
-    fun onBack() {
-        if (uiState.value.search.isActive) onCloseSearchClick() else router.pop()
+    fun closeSearch(): Boolean {
+        if (!uiState.value.isSearchMode) return false
+
+        onCloseSearchClick()
+        return true
     }
 
     fun onRefresh() {
@@ -168,6 +172,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     private fun onCategoryClick(categoryId: String?) {
         if (categoryId == selectedCategoryId.value) return
         selectedCategoryId.value = categoryId
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.PacksCategoryChosen(categoryId))
         // Highlight the tapped tab immediately; the list catches up once its first page arrives.
         uiState.update { it.copy(tabs = buildTabs()) }
     }
@@ -185,7 +190,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     }
 
     private suspend fun reloadMachines() {
-        val categoryId = if (uiState.value.search.isActive) {
+        val categoryId = if (uiState.value.isSearchMode) {
             ALL_PACKS_CATEGORY
         } else {
             selectedCategoryId.value
@@ -225,7 +230,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     @OptIn(FlowPreview::class)
     private fun observeMachinesQuery() {
         combine(uiState, selectedCategoryId) { state, selectedCategory ->
-            val category = if (state.search.isActive) ALL_PACKS_CATEGORY else selectedCategory
+            val category = if (state.isSearchMode) ALL_PACKS_CATEGORY else selectedCategory
             category to state.search.query.trim()
         }
             .distinctUntilChanged()

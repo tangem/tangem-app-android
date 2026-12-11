@@ -6,12 +6,10 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
@@ -23,6 +21,7 @@ import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.repository.CashbackRepository
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusCache
 import com.tangem.domain.tangempay.repository.TangemPayTxHistoryRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
@@ -32,7 +31,6 @@ import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetC
 import com.tangem.features.tangempay.paymentTransaction
 import com.tangem.features.tangempay.spendTransaction
 import com.tangem.features.tangempay.trackSlot
-import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -53,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,23 +60,23 @@ internal class TangemPayTxHistoryDetailsModelTest {
 
     private val userWalletId = UserWalletId("123")
     private val repository: TangemPayTxHistoryRepository = mockk()
+    private val paymentAccountStatusCache: PaymentAccountStatusCache = mockk()
     private val cashbackRepository: CashbackRepository = mockk()
     private val balanceHidingSettings: GetBalanceHidingSettingsUseCase = mockk()
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
-    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
 
     @BeforeEach
     fun setup() {
         clearMocks(
             repository,
+            paymentAccountStatusCache,
             cashbackRepository,
             balanceHidingSettings,
             getWalletMetaInfoUseCase,
             sendFeedbackEmailUseCase,
             analytics,
-            feedbackFeatureToggles,
         )
         every { balanceHidingSettings.isBalanceHidden() } returns flowOf(false)
         coEvery { cashbackRepository.getCashbackDetails(any(), any()) } returns null.right()
@@ -287,13 +286,9 @@ internal class TangemPayTxHistoryDetailsModelTest {
         model.onDestroy()
     }
 
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN pay support routing WHEN get help clicked THEN dispute email and support event follow the routing`(
-        model: DisputeModel,
-    ) = runTest {
+    @Test
+    fun `GIVEN payment transaction WHEN get help clicked THEN routed dispute email and support event sent`() = runTest {
         // Arrange
-        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isPaySupportRoutingEnabled
         coEvery { getWalletMetaInfoUseCase.invoke(userWalletId) } returns WALLET_META_INFO.right()
         val transaction = paymentTransaction()
         val detailsModel = createModel(testScope = this, transaction = transaction)
@@ -306,7 +301,7 @@ internal class TangemPayTxHistoryDetailsModelTest {
         // Assert
         verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.SupportOnTransactionPopupClicked()) }
         verify(exactly = 1) { analytics.send(ofType<Basic.ButtonSupport>()) }
-        verify(exactly = 1) { analytics.send(model.expectedSupportEvent) }
+        verify(exactly = 1) { analytics.send(TRANSACTION_DETAILS_SUPPORT_EVENT) }
         coVerify(exactly = 1) {
             sendFeedbackEmailUseCase.invoke(
                 type = FeedbackEmailType.TangemPay.Dispute(
@@ -314,7 +309,11 @@ internal class TangemPayTxHistoryDetailsModelTest {
                     walletMetaInfo = WALLET_META_INFO,
                     customerId = "customer_1",
                 ),
-                paySupportContext = model.expectedPaySupportContext,
+                paySupportContext = PaySupportContext(
+                    source = PaySupportSource.TRANSACTION_DETAILS,
+                    customerId = "customer_1",
+                    details = emptyList(),
+                ),
             )
         }
         detailsModel.onDestroy()
@@ -323,7 +322,6 @@ internal class TangemPayTxHistoryDetailsModelTest {
     @Test
     fun `GIVEN no mail app WHEN get help clicked THEN pay support sheet opened over the details`() = runTest {
         // Arrange
-        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
         coEvery { getWalletMetaInfoUseCase.invoke(userWalletId) } returns WALLET_META_INFO.right()
         coEvery { sendFeedbackEmailUseCase.invoke(any(), any()) } returns
             NoMailAppError(address = "support@tangem.com", attachment = File("log.zip")).left()
@@ -346,32 +344,79 @@ internal class TangemPayTxHistoryDetailsModelTest {
         detailsModel.onDestroy()
     }
 
-    private fun provideTestModels() = listOf(
-        DisputeModel(
-            isPaySupportRoutingEnabled = true,
-            expectedSupportEvent = Basic.ButtonSupport(sourceId = "transaction_details", destination = "l1"),
-            expectedPaySupportContext = PaySupportContext(
-                source = PaySupportSource.TRANSACTION_DETAILS,
-                customerId = "customer_1",
-                details = emptyList(),
-            ),
+    @ParameterizedTest
+    @MethodSource("provideCustomerIdModels")
+    fun `GIVEN customer id sources WHEN get help clicked THEN dispute email sent with resolved customer id`(
+        model: CustomerIdModel,
+    ) = runTest {
+        // Arrange
+        coEvery { getWalletMetaInfoUseCase.invoke(userWalletId) } returns WALLET_META_INFO.right()
+        coEvery { paymentAccountStatusCache.getPersistedCustomerId(userWalletId) } returns model.stored
+        val transaction = paymentTransaction()
+        val detailsModel = createModel(testScope = this, transaction = transaction, customerId = model.passed)
+        advanceUntilIdle()
+
+        // Act
+        detailsModel.uiState.value.buttonState.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) {
+            sendFeedbackEmailUseCase.invoke(
+                type = FeedbackEmailType.TangemPay.Dispute(
+                    item = transaction,
+                    walletMetaInfo = WALLET_META_INFO,
+                    customerId = model.expected,
+                ),
+                paySupportContext = PaySupportContext(
+                    source = PaySupportSource.TRANSACTION_DETAILS,
+                    customerId = model.expectedContextCustomerId,
+                    details = emptyList(),
+                ),
+            )
+        }
+        verify(exactly = 1) { analytics.send(TRANSACTION_DETAILS_SUPPORT_EVENT) }
+        coVerify(exactly = model.expectedStoreLookups) { paymentAccountStatusCache.getPersistedCustomerId(any()) }
+        detailsModel.onDestroy()
+    }
+
+    private fun provideCustomerIdModels() = listOf(
+        CustomerIdModel(
+            name = "passed id wins over stored",
+            passed = "customer_1",
+            stored = "stored_1",
+            expected = "customer_1",
+            expectedContextCustomerId = "customer_1",
+            expectedStoreLookups = 0,
         ),
-        DisputeModel(
-            isPaySupportRoutingEnabled = false,
-            expectedSupportEvent = Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-            expectedPaySupportContext = null,
+        CustomerIdModel(
+            name = "no passed id -> stored id",
+            passed = null,
+            stored = "stored_1",
+            expected = "stored_1",
+            expectedContextCustomerId = "stored_1",
+            expectedStoreLookups = 1,
+        ),
+        CustomerIdModel(
+            name = "no id anywhere -> email and context without id",
+            passed = null,
+            stored = null,
+            expected = "",
+            expectedContextCustomerId = null,
+            expectedStoreLookups = 1,
         ),
     )
 
     private fun createModel(
         testScope: TestScope,
         transaction: TangemPayTxHistoryItem,
+        customerId: String? = "customer_1",
     ): TangemPayTxHistoryDetailsModel {
         val params = TangemPayTransactionBottomSheetComponent.Params(
             isBalanceHidden = false,
             transaction = transaction,
             userWalletId = userWalletId,
-            customerId = "customer_1",
+            customerId = customerId,
             onDismiss = {},
         )
         return TangemPayTxHistoryDetailsModel(
@@ -381,20 +426,28 @@ internal class TangemPayTxHistoryDetailsModelTest {
             urlOpener = mockk(relaxed = true),
             balanceHidingSettings = balanceHidingSettings,
             tangemPayTxHistoryRepository = repository,
+            paymentAccountStatusCache = paymentAccountStatusCache,
             cashbackRepository = cashbackRepository,
             analytics = analytics,
-            paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+            paySupportRouting = PaySupportRouting(),
             paramsContainer = MutableParamsContainer(params),
         )
     }
 
-    internal data class DisputeModel(
-        val isPaySupportRoutingEnabled: Boolean,
-        val expectedSupportEvent: Basic.ButtonSupport,
-        val expectedPaySupportContext: PaySupportContext?,
-    )
+    internal data class CustomerIdModel(
+        val name: String,
+        val passed: String?,
+        val stored: String?,
+        val expected: String,
+        val expectedContextCustomerId: String?,
+        val expectedStoreLookups: Int,
+    ) {
+        override fun toString(): String = name
+    }
 
     private companion object {
         val WALLET_META_INFO = WalletMetaInfo(userWalletId = UserWalletId("123"))
+        val TRANSACTION_DETAILS_SUPPORT_EVENT =
+            Basic.ButtonSupport(sourceId = "transaction_details", destination = "l1")
     }
 }

@@ -1,11 +1,12 @@
 package com.tangem.features.collectibles.impl.inventory.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
@@ -26,6 +27,7 @@ import com.tangem.domain.collectibles.usecase.SearchCollectiblesInventoryUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.inventory.CollectiblesInventoryComponent
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
@@ -57,6 +59,8 @@ import java.time.Instant
 
 internal class CollectiblesInventoryModelTest {
 
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+
     private val observeInventoryUseCase: ObserveCollectiblesInventoryUseCase = mockk()
     private val searchInventoryUseCase: SearchCollectiblesInventoryUseCase = mockk()
     private val refreshInventoryUseCase: RefreshCollectiblesInventoryUseCase = mockk()
@@ -83,6 +87,7 @@ internal class CollectiblesInventoryModelTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(
+            analyticsEventHandler,
             observeInventoryUseCase,
             searchInventoryUseCase,
             refreshInventoryUseCase,
@@ -108,12 +113,12 @@ internal class CollectiblesInventoryModelTest {
     }
 
     @Test
-    fun `GIVEN inventory not loaded yet WHEN model created THEN buyback tab shows loading with its info`() = runTest {
+    fun `GIVEN inventory not loaded yet WHEN model created THEN buyback tab shows loading`() = runTest {
         // Act
         val state = createModel().uiState.value
 
         // Assert
-        assertThat(state.content).isEqualTo(ContentUM.Loading(info = buybackInfo))
+        assertThat(state.content).isEqualTo(ContentUM.Loading)
         assertThat(state.tabs.toSnapshots()).containsExactly(
             TabSnapshot(id = "Buyback", counter = null, isSelected = true),
             TabSnapshot(id = "Collection", counter = null, isSelected = false),
@@ -235,11 +240,11 @@ internal class CollectiblesInventoryModelTest {
     }
 
     @Test
-    fun `GIVEN model created WHEN initial refresh runs THEN pull to refresh indicator shows until it ends`() = runTest {
+    fun `GIVEN cards on tab WHEN initial refresh runs THEN pull to refresh indicator shows until it ends`() = runTest {
         // Arrange
         val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
         stubRefreshes(refresh)
-        emitInventory(buyback = emptyList())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
 
         // Act
         val model = createModel()
@@ -253,6 +258,71 @@ internal class CollectiblesInventoryModelTest {
         assertThat(model.uiState.value.isRefreshing).isFalse()
         coVerify(exactly = 1) { refreshInventoryUseCase(WALLET_ID) }
     }
+
+    @Test
+    fun `GIVEN no cards on tab WHEN initial refresh runs THEN tab shows loading without pull to refresh indicator`() = runTest {
+        // Arrange
+        val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
+        stubRefreshes(refresh)
+        emitInventory(buyback = emptyList(), collection = listOf(createItem(nftAddress = "nft_2")))
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+        val stateDuringRefresh = model.uiState.value
+        refresh.complete(Unit.right())
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(stateDuringRefresh.content).isEqualTo(ContentUM.Loading)
+        assertThat(stateDuringRefresh.isRefreshing).isFalse()
+        assertThat(model.uiState.value.content).isEqualTo(
+            ContentUM.Empty(message = resourceReference(R.string.collectibles_inventory_buyback_empty)),
+        )
+    }
+
+    @Test
+    fun `GIVEN no cards on tab WHEN pull to refresh THEN pull to refresh indicator shows over empty message`() =
+        runTest {
+            // Arrange
+            val pull = CompletableDeferred<Either<CollectiblesError, Unit>>()
+            stubRefreshes(CompletableDeferred(Unit.right()), pull)
+            emitInventory(buyback = emptyList())
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            model.onRefresh()
+            advanceUntilIdle()
+
+            // Assert
+            val state = model.uiState.value
+            assertThat(state.isRefreshing).isTrue()
+            assertThat(state.content).isEqualTo(
+                ContentUM.Empty(message = resourceReference(R.string.collectibles_inventory_buyback_empty)),
+            )
+        }
+
+    @Test
+    fun `GIVEN nothing cached WHEN initial refresh fails THEN error state without pull to refresh indicator`() =
+        runTest {
+            // Arrange
+            val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
+            stubRefreshes(refresh)
+            emitInventory(buyback = null, collection = null)
+            val model = createModel()
+            advanceUntilIdle()
+            val shown = mutableListOf<CollectiblesInventoryUM>()
+            backgroundScope.launch { model.uiState.collect { shown += it } }
+
+            // Act
+            refresh.complete(refreshError.left())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Error::class.java)
+            assertThat(shown.filter { it.content is ContentUM.Error }.map { it.isRefreshing }).doesNotContain(true)
+        }
 
     @Test
     fun `GIVEN error state WHEN reload clicked THEN reload button shows progress until cards load`() = runTest {
@@ -557,8 +627,75 @@ internal class CollectiblesInventoryModelTest {
 
         // Assert
         assertThat(shown).isNotEmpty()
-        assertThat(shown.map { it.content }).doesNotContain(ContentUM.Loading(info = buybackInfo))
+        assertThat(shown.map { it.content }).doesNotContain(ContentUM.Loading)
         assertThat(shown.last().cards().map { it.id }).containsExactly("nft_1")
+    }
+
+    @Test
+    fun `GIVEN the inventory screen WHEN model created THEN inventory screen opened is sent`() = runTest {
+        // Act
+        createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.InventoryScreenOpened()) }
+    }
+
+    @Test
+    fun `GIVEN the buyback tab selected WHEN collection tab clicked THEN collection tab chosen is sent`() = runTest {
+        // Arrange
+        emitInventory()
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.tab(CollectiblesInventoryTab.Collection).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.InventoryTabChosen(CollectiblesAnalyticsEvent.InventoryTab.Collection),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN the collection tab selected WHEN buyback tab clicked THEN buyback tab chosen is sent`() = runTest {
+        // Arrange
+        emitInventory()
+        val model = createModel()
+        advanceUntilIdle()
+        model.uiState.value.tab(CollectiblesInventoryTab.Collection).onClick()
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.tab(CollectiblesInventoryTab.Buyback).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.InventoryTabChosen(CollectiblesAnalyticsEvent.InventoryTab.Buyback),
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN the buyback tab selected WHEN buyback tab clicked again THEN no tab chosen is sent`() = runTest {
+        // Arrange
+        emitInventory()
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.tab(CollectiblesInventoryTab.Buyback).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.InventoryTabChosen })
+        }
     }
 
     private fun emitInventory(
@@ -575,6 +712,7 @@ internal class CollectiblesInventoryModelTest {
     }
 
     private fun TestScope.createModel() = CollectiblesInventoryModel(
+        analyticsEventHandler = analyticsEventHandler,
         paramsContainer = MutableParamsContainer(CollectiblesInventoryComponent.Params(userWalletId = WALLET_ID)),
         observeInventoryUseCase = observeInventoryUseCase,
         searchInventoryUseCase = searchInventoryUseCase,

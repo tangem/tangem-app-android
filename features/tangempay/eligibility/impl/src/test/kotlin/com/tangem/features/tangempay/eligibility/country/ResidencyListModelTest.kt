@@ -1,14 +1,17 @@
 package com.tangem.features.tangempay.eligibility.country
 
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayProduct
@@ -148,6 +151,61 @@ internal class ResidencyListModelTest {
     }
 
     @Test
+    fun `GIVEN Sell residency WHEN KYC is pending THEN only the residency route is replaced`() = runTest {
+        // Arrange
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns
+            customerInfo(KycStatus.PENDING).right()
+        coEvery { getProductsAvailabilityUseCase(GERMANY.code, null) } returns
+            setOf(TangemPayProduct.BANKING_ACCOUNT).right()
+        val model = createModel(testScope = this, shouldPreserveStackThroughKyc = true)
+        advanceUntilIdle()
+
+        // Act
+        model.item(GERMANY.code).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                KycFeatureEntry(USER_WALLET_ID, KycOrigin(source = KycSource.ONBOARDING, kycCase = null)),
+                any(),
+            )
+        }
+        verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN Sell residency WHEN KYC is approved THEN approved activation replaces residency`() = runTest {
+        // Arrange
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns
+            customerInfo(KycStatus.APPROVED).right()
+        coEvery { getProductsAvailabilityUseCase(GERMANY.code, null) } returns
+            setOf(TangemPayProduct.BANKING_ACCOUNT).right()
+        val model = createModel(testScope = this, shouldPreserveStackThroughKyc = true)
+        advanceUntilIdle()
+
+        // Act
+        model.item(GERMANY.code).onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                    TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromUsdAccountSell(
+                        userWalletId = USER_WALLET_ID,
+                        isResidencyApproved = true,
+                    ),
+                ),
+                any(),
+            )
+        }
+        verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN availability check fails WHEN country clicked THEN early filter retry event sent`() = runTest {
         // Arrange
         coEvery { getProductsAvailabilityUseCase(GERMANY.code, null) } returns TangemPayApiError.ServerUnavailable.left()
@@ -244,7 +302,13 @@ internal class ResidencyListModelTest {
             ContinueModel(
                 availableProducts = availableProducts,
                 kycStatus = KycStatus.PENDING,
-                expectedRoutes = listOf(WalletFeatureEntry, KycFeatureEntry(userWalletId = USER_WALLET_ID)),
+                expectedRoutes = listOf(
+                    WalletFeatureEntry,
+                    KycFeatureEntry(
+                        userWalletId = USER_WALLET_ID,
+                        origin = KycOrigin(source = KycSource.ONBOARDING, kycCase = null),
+                    ),
+                ),
             ),
         )
     }
@@ -255,6 +319,7 @@ internal class ResidencyListModelTest {
     private fun createModel(
         testScope: TestScope,
         step: ResidencyListComponent.Step = ResidencyListComponent.Step.Countries,
+        shouldPreserveStackThroughKyc: Boolean = false,
     ) = ResidencyListModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         router = router,
@@ -271,6 +336,7 @@ internal class ResidencyListModelTest {
                 userWalletId = USER_WALLET_ID,
                 step = step,
                 onCloseClick = {},
+                shouldPreserveStackThroughKyc = shouldPreserveStackThroughKyc,
             ),
         ),
     )

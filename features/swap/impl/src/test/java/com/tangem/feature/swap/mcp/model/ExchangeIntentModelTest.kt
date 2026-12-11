@@ -7,8 +7,8 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
@@ -16,6 +16,8 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.mcp.models.McpAgent
+import com.tangem.domain.mcp.models.analytics.McpIntentAnalyticsEvent.IntentType
+import com.tangem.domain.mcp.models.analytics.McpIntentHistoryAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -33,6 +35,7 @@ import com.tangem.feature.swap.mcp.ExchangeIntentSwapRouteConverter
 import com.tangem.feature.swap.presentation.R
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.mcp.ExchangeIntentComponent
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -282,32 +285,172 @@ internal class ExchangeIntentModelTest {
         }
 
     @Test
-    fun `GIVEN intent already carried out WHEN model created THEN processed sheet names the swap and closes once`() =
+    fun `GIVEN intent already carried out WHEN model created THEN processed sheet names the swap`() = runTest {
+        // Arrange
+        val processedIntent = intent.copy(isHandled = true)
+        coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns processedIntent.right()
+        val model = createModel(testScope = this)
+
+        // Act
+        advanceUntilIdle()
+        val status = model.shownStatus()
+
+        // Assert
+        val expected = processedConverter.convert(
+            ExchangeIntentProcessedConverter.Input(
+                intent = processedIntent,
+                from = usdt,
+                to = pol,
+                onClose = {},
+                onToTransactions = {},
+            ),
+        )
+        assertThat(status.copy(primaryButton = expected.primaryButton)).isEqualTo(expected)
+        assertThat(status.primaryButton.text).isEqualTo(resourceReference(R.string.mcp_intent_to_transactions))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN intent already carried out WHEN To transactions THEN the sold token screen opens and the sheet closes once`() =
         runTest {
             // Arrange
-            val processedIntent = intent.copy(isHandled = true)
-            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns processedIntent.right()
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
             val model = createModel(testScope = this)
-            val expected = processedConverter.convert(
-                ExchangeIntentProcessedConverter.Input(
-                    intent = processedIntent,
-                    from = usdt,
-                    to = pol,
-                    onClose = model::onClose,
-                ),
-            )
+            advanceUntilIdle()
+            val underlying = UnderlyingScreen
+            rootStack = listOf(underlying)
 
             // Act
-            advanceUntilIdle()
             val status = model.shownStatus()
             status.primaryButton.onClick()
             status.primaryButton.onClick()
 
             // Assert
-            assertThat(status).isEqualTo(expected)
+            assertThat(rootStack).containsExactly(
+                underlying,
+                TokenDetailsFeatureEntry(userWalletId = walletId, currency = usdt),
+            ).inOrder()
+            verify(exactly = 1) { router.navigate(any(), any()) }
             verify(exactly = 1) { router.pop(any()) }
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN intent opened from history WHEN To transactions THEN the history analytics event is sent once`() =
+        runTest {
+            // Arrange
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+            val model = createModel(testScope = this, isFromHistory = true)
+            advanceUntilIdle()
+
+            // Act
+            val status = model.shownStatus()
+            status.primaryButton.onClick()
+            status.primaryButton.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    McpIntentHistoryAnalyticsEvent.ButtonToTransactions(IntentType.Exchange),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN intent opened outside history WHEN To transactions THEN no history analytics event is sent`() =
+        runTest {
+            // Arrange
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.shownStatus().primaryButton.onClick()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(
+                    McpIntentHistoryAnalyticsEvent.ButtonToTransactions(IntentType.Exchange),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN the token screen cannot open WHEN To transactions THEN the failure is reported and the sheet closes`() =
+        runTest {
+            // Arrange
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+            every { router.navigate(any(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(false) }
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.shownStatus().primaryButton.onClick()
+
+            // Assert
+            verify(exactly = 1) { router.defaultCompletionHandler(isSuccess = false, errorMessage = any()) }
+            verify(exactly = 1) { router.pop(any()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN its token screen in the stack WHEN To transactions THEN it pops back to that screen`() = runTest {
+        // Arrange
+        coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val tokenScreen = TokenDetailsFeatureEntry(
+            userWalletId = walletId,
+            currency = usdt,
+            shouldShowMarketBlock = false,
+        )
+        val underlying = UnderlyingScreen
+        rootStack = listOf(tokenScreen, underlying)
+
+        // Act
+        model.shownStatus().primaryButton.onClick()
+
+        // Assert
+        assertThat(rootStack).containsExactly(tokenScreen)
+        verify(exactly = 1) { router.pop(any()) }
+        model.onDestroy()
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ProcessedButton {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN intent already carried out WHEN model created THEN the button depends on the sold token`(
+            model: ProcessedButtonModel,
+        ) = runTest {
+            // Arrange
+            coEvery { getExchangeIntentUseCase(walletId, INTENT_ID) } returns intent.copy(isHandled = true).right()
+            coEvery { holdingsResolver.resolve(walletId, any()) } returns model.holdings
+
+            // Act
+            val sut = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sut.shownStatus().primaryButton.text).isEqualTo(resourceReference(model.expectedText))
+            sut.onDestroy()
+        }
+
+        @Suppress("unused")
+        private fun provideTestModels() = listOf(
+            ProcessedButtonModel(ExchangeIntentHoldings.Both(usdt, pol), R.string.mcp_intent_to_transactions),
+            ProcessedButtonModel(ExchangeIntentHoldings.MissingTo(usdt), R.string.mcp_intent_to_transactions),
+            ProcessedButtonModel(ExchangeIntentHoldings.MissingFrom(pol), R.string.common_got_it),
+            ProcessedButtonModel(ExchangeIntentHoldings.MissingBoth, R.string.common_got_it),
+            ProcessedButtonModel(null, R.string.common_got_it),
+        )
+    }
+
+    data class ProcessedButtonModel(val holdings: ExchangeIntentHoldings?, val expectedText: Int)
 
     @Test
     fun `GIVEN intent already carried out and tokens not held WHEN model created THEN processed sheet has no subtitle`() =
@@ -831,6 +974,7 @@ internal class ExchangeIntentModelTest {
     private fun createModel(
         testScope: TestScope,
         requestedWalletId: UserWalletId? = null,
+        isFromHistory: Boolean = false,
     ): ExchangeIntentModel = ExchangeIntentModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         router = router,
@@ -844,7 +988,11 @@ internal class ExchangeIntentModelTest {
         swapRouteConverter = swapRouteConverter,
         analyticsEventHandler = analyticsEventHandler,
         paramsContainer = MutableParamsContainer(
-            value = ExchangeIntentComponent.Params(intentId = INTENT_ID, walletId = requestedWalletId),
+            value = ExchangeIntentComponent.Params(
+                intentId = INTENT_ID,
+                walletId = requestedWalletId,
+                isFromHistory = isFromHistory,
+            ),
         ),
     )
 
@@ -852,4 +1000,6 @@ internal class ExchangeIntentModelTest {
         const val INTENT_ID = "my_intent_id123"
         const val AGENT_LOOKUP_TIMEOUT_MILLIS = 3_000L
     }
+
+    private data object UnderlyingScreen : Route
 }

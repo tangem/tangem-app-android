@@ -19,6 +19,7 @@ import com.tangem.domain.express.models.ExpressTransactionAsset
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.tokens.model.Amount
 import com.tangem.domain.tokens.model.AmountType
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
@@ -117,6 +118,7 @@ internal val TxHistoryInfo.copyIdLabels: CopyIdLabels
         is ExpressTx.Onramp -> CopyIdLabels.Onramp
         is OnChainTx,
         is JointOperationTx,
+        is EarnVaultTx,
         -> CopyIdLabels.Transaction
     }
 

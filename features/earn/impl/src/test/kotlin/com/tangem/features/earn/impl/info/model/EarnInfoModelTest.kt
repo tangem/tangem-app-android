@@ -11,8 +11,8 @@ import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -758,7 +758,8 @@ internal class EarnInfoModelTest {
             val model = createModel()
             advanceUntilIdle()
             val params = model.chartParams()
-            val changed = EarnProductRate(fraction = BigDecimal("0.0612"), type = product.readyState().rate.type)
+            val initialRate = requireNotNull(product.readyState().rate)
+            val changed = EarnProductRate(fraction = BigDecimal("0.0612"), type = initialRate.type)
 
             // Act
             product.stateFlow.value = product.readyState().copy(rate = changed)
@@ -913,6 +914,27 @@ internal class EarnInfoModelTest {
             )
             verify(exactly = 1) { analyticsEventHandler.send(expected) }
             coVerify(exactly = 1) { usdValuation.bucket(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no published rate WHEN shown THEN Info Screen Opened without Current APY`() = runTest {
+            // Arrange
+            product.stateFlow.value = product.readyState().copy(rate = null)
+            val model = createModel()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            val expected = EarnInfoAnalyticsEvent.InfoScreenOpened(
+                category = "ETH Lending",
+                source = EarnEntrySource.TokenPage,
+                positionBucket = null,
+                earnedBucket = null,
+                currentApy = null,
+            )
+            verify(exactly = 1) { analyticsEventHandler.send(expected) }
             model.onDestroy()
         }
 
@@ -1588,7 +1610,6 @@ internal class EarnInfoModelTest {
             fiatAmount = null,
             fiatRate = BigDecimal("2000"),
             priceChange = null,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(

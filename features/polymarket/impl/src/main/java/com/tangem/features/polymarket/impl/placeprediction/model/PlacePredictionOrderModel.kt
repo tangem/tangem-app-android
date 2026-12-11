@@ -1,13 +1,15 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetConfig
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -43,6 +45,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
     buttonStyleFactory: PlacePredictionButtonStyle.Factory,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model(), PlacePredictionOrderIntents, PolymarketAddFundsComponent.ModelCallback {
 
     private val params = paramsContainer.require<PlacePredictionComponent.Params>()
@@ -79,6 +82,10 @@ internal class PlacePredictionOrderModel @Inject constructor(
     val amountPresets: ImmutableList<AmountPresetUM> = when (params) {
         is PlacePredictionComponent.Params.Buy -> BuyAmountPresets.create()
         is PlacePredictionComponent.Params.Sell -> persistentListOf()
+    }
+
+    init {
+        analyticsEventHandler.send(PredictionsAnalyticsEvent.OrderScreenOpened(order = params.analyticsOrder))
     }
 
     fun onResume() {
@@ -132,6 +139,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
     override fun onAddFundsClick() {
         if (isSubmitting()) return
 
+        analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds())
         quoteEngine.addFunds.onAddFundsClick()
     }
 
@@ -160,7 +168,13 @@ internal class PlacePredictionOrderModel @Inject constructor(
         val liveEventId = uiState.value.liveWindowEventId ?: return
         if (isSubmitting()) return
 
-        router.replaceCurrent(PolymarketRoute.EventDetails(eventId = liveEventId, userWalletId = params.userWalletId))
+        router.replaceCurrent(
+            PolymarketRoute.EventDetails(
+                eventId = liveEventId,
+                userWalletId = params.userWalletId,
+                analyticsCategory = params.orderOrigin.category,
+            ),
+        )
     }
 
     override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {
@@ -184,7 +198,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
     }
 
     private fun place(prepared: PreparedPrediction, confirmedWith: PlaceButtonStyleUM) {
-        if (quoteFreshness.refuseIfStale(quote = prepared.quote)) {
+        if (quoteFreshness.refuseIfStale(quote = prepared.quote, order = params.analyticsOrder)) {
             quoteEngine.requote()
             settleButtonIfIdle()
             return

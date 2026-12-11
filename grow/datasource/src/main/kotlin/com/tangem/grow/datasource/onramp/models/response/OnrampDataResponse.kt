@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.onramp.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampDataResponseWithTxDetails(
     @Json(name = "dataResponse")
@@ -11,6 +13,7 @@ data class OnrampDataResponseWithTxDetails(
     val txDetails: OnrampTxDetails,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampDataResponse(
     @Json(name = "txId")
@@ -23,6 +26,7 @@ data class OnrampDataResponse(
     val signature: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampDataJson(
     @Json(name = "widgetUrl")
@@ -38,6 +42,7 @@ data class OnrampDataJson(
     val externalTxUrl: String?,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class OnrampTxDetails(
     @Json(name = "fromCurrencyCode")

@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.account
 
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -47,9 +47,6 @@ internal class TangemPayDetailsStateFactory(
     private val onOpenMenu: () -> Unit,
     private val intents: TangemPayDetailIntents,
     isColdWallet: Boolean,
-    private val isCardRemovalAnimated: Boolean,
-    private val isDsMenuEnabled: Boolean,
-    private val isPlasticOnItsWayEnabled: Boolean = false,
 ) {
     private val notificationFactory = TangemPayDetailsNotificationFactory(
         intents = intents,
@@ -159,7 +156,6 @@ internal class TangemPayDetailsStateFactory(
                 tiersNotificationType != TangemPayTiersBannerType.TopUpForTierUpgrade ||
                     type != CardsProgressBannerUM.Issuing
             },
-            isCardRemovalAnimated = isCardRemovalAnimated,
         )
     }
 
@@ -221,13 +217,10 @@ internal class TangemPayDetailsStateFactory(
             any { it.state == TangemPayCardState.Activating } -> CardsProgressBannerUM.Activating
             deliveringCards.size == 1 -> {
                 val card = deliveringCards.first()
-                if (isPlasticOnItsWayEnabled && card.isPlaceholder) {
+                if (card.isPlaceholder) {
                     CardsProgressBannerUM.PlasticIssuing
                 } else {
-                    CardsProgressBannerUM.Delivering(
-                        onActivateClick = { intents.onActivateCardClick(card.id) }.takeUnless { card.isPlaceholder },
-                        isGotCardButton = isPlasticOnItsWayEnabled,
-                    )
+                    CardsProgressBannerUM.Delivering(onActivateClick = { intents.onActivateCardClick(card.id) })
                 }
             }
             deliveringCards.size > 1 -> CardsProgressBannerUM.DeliveringMultiple
@@ -325,8 +318,7 @@ internal class TangemPayDetailsStateFactory(
             ?: FALLBACK_FIAT_CURRENCY,
     )
 
-    private fun getTopBarMenu(tariffPlan: TangemPayTariffPlanState?): TangemMenu.UiState? {
-        if (!isDsMenuEnabled) return null
+    private fun getTopBarMenu(tariffPlan: TangemPayTariffPlanState?): TangemMenu.UiState {
         return TangemMenu.UiState(
             entries = listOfNotNull(
                 tariffPlan?.let { plan -> PayMenuItems.changePlan(plan) { intents.onClickCurrentPlan(plan) } },
@@ -335,8 +327,7 @@ internal class TangemPayDetailsStateFactory(
         )
     }
 
-    private fun getDeactivatedMenu(): TangemMenu.UiState? {
-        if (!isDsMenuEnabled) return null
+    private fun getDeactivatedMenu(): TangemMenu.UiState {
         return TangemMenu.UiState(
             entries = persistentListOf(
                 PayMenuItems.support(intents::onContactSupportClicked),

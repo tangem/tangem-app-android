@@ -1,7 +1,7 @@
 package com.tangem.features.moneyaccount.details
 
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -30,7 +30,6 @@ internal class MoneyAccountDetailsStateFactory(
     private val onRefresh: () -> Unit,
     private val onTxHistoryReload: () -> Unit,
     private val onRenewSession: () -> Unit,
-    private val isYieldModeEnabled: Boolean,
     private val onProvideKycInformationClick: () -> Unit,
     private val isColdWallet: Boolean,
 ) {
@@ -95,7 +94,7 @@ internal class MoneyAccountDetailsStateFactory(
                 )
             },
             txHistoryCurrency = account.cryptoCurrency,
-            yieldSupplyCurrency = account.cryptoCurrency.takeIf { isYieldModeEnabled },
+            yieldSupplyCurrency = account.cryptoCurrency,
             isBalanceUnavailable = account.isBalanceUnavailable,
             isAddFundsEnabled = isActionAvailable,
             isSendEnabled = isActionAvailable,

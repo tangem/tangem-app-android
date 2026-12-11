@@ -48,6 +48,7 @@ import com.tangem.features.send.api.NetworkSelectionComponent
 import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.tangempay.TangemPayFeatureToggles
+import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
@@ -80,6 +81,7 @@ internal class WalletComponent @AssistedInject constructor(
     private val yieldSupplyDepositedWarningComponent: YieldSupplyDepositedWarningComponent.Factory,
     private val promoBannersBlockComponentFactory: PromoBannersBlockComponent.Factory,
     private val tangemPayFeatureToggles: TangemPayFeatureToggles,
+    private val walletFeatureToggles: WalletFeatureToggles,
     private val networkSelectionComponentFactory: NetworkSelectionComponent.Factory,
     private val tokenActionsComponentFactory: TokenActionsComponent.Factory,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
@@ -94,7 +96,7 @@ internal class WalletComponent @AssistedInject constructor(
     private val feedV2Component by lazy {
         feedV2ComponentFactory.create(
             context = child("feedV2Component"),
-            params = Unit,
+            params = FeedV2Component.Params(callback = model),
         )
     }
     private val tangemPayMainBlockComponent by lazy {
@@ -355,7 +357,7 @@ internal class WalletComponent @AssistedInject constructor(
     )
 
     init {
-        dialog.subscribe(lifecycle) { slot -> if (slot.child != null) model.onDialogShown() }
+        dialog.subscribe(lifecycle) { slot -> model.onDialogSlotChange(isShown = slot.child != null) }
     }
 
     @Composable
@@ -377,6 +379,7 @@ internal class WalletComponent @AssistedInject constructor(
             modifier = modifier.trackUserInteraction(model.userInteractionTracker),
             isShtorkaBlurEnabled = { isShtorkaBlurEnabled },
             isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
+            shtorkaAutoOpen = model.shtorkaAutoOpen.takeIf { walletFeatureToggles.isShtorkaAutoOpenEnabled },
             shtorkaHeaderContent = { sheetExpansion, onExpandSheet ->
                 feedV2Component.Header(
                     sheetExpansion = sheetExpansion,

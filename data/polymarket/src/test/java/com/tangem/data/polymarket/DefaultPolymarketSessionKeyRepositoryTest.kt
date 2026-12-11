@@ -3,7 +3,6 @@ package com.tangem.data.polymarket
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -31,6 +30,7 @@ import com.tangem.grow.datasource.polymarket.clob.models.PolymarketSessionSigner
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketSessionSignersResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketSessionKeyDto
 import com.tangem.grow.datasource.polymarket.models.PolymarketSetSessionKeyEnabledRequest
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -58,7 +58,7 @@ internal class DefaultPolymarketSessionKeyRepositoryTest {
     private val repository = DefaultPolymarketSessionKeyRepository(
         polymarketApi = api,
         clobApi = clobApi,
-        sessionKeyErrorResolver = PolymarketSessionKeyErrorResolver(ProblemDetailParser(Moshi.Builder().build())),
+        sessionKeyErrorResolver = PolymarketSessionKeyErrorResolver(ProblemDetailParser(createNetworkJsonCodec())),
         authErrorResolver = PolymarketAuthErrorResolver(),
         l2HeaderBuilder = PolymarketL2HeaderBuilder(PolymarketHmacSigner(jvmCodec)),
         dispatchers = TestingCoroutineDispatcherProvider(),

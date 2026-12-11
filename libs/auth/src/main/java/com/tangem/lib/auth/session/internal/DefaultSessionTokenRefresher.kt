@@ -223,10 +223,22 @@ internal class DefaultSessionTokenRefresher(
     }
 
     private suspend fun Raise<SessionRefreshError>.handleAuthError(authError: AuthError): SessionTokens = when {
+        // A device key migration went through but its response was lost: the old device is gone and the device is
+        // known by the new key. Re-registering instead would drop every linked wallet
+        authError.isDeviceNotFound() && deviceKeyManager.hasPendingMigration() -> {
+            TangemLogger.i("/authenticate: device not found during a key migration — switching to the new key")
+            try {
+                deviceKeyManager.completeMigration()
+            } catch (e: Exception) {
+                TangemLogger.e("Failed to switch to the migrated device key", e)
+                raise(SessionRefreshError.Api(authError))
+            }
+            runAuthenticate().bind()
+        }
         // Backend lost the device record while the local flag is still set (data drift).
         // A 404 here is only re-registrable when it's specifically "device not found" — a
         // 404 for an expired/consumed nonce is transient and must NOT trigger re-register.
-        authError is AuthError.NotFound && authError.problem?.detail == DEVICE_NOT_FOUND_DETAIL -> {
+        authError.isDeviceNotFound() -> {
             TangemLogger.i("/authenticate: device not found server-side — re-registering device")
             deviceRegistrar.get().reregister()
                 .mapLeft { error ->
@@ -259,11 +271,5 @@ internal class DefaultSessionTokenRefresher(
         data class Join(val deferred: CompletableDeferred<Either<SessionRefreshError, SessionTokens>>) : EnsureDecision
         data class UseCached(val tokens: SessionTokens) : EnsureDecision
         data object Refresh : EnsureDecision
-    }
-
-    private companion object {
-        // Backend's ProblemDetail message for a missing device record on /authenticate (404). Matched
-        // to distinguish it from other 404s (expired/unknown nonce) that must not re-register.
-        const val DEVICE_NOT_FOUND_DETAIL = "Device not found"
     }
 }

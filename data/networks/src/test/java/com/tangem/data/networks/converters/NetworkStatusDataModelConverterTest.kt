@@ -58,19 +58,6 @@ internal class NetworkStatusDataModelConverterTest {
                         ) to Amount.NotFound,
                     ),
                     pendingTransactions = mapOf(), // doesn't matter
-                    yieldSupplyStatuses = mapOf(
-                        ID.fromValue(value = "token⟨ETH→0⟩usdt⚓0x1") to YieldSupplyStatus(
-                            isActive = false,
-                            isInitialized = false,
-                            isAllowedToSpend = false,
-                            effectiveProtocolBalance = BigDecimal.ONE,
-                        ),
-                        ID(
-                            prefix = Prefix.COIN_PREFIX,
-                            body = Body.NetworkId(rawId = "BTC"),
-                            suffix = ID.Suffix.RawID(rawId = "bitcoin"),
-                        ) to null,
-                    ),
                     source = StatusSource.ACTUAL, // doesn't matter
                 ),
             ),
@@ -89,15 +76,6 @@ internal class NetworkStatusDataModelConverterTest {
                 ),
                 amounts = listOf(
                     CurrencyAmount(CurrencyId.createCoinId("ethereum"), BigDecimal.ZERO),
-                ),
-                yieldSupplyStatuses = listOf(
-                    YieldSupplyStatus(
-                        id = CurrencyId.createTokenId("usdt", "0x1"),
-                        isActive = false,
-                        isInitialized = false,
-                        isAllowedToSpend = false,
-                        effectiveProtocolBalance = BigDecimal.ONE,
-                    ),
                 ),
             ),
         ),

@@ -1,5 +1,6 @@
 package com.tangem.scenarios
 
+import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -33,7 +34,9 @@ import com.tangem.common.extensions.restartApp
 import com.tangem.common.utils.assertClipboardTextEquals
 import com.tangem.common.utils.clearClipboard
 import com.tangem.common.utils.decodeQrCode
+import com.tangem.common.utils.findWireMockRequestUrls
 import com.tangem.common.utils.getWireMockRequestCount
+import com.tangem.common.utils.getWireMockRequestCountByQueryParam
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
@@ -74,6 +77,11 @@ const val SINGLE_CARD_TILE_SUBTITLE = "*4242"
 
 /** Endpoint the app calls to disable Tangem Pay for the wallet — the account-removal request. */
 private const val PAY_ENABLED_ENDPOINT = "/bff-v2/v1/customer/pay-enabled"
+private const val FEES_ENDPOINT = "/bff-v2/v1/fees"
+private const val FEES_ACCOUNT_TYPE_PARAM = "account_type"
+private const val FEES_PAYMENT_ACCOUNT_TYPE = "PAYMENT_ACCOUNT"
+private const val FEES_GROUPS_PARAM = "groups"
+private const val FEES_ONRAMP_GROUP = "ONRAMP"
 
 private const val ACCESS_TOKEN_EXPIRES_AT_KEY = "uitest.tangempay.access_token_expires_at"
 
@@ -1482,6 +1490,29 @@ fun BaseTestCase.assertVirtualAccountRequisite(field: String, expectedValue: Str
         onVirtualAccountRequisitesBottomSheet {
             requisiteValue(field).performScrollTo()
             requisiteValue(field).assertTextEquals(expectedValue)
+        }
+    }
+}
+
+fun countPaymentAccountOnrampFeesRequests(): Int =
+    findWireMockRequestUrls("GET", FEES_ENDPOINT).count { url ->
+        val uri = Uri.parse(url)
+        uri.getQueryParameter(FEES_ACCOUNT_TYPE_PARAM) == FEES_PAYMENT_ACCOUNT_TYPE &&
+            FEES_ONRAMP_GROUP in uri.getQueryParameters(FEES_GROUPS_PARAM)
+    }
+
+fun countNonPaymentAccountFeesRequests(): Int =
+    getWireMockRequestCount("GET", FEES_ENDPOINT) -
+        getWireMockRequestCountByQueryParam("GET", FEES_ENDPOINT, FEES_ACCOUNT_TYPE_PARAM, FEES_PAYMENT_ACCOUNT_TYPE)
+
+fun BaseTestCase.assertVirtualAccountRequisiteFee(feeType: String, expectedTitle: String, expectedValue: String) {
+    step("Assert '$expectedTitle' fee equals '$expectedValue'") {
+        awaitSuccess {
+            onVirtualAccountRequisitesBottomSheet {
+                feeTitle(feeType).performScrollTo()
+                feeTitle(feeType).assertTextEquals(expectedTitle)
+                feeValue(feeType).assertTextEquals(expectedValue)
+            }
         }
     }
 }

@@ -5,8 +5,8 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory.createMarket
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 

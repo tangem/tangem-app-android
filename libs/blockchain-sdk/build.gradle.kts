@@ -4,6 +4,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.ksp)
     id("configuration")
@@ -57,6 +58,8 @@ dependencies {
     // region Domain models
     api(projects.domain.models)
     // endregion
+
+    implementation(projects.libs.auth)
 
     // region Tests
     testImplementation(deps.test.coroutine)

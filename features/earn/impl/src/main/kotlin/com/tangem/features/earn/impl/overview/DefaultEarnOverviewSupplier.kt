@@ -57,7 +57,8 @@ internal class DefaultEarnOverviewSupplier @Inject constructor(
     /**
      * The banner counts every registered product, pooled staking included, and shows the best rate among them; rate
      * sources stay out of it. When every product is closed for deposits and holds no position, there is nothing to
-     * enable, so there is no banner.
+     * enable, so there is no banner. The banner shows the best known rate: when the winner has none yet, the best live
+     * product with a rate gives it, and [EarnBannerOverview.bestProductId] follows.
      */
     private fun bannerOf(products: List<EarnProductSummary>): EarnBannerOverview? {
         val counted = products.filter { registry.find(it.productId) != null }
@@ -65,7 +66,7 @@ internal class DefaultEarnOverviewSupplier @Inject constructor(
         if (positions.isEmpty() && counted.none { it.availability == ProductAvailability.Available }) return null
 
         val amounts = positions.mapNotNull { it.cryptoAmount }
-        val best = selector.winnerOf(counted)
+        val best = selector.winnerOf(counted.filter { it.rate != null }) ?: selector.winnerOf(counted)
 
         return EarnBannerOverview(
             rate = best?.rate,

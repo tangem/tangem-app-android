@@ -6,10 +6,7 @@ import com.tangem.core.ui.extensions.TextReference
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * State of the Collectibles Onboarding screen.
- *
- * Carries the marketing copy as well as the runtime flags: the copy is still hardcoded, so keeping it in the
- * state means the screen does not have to change when it moves to Lokalise.
+ * State of the Collectibles Onboarding screen: the marketing copy and the runtime flags.
  *
  * @property title headline above the benefit cards.
  * @property subtitle supporting paragraph under the headline.
@@ -20,6 +17,7 @@ import kotlinx.collections.immutable.ImmutableList
  * @property privacyTitle link title of the privacy notice, the third link of the legal line.
  * @property createAccountButtonText label of the CTA, hidden while [isCreatingAccount] is true.
  * @property isCreatingAccount drives the CTA's loader; while `true` the button ignores further taps.
+ * @property isHotWallet makes the CTA a hold instead of a card tap.
  * @property onCloseClick dismisses the screen from the top navigation.
  * @property onCreateAccountClick starts account creation.
  * @property onCollectiblesTermsClick opens the service's terms.
@@ -37,6 +35,7 @@ internal data class CollectiblesOnboardingUM(
     val privacyTitle: TextReference,
     val createAccountButtonText: TextReference,
     val isCreatingAccount: Boolean,
+    val isHotWallet: Boolean,
     val onCloseClick: () -> Unit,
     val onCreateAccountClick: () -> Unit,
     val onCollectiblesTermsClick: () -> Unit,

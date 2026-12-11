@@ -12,7 +12,7 @@ import androidx.compose.runtime.rememberUpdatedState
 private const val LOAD_MORE_THRESHOLD = 4
 
 /**
- * Asks for the next page once the list is scrolled within [LOAD_MORE_THRESHOLD] items of its end. The model
+ * Asks for the next page once the list is scrolled within [threshold] items of its end. The model
  * decides whether there is anything left to load, so this only has to fire on approach.
  *
  * @param isEnabled `false` while the catalogue has no pages on screen. A reloading list is short enough for
@@ -20,15 +20,20 @@ private const val LOAD_MORE_THRESHOLD = 4
  *   reload and never fire again for the category that replaced it.
  */
 @Composable
-internal fun CollectiblesLoadMoreEffect(listState: LazyListState, isEnabled: Boolean, onLoadMore: () -> Unit) {
+internal fun CollectiblesLoadMoreEffect(
+    listState: LazyListState,
+    isEnabled: Boolean,
+    onLoadMore: () -> Unit,
+    threshold: Int = LOAD_MORE_THRESHOLD,
+) {
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
-    val shouldLoadMore by remember(listState, isEnabled) {
+    val shouldLoadMore by remember(listState, isEnabled, threshold) {
         derivedStateOf {
             if (!isEnabled) return@derivedStateOf false
 
             val totalItems = listState.layoutInfo.totalItemsCount
             val lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-            lastVisibleIndex != null && totalItems > 0 && lastVisibleIndex >= totalItems - LOAD_MORE_THRESHOLD
+            lastVisibleIndex != null && totalItems > 0 && lastVisibleIndex >= totalItems - threshold
         }
     }
 

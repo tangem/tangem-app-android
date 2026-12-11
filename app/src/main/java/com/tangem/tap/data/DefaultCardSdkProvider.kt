@@ -1,7 +1,5 @@
 package com.tangem.tap.data
 
-import com.tangem.core.remote.config.TangemGatewayApiConfig
-
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -19,13 +17,8 @@ import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.crypto.bip39.Wordlist
 import com.tangem.data.card.sdk.CardSdkOwner
 import com.tangem.data.card.sdk.CardSdkProvider
-import com.tangem.core.remote.config.ApiEnvironmentConfig
-import com.tangem.core.remote.header.RequestHeader
-import com.tangem.core.remote.header.TangemApiKeyHeaderProvider
-import com.tangem.core.remote.config.managers.ApiConfigsManager
-import com.tangem.core.remote.config.managers.MutableApiConfigsManager
-import com.tangem.datasource.remote.interceptors.AddHeadersInterceptor
-import com.tangem.operations.attestation.api.TangemApiServiceSettings
+import com.tangem.domain.models.scan.isRing
+import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.operations.backup.BackupRepo
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.BackupServiceProvider
@@ -37,11 +30,10 @@ import com.tangem.sdk.DefaultSessionViewDelegate
 import com.tangem.sdk.extensions.*
 import com.tangem.sdk.nfc.AndroidNfcAvailabilityProvider
 import com.tangem.sdk.nfc.NfcManager
+import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver
 import com.tangem.sdk.storage.create
 import com.tangem.tap.domain.walletregistration.withBackupColdWalletRegistration
-import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import com.tangem.utils.info.AppInfoProvider
 import dagger.Lazy
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
@@ -57,12 +49,10 @@ import javax.inject.Singleton
 internal class DefaultCardSdkProvider @Inject constructor(
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
     private val dispatchers: CoroutineDispatcherProvider,
-    private val apiConfigsManager: ApiConfigsManager,
+    private val tangemApiService: TangemApiService,
     private val tangemSdkManager: Lazy<TangemSdkManager>,
     private val foregroundActivityProvider: ForegroundActivityProvider,
     private val cardSdkFeatureToggles: CardSdkFeatureToggles,
-    appInfoProvider: AppInfoProvider,
-    tangemApiKeyHeaderProvider: TangemApiKeyHeaderProvider,
 ) : CardSdkProvider, CardSdkOwner, BackupServiceProvider {
 
     private val observer = Observer()
@@ -78,26 +68,8 @@ internal class DefaultCardSdkProvider @Inject constructor(
     override val backupService: BackupService
         get() = (holder ?: registerWithForegroundActivity()).backupService
 
-    init {
-        val mutableManager = apiConfigsManager as? MutableApiConfigsManager
-
-        mutableManager?.addListener(
-            object : MutableApiConfigsManager.ApiConfigEnvChangeListener(id = TangemGatewayApiConfig.TANGEM_TECH_ID) {
-                override fun onChange(environmentConfig: ApiEnvironmentConfig) {
-                    holder?.sdk?.config?.tangemApiBaseUrl = environmentConfig.baseUrl
-                }
-            },
-        )
-
-        val apiEnvironment = Provider {
-            apiConfigsManager.getEnvironmentConfig(TangemGatewayApiConfig.TANGEM_TECH_ID).environment
-        }
-        val platformHeaders = RequestHeader.AppVersionPlatformHeaders(appInfoProvider)
-        val apiKeyHeader = tangemApiKeyHeaderProvider.forEnvironment(apiEnvironment)
-        TangemApiServiceSettings.addInterceptors(
-            AddHeadersInterceptor(platformHeaders.values + apiKeyHeader.values),
-        )
-    }
+    val accessCodePasswordSaver: AccessCodePasswordSaver
+        get() = (holder ?: registerWithForegroundActivity()).accessCodePasswordSaver
 
     override fun register(activity: FragmentActivity) = runBlocking(dispatchers.mainImmediate) {
         if (activity.isDestroyed || activity.isFinishing || activity.isChangingConfigurations) {
@@ -191,10 +163,8 @@ internal class DefaultCardSdkProvider @Inject constructor(
             authenticationManager = authenticationManager,
             keystoreManager = keystoreManager,
             wordlist = Wordlist.getWordlist(),
-            config = config.apply {
-                val apiConfig = apiConfigsManager.getEnvironmentConfig(id = TangemGatewayApiConfig.TANGEM_TECH_ID)
-                tangemApiBaseUrl = apiConfig.baseUrl
-            },
+            tangemApiService = tangemApiService,
+            config = config,
         )
 
         holder = Holder(
@@ -243,6 +213,9 @@ internal class DefaultCardSdkProvider @Inject constructor(
         val authenticationManager: AuthenticationManager,
     ) {
 
+        // Waits for the card to leave the phone before the sheet: a card left there opens another app on top of it
+        val accessCodePasswordSaver: AccessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity, nfcManager) }
+
         // Built on the SDK's secure storage: BackupService.init would create a second one over the same files
         val backupService: BackupService by lazy {
             BackupService(
@@ -266,6 +239,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
                     items = setOf("0027", "0030", "0031", "0035"),
                 ),
             ),
+            isRingBatchId = ::isRing,
         )
     }
 

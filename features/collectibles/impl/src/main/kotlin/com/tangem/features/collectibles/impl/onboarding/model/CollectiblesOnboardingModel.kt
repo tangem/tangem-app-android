@@ -3,10 +3,11 @@ package com.tangem.features.collectibles.impl.onboarding.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.message.DialogMessage
@@ -18,8 +19,12 @@ import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.R
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingBottomSheetConfig
 import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingComponent
@@ -47,6 +52,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     private val createOrReactivateCollectiblesAccountUseCase: CreateOrReactivateCollectiblesAccountUseCase,
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val storiesPreloader: CollectiblesStoriesPreloader,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -54,7 +60,9 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     val uiState: StateFlow<CollectiblesOnboardingUM>
         field = MutableStateFlow(
-            CollectiblesOnboardingUMConverter().convert(
+            CollectiblesOnboardingUMConverter(
+                isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+            ).convert(
                 value = CollectiblesOnboardingUMConverter.Callbacks(
                     onCloseClick = ::onCloseClick,
                     onCreateAccountClick = ::onCreateAccountClick,
@@ -69,6 +77,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     init {
         storiesPreloader.preload()
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.OnboardingScreenOpened(params.entrySource))
     }
 
     private fun onCloseClick() {
@@ -82,6 +91,8 @@ internal class CollectiblesOnboardingModel @Inject constructor(
             TangemLogger.d("onboarding: creation is already in progress, the repeated tap is ignored")
             return
         }
+
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.CreatePacksAccountClicked())
 
         // Raised before the launch: two taps within a frame would otherwise both get past the guard
         uiState.update { it.copy(isCreatingAccount = true) }
@@ -106,6 +117,9 @@ internal class CollectiblesOnboardingModel @Inject constructor(
         val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
 
         return handleRegionStatus(status) { countryCode ->
+            analyticsEventHandler.send(
+                CollectiblesAnalyticsEvent.RegionRestrictionsShown(countryCode, RegionRestrictionSource.Onboarding),
+            )
             bottomSheetNavigation.activate(CollectiblesOnboardingBottomSheetConfig.RegionRestricted(countryCode))
             // Keeps the loader while the sheet rises, or the button's label flashes back first
             delay(300.milliseconds)
@@ -124,6 +138,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     private fun onPrepared() {
         TangemLogger.d("onboarding: the gacha account is ready to use, going to Main")
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.OnboardingPassed())
 
         val main = CollectiblesRoute.Main(userWalletId = params.userWalletId)
 
@@ -141,6 +156,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
         if (error is CollectiblesAccountError.CardError || error is CollectiblesAccountError.Cancelled) return
 
         TangemLogger.e("Failed to create the collectibles account: $error")
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Onboarding))
 
         messageSender.send(
             DialogMessage(
@@ -151,7 +167,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     }
 
     private fun onCollectiblesTermsClick() {
-        // No-op: the service has not supplied its terms URL yet.
+        urlOpener.openUrl(COLLECTOR_CRYPT_TERMS_URL)
     }
 
     private fun onTangemTermsClick() {
@@ -164,6 +180,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     private companion object {
 
+        const val COLLECTOR_CRYPT_TERMS_URL = "https://collectorcrypt.com/terms-of-service"
         const val TANGEM_TERMS_URL = "https://tangem.com/tangem_tos.html"
         const val PRIVACY_NOTICE_URL = "https://tangem.com/privacy-policy.html"
     }

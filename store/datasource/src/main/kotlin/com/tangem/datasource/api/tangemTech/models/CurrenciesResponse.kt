@@ -2,13 +2,16 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class CurrenciesResponse(
     @Json(name = "currencies") val currencies: List<Currency>,
     @Json(name = "imageHost") val imageHost: String? = null,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Currency(
         @Json(name = "id") val id: String,

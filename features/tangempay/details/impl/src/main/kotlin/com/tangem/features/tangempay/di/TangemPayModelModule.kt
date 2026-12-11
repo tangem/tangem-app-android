@@ -10,7 +10,6 @@ import com.tangem.features.tangempay.addfunds.va.bank.TangemPayBankingDetailsErr
 import com.tangem.features.tangempay.campaign.TangemPayCampaignIssueCardModel
 import com.tangem.features.tangempay.card.activation.TangemPayCardActivationModel
 import com.tangem.features.tangempay.card.closure.TangemPayCloseCardConfirmModel
-import com.tangem.features.tangempay.card.closure.TangemPayCloseCardModel
 import com.tangem.features.tangempay.card.details.TangemPayCardPageModel
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToWalletModel
 import com.tangem.features.tangempay.card.issue.TangemPayIssueAdditionalCardModel
@@ -40,6 +39,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.TangemPayBankWithdrawMo
 import com.tangem.features.tangempay.withdraw.bank.preview.model.TangemPayBankWithdrawPreviewModel
 import com.tangem.features.tangempay.withdraw.bank.recipients.model.TangemPayBankWithdrawRecipientsModel
 import com.tangem.features.tangempay.withdraw.hub.model.TangemPayWithdrawHubModel
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -94,6 +94,7 @@ internal interface TangemPayModelModule {
     @Binds
     @IntoMap
     @ClassKey(TangemPayBankingDetailsErrorModel::class)
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun bindTangemPayBankingDetailsErrorModel(model: TangemPayBankingDetailsErrorModel): Model
 
     @Binds
@@ -130,11 +131,6 @@ internal interface TangemPayModelModule {
     @IntoMap
     @ClassKey(TangemPayReissueCardModel::class)
     fun bindTangemPayReissueCardModel(model: TangemPayReissueCardModel): Model
-
-    @Binds
-    @IntoMap
-    @ClassKey(TangemPayCloseCardModel::class)
-    fun bindTangemPayCloseCardModel(model: TangemPayCloseCardModel): Model
 
     @Binds
     @IntoMap

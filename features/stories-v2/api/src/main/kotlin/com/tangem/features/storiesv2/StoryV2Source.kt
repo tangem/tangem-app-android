@@ -13,6 +13,7 @@ enum class StoryV2Source(val analyticsValue: String) {
     TANGEM_PAY(analyticsValue = "Tangem Pay"),
     LONG_TAP(analyticsValue = "Long Tap"),
     ONBOARDING(analyticsValue = "Onboarding"),
+    PREDICTIONS(analyticsValue = "Predictions"),
 
     /** Tester-only. Keeps storybook playbacks out of the product funnels. */
     STORYBOOK(analyticsValue = "Storybook"),

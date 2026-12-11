@@ -22,14 +22,13 @@ import com.tangem.scenarios.refreshMainUntilMoneyAccountBalance
 import com.tangem.scenarios.refreshMainUntilMoneyAccountRowHidden
 import com.tangem.scenarios.waitForMoneyAccountRowWithText
 import com.tangem.scenarios.waitForMoneyAccountRowWithTextNeverShowing
+import com.tangem.scenarios.waitForWalletUpdateDebounce
 import com.tangem.screens.moneyaccount.onMoneyAccountScreen
-import com.tangem.screens.onWarningBottomSheet
 import com.tangem.screens.tangempay.onTangemPayMainScreen
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId
 import io.qameta.allure.kotlin.junit4.DisplayName
-import org.junit.Ignore
 import org.junit.Test
 
 @HiltAndroidTest
@@ -107,7 +106,7 @@ class MoneyAccountStatusTest : BaseTestCase() {
             step("Click on 'Money account' row") { onMoneyAccountScreen { clickMainRow() } }
             step("Assert '$creatingAccountSheetTitle' sheet is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
-                    onWarningBottomSheet { title(creatingAccountSheetTitle).assertIsDisplayed() }
+                    onMoneyAccountScreen { modalStatusTitle(creatingAccountSheetTitle).assertIsDisplayed() }
                 }
             }
         }
@@ -239,7 +238,6 @@ class MoneyAccountStatusTest : BaseTestCase() {
         }
     }
 
-    @Ignore("[REDACTED_JIRA]")
     @AllureId("13585")
     @DisplayName("Money account: pulling Main to refresh requests customer/summary once")
     @Test
@@ -247,9 +245,14 @@ class MoneyAccountStatusTest : BaseTestCase() {
         val customerSummaryPath = "/bff-v2/v1/customer/summary"
         val usdcBalanceAfterDepositState = "AfterDeposit"
         val refreshedBalance = "$35.00"
+        val providersPolygonPairState = "PolygonProviderPair"
         var summaryRequestsBefore = 0
 
-        setupHooks().run {
+        setupHooks(
+            additionalBeforeAppLaunchSection = {
+                setWireMockScenarioState(PROVIDERS_API_SCENARIO, providersPolygonPairState)
+            },
+        ).run {
             step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {
                 setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, eligibilityState)
             }
@@ -263,6 +266,7 @@ class MoneyAccountStatusTest : BaseTestCase() {
             step("Set WireMock scenario '$usdcBalanceScenario' to '$usdcBalanceAfterDepositState'") {
                 setWireMockScenarioState(usdcBalanceScenario, usdcBalanceAfterDepositState)
             }
+            step("Wait until the wallet can be updated again") { waitForWalletUpdateDebounce() }
             step("Count 'GET $customerSummaryPath' requests sent so far") {
                 summaryRequestsBefore = getWireMockRequestCount("GET", customerSummaryPath)
             }

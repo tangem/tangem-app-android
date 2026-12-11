@@ -3,10 +3,11 @@ package com.tangem.features.polymarket.impl.category.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
 import com.tangem.domain.polymarket.model.PolymarketEventsBatch
@@ -21,6 +22,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.features.polymarket.impl.category.PolymarketCategoryComponent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
@@ -28,9 +30,10 @@ import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.createSoccerMatchTeams
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action as ActivationAction
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBanner
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
+import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBanner
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
@@ -87,12 +90,8 @@ internal class PolymarketCategoryModelTest {
     private val observeSports: ObservePolymarketSportsStateUseCase = mockk {
         every { this@mockk.invoke(any(), any()) } returns flowOf(PolymarketSportsState(emptyMap()))
     }
-    private val fastTradingBanner = MutableStateFlow<PolymarketFastTradingBanner?>(value = null)
-    private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
-        every { observe(any(), any(), any()) } returns fastTradingBanner
-        coEvery { refresh(any()) } just Runs
-        coEvery { dismiss(any(), any()) } just Runs
-    }
+    private val fakeFastTradingBanner = FakeFastTradingBanner()
+    private val fastTradingBanner = fakeFastTradingBanner.banner
     private val feeds = mutableListOf<Feed>()
     private var model: PolymarketCategoryModel? = null
     private val walletId = UserWalletId("011")
@@ -181,10 +180,70 @@ internal class PolymarketCategoryModelTest {
 
         // Assert
         verify {
-            router.push(PolymarketRoute.EventDetails("soccer", walletId, categoryLabel = "soccer", isSoccerMatch = true))
-            router.push(PolymarketRoute.PlacePrediction(walletId, "soccer", market.id, market.outcomes.first().assetId))
+            router.push(
+                PolymarketRoute.EventDetails(
+                    "soccer",
+                    walletId,
+                    categoryLabel = "soccer",
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
+                ),
+            )
+            router.push(
+                PolymarketRoute.PlacePrediction(
+                    walletId,
+                    "soccer",
+                    market.id,
+                    market.outcomes.first().assetId,
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
+                ),
+            )
         }
     }
+
+    @Test
+    fun `GIVEN top level category with icon and selected subcategory WHEN event and outcome tapped THEN routes carry top level analytics category`() =
+        runTest {
+            // Arrange
+            val parent = category().copy(icon = PolymarketCategoryIcon.SPORTS)
+            val model = createModel(parent = parent)
+            runCurrent()
+            model.uiState.value.subcategories.single { it.id == 14 }.onClick()
+            runCurrent()
+            feeds.last().load("soccer")
+            runCurrent()
+            val card = model.cards().single()
+            val event = createPolymarketEvent(id = "soccer")
+            val market = event.markets.first()
+
+            // Act
+            card.onClick()
+            card.rows.first().outcomes.first().onClick()
+
+            // Assert
+            verify {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "soccer",
+                        userWalletId = walletId,
+                        categoryLabel = "soccer",
+                        analyticsCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                        kind = PolymarketEventKind.Event,
+                    ),
+                )
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = walletId,
+                        eventId = "soccer",
+                        marketId = market.id,
+                        assetId = market.outcomes.first().assetId,
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(
+                            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                        ),
+                    ),
+                )
+            }
+        }
 
     @Test
     fun `GIVEN restricted region WHEN outcome tapped THEN warning replaces order navigation`() = runTest {
@@ -360,8 +419,8 @@ internal class PolymarketCategoryModelTest {
         runCurrent()
 
         // Assert
-        verify(exactly = 1) { fastTradingBannerSource.observe(walletId, any(), includesUnknownSigners = false) }
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(walletId) }
+        verify(exactly = 1) { fakeFastTradingBanner.observe(walletId, any(), includesUnknownSigners = false) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(walletId) }
         model.onDestroy()
     }
 
@@ -415,7 +474,7 @@ internal class PolymarketCategoryModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.dismiss(walletId, PolymarketFastTradingBanner.Activate) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.dismiss(walletId, PolymarketFastTradingBanner.Activate) }
         model.onDestroy()
     }
 
@@ -450,7 +509,7 @@ internal class PolymarketCategoryModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(walletId) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(walletId) }
     }
 
     @ParameterizedTest
@@ -681,7 +740,7 @@ internal class PolymarketCategoryModelTest {
             router = router,
             messageSender = messages,
             regionAccess = region,
-            fastTradingBannerSource = fastTradingBannerSource,
+            fastTradingBannerFactory = fakeFastTradingBanner.factory(createTestingCoroutineDispatcherProvider()),
             getEvents = getEvents,
             observeSports = observeSports,
             observeQuotes = mockk(),

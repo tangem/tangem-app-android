@@ -174,4 +174,16 @@ interface ExpressHistoryDao {
     /** Onramp row for [txId], regardless of address/window; `null` if [txId] is not an onramp. */
     @Query("SELECT * FROM express_onramp WHERE tx_id = :txId")
     fun observeOnrampById(txId: String): Flow<ExpressOnrampEntity?>
+
+    /** Stored raw statuses of the swaps among [txIds], keyed by tx id; ids with no row are absent. */
+    @Query("SELECT tx_id, status FROM express_exchange WHERE tx_id IN (:txIds)")
+    suspend fun getExchangeStatuses(
+        txIds: List<String>,
+    ): Map<@MapColumn(columnName = "tx_id") String, @MapColumn(columnName = "status") String>
+
+    /** Stored raw statuses of the onramps among [txIds], keyed by tx id; ids with no row are absent. */
+    @Query("SELECT tx_id, status FROM express_onramp WHERE tx_id IN (:txIds)")
+    suspend fun getOnrampStatuses(
+        txIds: List<String>,
+    ): Map<@MapColumn(columnName = "tx_id") String, @MapColumn(columnName = "status") String>
 }

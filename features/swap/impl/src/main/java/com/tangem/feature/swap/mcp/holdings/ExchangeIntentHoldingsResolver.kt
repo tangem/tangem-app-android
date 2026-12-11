@@ -18,7 +18,8 @@ import javax.inject.Inject
 /**
  * Finds the currencies of a wallet that an exchange intent's assets stand for, the way the `tangem://swap` deeplink picks its
  * tokens: only the wallet's own accounts count, the asset to swap from comes from the most funded account holding it,
- * and the asset to swap to prefers the account the other one came from.
+ * and the asset to swap to prefers the account the other one came from. An account whose address equals the address the
+ * intent gives for an asset wins over both: once a swap is made, it has changed which account is the most funded.
  */
 internal class ExchangeIntentHoldingsResolver @Inject constructor(
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
@@ -77,7 +78,9 @@ internal class ExchangeIntentHoldingsResolver @Inject constructor(
                 .filter { status -> asset.matches(status.currency) }
                 .map { status -> HeldCurrency(accountId = portfolio.accountId, status = status) }
         }
-        val pool = candidates.filter { it.accountId == preferredAccountId }.ifEmpty { candidates }
+        val pool = candidates.filter { asset.isAddressOf(it.status) }
+            .ifEmpty { candidates.filter { it.accountId == preferredAccountId } }
+            .ifEmpty { candidates }
 
         return pool.maxByOrNull { it.status.value.fiatAmount ?: BigDecimal.ZERO }
     }
@@ -89,6 +92,16 @@ internal class ExchangeIntentHoldingsResolver @Inject constructor(
                 other = id.contractAddress,
                 ignoreCase = BlockchainUtils.isCaseInsensitiveContractAddress(currency.network.rawId),
             )
+    }
+
+    private fun ExchangeIntent.Asset.isAddressOf(status: CryptoCurrencyStatus): Boolean {
+        val address = address ?: return false
+        val networkAddress = status.value.networkAddress ?: return false
+        // An EVM address reaches the app checksummed or lowercased; elsewhere (base58, bech32) a case variant is
+        // another address
+        val isCaseInsensitive = BlockchainUtils.isCaseInsensitiveContractAddress(status.currency.network.rawId)
+        return (networkAddress.availableAddresses + networkAddress.defaultAddress)
+            .any { it.value.equals(address, ignoreCase = isCaseInsensitive) }
     }
 
     private data class HeldCurrency(val accountId: AccountId, val status: CryptoCurrencyStatus) {

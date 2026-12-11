@@ -4,12 +4,10 @@ import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.test.runTest
+import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -19,17 +17,13 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class DefaultAdOfferKeyReceiverTest {
 
     private val featureToggles: AdOfferFeatureToggles = mockk()
-    private val keyStore: AdOfferKeyStore = mockk(relaxUnitFun = true)
+    private val service: DefaultAdOfferService = mockk(relaxUnitFun = true)
 
-    private val receiver = DefaultAdOfferKeyReceiver(
-        featureToggles = featureToggles,
-        keyStore = keyStore,
-        appCoroutineScope = TestAppCoroutineScope(),
-    )
+    private val receiver = DefaultAdOfferKeyReceiver(featureToggles = featureToggles, service = service)
 
     @BeforeEach
     fun setUp() {
-        clearMocks(featureToggles, keyStore)
+        clearMocks(featureToggles, service)
         every { featureToggles.isAdLinkOfferEnabled } returns true
     }
 
@@ -38,20 +32,20 @@ internal class DefaultAdOfferKeyReceiverTest {
     inner class Handle {
 
         @Test
-        fun `GIVEN offer key WHEN handle THEN key is stored and taken`() = runTest {
+        fun `GIVEN offer key WHEN handle THEN key is passed to the service and taken`() {
             // Act
             val actual = receiver.handle(OFFER_KEY)
 
             // Assert
             assertThat(actual).isTrue()
-            coVerify(exactly = 1) { keyStore.save(adOfferKey(OFFER_KEY)) }
+            verify(exactly = 1) { service.receive(adOfferKey(OFFER_KEY)) }
         }
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN value the feature does not take WHEN handle THEN key is neither stored nor taken`(
+        fun `GIVEN value the feature does not take WHEN handle THEN key is neither passed nor taken`(
             model: RejectedValueModel,
-        ) = runTest {
+        ) {
             // Arrange
             every { featureToggles.isAdLinkOfferEnabled } returns model.isToggleEnabled
 
@@ -60,7 +54,7 @@ internal class DefaultAdOfferKeyReceiverTest {
 
             // Assert
             assertThat(actual).isFalse()
-            coVerify(exactly = 0) { keyStore.save(any()) }
+            verify(exactly = 0) { service.receive(any()) }
         }
 
         private fun provideTestModels() = listOf(
@@ -75,19 +69,19 @@ internal class DefaultAdOfferKeyReceiverTest {
     inner class ReceiveMarketingLink {
 
         @Test
-        fun `GIVEN marketing link with offer key WHEN receiveMarketingLink THEN key is stored`() = runTest {
+        fun `GIVEN marketing link with offer key WHEN receiveMarketingLink THEN key is passed to the service`() {
             // Act
             receiver.receiveMarketingLink(link())
 
             // Assert
-            coVerify(exactly = 1) { keyStore.save(adOfferKey(OFFER_KEY)) }
+            verify(exactly = 1) { service.receive(adOfferKey(OFFER_KEY)) }
         }
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN link the feature does not take WHEN receiveMarketingLink THEN nothing is stored`(
+        fun `GIVEN link the feature does not take WHEN receiveMarketingLink THEN nothing is passed`(
             model: RejectedLinkModel,
-        ) = runTest {
+        ) {
             // Arrange
             every { featureToggles.isAdLinkOfferEnabled } returns model.isToggleEnabled
             val link = link(scheme = model.scheme, host = model.host, deepLinkValue = model.deepLinkValue)
@@ -96,7 +90,7 @@ internal class DefaultAdOfferKeyReceiverTest {
             receiver.receiveMarketingLink(link)
 
             // Assert
-            coVerify(exactly = 0) { keyStore.save(any()) }
+            verify(exactly = 0) { service.receive(any()) }
         }
 
         private fun provideTestModels() = listOf(
@@ -107,6 +101,32 @@ internal class DefaultAdOfferKeyReceiverTest {
             RejectedLinkModel(name = "no deep_link_value", deepLinkValue = null),
             RejectedLinkModel(name = "not an offer key", deepLinkValue = "tpay_for_oxford"),
         )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OnResponded {
+
+        @Test
+        fun `GIVEN toggle on WHEN onResponded THEN the service learns AppsFlyer has responded`() {
+            // Act
+            receiver.onResponded()
+
+            // Assert
+            verify(exactly = 1) { service.onAppsFlyerResponded() }
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN onResponded THEN the service is not told`() {
+            // Arrange
+            every { featureToggles.isAdLinkOfferEnabled } returns false
+
+            // Act
+            receiver.onResponded()
+
+            // Assert
+            verify(exactly = 0) { service.onAppsFlyerResponded() }
+        }
     }
 
     private fun link(

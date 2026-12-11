@@ -60,6 +60,7 @@ internal class OnrampOffersStateFactory(
                                 },
                                 diff = null, // on main screen diff should not be shown
                                 recommendedSlot = offer.recommendedSlot?.toUM(),
+                                processingTime = OnrampProcessingTime.fromMaxDuration(currentQuote.maxDurationSeconds),
                                 onBuyClicked = {
                                     onrampIntents.onBuyClick(
                                         quote = OnrampProviderWithQuote.Data(
@@ -111,6 +112,7 @@ internal class OnrampOffersStateFactory(
             },
             diff = null,
             onBuyClicked = {},
+            processingTime = OnrampProcessingTime.fromMaxDuration(quote.maxDurationSeconds),
         )
     }
 

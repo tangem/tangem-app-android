@@ -10,9 +10,6 @@ import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.onramp.converters.CountryConverter
 import com.tangem.data.onramp.converters.CurrencyConverter
-import com.tangem.domain.onramp.GetOnrampCountryByIpUseCase
-import com.tangem.domain.onramp.repositories.OnrampErrorResolver
-import com.tangem.grow.datasource.onramp.models.response.model.OnrampCountryDTO
 import com.tangem.datasource.api.common.response.map
 import com.tangem.datasource.local.onramp.countries.DefaultOnrampCountriesStore
 import com.tangem.datasource.local.onramp.country.DefaultOnrampCurrentCountryByIPStore
@@ -20,44 +17,31 @@ import com.tangem.datasource.local.onramp.currencies.DefaultOnrampCurrenciesStor
 import com.tangem.datasource.local.onramp.pairs.DefaultOnrampPairsStore
 import com.tangem.datasource.local.onramp.paymentmethods.DefaultOnrampPaymentMethodsStore
 import com.tangem.datasource.local.onramp.quotes.DefaultOnrampQuotesStore
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.onramp.model.OnrampCountry
-import com.tangem.domain.onramp.model.OnrampCurrency
-import com.tangem.domain.onramp.model.OnrampAmount
-import com.tangem.domain.onramp.model.OnrampPair
-import com.tangem.domain.onramp.model.OnrampPaymentMethod
-import com.tangem.domain.onramp.model.OnrampProvider
-import com.tangem.domain.onramp.model.OnrampProviderInfo
-import com.tangem.domain.onramp.model.OnrampQuote
-import com.tangem.domain.onramp.model.OnrampStatus
-import com.tangem.domain.onramp.model.PaymentMethodType
+import com.tangem.domain.onramp.GetOnrampCountryByIpUseCase
+import com.tangem.domain.onramp.model.*
 import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.domain.onramp.model.error.OnrampPairsError
-import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.onramp.repositories.OnrampErrorResolver
 import com.tangem.domain.tokens.model.Amount
 import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.grow.datasource.express.models.response.ExchangeProvider
+import com.tangem.grow.datasource.onramp.OnrampApi
 import com.tangem.grow.datasource.onramp.models.common.OnrampDestinationDTO
 import com.tangem.grow.datasource.onramp.models.request.OnrampPairsRequest
-import com.tangem.grow.datasource.onramp.models.response.OnrampQuoteResponse
 import com.tangem.grow.datasource.onramp.models.response.OnrampItemResponse
-import com.tangem.grow.datasource.onramp.models.response.model.OnrampPairDTO
-import com.tangem.grow.datasource.onramp.models.response.model.OnrampProviderDTO
-import com.tangem.grow.datasource.onramp.OnrampApi
-import com.tangem.grow.datasource.onramp.models.response.model.OnrampCurrencyDTO
-import com.tangem.grow.datasource.onramp.models.response.model.PaymentMethodDTO
+import com.tangem.grow.datasource.onramp.models.response.OnrampQuoteResponse
+import com.tangem.grow.datasource.onramp.models.response.model.*
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.createNetworkJsonCodec
+import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
+import io.mockk.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -97,7 +81,7 @@ internal class DefaultOnrampRepositoryTest {
         expressApi = expressApi,
         dispatchers = dispatchers,
         appPreferencesStore = createAppPreferencesStore(
-            legacyDataStoreMoshi, dispatchers, MockStateDataStore(emptyPreferences()),
+            legacyNetworkMoshi(), dispatchers, MockStateDataStore(emptyPreferences()),
         ),
         growPreferencesKeys = GrowPreferencesKeys(),
         expressUtils = expressUtils,
@@ -111,7 +95,8 @@ internal class DefaultOnrampRepositoryTest {
         dataSignatureVerifier = mockk(),
         expressHistoryDao = mockk(relaxed = true),
         expressHistoryRepository = history,
-        moshi = legacyDataStoreMoshi,
+        moshi = legacyNetworkMoshi(),
+        jsonDecoder = createNetworkJsonCodec(),
     )
     private val currency = OnrampCurrency("Dollar", "USD", null, 2, "USD")
     private val country = OnrampCountry("USA-US", "US", "US", "", "USA", "NA", currency, true)
@@ -450,6 +435,7 @@ internal class DefaultOnrampRepositoryTest {
                     OnrampQuoteResponse(
                         "USD", "0", "ethereum", "card", "US", "1234", "10000000000000000",
                         18, "provider", null, null, null, null,
+                        maxDuration = 420L,
                     ),
                 )
                 "small" -> ApiResponse.Error(tooSmall).map { it }
@@ -469,6 +455,7 @@ internal class DefaultOnrampRepositoryTest {
                 paymentMethod = methods[0], provider = provider, fromAmount = from, countryCode = "US",
                 toAmount = OnrampAmount("ETH", BigDecimal("0.010000000000000000"), 18),
                 minFromAmount = null, maxFromAmount = null,
+                maxDurationSeconds = 420L,
             ),
             OnrampQuote.AmountError(
                 paymentMethod = methods[1], provider = provider, fromAmount = from, countryCode = "US",

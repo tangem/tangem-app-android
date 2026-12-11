@@ -2,6 +2,7 @@ package com.tangem.data.tangempay.util
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.extensions.toHexString
+import com.tangem.data.tangempay.speiBankAccountDetails
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderState
@@ -25,7 +26,7 @@ internal class BankOfframpOrderStateConverterTest {
     fun `GIVEN an order response WHEN convert THEN the matching state returned`(model: ConvertModel) {
         // Act
         val actual = BankOfframpOrderStateConverter.convert(
-            BankOfframpOrderStateConverter.Input(result = model.response, request = ORDER_REQUEST),
+            BankOfframpOrderStateConverter.Input(result = model.response, request = model.request),
         )
 
         // Assert
@@ -66,6 +67,68 @@ internal class BankOfframpOrderStateConverterTest {
         ),
         ConvertModel(
             response = result(step = AWAITING_SIGNATURE, withdrawData = consistentWithdrawData(asset = OTHER_ASSET)),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
+            response = result(
+                step = AWAITING_SIGNATURE,
+                bankAccountId = BANK_ACCOUNT_ID.uppercase(),
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Exactly(BankOfframpOrderState.AwaitingSignature(payloadHash = CONSISTENT_HASH)),
+        ),
+        ConvertModel(
+            response = result(
+                step = AWAITING_SIGNATURE,
+                bankAccountId = " ",
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Exactly(BankOfframpOrderState.AwaitingSignature(payloadHash = CONSISTENT_HASH)),
+        ),
+        ConvertModel(
+            response = result(
+                step = AWAITING_SIGNATURE,
+                bankAccountId = "bank-account-2",
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
+            response = result(step = "AWAITING_DEPOSIT", bankAccountId = "bank-account-2"),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
+            response = result(
+                step = AWAITING_SIGNATURE,
+                bankAccountId = "bank-account-created",
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Exactly(BankOfframpOrderState.AwaitingSignature(payloadHash = CONSISTENT_HASH)),
+            request = ORDER_REQUEST.copy(recipient = BankOfframpRecipient.New(speiBankAccountDetails())),
+        ),
+        ConvertModel(
+            response = result(
+                type = "WITHDRAWAL_RAIN",
+                step = AWAITING_SIGNATURE,
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
+            response = result(type = "WITHDRAWAL_RAIN", status = OrderResponse.Result.Status.COMPLETED),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
+            response = result(
+                type = null,
+                dataType = BANK_OFFRAMP_TYPE,
+                step = AWAITING_SIGNATURE,
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Exactly(BankOfframpOrderState.AwaitingSignature(payloadHash = CONSISTENT_HASH)),
+        ),
+        ConvertModel(
+            response = result(type = null, step = AWAITING_SIGNATURE, withdrawData = withdrawData(CONSISTENT_HASH)),
             expected = Expected.Unsignable,
         ),
         ConvertModel(
@@ -120,17 +183,20 @@ internal class BankOfframpOrderStateConverterTest {
         }
 
     private fun result(
+        type: String? = BANK_OFFRAMP_TYPE,
+        dataType: String? = type,
         status: OrderResponse.Result.Status = OrderResponse.Result.Status.PROCESSING,
         step: String? = null,
+        bankAccountId: String? = null,
         withdrawData: OrderResponse.Result.Data.WithdrawData? = null,
     ) = OrderResponse.Result(
         id = "order-1",
         customerId = "customer-1",
-        type = "BANK_OFFRAMP_RAIN",
+        type = type,
         status = status,
         step = step,
         data = OrderResponse.Result.Data(
-            type = "BANK_OFFRAMP_RAIN",
+            type = dataType,
             specificationName = null,
             customerWalletAddress = null,
             embossName = null,
@@ -138,7 +204,7 @@ internal class BankOfframpOrderStateConverterTest {
             paymentAccountId = null,
             targetTariffPlanId = null,
             transactionHash = null,
-            bankAccountId = null,
+            bankAccountId = bankAccountId,
             withdrawData = withdrawData,
         ),
         stepChangeCode = null,
@@ -155,12 +221,18 @@ internal class BankOfframpOrderStateConverterTest {
         data object Unsignable : Expected
     }
 
-    internal data class ConvertModel(val response: OrderResponse.Result, val expected: Expected)
+    internal data class ConvertModel(
+        val response: OrderResponse.Result,
+        val expected: Expected,
+        val request: BankOfframpOrderRequest = ORDER_REQUEST,
+    )
 
     private companion object {
         const val AWAITING_SIGNATURE = "AWAITING_SIGNATURE"
+        const val BANK_OFFRAMP_TYPE = "BANK_OFFRAMP_RAIN"
         const val ASSET = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
         const val OTHER_ASSET = "0xc2132D05D31c914a87C6611C10748AEb04B58e8F"
+        const val BANK_ACCOUNT_ID = "bank-account-1"
 
         val ORDER_REQUEST = BankOfframpOrderRequest(
             amountInCents = 1_000L,
@@ -168,7 +240,7 @@ internal class BankOfframpOrderStateConverterTest {
             tokenContractAddress = ASSET.lowercase(),
             tokenDecimals = 6,
             rail = BankRail.ACH,
-            recipient = BankOfframpRecipient.Saved(bankAccountId = "bank-account-1"),
+            recipient = BankOfframpRecipient.Saved(bankAccountId = BANK_ACCOUNT_ID),
         )
 
         val STRUCTURED_DATA = typedData()

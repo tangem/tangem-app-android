@@ -74,7 +74,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
     private val eligibilityManager: TangemPayEligibilityManager = mockk(relaxed = true)
     private val reissueCardRepository: TangemPayReissueCardRepository = mockk()
     private val getTangemPayFiatRateUseCase: GetTangemPayFiatRateUseCase = mockk()
-    private val closeCardRepository: TangemPayCloseCardRepository = mockk()
     private val cardDetailsRepository: TangemPayCardDetailsRepository = mockk()
     private val issueCardRepository: TangemPayIssueCardRepository = mockk()
     private val getTangemPayTariffPlanStateUseCase: GetTangemPayTariffPlanStateUseCase = mockk()
@@ -93,7 +92,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         eligibilityManager = eligibilityManager,
         reissueCardRepository = reissueCardRepository,
         getTangemPayFiatRateUseCase = getTangemPayFiatRateUseCase,
-        closeCardRepository = closeCardRepository,
         cardDetailsRepository = cardDetailsRepository,
         issueCardRepository = issueCardRepository,
         getTangemPayTariffPlanStateUseCase = getTangemPayTariffPlanStateUseCase,
@@ -115,6 +113,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         status = CustomerInfo.ProductInstance.Status.ACTIVE,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.CARD,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_CARD,
+        bankingAccountCurrency = null,
     )
 
     private val accountProductInstance = CustomerInfo.ProductInstance(
@@ -127,6 +126,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         status = CustomerInfo.ProductInstance.Status.ACTIVE,
         specificationDataType = CustomerInfo.ProductInstance.SpecificationDataType.ACCOUNT,
         paymentAccountType = CustomerInfo.ProductInstance.PaymentAccountType.COLLATERAL_VIRTUAL_ACCOUNT,
+        bankingAccountCurrency = null,
     )
 
     private val cardInfo = createCardInfo()
@@ -243,7 +243,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             tangemPayCurrencyFactory,
             reissueCardRepository,
             getTangemPayFiatRateUseCase,
-            closeCardRepository,
             cardDetailsRepository,
             issueCardRepository,
             getTangemPayTariffPlanStateUseCase,
@@ -259,7 +258,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         coEvery { getCustomerSummaryUseCase(userWalletId, CachePolicy.CACHE_FIRST) } returns
             TangemPayApiError.Unspecified.left()
         coEvery { resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, unresolvedSummary) } returns null
-        every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns false
+        every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns false
     }
 
     /**
@@ -283,7 +282,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
 
         coEvery { getTangemPayFiatRateUseCase() } returns null
 
-        coEvery { closeCardRepository.getCloseOrderId(any(), any()) } returns Either.Right(null)
         coEvery { reissueCardRepository.getReissueOrderId(any(), any()) } returns Either.Right(null)
 
         coEvery { issueCardRepository.getIssueOrderIds(any()) } returns emptyList()
@@ -908,7 +906,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             eligibilityManager = eligibilityManager,
             reissueCardRepository = reissueCardRepository,
             getTangemPayFiatRateUseCase = getTangemPayFiatRateUseCase,
-            closeCardRepository = closeCardRepository,
             cardDetailsRepository = cardDetailsRepository,
             issueCardRepository = issueCardRepository,
             getTangemPayTariffPlanStateUseCase = getTangemPayTariffPlanStateUseCase,
@@ -1208,10 +1205,19 @@ internal class DefaultPaymentAccountStatusFetcherTest {
                 ),
                 cards = CustomerSummary.Cards(active = 0, frozen = 0, pending = 0),
             ),
-            moneyAccount = CustomerSummary.MoneyAccount(
+            moneyAccountUsd = CustomerSummary.MoneyAccountUsd(
                 id = null,
-                activation = CustomerSummary.MoneyAccount.Activation(
-                    status = CustomerSummary.MoneyAccount.Activation.Status.PROCESSING,
+                activation = CustomerSummary.MoneyAccountUsd.Activation(
+                    status = CustomerSummary.MoneyAccountUsd.Activation.Status.PROCESSING,
+                    step = null,
+                    failureReason = null,
+                ),
+            ),
+            moneyAccountEur = CustomerSummary.MoneyAccountEur(
+                id = null,
+                orderId = null,
+                activation = CustomerSummary.MoneyAccountEur.Activation(
+                    status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
                     step = null,
                     failureReason = null,
                 ),
@@ -1268,19 +1274,48 @@ internal class DefaultPaymentAccountStatusFetcherTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class CardCloseReissueWithOrderFramework {
-
-        @BeforeEach
-        fun enableCardCloseReissueOrderFramework() {
-            every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns true
-        }
+    inner class LegacyReissueOrderStore {
 
         @Test
-        fun `GIVEN close and reissue order ids in the legacy stores WHEN invoke THEN the card is Active and stores are not read`() =
+        fun `GIVEN an in-flight plastic reissue order id in the legacy store WHEN invoke THEN the card is Reissuing`() =
             runTest {
                 // Arrange
                 stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
-                coEvery { closeCardRepository.getCloseOrderId(any(), any()) } returns Either.Right("close_order")
+                givenLegacyReissueOrder(status = OrderStatus.PROCESSING)
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state)
+                    .isEqualTo(TangemPayCardState.Reissuing)
+                coVerify(exactly = 0) { reissueCardRepository.removeReissueOrderId(any()) }
+            }
+
+        @Test
+        fun `GIVEN a terminal plastic reissue order id in the legacy store WHEN invoke THEN the card is Active and the id is removed`() =
+            runTest {
+                // Arrange
+                stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
+                givenLegacyReissueOrder(status = OrderStatus.COMPLETED)
+                coEvery { reissueCardRepository.removeReissueOrderId(any()) } returns Either.Right(Unit)
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state).isEqualTo(TangemPayCardState.Active)
+                coVerify(exactly = 1) { reissueCardRepository.removeReissueOrderId(any()) }
+            }
+
+        @Test
+        fun `GIVEN plastic orders on the order framework WHEN invoke THEN the card is Active and legacy stores are not read`() =
+            runTest {
+                // Arrange
+                every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns true
+                stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
                 coEvery { reissueCardRepository.getReissueOrderId(any(), any()) } returns Either.Right("reissue_order")
                 val storedStatuses = captureStoredStatuses()
 
@@ -1289,9 +1324,59 @@ internal class DefaultPaymentAccountStatusFetcherTest {
 
                 // Assert
                 assertThat(storedStatuses.lastLoaded().cards.single().state).isEqualTo(TangemPayCardState.Active)
-                coVerify(exactly = 0) { closeCardRepository.getCloseOrderId(any(), any()) }
                 coVerify(exactly = 0) { reissueCardRepository.getReissueOrderId(any(), any()) }
                 coVerify(exactly = 0) { cardDetailsRepository.getOrderInfo(any(), any()) }
+            }
+
+        private fun givenLegacyReissueOrder(status: OrderStatus) {
+            coEvery { reissueCardRepository.getReissueOrderId(any(), any()) } returns Either.Right("reissue_order")
+            coEvery {
+                cardDetailsRepository.getOrderInfo(userWalletId, "reissue_order")
+            } returns Either.Right(
+                TangemPayOrderInfo(
+                    orderId = "reissue_order",
+                    orderStatus = status,
+                    orderType = OrderType.CARD_REISSUE_PLASTIC_RAIN,
+                ),
+            )
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PlasticWithOrderFramework {
+
+        @BeforeEach
+        fun enablePlasticOrderFramework() {
+            every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns true
+        }
+
+        @Test
+        fun `GIVEN a delivered card with an active activation order WHEN fetched THEN the card is Delivering and orders are not requested`() =
+            runTest {
+                // Arrange
+                val customerInfo = buildCustomerInfo(
+                    productInstances = listOf(cardProductInstance),
+                    cards = listOf(
+                        createCardInfo(
+                            cardStatus = TangemPayCard.Status.INACTIVE,
+                            cardType = TangemPayCardType.PHYSICAL,
+                        ),
+                    ),
+                )
+                stubHappyPath(customerInfo)
+                coEvery {
+                    customerOrderRepository.findOrders(any(), any(), any())
+                } returns Either.Right(listOf(activationOrder(productInstanceId = cardProductInstance.id)))
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state)
+                    .isEqualTo(TangemPayCardState.Delivering)
+                coVerify(exactly = 0) { customerOrderRepository.findOrders(any(), any(), any()) }
             }
     }
 
@@ -1373,46 +1458,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             // Assert
             assertThat(storedStatuses.lastLoaded().cards.single().state)
                 .isEqualTo(TangemPayCardState.Delivering)
-        }
-
-        @Test
-        fun `GIVEN a delivering card with an in-flight close order WHEN fetched THEN the card is Closing`() = runTest {
-            // Arrange
-            val customerInfo = buildCustomerInfo(
-                productInstances = listOf(cardProductInstance),
-                cards = listOf(
-                    createCardInfo(
-                        cardStatus = TangemPayCard.Status.INACTIVE,
-                        cardType = TangemPayCardType.PHYSICAL,
-                    ),
-                ),
-            )
-            stubHappyPath(customerInfo)
-            coEvery {
-                customerOrderRepository.findOrders(
-                    userWalletId = any(),
-                    types = setOf(OrderType.CARD_ACTIVATION_PLASTIC_RAIN),
-                    statuses = OrderStatus.activeStatuses,
-                )
-            } returns Either.Right(emptyList())
-            coEvery { closeCardRepository.getCloseOrderId(any(), any()) } returns Either.Right("close_order")
-            coEvery {
-                cardDetailsRepository.getOrderInfo(userWalletId, "close_order")
-            } returns Either.Right(
-                TangemPayOrderInfo(
-                    orderId = "close_order",
-                    orderStatus = OrderStatus.PROCESSING,
-                    orderType = OrderType.UNKNOWN,
-                ),
-            )
-            val storedStatuses = captureStoredStatuses()
-
-            // Act
-            fetcher.invoke(params)
-
-            // Assert
-            assertThat(storedStatuses.lastLoaded().cards.single().state)
-                .isEqualTo(TangemPayCardState.Closing)
         }
 
         private fun provideForeignOrders() = listOf(

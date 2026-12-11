@@ -13,7 +13,6 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
-    api(projects.common.routing)
 
     /** Domain models */
     api(projects.domain.models)

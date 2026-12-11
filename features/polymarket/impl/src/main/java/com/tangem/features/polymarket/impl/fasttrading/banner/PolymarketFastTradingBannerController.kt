@@ -1,31 +1,46 @@
 package com.tangem.features.polymarket.impl.fasttrading.banner
 
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.wallet.isHotWallet
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
+import com.tangem.domain.polymarket.usecase.DismissPolymarketFastTradingBannerUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingBannerUseCase
+import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 @Suppress("LongParameterList")
-internal class PolymarketFastTradingBannerController(
-    private val scope: CoroutineScope,
+internal class PolymarketFastTradingBannerController @AssistedInject constructor(
+    @Assisted private val scope: CoroutineScope,
+    @Assisted private val userWalletId: UserWalletId,
+    @Assisted private val router: Router,
+    @Assisted private val onUnknownSignersReview: (() -> Unit)?,
     private val dispatchers: CoroutineDispatcherProvider,
-    private val userWalletId: UserWalletId,
-    private val source: PolymarketFastTradingBannerSource,
-    private val router: Router,
-    private val onUnknownSignersReview: (() -> Unit)?,
+    private val observeBanner: ObservePolymarketFastTradingBannerUseCase,
+    private val dismissBanner: DismissPolymarketFastTradingBannerUseCase,
+    private val refreshFastTrading: RefreshPolymarketFastTradingUseCase,
+    private val featureToggles: PolymarketFeatureToggles,
+    private val getUserWallet: GetUserWalletUseCase,
 ) {
 
     private val rechecks = MutableSharedFlow<Unit>(
@@ -34,16 +49,13 @@ internal class PolymarketFastTradingBannerController(
     ).apply { tryEmit(Unit) }
 
     private val subscriptionJob = JobHolder()
+    private val isHotWallet: Boolean by lazy { getUserWallet(userWalletId).getOrNull()?.isHotWallet == true }
 
     val banner: StateFlow<PolymarketFastTradingBannerUM?>
         field = MutableStateFlow<PolymarketFastTradingBannerUM?>(null)
 
     fun subscribe() {
-        source.observe(
-            userWalletId = userWalletId,
-            rechecks = rechecks,
-            includesUnknownSigners = onUnknownSignersReview != null,
-        )
+        observe()
             .onEach { value -> banner.value = value?.toUM() }
             .flowOn(dispatchers.default)
             .launchIn(scope)
@@ -53,7 +65,7 @@ internal class PolymarketFastTradingBannerController(
     fun resume() {
         rechecks.tryEmit(Unit)
         subscribe()
-        scope.launch { source.refresh(userWalletId) }
+        scope.launch { refreshIfEnabled() }
     }
 
     fun pause() {
@@ -62,7 +74,21 @@ internal class PolymarketFastTradingBannerController(
 
     suspend fun refresh() {
         rechecks.tryEmit(Unit)
-        source.refresh(userWalletId)
+        refreshIfEnabled()
+    }
+
+    private fun observe() = if (featureToggles.isPolymarketFastOrdersEnabled) {
+        observeBanner(
+            userWalletId = userWalletId,
+            rechecks = rechecks,
+            includesUnknownSigners = onUnknownSignersReview != null,
+        )
+    } else {
+        flowOf(null)
+    }
+
+    private suspend fun refreshIfEnabled() {
+        if (featureToggles.isPolymarketFastOrdersEnabled) refreshFastTrading(userWalletId)
     }
 
     private fun PolymarketFastTradingBanner.toUM(): PolymarketFastTradingBannerUM? = when (this) {
@@ -70,6 +96,7 @@ internal class PolymarketFastTradingBannerController(
             PolymarketFastTradingBannerUM.UnknownSigners(onActionClick = onReview)
         }
         PolymarketFastTradingBanner.Activate -> PolymarketFastTradingBannerUM.Activate(
+            isHotWallet = isHotWallet,
             onActionClick = { openActivation(Action.Activate) },
             onCloseClick = { dismiss(this) },
         )
@@ -79,6 +106,7 @@ internal class PolymarketFastTradingBannerController(
         )
         is PolymarketFastTradingBanner.Extend -> PolymarketFastTradingBannerUM.Extend(
             daysLeft = daysLeft,
+            isHotWallet = isHotWallet,
             onActionClick = { openActivation(Action.Extend) },
             onCloseClick = { dismiss(this) },
         )
@@ -89,6 +117,16 @@ internal class PolymarketFastTradingBannerController(
     }
 
     private fun dismiss(banner: PolymarketFastTradingBanner) {
-        scope.launch { source.dismiss(userWalletId = userWalletId, banner = banner) }
+        scope.launch { dismissBanner(userWalletId = userWalletId, banner = banner) }
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(
+            scope: CoroutineScope,
+            userWalletId: UserWalletId,
+            router: Router,
+            onUnknownSignersReview: (() -> Unit)?,
+        ): PolymarketFastTradingBannerController
     }
 }

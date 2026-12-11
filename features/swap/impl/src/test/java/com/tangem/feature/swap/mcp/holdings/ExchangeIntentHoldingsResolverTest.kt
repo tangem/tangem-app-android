@@ -7,6 +7,7 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.ExchangeIntent
 import com.tangem.feature.swap.mcp.createCoin
@@ -223,6 +224,68 @@ internal class ExchangeIntentHoldingsResolverTest {
     }
 
     @Test
+    fun `GIVEN intent address of the less funded account WHEN resolve THEN that account is taken to swap from`() =
+        runTest {
+            // Arrange
+            val poorUsdt = createToken()
+            val richUsdt = createToken()
+            stubAccounts(
+                listOf(
+                    personal(statuses = listOf(status(poorUsdt, fiat = BigDecimal("5"), address = POOR_ADDRESS))),
+                    personal(statuses = listOf(status(richUsdt, fiat = BigDecimal("500"), address = RICH_ADDRESS))),
+                ),
+            )
+
+            // Act
+            val actual = resolver.resolve(walletId, intent.withFromAddress(POOR_ADDRESS.lowercase()))
+
+            // Assert
+            assertThat((actual as ExchangeIntentHoldings.MissingTo).from).isSameInstanceAs(poorUsdt)
+        }
+
+    @Test
+    fun `GIVEN intent address of no account WHEN resolve THEN the most funded one is taken to swap from`() = runTest {
+        // Arrange
+        val poorUsdt = createToken()
+        val richUsdt = createToken()
+        stubAccounts(
+            listOf(
+                personal(statuses = listOf(status(poorUsdt, fiat = BigDecimal("5"), address = POOR_ADDRESS))),
+                personal(statuses = listOf(status(richUsdt, fiat = BigDecimal("500"), address = RICH_ADDRESS))),
+            ),
+        )
+
+        // Act
+        val actual = resolver.resolve(walletId, intent.withFromAddress(OTHER_ADDRESS))
+
+        // Assert
+        assertThat((actual as ExchangeIntentHoldings.MissingTo).from).isSameInstanceAs(richUsdt)
+    }
+
+    @Test
+    fun `GIVEN intent address in another case on a case-sensitive network WHEN resolve THEN it matches no account`() =
+        runTest {
+            // Arrange
+            val solanaUsdt = createToken(network = createNetwork(rawId = "solana", name = "Solana"))
+            val solanaIntent = createExchangeIntent(
+                from = intent.from.copy(network = "solana", address = SOLANA_POOR_ADDRESS.lowercase()),
+            )
+            val poorUsdt = solanaUsdt.copy()
+            stubAccounts(
+                listOf(
+                    personal(statuses = listOf(status(poorUsdt, fiat = BigDecimal("5"), address = SOLANA_POOR_ADDRESS))),
+                    personal(statuses = listOf(status(solanaUsdt, fiat = BigDecimal("500"), address = OTHER_ADDRESS))),
+                ),
+            )
+
+            // Act
+            val actual = resolver.resolve(walletId, solanaIntent)
+
+            // Assert
+            assertThat((actual as ExchangeIntentHoldings.MissingTo).from).isSameInstanceAs(solanaUsdt)
+        }
+
+    @Test
     fun `GIVEN token to swap to held in two accounts WHEN resolve THEN the account of the other token is preferred`() =
         runTest {
             // Arrange
@@ -287,13 +350,33 @@ internal class ExchangeIntentHoldingsResolverTest {
         every { flattenCurrencies() } returns statuses
     }
 
-    private fun status(currency: CryptoCurrency, fiat: BigDecimal? = null): CryptoCurrencyStatus = mockk {
+    private fun status(
+        currency: CryptoCurrency,
+        fiat: BigDecimal? = null,
+        address: String? = null,
+    ): CryptoCurrencyStatus = mockk {
         every { this@mockk.currency } returns currency
-        every { value } returns mockk { every { fiatAmount } returns fiat }
+        every { value } returns mockk {
+            every { fiatAmount } returns fiat
+            if (address != null) {
+                every { networkAddress } returns NetworkAddress.Single(
+                    NetworkAddress.Address(value = address, type = NetworkAddress.Address.Type.Primary),
+                )
+            }
+        }
     }
+
+    private fun ExchangeIntent.withFromAddress(address: String) = copy(from = from.copy(address = address))
 
     private fun loadingStatus(currency: CryptoCurrency): CryptoCurrencyStatus = mockk {
         every { this@mockk.currency } returns currency
         every { value } returns CryptoCurrencyStatus.Loading
+    }
+
+    private companion object {
+        const val POOR_ADDRESS = "0xAbCdEf0000000000000000000000000000000001"
+        const val RICH_ADDRESS = "0xAbCdEf0000000000000000000000000000000002"
+        const val OTHER_ADDRESS = "0xAbCdEf0000000000000000000000000000000003"
+        const val SOLANA_POOR_ADDRESS = "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV"
     }
 }

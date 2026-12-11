@@ -69,7 +69,55 @@ internal class BankCredentialsResponseParsingTest {
         assertThat(actual).isEqualTo(expected)
     }
 
+    @Test
+    fun `GIVEN all rails JSON of the EUR account WHEN parsed THEN the sepa route is read with its bank details`() {
+        // Arrange
+        val raw = """{"result":[{"type":"sepa","status":"ACTIVE","rail":"SEPA","currency":"EUR",""" +
+            """"iban":"DE89370400440532013000","bic":"COBADEFFXXX","beneficiary_name":"Ivan Ivanov",""" +
+            """"bank_name":"Commerzbank","bank_address":"Kaiserplatz, 60311 Frankfurt am Main, DE",""" +
+            """"payment_reference":"TNGM-7F3K","deposit_fee":{"type":"SEPA_ONRAMP","group":"ONRAMP",""" +
+            """"name":"SEPA","calculation_type":"FIXED","amount":1.00,"currency":"EUR"},""" +
+            """"amount_limits":{"min":2,"max":null,"currency":"EUR"}}],"error":null}"""
+
+        // Act
+        val actual = json.decodeFromString(BankCredentialsListResponse.serializer(), raw)
+
+        // Assert
+        val expected = BankCredentialsListResponse(
+            result = listOf(
+                emptyResult().copy(
+                    type = "sepa",
+                    status = "ACTIVE",
+                    rail = "SEPA",
+                    currency = "EUR",
+                    iban = "DE89370400440532013000",
+                    bic = "COBADEFFXXX",
+                    beneficiaryName = "Ivan Ivanov",
+                    bankName = "Commerzbank",
+                    bankAddress = "Kaiserplatz, 60311 Frankfurt am Main, DE",
+                    paymentReference = "TNGM-7F3K",
+                    depositFee = fee(
+                        type = "SEPA_ONRAMP",
+                        group = "ONRAMP",
+                        name = "SEPA",
+                        calculationType = "FIXED",
+                        amount = "1.00",
+                        currency = "EUR",
+                    ),
+                    amountLimits = AmountLimitsResponse(min = BigDecimal("2"), max = null, currency = "EUR"),
+                ),
+            ),
+        )
+        assertThat(actual).isEqualTo(expected)
+    }
+
     private fun provideTestModels() = listOf(
+        ParsingModel(
+            raw = """{"result":{"type":"sepa","status":"PENDING","rail":"SEPA","currency":"EUR"},"error":null}""",
+            expected = BankCredentialsResponse(
+                result = emptyResult().copy(type = "sepa", status = "PENDING", rail = "SEPA", currency = "EUR"),
+            ),
+        ),
         ParsingModel(
             raw = """{"result":{$BASE_FIELDS,"rail":"ACH","transfer_message":"REF-A1B2C3D4",""" +
                 """"fee":{"type":"flat","amount":"1.00"},"deposit_limit":{"amount":"10000","period":"day"}},""" +

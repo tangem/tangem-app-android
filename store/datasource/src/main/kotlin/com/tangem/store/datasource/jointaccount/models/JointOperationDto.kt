@@ -2,6 +2,7 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * A Safe operation as the backend returns it: inside [JointAccountDto.operations] of the list endpoint (which
@@ -21,6 +22,7 @@ import com.squareup.moshi.JsonClass
  * @property votes       only the members who responded, with their decision; the rest of the roster is drawn
  * from [JointAccountDto.members]
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JointOperationDto(
     @Json(name = "operationId") val operationId: String,
@@ -35,6 +37,7 @@ data class JointOperationDto(
     /**
 
      */
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class SafeTxDto(
         @Json(name = "to") val to: String,
@@ -55,6 +58,7 @@ data class JointOperationDto(
      * @property votedAt   when the member responded, ISO-8601
      * @property signature the member's EIP-712 signature of [safeTx]; `null` on a `reject`, absent before v1.5
      */
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class VoteDto(
         @Json(name = "address") val address: String,

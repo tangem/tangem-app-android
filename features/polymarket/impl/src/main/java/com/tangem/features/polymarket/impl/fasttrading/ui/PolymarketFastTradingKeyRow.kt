@@ -110,7 +110,7 @@ internal fun PolymarketFastTradingUnknownSignerRow(
             TangemRowText(
                 text = resourceReference(
                     if (state.isRevoking) {
-                        R.string.prediction_session_key_status_revoking
+                        R.string.prediction_session_key_revocation_in_progress
                     } else {
                         R.string.prediction_session_key_unknown_signer
                     },

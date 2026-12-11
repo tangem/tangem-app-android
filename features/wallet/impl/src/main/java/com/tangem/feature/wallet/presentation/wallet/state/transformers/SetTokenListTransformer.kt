@@ -6,6 +6,7 @@ import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TotalFiatBalance
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletClickIntents
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
@@ -31,7 +32,6 @@ internal class SetTokenListTransformer(
     private val isAccountsModeEnabled: Boolean,
     private val isHotBackedUp: Boolean? = null,
     private val jointPendingOperations: List<JointPendingOperation> = emptyList(),
-    private val isMoneyAccountYieldModeEnabled: Boolean = false,
 ) : WalletStateTransformer(userWallet.walletId) {
 
     private val tangemPayConverter by lazy {
@@ -39,10 +39,7 @@ internal class SetTokenListTransformer(
     }
 
     private val moneyAccountConverter by lazy {
-        MoneyAccountMainBlockConverter(
-            moneyAccountIntents = clickIntents,
-            isYieldModeEnabled = isMoneyAccountYieldModeEnabled,
-        )
+        MoneyAccountMainBlockConverter(moneyAccountIntents = clickIntents)
     }
 
     private val polymarketConverter by lazy {
@@ -169,7 +166,7 @@ internal class SetTokenListTransformer(
         val moneyAccountStatus = when (params) {
             is TokenConverterParams.Account -> params.accountList.accountStatuses
                 .filterIsInstance<AccountStatus.Money>()
-                .firstOrNull()
+                .firstOrNull { it.account.currency == MoneyAccountCurrency.USD }
             is TokenConverterParams.Wallet -> return MoneyAccountMainUM.Empty
         } ?: return this
 
@@ -187,7 +184,8 @@ internal class SetTokenListTransformer(
             clickIntents = clickIntents,
         ).convert(
             paymentStatus = accountStatuses.filterIsInstance<AccountStatus.Payment>().firstOrNull(),
-            moneyStatus = accountStatuses.filterIsInstance<AccountStatus.Money>().firstOrNull(),
+            moneyStatus = accountStatuses.filterIsInstance<AccountStatus.Money>()
+                .firstOrNull { it.account.currency == MoneyAccountCurrency.USD },
             tangemPayMainUM = tangemPayMainUM,
             moneyAccountMainUM = moneyAccountMainUM,
         )

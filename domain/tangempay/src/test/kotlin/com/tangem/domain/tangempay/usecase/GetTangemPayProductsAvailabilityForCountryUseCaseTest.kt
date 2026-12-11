@@ -28,7 +28,7 @@ internal class GetTangemPayProductsAvailabilityForCountryUseCaseTest {
     }
 
     @Test
-    fun `GIVEN eligibility checks succeed WHEN invoke THEN returns only available products`() = runTest {
+    fun `GIVEN eligibility checks succeed WHEN invoke THEN returns only available products without eur check`() = runTest {
         // Arrange
         coEvery {
             checkTangemPayEligibilityUseCase(TangemPayProduct.BANKING_ACCOUNT, COUNTRY_CODE, REGION_CODE)
@@ -45,6 +45,9 @@ internal class GetTangemPayProductsAvailabilityForCountryUseCaseTest {
         coVerify(exactly = 1) {
             checkTangemPayEligibilityUseCase(TangemPayProduct.BANKING_ACCOUNT, COUNTRY_CODE, REGION_CODE)
             checkTangemPayEligibilityUseCase(TangemPayProduct.PAYMENT_ACCOUNT, COUNTRY_CODE, REGION_CODE)
+        }
+        coVerify(exactly = 0) {
+            checkTangemPayEligibilityUseCase(TangemPayProduct.BANKING_ACCOUNT_EUR, any(), any())
         }
     }
 

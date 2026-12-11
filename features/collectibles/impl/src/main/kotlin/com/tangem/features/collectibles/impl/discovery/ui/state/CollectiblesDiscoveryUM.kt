@@ -7,8 +7,7 @@ import com.tangem.core.ui.extensions.TextReference
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * @property search hoisted state of the search field; [TangemSearch.State.isActive] also drives whether
- *   the host lays out its leading blocks at all.
+ * @property search hoisted state of the search field
  * @property hasSearchableCatalogue the categories report a non-empty catalogue. Read from the categories
  *   rather than from the packs on screen, so the search field survives a tab with no packs and every trip
  *   through [ContentUM.Loading].
@@ -19,6 +18,13 @@ internal data class CollectiblesDiscoveryUM(
     val search: TangemSearch.State,
     val hasSearchableCatalogue: Boolean = false,
 ) {
+
+    /**
+     * Search results are on screen and the host drops its leading blocks. Same rule as the field's close button,
+     * so a typed query outlives the focus lost to a dismissed keyboard or to a pack opened from the results.
+     */
+    val isSearchMode: Boolean
+        get() = search.query.isNotEmpty() || search.isActive
 
     @Immutable
     sealed interface TabsUM {

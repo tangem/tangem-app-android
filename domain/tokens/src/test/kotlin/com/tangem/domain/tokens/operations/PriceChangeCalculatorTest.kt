@@ -137,7 +137,6 @@ class PriceChangeCalculatorTest {
             fiatAmount = amount,
             fiatRate = BigDecimal.ONE,
             priceChange = priceChange,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(

@@ -17,6 +17,7 @@ dependencies {
     api(projects.features.send.api)
     api(projects.features.swap.api)
     api(projects.features.swap.domain)
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.marketing.api)
     implementation(projects.features.onramp.api)
     implementation(projects.features.send.impl)
@@ -36,7 +37,6 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.error)
     implementation(projects.core.remote)
-    api(projects.common.routing)
     api(projects.common.ui)
 
     /** Data modules */
@@ -122,4 +122,5 @@ dependencies {
     /** Test */
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(tangemDeps.hot.core)
 }

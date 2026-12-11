@@ -4,11 +4,10 @@ import androidx.compose.runtime.Stable
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -51,7 +50,6 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val networkFeeLoader: BankWithdrawNetworkFeeLoader,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawAmountComponent.Params>()
@@ -79,7 +77,6 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
             onContinueClick = ::onContinueClick,
             onRetryClick = ::loadNetworkFee,
         ),
-        isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled,
     )
 
     private val state = MutableStateFlow(AmountState())
@@ -167,7 +164,7 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
     private fun reportScreenOpened() {
         modelScope.launch {
             val isSavedEntry = params.draft.value.entry is BankWithdrawEntry.Saved
-            if (moneyAccountFeatureToggles.isMxnEnabled && isSavedEntry) params.isSavedAccountsLoaded.first { it }
+            if (isSavedEntry) params.isSavedAccountsLoaded.first { it }
             val isRailKnown = !isSavedEntry || params.draft.value.recipient != null
             withdrawAnalytics.onAmountScreenOpened(rail = currentSelection().destination.rail.takeIf { isRailKnown })
         }

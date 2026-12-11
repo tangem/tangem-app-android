@@ -2,6 +2,7 @@ package com.tangem.features.storiesv2.impl.prefetch
 
 import com.tangem.features.storiesv2.StoriesV2Prefetcher
 import com.tangem.features.storiesv2.StoryV2Type
+import com.tangem.features.storiesv2.impl.content.StoryV2ContentLoad
 import com.tangem.features.storiesv2.impl.content.StoryV2ContentRepository
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -30,5 +31,9 @@ internal class DefaultStoriesV2Prefetcher @Inject constructor(
 
     override fun prefetch(story: StoryV2Type) {
         appScope.launch(dispatchers.io) { contentRepository.load(story) }
+    }
+
+    override suspend fun awaitPrefetch(story: StoryV2Type): Boolean {
+        return contentRepository.load(story) is StoryV2ContentLoad.Ready
     }
 }

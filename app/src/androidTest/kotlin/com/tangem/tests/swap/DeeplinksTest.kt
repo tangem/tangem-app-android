@@ -631,7 +631,9 @@ class DeeplinksTest : BaseTestCase() {
                 }
             }
             step("Assert TO token '$usdcTokenSymbol'") {
-                onSwapTokenScreen { receiveTokenSymbol(usdcTokenSymbol).assertIsDisplayed() }
+                onSwapTokenScreen {
+                    flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { receiveTokenSymbol(usdcTokenSymbol).assertIsDisplayed() }
+                }
             }
             step("Assert amount is prefilled with '$amount'") {
                 onSwapTokenScreen {

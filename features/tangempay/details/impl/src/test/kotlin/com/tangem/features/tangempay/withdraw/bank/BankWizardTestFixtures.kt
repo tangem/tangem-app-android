@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.withdraw.bank
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -93,7 +94,10 @@ internal fun availableNetwork(
 internal fun moneyAccountStatus(
     userWalletId: UserWalletId,
     value: MoneyAccountStatusValue = activeMoneyAccount(),
-): AccountStatus.Money = AccountStatus.Money(account = Account.Money(userWalletId), value = value)
+): AccountStatus.Money = AccountStatus.Money(
+    account = Account.Money(userWalletId, MoneyAccountCurrency.USD),
+    value = value,
+)
 
 internal fun activeMoneyAccount(
     token: CryptoCurrency.Token = paymentToken(),
@@ -173,6 +177,8 @@ internal fun bankOfframpQuote(
     destinationAmount: BigDecimal = BigDecimal("9350.00"),
     exchangeRate: BigDecimal = BigDecimal("18.70"),
     expiresAt: DateTime = DateTime.parse("2099-01-01T00:00:00Z"),
+    fee: OfframpFee = speiDestination().fee,
+    eta: OfframpEta = speiDestination().eta,
 ): BankOfframpQuote = BankOfframpQuote(
     quoteId = quoteId,
     bankAccountId = bankAccountId,
@@ -181,8 +187,8 @@ internal fun bankOfframpQuote(
     destinationAmount = destinationAmount,
     destinationCurrency = "MXN",
     exchangeRate = exchangeRate,
-    fee = speiDestination().fee,
-    eta = speiDestination().eta,
+    fee = fee,
+    eta = eta,
     expiresAt = expiresAt,
 )
 

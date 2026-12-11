@@ -9,6 +9,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
+import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStep
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
@@ -272,6 +273,87 @@ internal class VaultBatchBuilderTest {
         assertThat(transactions).hasSize(3)
         assertThat(transactions.map { (it.extras as EthereumTransactionExtras).nonce }).containsExactly(null, null, null)
         assertThat(transactions.map { it.sourceAddress }).containsExactly(OWNER, OWNER, OWNER)
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Unwrap {
+
+        @Test
+        fun `GIVEN wrapping market WHEN unwrap THEN single unwrap of the amount to the wrapped token`() {
+            // Arrange
+            val unwrapCalldata =
+                ("2e1a7d4d" + "000000000000000000000000000000000000000000000000001c6bf526340000").hexToBytes()
+
+            // Act
+            val actual = builder.unwrap(createMarket(), blockchain, OWNER, BigDecimal("0.008"), eip1559Fee)
+
+            // Assert
+            assertThat(actual.getOrNull().orEmpty().map { Summary(it) }).containsExactly(
+                Summary(EarnVaultStepType.UNWRAP, WETH, unwrapCalldata, BigDecimal.ZERO, 45_000),
+            )
+        }
+
+        @Test
+        fun `GIVEN wrapping market WHEN unwrap THEN owner is the source and no nonce is set`() {
+            // Act
+            val actual = builder.unwrap(createMarket(), blockchain, OWNER, BigDecimal.ONE, eip1559Fee)
+
+            // Assert
+            val transaction = actual.getOrNull()?.single()?.transaction
+            assertThat(transaction?.sourceAddress).isEqualTo(OWNER)
+            assertThat((transaction?.extras as EthereumTransactionExtras).nonce).isNull()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN market or amount that cannot be unwrapped WHEN unwrap THEN rejected`(model: RejectedUnwrapModel) {
+            // Act
+            val actual = builder.unwrap(model.market, blockchain, OWNER, model.amount, model.fee)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(VaultTxError.Unverified(model.reason)))
+        }
+
+        private fun provideTestModels() = listOf(
+            RejectedUnwrapModel(
+                market = createMarket(isWrapNative = false),
+                reason = "market does not wrap native",
+            ),
+            RejectedUnwrapModel(
+                market = createMarket(wrappedTokenAddress = null),
+                reason = "missing wrapped token",
+            ),
+            RejectedUnwrapModel(
+                market = createMarket().copy(unwrapGasLimit = null),
+                reason = "missing unwrap gas limit",
+            ),
+            RejectedUnwrapModel(
+                market = createMarket(),
+                amount = BigDecimal.ZERO,
+                reason = "unwrap amount is not positive",
+            ),
+            RejectedUnwrapModel(
+                market = createMarket(),
+                fee = Fee.Ethereum.TokenCurrency(
+                    amount = coin(BigDecimal.ZERO),
+                    gasLimit = BigInteger.valueOf(21_000),
+                    coinPriceInToken = BigInteger.ONE,
+                    feeTransferGasLimit = BigInteger.ONE,
+                    baseGas = BigInteger.ONE,
+                ),
+                reason = "unsupported fee",
+            ),
+        )
+    }
+
+    inner class RejectedUnwrapModel(
+        val market: EarnVaultMarket,
+        val reason: String,
+        val amount: BigDecimal = BigDecimal.ONE,
+        val fee: Fee.Ethereum = eip1559Fee,
+    ) {
+        override fun toString(): String = reason
     }
 
     private fun deposit(steps: List<EarnVaultStep>) =

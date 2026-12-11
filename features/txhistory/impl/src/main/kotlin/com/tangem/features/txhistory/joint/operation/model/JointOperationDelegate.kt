@@ -2,7 +2,7 @@ package com.tangem.features.txhistory.joint.operation.model
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.addressbook.usecase.IsAddressBookCompatibleUseCase
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
@@ -23,17 +23,22 @@ import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationRejectError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
+import com.tangem.domain.jointaccount.model.JointOperationSubject
+import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointOperationYield
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
+import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.RejectJointOperationUseCase
 import com.tangem.domain.jointaccount.usecase.SignJointOperationUseCase
-import com.tangem.domain.jointaccount.verifier.JointOperationDisplayGate
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
@@ -78,7 +83,7 @@ internal class JointOperationDelegate @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
-    private val displayGate: JointOperationDisplayGate,
+    private val subjectResolver: JointOperationSubjectResolver,
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
 ) {
 
@@ -248,7 +253,7 @@ internal class JointOperationDelegate @Inject constructor(
         ) ?: return null
 
         return JointOperationSnapshot.Finished(
-            tx = JointOperationTx(operation = operation, transfer = transfer, txInfo = null),
+            tx = JointOperationTx.Transfer(operation = operation, transfer = transfer, txInfo = null),
             signatures = finishedSigners.signatures(jointAccount = jointAccount, operation = operation),
         )
     }
@@ -261,21 +266,16 @@ internal class JointOperationDelegate @Inject constructor(
     ): JointOperationState? {
         if (operation.status == JointOperation.Status.UNKNOWN) return null
 
-        val safeAddress = jointAccount.safeAddress ?: return null
-        val transfer = transferResolver.resolve(
-            safeTx = operation.safeTx,
-            currencies = account.cryptoCurrencies,
-            network = currency.network,
-            safeAddress = safeAddress,
-        ) ?: return null
-        val isShown = displayGate.isShown(
-            account = account,
-            jointAccount = jointAccount,
-            operation = operation,
-            network = currency.network,
-            transfer = transfer,
-        )
-        if (!isShown) return null
+        val displayed = subjectResolver
+            .resolve(
+                account = account,
+                jointAccount = jointAccount,
+                operation = operation,
+                network = currency.network,
+                currencies = account.cryptoCurrencies,
+            )
+            ?.toDisplayedIntent()
+            ?: return null
 
         val ownerAddress = ownerAddressResolver
             .resolve(userWalletId = account.accountId.userWalletId, ownerKeyIndex = account.ownerKeyIndex)
@@ -284,7 +284,7 @@ internal class JointOperationDelegate @Inject constructor(
 
         return JointOperationState(
             account = account,
-            displayed = transfer.intent,
+            displayed = displayed,
             feeAmount = operation.safeTx.gasPrice * (operation.safeTx.safeTxGas + operation.safeTx.baseGas),
             feeCurrency = feeCurrency(
                 account = account,
@@ -303,6 +303,13 @@ internal class JointOperationDelegate @Inject constructor(
             initiator = operation.initiator,
             isSending = operation.status == JointOperation.Status.PENDING,
         )
+    }
+
+    private fun JointOperationSubject.toDisplayedIntent(): JointOperationIntent? = when (this) {
+        is JointOperationTransfer -> JointOperationIntent.Transfer(transfer = intent)
+        // Only a token sent through its module has a sheet so far: it reads as a transfer. The sheets of switching
+        // the mode wait for their texts
+        is JointOperationYield -> JointOperationIntent.Yield(yield = intent).takeIf { intent is JointYieldIntent.Send }
     }
 
     private fun feeCurrency(account: Account.Joint, network: Network, gasToken: String): CryptoCurrency? {

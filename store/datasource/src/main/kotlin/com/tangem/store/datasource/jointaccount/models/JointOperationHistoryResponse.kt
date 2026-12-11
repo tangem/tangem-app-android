@@ -2,18 +2,21 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
 
  *
  * @property pagination [Pagination.startDeltaCursor] comes only on the first page that has items
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JointOperationHistoryResponse(
     @Json(name = "items") val items: List<JointOperationHistoryItemDto>,
     @Json(name = "pagination") val pagination: Pagination,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Pagination(
         @Json(name = "endCursor") val endCursor: String?,
@@ -27,12 +30,14 @@ data class JointOperationHistoryResponse(
  *
  * @property pagination [Pagination.startCursor] of the last page may repeat its items on the next request
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JointOperationHistoryDeltaResponse(
     @Json(name = "items") val items: List<JointOperationHistoryItemDto>,
     @Json(name = "pagination") val pagination: Pagination,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Pagination(
         @Json(name = "startCursor") val startCursor: String?,
@@ -51,6 +56,7 @@ data class JointOperationHistoryDeltaResponse(
  * before the chain
  * @property finishedAt      when the operation got its result or was cancelled, ISO-8601; `null` while in flight
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JointOperationHistoryItemDto(
     @Json(name = "operationId") val operationId: String,

@@ -18,7 +18,7 @@ internal fun PolymarketEventDetailsChart(
     onPeriodChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val formatter = when (snapshot.selectedPeriod) {
+    val formatter = when (snapshot.displayedPeriod) {
         PolymarketChartPeriod.Hour, PolymarketChartPeriod.SixHours -> DateTimeFormatters.timeFormatter
         PolymarketChartPeriod.Day -> DateTimeFormatters.localFullDate
         else -> DateTimeFormatters.dateMMMdYYYY
@@ -46,6 +46,7 @@ internal fun PolymarketEventDetailsChart(
         emptyDescription = resourceReference(R.string.prediction_chart_empty_description),
         modifier = modifier,
         legendLineCount = if (snapshot.content.outcomes.size <= SINGLE_LINE_OUTCOMES) 1 else 2,
+        displayedPeriodId = snapshot.displayedPeriod.id,
     )
 }
 

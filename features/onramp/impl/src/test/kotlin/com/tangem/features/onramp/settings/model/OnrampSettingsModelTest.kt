@@ -97,4 +97,26 @@ internal class OnrampSettingsModelTest : OnrampModelTestBase() {
         assertThat(residence.flagUrl).isEqualTo("flag")
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN settings screen WHEN model created THEN settings opened sent`() = runTest {
+        // Arrange
+        val getCountry = mockk<GetOnrampCountryUseCase>()
+        every { getCountry() } returns flowOf(null.right())
+
+        // Act
+        val model = OnrampSettingsModel(
+            dispatchers = testDispatchers(),
+            analyticsEventHandler = analyticsEventHandler,
+            getOnrampCountryUseCase = getCountry,
+            paramsContainer = MutableParamsContainer(
+                OnrampSettingsComponent.Params(userWalletId, cryptoCurrency, {}),
+            ),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.SettingsOpened()) }
+        model.onDestroy()
+    }
 }

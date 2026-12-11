@@ -16,7 +16,7 @@ class GetTangemPayProductsAvailabilityForCountryUseCase(
         regionCode: String?,
     ): Either<TangemPayApiError, Set<TangemPayProduct>> {
         val results = coroutineScope {
-            TangemPayProduct.entries
+            listOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT)
                 .map { product ->
                     async {
                         product to checkTangemPayEligibilityUseCase(

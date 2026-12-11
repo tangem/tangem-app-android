@@ -3,7 +3,7 @@ package com.tangem.features.allservices.impl.entries.model
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isLocked
@@ -38,7 +38,7 @@ internal class CryptoAccountEntryModel @Inject constructor(
 
     fun onClick() {
         analyticsSender.itemClicked(AllServicesAnalyticsEvent.Item.CryptoAccount)
-        router.push(AccountFeatureEntry.CryptoAccountIntro(source = AnalyticsParam.ScreensSources.AllServices))
+        router.openService(AccountFeatureEntry.CryptoAccountIntro(source = AnalyticsParam.ScreensSources.AllServices))
     }
 
     private fun isOfferable(wallets: List<UserWallet>?): Boolean =

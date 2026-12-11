@@ -1,6 +1,8 @@
 package com.tangem.domain.jointaccount.network
 
 import arrow.core.Either
+import com.tangem.domain.jointaccount.model.JointYieldTokenState
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import java.math.BigInteger
@@ -39,6 +41,22 @@ interface JointNetworkReader {
 
     /** `eth_call` to the Safe contract itself with [data] calldata; returns the raw `0x`-prefixed result */
     suspend fun callSafeContract(userWalletId: UserWalletId, network: Network, data: String): Either<Throwable, String>
+
+    /**
+     * The Yield Module of the Safe: the one the factory holds for it, or the one the factory would deploy while
+     * there is none. A failed read never stands in for it: the answer is a `Left`, not a defaulted address.
+     */
+    suspend fun getYieldModuleAddress(userWalletId: UserWalletId, network: Network): Either<Throwable, String>
+
+    /** The state of [token] in the Yield Module of the Safe; [JointYieldTokenState.NO_MODULE] before a deployment */
+    suspend fun getYieldTokenState(
+        userWalletId: UserWalletId,
+        network: Network,
+        token: CryptoCurrency.Token,
+    ): Either<Throwable, JointYieldTokenState>
+
+    /** The factory that deploys Yield Modules in [network]; a `Left` where Yield Mode has no contracts */
+    suspend fun getYieldFactoryAddress(userWalletId: UserWalletId, network: Network): Either<Throwable, String>
 
     companion object {
         const val EMPTY_CODE = "0x"

@@ -11,6 +11,8 @@ import com.tangem.spend.datasource.tangempay.store.TangemPayTxHistoryItemsStore
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
+import com.tangem.domain.tangempay.repository.BankWithdrawAttemptStore
+import com.tangem.domain.tangempay.repository.TangemPayKycStore
 import com.tangem.domain.tangempay.model.CustomerInfo
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -25,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.io.IOException
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayUserWalletDataCleanerTest {
@@ -39,6 +42,8 @@ internal class TangemPayUserWalletDataCleanerTest {
     private val requestPerformer: TangemPayRequestPerformer = mockk()
     private val orderPoller: OrderPoller = mockk()
     private val ordersStore: OrdersStore = mockk()
+    private val bankWithdrawAttemptStore: BankWithdrawAttemptStore = mockk()
+    private val kycStore: TangemPayKycStore = mockk()
 
     private val cleaner = TangemPayUserWalletDataCleaner(
         paymentAccountStatusesStore = paymentAccountStatusesStore,
@@ -50,6 +55,8 @@ internal class TangemPayUserWalletDataCleanerTest {
         requestPerformer = requestPerformer,
         orderPoller = orderPoller,
         ordersStore = ordersStore,
+        bankWithdrawAttemptStore = bankWithdrawAttemptStore,
+        kycStore = kycStore,
     )
 
     @BeforeEach
@@ -62,6 +69,8 @@ internal class TangemPayUserWalletDataCleanerTest {
             requestPerformer,
             orderPoller,
             ordersStore,
+            bankWithdrawAttemptStore,
+            kycStore,
         )
         customerInfoStore.clear()
         customerSummaryStore.clear()
@@ -74,6 +83,8 @@ internal class TangemPayUserWalletDataCleanerTest {
         every { requestPerformer.removeCachedCustomerWalletAddresses(any()) } just Runs
         every { orderPoller.stopPolling(any()) } just Runs
         coEvery { ordersStore.clear(any()) } just Runs
+        coEvery { bankWithdrawAttemptStore.clear(any()) } just Runs
+        coEvery { kycStore.clear(any()) } just Runs
     }
 
     @Test
@@ -86,6 +97,54 @@ internal class TangemPayUserWalletDataCleanerTest {
         coVerify(exactly = 1) { ordersStore.clear(WALLET_A) }
         coVerify(exactly = 1) { ordersStore.clear(WALLET_B) }
     }
+
+    @Test
+    fun `GIVEN wallets WHEN clear THEN bank withdraw attempts cleared for each wallet`() = runTest {
+        // Act
+        cleaner.clear(listOf(WALLET_A, WALLET_B))
+
+        // Assert
+        coVerify(exactly = 1) { bankWithdrawAttemptStore.clear(WALLET_A) }
+        coVerify(exactly = 1) { bankWithdrawAttemptStore.clear(WALLET_B) }
+    }
+
+    @Test
+    fun `GIVEN bank withdraw attempts cannot be cleared WHEN clear THEN the other stores are still cleared`() =
+        runTest {
+            // Arrange
+            coEvery { bankWithdrawAttemptStore.clear(any()) } throws IOException("disk")
+
+            // Act
+            cleaner.clear(listOf(WALLET_A))
+
+            // Assert
+            coVerify(exactly = 1) { paymentAccountStatusesStore.remove(listOf(WALLET_A)) }
+        }
+
+    @Test
+    fun `GIVEN wallets WHEN clear THEN kyc state cleared for each wallet`() = runTest {
+        // Act
+        cleaner.clear(listOf(WALLET_A, WALLET_B))
+
+        // Assert
+        coVerify(exactly = 1) { kycStore.clear(WALLET_A) }
+        coVerify(exactly = 1) { kycStore.clear(WALLET_B) }
+    }
+
+    @Test
+    fun `GIVEN kyc state cannot be cleared WHEN clear THEN the other wallets and stores are still cleared`() =
+        runTest {
+            // Arrange
+            coEvery { kycStore.clear(WALLET_A) } throws IOException("disk")
+
+            // Act
+            cleaner.clear(listOf(WALLET_A, WALLET_B))
+
+            // Assert
+            coVerify(exactly = 1) { ordersStore.clear(WALLET_B) }
+            coVerify(exactly = 1) { kycStore.clear(WALLET_B) }
+            coVerify(exactly = 1) { paymentAccountStatusesStore.remove(listOf(WALLET_A, WALLET_B)) }
+        }
 
     @Test
     fun `GIVEN wallets WHEN clear THEN each store is cleared once with all ids in a single call`() = runTest {

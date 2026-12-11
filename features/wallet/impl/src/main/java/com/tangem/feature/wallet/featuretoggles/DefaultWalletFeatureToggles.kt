@@ -9,6 +9,6 @@ internal class DefaultWalletFeatureToggles @Inject constructor(
     private val featureTogglesManager: FeatureTogglesManager,
 ) : WalletFeatureToggles {
 
-    override val isPermanentUpgradeBannerEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1821_PERMANENT_UPGRADE_BANNER_ENABLED)
+    override val isShtorkaAutoOpenEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1961_SHTORKA_AUTO_OPEN_ENABLED)
 }

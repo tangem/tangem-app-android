@@ -1,7 +1,6 @@
 package com.tangem.features.feed.deeplink
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.data.common.currency.getTokenIconUrlFromDefaultHost
@@ -76,3 +75,5 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
 }
 
 private const val SECTION_KEY = "section"
+
+private const val TOKEN_ID_KEY = "token_id"

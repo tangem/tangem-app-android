@@ -31,6 +31,7 @@ internal class AllServicesAnalyticsEventTest {
         itemClicked(AllServicesAnalyticsEvent.Item.CryptoAccount, category = "Account", name = "Crypto account"),
         itemClicked(AllServicesAnalyticsEvent.Item.JointAccount, category = "Account", name = "Joint account"),
         itemClicked(AllServicesAnalyticsEvent.Item.PaymentAccount, category = "Payments", name = "Payment account"),
+        itemClicked(AllServicesAnalyticsEvent.Item.UsdAccount, category = "Payments", name = "USD account"),
         itemClicked(AllServicesAnalyticsEvent.Item.Staking, category = "Earn", name = "Staking"),
         itemClicked(AllServicesAnalyticsEvent.Item.YieldMode, category = "Earn", name = "Yield mode"),
     )

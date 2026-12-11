@@ -15,6 +15,11 @@ class RatingPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
         useUnmergedTree = true
     }
 
+    val rateExperienceButton: KNode = child {
+        hasTestTag(RatingTestTags.RATE_EXPERIENCE_BUTTON)
+        useUnmergedTree = true
+    }
+
     fun star(index: Int): KNode = child {
         hasTestTag("${RatingTestTags.STAR}_$index")
         useUnmergedTree = true

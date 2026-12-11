@@ -41,25 +41,6 @@ internal class DefaultPolymarketFeatureTogglesTest {
     }
 
     @ParameterizedTest
-    @CsvSource("true, false", "false, true")
-    fun `GIVEN other toggles in the opposite state WHEN event charts is read THEN it follows its own toggle alone`(
-        isEventChartsOn: Boolean,
-        areOtherTogglesOn: Boolean,
-    ) {
-        // Arrange
-        every { featureTogglesManager.isFeatureEnabled(any()) } returns areOtherTogglesOn
-        every {
-            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED)
-        } returns isEventChartsOn
-
-        // Act
-        val actual = toggles.isPolymarketEventChartsEnabled
-
-        // Assert
-        assertThat(actual).isEqualTo(isEventChartsOn)
-    }
-
-    @ParameterizedTest
     @CsvSource(
         "PhaseTwo, true",
         "PhaseTwo, false",
@@ -69,6 +50,8 @@ internal class DefaultPolymarketFeatureTogglesTest {
         "Sports, false",
         "SoccerMatch, true",
         "SoccerMatch, false",
+        "AmericanFootballMatch, true",
+        "AmericanFootballMatch, false",
     )
     fun `GIVEN other toggles in the opposite state WHEN a toggle is read THEN it follows its own key alone`(
         ownToggle: OwnToggle,
@@ -90,6 +73,10 @@ internal class DefaultPolymarketFeatureTogglesTest {
         FastOrders(FeatureToggles.TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED, { it.isPolymarketFastOrdersEnabled }),
         Sports(FeatureToggles.TWI_1880_POLYMARKET_SPORTS_ENABLED, { it.isPolymarketSportsEnabled }),
         SoccerMatch(FeatureToggles.TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED, { it.isPolymarketSoccerMatchEnabled }),
+        AmericanFootballMatch(
+            FeatureToggles.TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED,
+            { it.isPolymarketAmericanFootballMatchEnabled },
+        ),
     }
 
     data class CryptoUpDownModel(

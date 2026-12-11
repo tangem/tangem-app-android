@@ -5,7 +5,6 @@ import arrow.core.some
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionsBlockState
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.ExpressAnalyticsStatus
 import com.tangem.domain.account.status.model.AccountCryptoCurrencyStatus
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.account.status.usecase.ManageCryptoCurrenciesUseCase
@@ -24,7 +23,6 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.model.ExpressTr
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.components.ExchangeStatusNotification
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.express.ExchangeUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.express.MockExpressTransactionFactory.createExchange
-import com.tangem.feature.tokendetails.store.SwapTransactionStatusStore
 import com.tangem.features.tokendetails.ExpressTransactionsComponent
 import com.tangem.test.core.getEmittedValues
 import com.tangem.test.mock.MockAccounts
@@ -53,7 +51,6 @@ internal class ExchangeStatusFactoryTest {
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase = mockk()
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
     private val manageCryptoCurrenciesUseCase: ManageCryptoCurrenciesUseCase = mockk()
-    private val swapTransactionStatusStore: SwapTransactionStatusStore = mockk()
     private val analyticsEventsHandler: AnalyticsEventHandler = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val clickIntents: ExpressTransactionsClickIntents = mockk()
@@ -94,7 +91,6 @@ internal class ExchangeStatusFactoryTest {
             swapRepository,
             getAccountCurrencyStatusUseCase,
             manageCryptoCurrenciesUseCase,
-            swapTransactionStatusStore,
             getUserWalletUseCase,
             cryptoCurrency,
         )
@@ -224,7 +220,6 @@ internal class ExchangeStatusFactoryTest {
         coEvery {
             swapRepository.getExchangeStatus(userWallet = userWallet, userWalletId = userWalletId, txId = TX_ID)
         } returns refundedStatusModel.right()
-        coEvery { swapTransactionStatusStore.getTransactionStatus(TX_ID) } returns ExpressAnalyticsStatus.Refunded
         coEvery {
             swapTransactionRepository.storeTransactionState(txId = any(), status = any(), accountWithCurrency = any())
         } just Runs
@@ -238,7 +233,6 @@ internal class ExchangeStatusFactoryTest {
         getAccountCurrencyStatusUseCase = getAccountCurrencyStatusUseCase,
         paymentAccountStatusSupplier = paymentAccountStatusSupplier,
         manageCryptoCurrenciesUseCase = manageCryptoCurrenciesUseCase,
-        swapTransactionStatusStore = swapTransactionStatusStore,
         analyticsEventsHandler = analyticsEventsHandler,
         getUserWalletUseCase = getUserWalletUseCase,
         clickIntents = clickIntents,

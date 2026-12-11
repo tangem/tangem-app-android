@@ -248,7 +248,7 @@ data class AccountList private constructor(
     companion object {
 
         const val MAX_PAYMENT_ACCOUNTS_COUNT = 1
-        const val MAX_MONEY_ACCOUNTS_COUNT = 1
+        const val MAX_MONEY_ACCOUNTS_COUNT = 2
         const val MAX_PREDICTION_ACCOUNTS_COUNT = 1
         const val MAX_COLLECTIBLES_ACCOUNTS_COUNT = 1
         const val MAX_CRYPTO_PORTFOLIO_ACCOUNTS_COUNT = 20

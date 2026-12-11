@@ -104,12 +104,35 @@ internal class ExchangeIntentProcessedConverterTest {
         assertThat(closed).isTrue()
     }
 
+    @Test
+    fun `GIVEN transactions callback WHEN convert THEN the button is To transactions and does not close`() {
+        // Arrange
+        var closed = false
+        var opened = false
+
+        // Act
+        val actual = convert(onClose = { closed = true }, onToTransactions = { opened = true })
+        actual.primaryButton.onClick()
+
+        // Assert
+        assertThat(actual.primaryButton.text).isEqualTo(resourceReference(R.string.mcp_intent_to_transactions))
+        assertThat(opened).isTrue()
+        assertThat(closed).isFalse()
+    }
+
     private fun convert(
         intent: ExchangeIntent = createExchangeIntent(),
         from: CryptoCurrency? = usdt,
         onClose: () -> Unit = {},
+        onToTransactions: (() -> Unit)? = null,
     ): ExchangeIntentUM.Status = converter.convert(
-        ExchangeIntentProcessedConverter.Input(intent = intent, from = from, to = pol, onClose = onClose),
+        ExchangeIntentProcessedConverter.Input(
+            intent = intent,
+            from = from,
+            to = pol,
+            onClose = onClose,
+            onToTransactions = onToTransactions,
+        ),
     )
 
     data class SubtitleModel(

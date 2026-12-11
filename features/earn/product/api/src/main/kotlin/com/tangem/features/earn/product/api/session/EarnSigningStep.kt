@@ -19,12 +19,26 @@ sealed interface EarnSigningStep {
      * the flow goes back to the confirmation.
      */
     data class Failed(val error: SendTransactionError) : EarnSigningStep
+
+    /**
+     * Some transactions of the operation reached the network, the operation itself did not. The flow shows [title] and
+     * [message] with Close and Support and closes on either: confirming again would send the plan a second time.
+     */
+    data class PartlySent(
+        val lastSentHash: String,
+        val title: TextReference,
+        val message: TextReference,
+    ) : EarnSigningStep
 }
 
-/** [status] is the existing [TxInfo.TransactionStatus]; what only the product knows on top of it goes to [detail]. */
+/**
+ * [status] is the existing [TxInfo.TransactionStatus]; what only the product knows on top of it goes to [detail].
+ * [result] replaces the shown result; null keeps it.
+ */
 data class EarnTxStatus(
     val status: TxInfo.TransactionStatus,
     val detail: EarnStatusDetail? = null,
+    val result: EarnResult? = null,
 )
 
 sealed interface EarnStatusDetail {

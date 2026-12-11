@@ -160,14 +160,12 @@ internal class DefaultTangemPayCurrencyFactory @Inject constructor(
                 networkAddress = networkAddress,
                 sources = CryptoCurrencyStatus.Sources(),
                 pendingTransactions = emptySet(),
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
             )
         } else {
             CryptoCurrencyStatus.NoQuote(
                 amount = amount,
                 networkAddress = networkAddress,
-                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = false,
                 pendingTransactions = emptySet(),
                 sources = CryptoCurrencyStatus.Sources(),

@@ -37,12 +37,14 @@ internal fun BaseExtension.configureCompose(project: Project) {
             contains(Regex(pattern = ":features:tangempay:main:api\$")) || // provides Composable function
             contains(Regex(pattern = ":features:money-account:main:api\$")) || // provides Composable function
             contains(Regex(pattern = ":features:call-protection:api\$")) || // provides Composable function
+            contains(Regex(pattern = ":store:features:ad-offer:api\$")) || // provides Composable function
             contains(Regex(pattern = ":impl\$")) &&
                 !contains(":core:analytics") &&
                 !contains(":core:biometric-auth") &&
                 !contains(":core:navigation") &&
                 !contains(":spend:push-provisioning") &&
-                !contains(":store:features:ad-offer")
+                !contains(":store:features:ad-offer") &&
+                !contains(":store:features:shop")
     }
 
     buildFeatures.compose = useCompose

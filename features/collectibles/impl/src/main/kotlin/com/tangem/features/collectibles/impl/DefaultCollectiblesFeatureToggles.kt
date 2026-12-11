@@ -10,4 +10,12 @@ internal class DefaultCollectiblesFeatureToggles(
 
     override val isCollectiblesEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1640_COLLECTIBLES_PHASE_ONE_ENABLED)
+
+    override val isBuybackBlockaidValidationEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            FeatureToggles.AND_20222_COLLECTIBLES_BUYBACK_BLOCKAID_VALIDATION_ENABLED,
+        )
+
+    override val isRecentOpeningsEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20314_COLLECTIBLES_RECENT_OPENINGS_ENABLED)
 }

@@ -13,7 +13,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.features.marketing.api.MarketingBannerComponent
 import com.tangem.features.marketing.api.concierge.ConciergeDemandSurveyComponent

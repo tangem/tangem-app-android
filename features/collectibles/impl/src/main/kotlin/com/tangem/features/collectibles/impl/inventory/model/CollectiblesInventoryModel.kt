@@ -1,9 +1,10 @@
 package com.tangem.features.collectibles.impl.inventory.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
@@ -14,6 +15,8 @@ import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.ObserveCollectiblesInventoryUseCase
 import com.tangem.domain.collectibles.usecase.RefreshCollectiblesInventoryUseCase
 import com.tangem.domain.collectibles.usecase.SearchCollectiblesInventoryUseCase
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.toAnalyticsTab
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.inventory.CollectiblesInventoryComponent
@@ -49,6 +52,7 @@ internal class CollectiblesInventoryModel @Inject constructor(
     private val router: Router,
     private val messageSender: UiMessageSender,
     private val clock: CollectiblesClock,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -110,7 +114,8 @@ internal class CollectiblesInventoryModel @Inject constructor(
     )
 
     init {
-        onRefresh()
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.InventoryScreenOpened())
+        refresh(trigger = CollectiblesInventoryRefreshTrigger.Initial)
     }
 
     fun onRefresh() {
@@ -174,6 +179,9 @@ internal class CollectiblesInventoryModel @Inject constructor(
         observeInventoryUseCase(params.userWalletId, CollectibleInventoryListType.WITH_BUYBACK).first() != null
 
     private fun onTabClick(tab: CollectiblesInventoryTab) {
+        if (tab != selectedTab.value) {
+            analyticsEventHandler.send(CollectiblesAnalyticsEvent.InventoryTabChosen(tab.toAnalyticsTab()))
+        }
         selectedTab.value = tab
     }
 

@@ -27,9 +27,12 @@ internal class EarnHeadlineSelector @Inject constructor(
     private val registry: EarnProductsRegistry,
 ) {
 
-    /** The rate is known, and the product is open or the user already has a position in it. */
     private val EarnProductSummary.isLive: Boolean
-        get() = rate != null && (availability == ProductAvailability.Available || position != null)
+        get() {
+            val isOpenWithRate = rate != null && availability == ProductAvailability.Available
+            val isActive = position != null
+            return isOpenWithRate || isActive
+        }
 
     /**
      * "Active wins": the active candidate with the best rate, otherwise the best rate; a tie goes to the lower rank.
@@ -38,12 +41,11 @@ internal class EarnHeadlineSelector @Inject constructor(
      */
     fun select(candidates: List<EarnProductSummary>): EarnHeadline? {
         val winner = winnerOf(candidates) ?: return null
-        val rate = winner.rate ?: return null
 
         return EarnHeadline(
-            rate = rate,
+            rate = winner.rate,
             isActive = winner.position != null,
-            badge = rateBadgeConverter.convert(rate),
+            badge = winner.rate?.let(rateBadgeConverter::convert) ?: winner.rateText,
             badgeAccent = registry.badgeAccentOf(winner.productId),
             route = winner.route,
         )

@@ -1,6 +1,7 @@
 package com.tangem.data.tangempay.util
 
 import com.tangem.domain.tangempay.model.OrderStep
+import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderState
@@ -20,17 +21,26 @@ internal object BankOfframpOrderStateConverter :
 
     data class Input(val result: OrderResponse.Result, val request: BankOfframpOrderRequest)
 
-    override fun convert(value: Input): BankOfframpOrderState = when (value.result.status) {
-        OrderResponse.Result.Status.COMPLETED -> BankOfframpOrderState.Completed
-        OrderResponse.Result.Status.CANCELED -> BankOfframpOrderState.Canceled
-        OrderResponse.Result.Status.NEW,
-        OrderResponse.Result.Status.PROCESSING,
-        OrderResponse.Result.Status.UNKNOWN,
-        -> convertActiveOrder(value)
+    override fun convert(value: Input): BankOfframpOrderState {
+        val result = value.result
+        val type = OrderType.fromString(result.type ?: result.data.type)
+        if (type != OrderType.BANK_OFFRAMP_RAIN) return failed(orderId = result.id, reason = "order is of type $type")
+        return when (result.status) {
+            OrderResponse.Result.Status.COMPLETED -> BankOfframpOrderState.Completed
+            OrderResponse.Result.Status.CANCELED -> BankOfframpOrderState.Canceled
+            OrderResponse.Result.Status.NEW,
+            OrderResponse.Result.Status.PROCESSING,
+            OrderResponse.Result.Status.UNKNOWN,
+            -> convertActiveOrder(value)
+        }
     }
 
     private fun convertActiveOrder(value: Input): BankOfframpOrderState {
         val result = value.result
+        val bankAccountId = result.data.bankAccountId?.takeIf(String::isNotBlank)
+        if (bankAccountId != null && !value.request.recipient.matchesBankAccount(bankAccountId)) {
+            return failed(orderId = result.id, reason = "order is for bank account $bankAccountId")
+        }
         val step = OrderStep.fromString(result.step)
         if (step != OrderStep.AWAITING_SIGNATURE) return BankOfframpOrderState.Processing(step)
 

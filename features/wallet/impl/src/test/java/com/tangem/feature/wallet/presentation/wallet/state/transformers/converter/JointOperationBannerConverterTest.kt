@@ -7,14 +7,18 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
+import com.tangem.domain.jointaccount.model.JointOperationSubject
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.feature.wallet.presentation.wallet.state.model.JointOperationBannerUM
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.math.BigInteger
 import com.tangem.core.ui.R as CoreUiR
 
@@ -24,8 +28,18 @@ internal class JointOperationBannerConverterTest {
 
     private val converter = JointOperationBannerConverter(
         isBalanceHidden = false,
+        yieldSupplyApyMap = mapOf("ethereum_$TOKEN_CONTRACT" to BigDecimal("4.5")),
         onBannerClick = clickedOperations::add,
     )
+
+    private val token: CryptoCurrency.Token = mockk {
+        every { name } returns "Tether"
+        every { symbol } returns "USDT"
+        every { decimals } returns 6
+        every { displayDecimals } returns 6
+        every { contractAddress } returns TOKEN_CONTRACT
+        every { network.rawId } returns "ethereum"
+    }
 
     private val coin: CryptoCurrency.Coin = mockk {
         every { name } returns "Ethereum"
@@ -189,6 +203,25 @@ internal class JointOperationBannerConverterTest {
     }
 
     @Test
+    fun `GIVEN a token sent through its module WHEN its banner is clicked THEN the callback receives it`() {
+        // Arrange
+        val send = JointYieldIntent.Send(
+            tokenContract = TOKEN_CONTRACT,
+            moduleAddress = MODULE,
+            recipient = RECIPIENT,
+            amountWei = AMOUNT,
+        )
+        val target = operation(subject = yield(intent = send))
+
+        // Act
+        val actual = converter.convert(listOf(target))
+        actual.single().banner.onClick?.invoke()
+
+        // Assert
+        assertThat(clickedOperations).containsExactly(target)
+    }
+
+    @Test
     fun `GIVEN the own owner address is unresolvable WHEN convert THEN the operation counts as unanswered`() {
         // Arrange
         val unresolvable = operation(operationId = "unresolvable", ownAnswer = null, collected = 1)
@@ -203,7 +236,94 @@ internal class JointOperationBannerConverterTest {
             .inOrder()
     }
 
+    @Test
+    fun `GIVEN a member asked to enable Yield mode WHEN convert THEN the banner names them and the APY`() {
+        // Act
+        val actual = converter.convert(listOf(operation(subject = yield(ENABLE))))
+
+        // Assert
+        val banner = actual.single().banner
+        assertThat(banner.title).isEqualTo(
+            resourceReference(
+                id = CoreUiR.string.joint_operation_banner_title_yield_enable,
+                formatArgs = wrappedList(stringReference("Jacob")),
+            ),
+        )
+        assertThat(banner.subtitle).isEqualTo(
+            resourceReference(
+                id = CoreUiR.string.joint_operation_banner_subtitle_yield_enable,
+                formatArgs = wrappedList("4.50%"),
+            ),
+        )
+        assertThat(banner.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN own request to enable Yield mode with unknown APY WHEN convert THEN own title and empty subtitle`() {
+        // Arrange
+        val converter = JointOperationBannerConverter(
+            isBalanceHidden = false,
+            yieldSupplyApyMap = emptyMap(),
+            onBannerClick = clickedOperations::add,
+        )
+
+        // Act
+        val actual = converter.convert(listOf(operation(subject = yield(ENABLE), isOwn = true)))
+
+        // Assert
+        val banner = actual.single().banner
+        assertThat(banner.title)
+            .isEqualTo(resourceReference(CoreUiR.string.joint_operation_banner_title_yield_enable_own))
+        assertThat(banner.subtitle).isEqualTo(TextReference.EMPTY)
+    }
+
+    @Test
+    fun `GIVEN a member asked to disable Yield mode WHEN convert THEN the banner says the yield stops`() {
+        // Act
+        val actual = converter.convert(listOf(operation(subject = yield(DISABLE))))
+
+        // Assert
+        val banner = actual.single().banner
+        assertThat(banner.title).isEqualTo(
+            resourceReference(
+                id = CoreUiR.string.joint_operation_banner_title_yield_disable,
+                formatArgs = wrappedList(stringReference("Jacob")),
+            ),
+        )
+        assertThat(banner.subtitle)
+            .isEqualTo(resourceReference(CoreUiR.string.joint_operation_banner_subtitle_yield_disable))
+        assertThat(banner.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN own request to disable Yield mode WHEN convert THEN own title`() {
+        // Act
+        val actual = converter.convert(listOf(operation(subject = yield(DISABLE), isOwn = true)))
+
+        // Assert
+        assertThat(actual.single().banner.title)
+            .isEqualTo(resourceReference(CoreUiR.string.joint_operation_banner_title_yield_disable_own))
+    }
+
+    @Test
+    fun `GIVEN a repeated approve of Yield mode WHEN convert THEN no banner`() {
+        // Arrange
+        val approve = JointYieldIntent.Approve(tokenContract = TOKEN_CONTRACT, moduleAddress = MODULE)
+
+        // Act
+        val actual = converter.convert(listOf(operation(subject = yield(approve))))
+
+        // Assert
+        assertThat(actual).isEmpty()
+    }
+
+    private fun yield(intent: JointYieldIntent) = JointOperationYield(currency = token, intent = intent)
+
     private fun operation(
+        subject: JointOperationSubject = JointOperationTransfer(
+            currency = coin,
+            intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+        ),
         operationId: String = "27ca1f4e",
         isOwn: Boolean = false,
         ownAnswer: Answer? = Answer.WAITING,
@@ -214,10 +334,7 @@ internal class JointOperationBannerConverterTest {
     ) = JointPendingOperation(
         account = mockk(),
         operationId = operationId,
-        transfer = JointOperationTransfer(
-            currency = coin,
-            intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
-        ),
+        subject = subject,
         initiatorAddress = initiatorAddress,
         initiatorName = initiatorName,
         isOwn = isOwn,
@@ -229,6 +346,15 @@ internal class JointOperationBannerConverterTest {
     private companion object {
         const val RECIPIENT = "0x2222222222222222222222222222222222222222"
         const val INITIATOR = "0x3333333333333333333333333333333333333333"
+        const val TOKEN_CONTRACT = "0xdac17f958d2ee523a2206206994597c13d831ec7"
+        const val MODULE = "0x4444444444444444444444444444444444444444"
         val AMOUNT: BigInteger = BigInteger("500000000000000000")
+        val ENABLE = JointYieldIntent.Enable(
+            tokenContract = TOKEN_CONTRACT,
+            moduleAddress = MODULE,
+            maxNetworkFee = BigInteger.ONE,
+            activation = JointYieldIntent.Activation.Init,
+        )
+        val DISABLE = JointYieldIntent.Disable(tokenContract = TOKEN_CONTRACT, moduleAddress = MODULE)
     }
 }

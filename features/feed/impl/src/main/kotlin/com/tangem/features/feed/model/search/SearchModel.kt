@@ -11,7 +11,7 @@ import com.tangem.common.ui.markets.models.MarketsListItemUM
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -221,6 +221,7 @@ internal class SearchModel @Inject constructor(
                     searchBar = prevState.searchBar.copy(
                         onQueryChange = ::onQueryChange,
                         onClearClick = ::onClearClick,
+                        onActiveChange = ::onActiveChange,
                         onCancelClick = params.onBackClick,
                     ),
                 )
@@ -231,6 +232,14 @@ internal class SearchModel @Inject constructor(
     private fun onQueryChange(query: String) {
         stateController.update(UpdateSearchBarQueryTransformer(query))
         searchAnalyticsHelper.sendSearchStarted()
+    }
+
+    private fun onActiveChange(isActive: Boolean) {
+        stateController.update(object : SearchUMTransformer {
+            override fun transform(prevState: SearchUM): SearchUM {
+                return prevState.copy(searchBar = prevState.searchBar.copy(isActive = isActive))
+            }
+        })
     }
 
     private fun onClearClick() {

@@ -3,13 +3,14 @@ package com.tangem.features.tangempay.model
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
+import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -46,12 +47,15 @@ internal class TangemPayOnboardingStarter @Inject constructor(
 
     enum class Mode { StartOnboarding, ContinueToKyc }
 
+    enum class BackStack { Wallet, KeepUntilKyc, KeepCaller }
+
     class Callbacks(
         val onLoadingChange: (Boolean) -> Unit,
         val onExit: () -> Unit,
-        val shouldKeepBackStack: Boolean = false,
+        val backStack: BackStack = BackStack.Wallet,
         val onWalletSelectorRequested: (List<UserWalletId>) -> Unit = {},
         val onCustomerAlreadyApproved: (suspend (UserWalletId) -> Unit)? = null,
+        val onRetryableError: () -> Unit = {},
     )
 
     private val campaignOrderKeys = mutableMapOf<CampaignOrderIntent, String>()
@@ -159,10 +163,10 @@ internal class TangemPayOnboardingStarter @Inject constructor(
             }
     }
 
-    fun openKyc(userWalletId: UserWalletId) {
+    fun openKyc(userWalletId: UserWalletId, origin: KycOrigin) {
         router.replaceAll(
             WalletFeatureEntry,
-            KycFeatureEntry(userWalletId = userWalletId),
+            KycFeatureEntry(userWalletId = userWalletId, origin = origin),
         )
     }
 
@@ -171,8 +175,11 @@ internal class TangemPayOnboardingStarter @Inject constructor(
             val isOrderCreated = createCampaignOrder(userWalletId, campaignKey, callbacks)
             if (!isOrderCreated) return
         }
-        val eligibility = TangemPayEligibilityFeatureEntry(userWalletId = userWalletId)
-        if (callbacks.shouldKeepBackStack) {
+        val eligibility = TangemPayEligibilityFeatureEntry(
+            userWalletId = userWalletId,
+            shouldPreserveStackThroughKyc = callbacks.backStack == BackStack.KeepCaller,
+        )
+        if (callbacks.backStack != BackStack.Wallet) {
             router.replaceCurrent(eligibility)
         } else {
             router.replaceAll(WalletFeatureEntry, eligibility)
@@ -224,6 +231,7 @@ internal class TangemPayOnboardingStarter @Inject constructor(
     private fun showRetryableError(callbacks: Callbacks) {
         callbacks.onLoadingChange(false)
         uiMessageSender.send(TangemPayCampaignMessages.retryableErrorSnackbar())
+        callbacks.onRetryableError()
     }
 
     private data class CampaignOrderIntent(

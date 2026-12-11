@@ -2,8 +2,6 @@ package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.arkivanov.decompose.router.slot.activate
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
@@ -20,6 +18,9 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -120,7 +121,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
             ),
             secondAction = EventMessageAction(
                 title = resourceReference(R.string.common_confirm),
-                onClick = { disableTangemPay(userWalletId) },
+                onClick = { disableTangemPay(userWalletId, IN_PROGRESS_SHEET_ORIGIN) },
             ),
         )
         val kycInfoBottomSheet = bottomSheetMessage {
@@ -133,7 +134,10 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
                 text = resourceReference(R.string.tangempay_kyc_in_progress_notification_button)
                 onClick = {
                     router.openTangemPayOnboarding(
-                        TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+                        TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                            userWalletId = userWalletId,
+                            kycOrigin = IN_PROGRESS_SHEET_ORIGIN,
+                        ),
                     )
                     closeBs()
                 }
@@ -183,7 +187,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
                 title = resourceReference(R.string.tangempay_region_unavailable_secondary_button),
                 onClick = { openEligibility(userWalletId) },
             ),
-            onHideAccountClick = { disableTangemPay(userWalletId) },
+            onHideAccountClick = { disableTangemPay(userWalletId, REGION_UNAVAILABLE_ROW_ORIGIN) },
         )
 
         uiMessageSender.send(bottomSheet)
@@ -199,27 +203,36 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
             customerId = customerId,
             residency = customerResidency,
         )
-        if (context != null) analyticsEventHandler.send(context.toRequestSupportEvent())
+        analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = kycRequiredFeedbackEmailType(userWalletId, customerId),
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 
     override fun onKycRejectedOpenProfileClicked(userWalletId: UserWalletId) {
         router.openTangemPayOnboarding(
-            mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+            mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+                userWalletId = userWalletId,
+                kycOrigin = REJECTED_SHEET_ORIGIN,
+            ),
         )
     }
 
     override fun onKycRejectedGoToSupportClicked(customerId: String) {
+        analyticsEventHandler.send(
+            TangemPayAnalyticsEvents.KycContactSupportClicked(
+                source = KycSource.REJECTED_SHEET,
+                kycCase = KycCase.DECLINED,
+            ),
+        )
         goToSupportForRejectKyc(customerId)
     }
 
     override fun onKycRejectedHideKycClicked(userWalletId: UserWalletId) {
-        disableTangemPay(userWalletId)
+        disableTangemPay(userWalletId, REJECTED_SHEET_ORIGIN)
     }
 
     override fun onKycRejectedClicked(userWalletId: UserWalletId, customerId: String) {
@@ -233,9 +246,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
 
     private fun goToSupportForRejectKyc(customerId: String) {
         val context = paySupportRouting.context(source = PaySupportSource.KYC_REJECTED_POPUP, customerId = customerId)
-        analyticsEventHandler.send(
-            context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analyticsEventHandler.send(context.toRequestSupportEvent())
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.KycRejected(
@@ -245,7 +256,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = context,
-            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = context.source.id) }
         }
     }
 
@@ -271,8 +282,10 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
         }
     }
 
-    private fun disableTangemPay(userWalletId: UserWalletId) {
-        analyticsEventHandler.send(TangemPayAnalyticsEvents.KycCancelled())
+    private fun disableTangemPay(userWalletId: UserWalletId, origin: KycOrigin) {
+        analyticsEventHandler.send(
+            TangemPayAnalyticsEvents.KycCancelled(source = origin.source, kycCase = origin.kycCase),
+        )
         modelScope.launch {
             tangemPayOnboardingRepository.disableTangemPay(userWalletId)
                 .onRight {
@@ -291,3 +304,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
         }
     }
 }
+
+private val IN_PROGRESS_SHEET_ORIGIN = KycOrigin(source = KycSource.IN_PROGRESS_SHEET, kycCase = KycCase.ON_REVIEW)
+private val REJECTED_SHEET_ORIGIN = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)
+private val REGION_UNAVAILABLE_ROW_ORIGIN = KycOrigin(source = KycSource.ROW, kycCase = KycCase.REGION_UNAVAILABLE)

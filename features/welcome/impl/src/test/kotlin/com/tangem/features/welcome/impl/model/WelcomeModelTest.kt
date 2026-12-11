@@ -1,19 +1,22 @@
 package com.tangem.features.welcome.impl.model
 
 import arrow.core.Either
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.core.analytics.utils.TrackingContextProxy
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.card.ScanCardProcessor
 import com.tangem.domain.card.models.ScanConfig
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.UnlockWalletError
+import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.CanUseBiometryUseCase
@@ -23,7 +26,9 @@ import com.tangem.domain.wallets.usecase.GetCompletedBackupsUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.NonBiometricUnlockWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -58,12 +63,15 @@ internal class WelcomeModelTest {
     private val walletsRepository: WalletsRepository = mockk(relaxed = true)
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
+    private val analyticsSessionHandler: AnalyticsSessionHandler = mockk(relaxed = true)
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase = mockk(relaxed = true)
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase = mockk(relaxed = true)
     private val userWalletsFetcherFactory: UserWalletsFetcher.Factory = mockk()
     private val userWalletsFetcher: UserWalletsFetcher = mockk()
     private val scanCardProcessor: ScanCardProcessor = mockk()
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk(relaxed = true)
+    private val addressSyncAvailability: AddressSyncAvailability = mockk()
+    private val coldUserWalletBuilder: ColdUserWalletBuilder = mockk()
+    private val scanResponse: ScanResponse = mockk()
 
     private val sentEvents = mutableListOf<AnalyticsEvent>()
 
@@ -80,12 +88,14 @@ internal class WelcomeModelTest {
             walletsRepository,
             trackingContextProxy,
             analyticsEventHandler,
+            analyticsSessionHandler,
             isWalletBackedUpUseCase,
             getCompletedBackupsUseCase,
             userWalletsFetcherFactory,
             userWalletsFetcher,
             scanCardProcessor,
-            onboardingV2FeatureToggles,
+            addressSyncAvailability,
+            coldUserWalletBuilder,
         )
         sentEvents.clear()
         every { analyticsEventHandler.send(capture(sentEvents)) } just runs
@@ -94,6 +104,7 @@ internal class WelcomeModelTest {
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(coldWallet)
         coEvery { canUseBiometryUseCase.strict() } returns false
         coEvery { scanCardProcessor.scan(any()) } just runs
+        every { addressSyncAvailability.isAvailable(any()) } returns false
     }
 
     @Test
@@ -131,6 +142,34 @@ internal class WelcomeModelTest {
             assertThat(sentEvents).isEmpty()
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN biometric unlock succeeds WHEN lock screen left and destroyed THEN sign-in reported once`() = runTest {
+        // Arrange
+        coEvery { canUseBiometryUseCase.strict() } returns true
+        coEvery { walletsRepository.useBiometricAuthentication() } returns true
+        coEvery { userWalletsListRepository.unlockAllWallets() } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        model.onDestroy()
+
+        // Assert
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry, onComplete = any()) }
+        verify(exactly = 1) { analyticsSessionHandler.onSignedIn() }
+    }
+
+    @Test
+    fun `GIVEN lock screen not left by its own navigation WHEN destroyed THEN sign-in reported once`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.onDestroy()
+
+        // Assert
+        verify(exactly = 1) { analyticsSessionHandler.onSignedIn() }
+    }
 
     @Test
     fun `GIVEN wallet unlock in progress WHEN the wallet is tapped again THEN the second tap is ignored`() =
@@ -182,6 +221,58 @@ internal class WelcomeModelTest {
             model.onDestroy()
         }
 
+    @Test
+    fun `GIVEN address sync available WHEN a new card is saved THEN address sync opens`() =
+        runTest {
+            // Arrange
+            givenScannedCardIsSaved()
+            every { addressSyncAvailability.isAvailable(scanResponse) } returns true
+            val model = createModel()
+
+            // Act
+            model.addWalletModelCallbacks.onAddCardClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                router.replaceAll(
+                    OnboardingFeatureEntry(
+                        scanResponse = scanResponse,
+                        mode = OnboardingFeatureEntry.Mode.AddressSync(userWalletId = walletId, isWalletStarted = false),
+                    ),
+                )
+            }
+            verify(exactly = 0) { router.replaceAll(WalletFeatureEntry) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN address sync unavailable WHEN a new card is saved THEN the wallet opens`() =
+        runTest {
+            // Arrange
+            givenScannedCardIsSaved()
+            every { addressSyncAvailability.isAvailable(scanResponse) } returns false
+            val model = createModel()
+
+            // Act
+            model.addWalletModelCallbacks.onAddCardClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
+            model.onDestroy()
+        }
+
+    private fun givenScannedCardIsSaved() {
+        every { coldWallet.walletId } returns walletId
+        every { coldUserWalletBuilderFactory.create(scanResponse = scanResponse) } returns coldUserWalletBuilder
+        coEvery { coldUserWalletBuilder.build() } returns coldWallet
+        coEvery { saveWalletUseCase(userWallet = coldWallet, analyticsSource = any()) } returns Unit.right()
+        coEvery { scanCardProcessor.scan(any()) } coAnswers {
+            firstArg<ScanConfig>().callback.onSuccess(scanResponse)
+        }
+    }
+
     private fun capturedOnWalletClick(): (UserWalletId) -> Unit {
         val onWalletClick = slot<(UserWalletId) -> Unit>()
         verify { userWalletsFetcherFactory.create(any(), any(), any(), any(), capture(onWalletClick)) }
@@ -210,12 +301,13 @@ internal class WelcomeModelTest {
             walletsRepository = walletsRepository,
             trackingContextProxy = trackingContextProxy,
             analyticsEventHandler = analyticsEventHandler,
+            analyticsSessionHandler = analyticsSessionHandler,
             isWalletBackedUpUseCase = isWalletBackedUpUseCase,
             getCompletedBackupsUseCase = getCompletedBackupsUseCase,
             userWalletsFetcherFactory = userWalletsFetcherFactory,
             scanCardProcessor = scanCardProcessor,
             messageSender = uiMessageSender,
-            onboardingV2FeatureToggles = onboardingV2FeatureToggles,
+            addressSyncAvailability = addressSyncAvailability,
         )
         advanceUntilIdle()
         return model

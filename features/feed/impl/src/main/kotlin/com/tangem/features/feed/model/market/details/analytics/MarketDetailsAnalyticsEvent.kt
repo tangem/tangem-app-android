@@ -75,6 +75,11 @@ internal class MarketDetailsAnalyticsEvent(
             event = "Button - Add Funds",
             params = mapOf("Token" to token.symbol),
         )
+
+        fun portfolioSwapClicked() = MarketDetailsAnalyticsEvent(
+            event = "Button - Portfolio Swap",
+            params = mapOf("Token" to token.symbol),
+        )
     }
 
     enum class IntervalType(val source: String) {

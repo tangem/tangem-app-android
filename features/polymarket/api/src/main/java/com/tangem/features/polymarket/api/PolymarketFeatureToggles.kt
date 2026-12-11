@@ -3,7 +3,6 @@ package com.tangem.features.polymarket.api
 interface PolymarketFeatureToggles {
     val isPolymarketPhaseTwoEnabled: Boolean
     val isPolymarketFastOrdersEnabled: Boolean
-    val isPolymarketEventChartsEnabled: Boolean
 
     /** Crypto Up/Down events. Depends on no other toggle: the order they open follows the fast-orders one. */
     val isPolymarketCryptoUpDownEnabled: Boolean
@@ -16,4 +15,7 @@ interface PolymarketFeatureToggles {
 
     /** The soccer match screen with its own scores and quotes. Depends on no other toggle. */
     val isPolymarketSoccerMatchEnabled: Boolean
+
+    /** The american football match screen. Depends on no other toggle, the soccer one included. */
+    val isPolymarketAmericanFootballMatchEnabled: Boolean
 }

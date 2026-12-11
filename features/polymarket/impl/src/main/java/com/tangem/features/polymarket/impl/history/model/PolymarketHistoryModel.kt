@@ -3,7 +3,7 @@ package com.tangem.features.polymarket.impl.history.model
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -183,7 +183,7 @@ internal class PolymarketHistoryModel @Inject constructor(
     }
 
     private fun openDetails(activity: PolymarketActivity) {
-        val openPrediction = activity.market?.event?.eventId
+        val openPrediction = activity.market?.event?.let { it.parentEventId ?: it.eventId }
             ?.takeIf(String::isNotBlank)
             ?.let { eventId ->
                 {

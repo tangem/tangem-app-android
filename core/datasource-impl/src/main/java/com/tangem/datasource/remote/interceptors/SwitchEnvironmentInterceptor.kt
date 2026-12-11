@@ -2,12 +2,10 @@ package com.tangem.datasource.remote.interceptors
 
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.config.managers.ApiConfigsManager
-import com.tangem.utils.ProviderSuspend
-import kotlinx.coroutines.runBlocking
+import com.tangem.datasource.remote.withConfigHeaders
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
-import okhttp3.Request
 import okhttp3.Response
 import okio.IOException
 
@@ -28,17 +26,15 @@ internal class SwitchEnvironmentInterceptor(
 
     @Throws(IOException::class)
     override fun intercept(chain: Interceptor.Chain): Response {
-        var request = chain.request()
-        val builder = request.newBuilder()
-
+        val request = chain.request()
         val environmentConfig = apiConfigsManager.getEnvironmentConfig(id)
 
-        request = builder
+        val adjusted = request.newBuilder()
             .url(url = request.url.adjustBaseUrl(environmentConfig.baseUrl))
-            .addHeaders(headers = environmentConfig.headers)
             .build()
+            .withConfigHeaders(headers = environmentConfig.headers)
 
-        return chain.proceed(request)
+        return chain.proceed(adjusted)
     }
 
     private fun HttpUrl.adjustBaseUrl(newBaseUrl: String): HttpUrl {
@@ -48,17 +44,5 @@ internal class SwitchEnvironmentInterceptor(
         return currentUrl
             .replace(oldValue = currentBaseUrl, newValue = newBaseUrl)
             .toHttpUrl()
-    }
-
-    private fun Request.Builder.addHeaders(headers: Map<String, ProviderSuspend<String>>): Request.Builder {
-        runBlocking {
-            headers.forEach { (name, valueProvider) ->
-                val value = valueProvider()
-
-                if (value.isNotBlank()) addHeader(name = name, value = value)
-            }
-        }
-
-        return this
     }
 }

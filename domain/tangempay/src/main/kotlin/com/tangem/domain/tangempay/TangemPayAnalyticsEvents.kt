@@ -5,6 +5,8 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.domain.models.account.TangemPayTariffPlan
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
@@ -31,6 +33,12 @@ sealed class TangemPayAnalyticsEvents(
         },
     ), AppsFlyerIncludedEvent
 
+    class UsdAccountOnboardingScreenOpened(source: AnalyticsParam.ScreensSources) : TangemPayAnalyticsEvents(
+        categoryName = "USD Account",
+        event = "Onboarding Screen Opened",
+        params = mapOf(AnalyticsParam.SOURCE to source.value),
+    )
+
     class ShortForHwActivationScreenOpened : TangemPayAnalyticsEvents(
         categoryName = "Visa Onboarding",
         event = "Visa Short For HW Activation Screen Opened",
@@ -52,10 +60,10 @@ sealed class TangemPayAnalyticsEvents(
         params = entryParams(entryChannel),
     ), AppsFlyerIncludedEvent
 
-    class KycFlowOpened : TangemPayAnalyticsEvents(
+    class KycFlowOpened(source: KycSource, kycCase: KycCase?) : TangemPayAnalyticsEvents(
         categoryName = "Visa Onboarding",
         event = "Visa KYC Flow Opened",
-        params = entryParams(entryChannel = null),
+        params = entryParams(entryChannel = null) + kycParams(source, kycCase),
     ), AppsFlyerIncludedEvent
 
     class PermanentBannerShowed : TangemPayAnalyticsEvents(
@@ -246,9 +254,71 @@ sealed class TangemPayAnalyticsEvents(
         event = "Visa KYC Rejected",
     )
 
-    class KycCancelled : TangemPayAnalyticsEvents(
+    class KycCancelled(source: KycSource, kycCase: KycCase?) : TangemPayAnalyticsEvents(
         categoryName = "Visa Onboarding",
         event = "Visa KYC Canceled",
+        params = kycParams(source, kycCase),
+    )
+
+    class KycSdkClosed(status: KycSdkStatus, source: KycSource, kycCase: KycCase?) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC SDK Closed",
+        params = mapOf("status" to status.value) + kycParams(source, kycCase),
+    )
+
+    class KycSdkOpenFailed(
+        reason: KycSdkOpenFailReason,
+        source: KycSource,
+        kycCase: KycCase?,
+    ) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC SDK Open Failed",
+        params = mapOf("reason" to reason.value) + kycParams(source, kycCase),
+    )
+
+    class KycContactSupportClicked(source: KycSource, kycCase: KycCase?) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC Contact Support Clicked",
+        params = kycParams(source, kycCase),
+    )
+
+    class KycSheetOpened(source: KycSource, kycCase: KycCase) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC Sheet Opened",
+        params = kycParams(source, kycCase),
+    )
+
+    class KycSheetClosed(kycCase: KycCase, closeMethod: KycSheetCloseMethod) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC Sheet Closed",
+        params = mapOf(
+            KYC_CASE_PARAM to kycCase.analyticsValue(),
+            "close_method" to closeMethod.value,
+        ),
+    )
+
+    class KycSheetMenuOpened(kycCase: KycCase) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC Sheet Menu Opened",
+        params = mapOf(KYC_CASE_PARAM to kycCase.analyticsValue()),
+    )
+
+    class KycRowMenuOpened(kycCase: KycCase) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC Row Menu Opened",
+        params = mapOf(KYC_CASE_PARAM to kycCase.analyticsValue()),
+    )
+
+    class KycCancelApplicationClicked(source: KycSource, kycCase: KycCase) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC Cancel Application Clicked",
+        params = kycParams(source, kycCase),
+    )
+
+    class KycHideClicked(source: KycSource, kycCase: KycCase) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Onboarding",
+        event = "Visa KYC Hide Clicked",
+        params = kycParams(source, kycCase),
     )
 
     class VerificationResultReceived(availableProducts: Set<TangemPayProduct>) : TangemPayAnalyticsEvents(
@@ -1188,11 +1258,36 @@ sealed class TangemPayAnalyticsEvents(
         PLUS_DEPOSIT_TIMEOUT("plus_deposit_timeout"),
         OTHER("other"),
     }
+
+    enum class KycSdkStatus(val value: String) {
+        NONE("none"),
+        INITIAL("initial"),
+        INCOMPLETE("incomplete"),
+        PENDING("pending"),
+        TEMPORARILY_DECLINED("temporarily_declined"),
+        FINALLY_REJECTED("finally_rejected"),
+        APPROVED("approved"),
+        FAILED("failed"),
+    }
+
+    enum class KycSdkOpenFailReason(val value: String) {
+        TOKEN_FAILED("token_failed"),
+        NETWORK("network"),
+        UNKNOWN("unknown"),
+    }
+
+    enum class KycSheetCloseMethod(val value: String) {
+        CLOSE_BUTTON("close_button"),
+        SWIPE("swipe"),
+        BACK("back"),
+    }
 }
 
 private const val MISSING_WIRE_TYPE = "missing"
 private const val CARD_STATE_PARAM = "Card State"
 private const val RESULT_PARAM = "Result"
+private const val KYC_SOURCE_PARAM = "source"
+private const val KYC_CASE_PARAM = "kyc_case"
 
 private fun Boolean.toYesNo(): String = if (this) "Yes" else "No"
 
@@ -1202,6 +1297,24 @@ private fun entryParams(entryChannel: TangemPayAnalyticsEvents.EntryChannel?): M
     put("entry_intent", "generic")
     entryChannel?.let { put("entry_channel", it.value) }
 }
+
+private fun kycParams(source: KycSource, kycCase: KycCase?): Map<String, String> = buildMap {
+    put(KYC_SOURCE_PARAM, source.analyticsValue())
+    kycCase?.let { put(KYC_CASE_PARAM, it.analyticsValue()) }
+}
+
+private fun KycSource.analyticsValue(): String = when (this) {
+    KycSource.ONBOARDING -> "onboarding"
+    KycSource.REJECTED_SHEET -> "rejected_sheet"
+    KycSource.IN_PROGRESS_SHEET -> "in_progress_sheet"
+    KycSource.ROW -> "row"
+    KycSource.SHEET_MENU -> "sheet_menu"
+    KycSource.ROW_MENU -> "row_menu"
+    KycSource.ADDITIONAL_INFO -> "additional_info"
+    KycSource.REMOVE_ACCOUNT -> "remove_account"
+}
+
+private fun KycCase.analyticsValue(): String = name.lowercase()
 
 private fun TangemPayEntryPoint.sourceValue(): String = when (this) {
     TangemPayEntryPoint.BANNER -> "Banner"

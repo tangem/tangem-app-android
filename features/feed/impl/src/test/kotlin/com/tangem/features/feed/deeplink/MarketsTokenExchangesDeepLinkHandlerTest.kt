@@ -3,8 +3,7 @@ package com.tangem.features.feed.deeplink
 import android.net.Uri
 import arrow.core.left
 import arrow.core.right
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.data.common.currency.getTokenIconUrlFromDefaultHost
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
@@ -76,7 +75,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
     @Test
     fun `GIVEN token info loaded WHEN handled THEN token details open on the exchanges`() = runTest {
         // Act
-        handle(queryParams = mapOf(TOKEN_ID_KEY to tokenId.value))
+        handle(queryParams = mapOf("token_id" to tokenId.value))
 
         // Assert
         verify(exactly = 1) { router.push(createExpectedRoute(appCurrency), any()) }
@@ -90,7 +89,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
         coEvery { getTokenMarketInfoUseCase(AppCurrency.Default, tokenId, any()) } returns tokenInfo.right()
 
         // Act
-        handle(queryParams = mapOf(TOKEN_ID_KEY to tokenId.value))
+        handle(queryParams = mapOf("token_id" to tokenId.value))
 
         // Assert
         verify(exactly = 1) { router.push(createExpectedRoute(AppCurrency.Default), any()) }
@@ -102,7 +101,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
         coEvery { getTokenMarketInfoUseCase(any(), any(), any()) } returns Unit.left()
 
         // Act
-        handle(queryParams = mapOf(TOKEN_ID_KEY to tokenId.value))
+        handle(queryParams = mapOf("token_id" to tokenId.value))
 
         // Assert
         verify(exactly = 1) { router.push(FeedFeatureEntry.Markets(), any()) }
@@ -121,7 +120,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
     @Test
     fun `GIVEN empty token id WHEN handled THEN markets open without loading the token`() = runTest {
         // Act
-        handle(queryParams = mapOf(TOKEN_ID_KEY to ""))
+        handle(queryParams = mapOf("token_id" to ""))
 
         // Assert
         verify(exactly = 1) { router.push(FeedFeatureEntry.Markets(), any()) }

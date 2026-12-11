@@ -1,7 +1,7 @@
 package com.tangem.core.decompose.model
 
 import com.arkivanov.essenty.instancekeeper.InstanceKeeper
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.*

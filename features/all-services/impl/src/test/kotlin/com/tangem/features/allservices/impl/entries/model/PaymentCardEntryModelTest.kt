@@ -1,9 +1,10 @@
 package com.tangem.features.allservices.impl.entries.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
+import com.tangem.features.tangempay.components.TangemPayAllServicesItem
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -43,7 +44,13 @@ internal class PaymentCardEntryModelTest {
                 )
             }
             verify(exactly = 1) {
-                router.push(TangemPayOnboardingFeatureEntry.TangemPayOnboarding(mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromAllServices))
+                router.replaceCurrent(
+                    TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                        mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromAllServices(
+                            item = TangemPayAllServicesItem.PAYMENT_CARD,
+                        ),
+                    ),
+                )
             }
             model.onDestroy()
         }

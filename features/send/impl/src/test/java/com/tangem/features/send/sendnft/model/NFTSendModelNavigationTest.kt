@@ -3,7 +3,7 @@ package com.tangem.features.send.sendnft.model
 import arrow.core.left
 import arrow.core.right
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * Guards the NFT-send navigation refactor: [NFTSendModel.onBackClick] / [NFTSendModel.onNextClick] now
- * receive the active [com.tangem.core.decompose.navigation.Route] as a parameter (instead of reading an
+ * receive the active [com.tangem.core.navigation.Route] as a parameter (instead of reading an
  * internal `currentRouteFlow`). Routing is synchronous, so those assertions run without advancing; the
  * one async effect — firing `NFTSendSuccessTrigger.triggerSuccessNFTSend()` when leaving the success
  * screen — is verified after `advanceUntilIdle()`.

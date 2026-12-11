@@ -16,6 +16,7 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.time.Instant
 import kotlin.time.Duration.Companion.hours
@@ -28,7 +29,7 @@ internal class CollectiblesNftDetailsConverterTest {
     @Test
     fun `GIVEN no card yet WHEN convert THEN loading`() {
         // Act
-        val actual = CollectiblesNftDetailsConverter.convert(
+        val actual = CollectiblesNftDetailsConverter(isHotWallet = false, isOwned = true).convert(
             nft = null,
             buyback = BuybackState.Unavailable,
             cardAspect = null,
@@ -51,7 +52,8 @@ internal class CollectiblesNftDetailsConverterTest {
     @Test
     fun `GIVEN an ungraded card without name attributes WHEN convert THEN title is empty and no rows`() {
         // Arrange
-        val nft = createInventoryNft(year = null, serialNumber = null, cardName = null, grade = null, insuredValue = null)
+        val nft =
+            createInventoryNft(year = null, serialNumber = null, cardName = null, grade = null, insuredValue = null)
 
         // Act
         val actual = convertContent(nft = nft)
@@ -82,7 +84,17 @@ internal class CollectiblesNftDetailsConverterTest {
     }
 
     @Test
-    fun `GIVEN a card with a rarity WHEN convert THEN rarity follows the grading rows`() {
+    fun `GIVEN a whole insured value WHEN convert THEN subtitle and insured value row keep the cents`() {
+        // Act
+        val actual = convertContent(nft = createInventoryNft(insuredValue = BigDecimal("3500")))
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo("CGC 9 • $3,500.00")
+        assertThat(actual.details.last().value).isEqualTo(stringReference("$3,500.00"))
+    }
+
+    @Test
+    fun `GIVEN a card with a rarity WHEN convert THEN rarity goes between grade and grading id`() {
         // Act
         val actual = convertContent(nft = createInventoryNft(rarity = CollectibleRarity.UNCOMMON))
 
@@ -90,37 +102,99 @@ internal class CollectiblesNftDetailsConverterTest {
         assertThat(actual.details.map { it.label }).containsExactly(
             resourceReference(R.string.collectibles_card_details_grading_company),
             resourceReference(R.string.collectibles_card_details_grade),
-            resourceReference(R.string.collectibles_card_details_grading_id),
             resourceReference(R.string.collectibles_card_details_rarity),
+            resourceReference(R.string.collectibles_card_details_grading_id),
             resourceReference(R.string.collectibles_card_details_insured_value),
         ).inOrder()
-        assertThat(actual.details[3].value).isEqualTo(resourceReference(R.string.collectibles_machine_tier_uncommon))
+        assertThat(actual.details[2].value).isEqualTo(resourceReference(R.string.collectibles_machine_tier_uncommon))
     }
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a buyback state WHEN convert THEN buyback is shown unless there is no open offer`(model: BuybackModel) {
+    fun `GIVEN a buyback state WHEN convert THEN buyback is shown and disabled once expired`(model: BuybackModel) {
         // Act
-        val actual = convertContent(nft = createInventoryNft(), buyback = model.state).buyback
+        val actual = convertContent(nft = createInventoryNft(), buyback = model.state, isHotWallet = model.isHotWallet)
+            .buyback
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
 
+    @ParameterizedTest
+    @MethodSource("providePhysicalDeliveryModels")
+    fun `GIVEN ownership and a buyback state WHEN convert THEN physical delivery follows them`(
+        model: PhysicalDeliveryModel,
+    ) {
+        // Act
+        val actual = convertContent(nft = createInventoryNft(), buyback = model.buyback, isOwned = model.isOwned)
+            .physicalDelivery
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
+    }
+
+    data class PhysicalDeliveryModel(
+        val isOwned: Boolean,
+        val buyback: BuybackState,
+        val expected: CollectiblesNftDetailsUM.PhysicalDeliveryUM?,
+    )
+
+    private fun providePhysicalDeliveryModels() = listOf(
+        PhysicalDeliveryModel(isOwned = false, buyback = BuybackState.Unavailable, expected = null),
+        PhysicalDeliveryModel(
+            isOwned = true,
+            buyback = BuybackState.Unavailable,
+            expected = CollectiblesNftDetailsUM.PhysicalDeliveryUM(isEnabled = true),
+        ),
+        PhysicalDeliveryModel(
+            isOwned = true,
+            buyback = BuybackState.Available(createOffer(expiresAt = null)),
+            expected = CollectiblesNftDetailsUM.PhysicalDeliveryUM(isEnabled = true),
+        ),
+        PhysicalDeliveryModel(
+            isOwned = true,
+            buyback = BuybackState.InProgress(createOffer(expiresAt = null)),
+            expected = CollectiblesNftDetailsUM.PhysicalDeliveryUM(isEnabled = false),
+        ),
+    )
+
     data class BuybackModel(
         val state: BuybackState,
         val expected: CollectiblesNftDetailsUM.BuybackUM?,
+        val isHotWallet: Boolean = false,
     )
 
     private fun provideTestModels() = listOf(
         BuybackModel(state = BuybackState.Unavailable, expected = null),
-        BuybackModel(state = BuybackState.Available(createOffer(expiresAt = NOW.minusSeconds(1))), expected = null),
+        BuybackModel(
+            state = BuybackState.Available(createOffer(expiresAt = null)),
+            expected = CollectiblesNftDetailsUM.BuybackUM(
+                timeLeft = null,
+                buttonText = BUYBACK_BUTTON_TEXT,
+                isLoading = false,
+                isEnabled = true,
+                isHotWallet = true,
+            ),
+            isHotWallet = true,
+        ),
+        BuybackModel(
+            state = BuybackState.Available(createOffer(expiresAt = NOW.minusSeconds(1))),
+            expected = CollectiblesNftDetailsUM.BuybackUM(
+                timeLeft = null,
+                buttonText = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
+                isLoading = false,
+                isEnabled = false,
+                isHotWallet = false,
+            ),
+        ),
         BuybackModel(
             state = BuybackState.InProgress(createOffer(expiresAt = NOW.minusSeconds(1))),
             expected = CollectiblesNftDetailsUM.BuybackUM(
                 timeLeft = null,
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = true,
+                isEnabled = true,
+                isHotWallet = false,
             ),
         ),
         BuybackModel(
@@ -129,6 +203,8 @@ internal class CollectiblesNftDetailsConverterTest {
                 timeLeft = null,
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = false,
+                isEnabled = true,
+                isHotWallet = false,
             ),
         ),
         BuybackModel(
@@ -137,6 +213,8 @@ internal class CollectiblesNftDetailsConverterTest {
                 timeLeft = null,
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = true,
+                isEnabled = true,
+                isHotWallet = false,
             ),
         ),
         BuybackModel(
@@ -148,6 +226,8 @@ internal class CollectiblesNftDetailsConverterTest {
                 ),
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = false,
+                isEnabled = true,
+                isHotWallet = false,
             ),
         ),
         BuybackModel(
@@ -161,6 +241,8 @@ internal class CollectiblesNftDetailsConverterTest {
                 ),
                 buttonText = BUYBACK_BUTTON_TEXT,
                 isLoading = false,
+                isEnabled = true,
+                isHotWallet = false,
             ),
         ),
     )
@@ -169,7 +251,14 @@ internal class CollectiblesNftDetailsConverterTest {
         nft: CollectibleNft,
         buyback: BuybackState = BuybackState.Unavailable,
         cardAspect: Float? = null,
-    ) = CollectiblesNftDetailsConverter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = NOW)
+        isHotWallet: Boolean = false,
+        isOwned: Boolean = true,
+    ) = CollectiblesNftDetailsConverter(isHotWallet = isHotWallet, isOwned = isOwned).convert(
+        nft = nft,
+        buyback = buyback,
+        cardAspect = cardAspect,
+        now = NOW,
+    )
         as CollectiblesNftDetailsUM.Content
 
     private fun createOffer(expiresAt: Instant?) =

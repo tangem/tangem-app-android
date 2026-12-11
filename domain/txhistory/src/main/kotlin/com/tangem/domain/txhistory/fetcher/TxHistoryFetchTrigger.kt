@@ -12,13 +12,19 @@ sealed interface TxHistoryFetchTrigger {
         override val walletId: UserWalletId,
         val currency: CryptoCurrency,
         val modelScope: CoroutineScope,
-    ) : TxHistoryFetchTrigger, TxHistoryExpressTrigger, TxHistoryJointOperationTrigger
+    ) : TxHistoryFetchTrigger,
+        TxHistoryExpressTrigger,
+        TxHistoryJointOperationTrigger,
+        TxHistoryEarnVaultTrigger
 
     data class TokenDetailsPTR(
         override val walletId: UserWalletId,
         val currency: CryptoCurrency,
         val modelScope: CoroutineScope,
-    ) : TxHistoryFetchTrigger, TxHistoryExpressTrigger, TxHistoryJointOperationTrigger
+    ) : TxHistoryFetchTrigger,
+        TxHistoryExpressTrigger,
+        TxHistoryJointOperationTrigger,
+        TxHistoryEarnVaultTrigger
 
     data class WalletSelected(
         override val walletId: UserWalletId,
@@ -42,3 +48,4 @@ sealed interface TxHistoryFetchTrigger {
 
 sealed interface TxHistoryExpressTrigger : TxHistoryFetchTrigger
 sealed interface TxHistoryJointOperationTrigger : TxHistoryFetchTrigger
+sealed interface TxHistoryEarnVaultTrigger : TxHistoryFetchTrigger

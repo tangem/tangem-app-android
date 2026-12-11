@@ -4,16 +4,8 @@
         "version": "undefined"
     },
     {
-        "name": "ADDRESS_SYNC_ENABLED",
-        "version": "undefined"
-    },
-    {
         "name": "AND_14829_WARNINGS_REFACTORING_ENABLED",
         "version": "undefined"
-    },
-    {
-        "name": "TWI_1611_JOINT_ACCOUNT_ENABLED",
-        "version": "6.11"
     },
     {
         "name": "TWI_1785_JOINT_ACCOUNT_YIELD_MODE_ENABLED",
@@ -25,39 +17,31 @@
     },
     {
         "name": "AND_19454_MCP_INTENTS_HISTORY_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19455_MCP_WALLET_LINKING_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "TWI_1720_ALL_SERVICES_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "AND_19514_CATEGORY_FILTERS_REDESIGN_ENABLED",
         "version": "undefined"
     },
     {
-        "name": "TWI_1958_ADD_FUNDS_RECEIVE_STAGE_1_ENABLED",
-        "version": "6.11"
-    },
-    {
-        "name": "TWI_1958_ADD_FUNDS_RECEIVE_STAGE_2_ENABLED",
-        "version": "6.11"
-    },
-    {
         "name": "TWI_1898_NPS_SURVEY_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
-        "name": "TWI_1821_PERMANENT_UPGRADE_BANNER_ENABLED",
-        "version": "6.11"
+        "name": "TWI_1961_SHTORKA_AUTO_OPEN_ENABLED",
+        "version": "6.12"
     },
     {
         "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
-        "version": "undefined"
+        "version": "6.12"
     },
     {
         "name": "TWI_1814_NEW_USER_CODE_FLOWS_ENABLED",
@@ -65,6 +49,18 @@
     },
     {
         "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
+        "version": "6.12"
+    },
+    {
+        "name": "TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20241_KOTLINX_NETWORK_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20127_SOLANA_PNFT_UNIVERSAL_API_ENABLED",
         "version": "undefined"
     },
     {
@@ -72,7 +68,11 @@
         "version": "undefined"
     },
     {
-        "name": "TWI_1999_CALL_PROTECTION_ENABLED",
-        "version": "6.11"
+        "name": "TWI_1975_MARKETS_CHARTS_CHANGE_BUTTON_ADD_FUNDS_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20133_DEVICE_KEY_MIGRATION_ENABLED",
+        "version": "6.12"
     }
 ]

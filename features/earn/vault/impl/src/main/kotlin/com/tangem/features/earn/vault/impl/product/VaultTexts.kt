@@ -1,0 +1,140 @@
+package com.tangem.features.earn.vault.impl.product
+
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.combinedReference
+import com.tangem.core.ui.extensions.pluralReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
+
+@Suppress("TooManyFunctions")
+internal object VaultTexts {
+
+    val curator: TextReference = resourceReference(R.string.earn_product_details_curator)
+
+    val depositsPaused: TextReference = resourceReference(R.string.earn_vault_deposits_paused)
+
+    val withdrawalsPaused: TextReference = resourceReference(R.string.earn_vault_withdrawals_paused)
+
+    val previousTransactionProcessing: TextReference =
+        resourceReference(R.string.earn_vault_previous_transaction_processing)
+
+    val unitsLocked: TextReference = resourceReference(R.string.earn_vault_units_locked)
+
+    val vaultUnavailable: TextReference = resourceReference(R.string.earn_vault_unavailable)
+
+    val depositOnceTitle: TextReference = resourceReference(R.string.earn_vault_how_it_works_deposit_once_title)
+
+    val curatedTitle: TextReference = resourceReference(R.string.earn_vault_how_it_works_curated_title)
+
+    val alwaysYoursTitle: TextReference = resourceReference(R.string.earn_vault_how_it_works_always_yours_title)
+
+    val alwaysYoursText: TextReference = resourceReference(R.string.earn_vault_how_it_works_always_yours_text)
+
+    const val FALLBACK_VAULT_NAME = "ETH Enhanced Yield"
+
+    val withdrawalFailedTitle: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_title)
+
+    val outcomeUnknownMessage: TextReference = stringReference(
+        "We couldn't confirm your transaction. Check your balance in a few minutes before trying again.",
+    )
+
+    // Temporary: Figma and PRD disagree on the wording; replace with a resource once product picks one
+    val depositFailedMessage: TextReference = stringReference("We couldn't deposit your assets. Please try again.")
+
+    val withdrawalFailedMessage: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_message)
+
+    val withdrawalReturnedTitle: TextReference = resourceReference(R.string.earn_vault_withdrawal_returned_title)
+
+    fun withdrawalInstantSubtitle(amount: String): TextReference =
+        resourceReference(R.string.earn_vault_withdrawal_instant_notice, wrappedList(amount))
+
+    fun withdrawalQueuedPeriod(hours: Int): TextReference =
+        pluralReference(R.plurals.earn_vault_withdrawal_period_up_to, hours, wrappedList(hours))
+
+    fun withdrawalQueuedSubtitle(hours: Int): TextReference =
+        pluralReference(R.plurals.earn_vault_withdrawal_queued_notice, hours, wrappedList(hours))
+
+    fun unitsLockedUntil(dateTime: String): TextReference =
+        resourceReference(R.string.earn_vault_units_locked_until, wrappedList(dateTime))
+
+    fun depositing(amount: String): TextReference =
+        resourceReference(R.string.earn_vault_depositing_title, wrappedList(amount))
+
+    fun depositingSubtitle(symbol: String, account: TextReference, vaultName: String): TextReference =
+        resourceReference(R.string.earn_vault_depositing_subtitle, wrappedList(symbol, account, vaultName))
+
+    fun depositedSubtitle(vaultName: String): TextReference =
+        resourceReference(R.string.earn_vault_deposited_subtitle, wrappedList(vaultName))
+
+    fun withdrawalReturned(amount: String, vaultName: String): TextReference =
+        resourceReference(R.string.earn_vault_withdrawal_returned_message, wrappedList(amount, vaultName))
+
+    fun withdrawAfterDeposit(lock: String): TextReference =
+        resourceReference(R.string.earn_vault_withdraw_after_deposit, wrappedList(lock))
+
+    fun unwrapPendingSubtitle(wrappedSymbol: String, coinSymbol: String, pageName: String): TextReference =
+        resourceReference(R.string.earn_vault_unwrap_pending, wrappedList(wrappedSymbol, coinSymbol, pageName))
+
+    fun managementFeeValue(fee: String): TextReference =
+        resourceReference(R.string.earn_vault_management_fee_value, wrappedList(fee))
+
+    fun managementFeeInfo(fee: String): TextReference =
+        resourceReference(R.string.earn_vault_management_fee_info, wrappedList(fee))
+
+    fun withdrawalsValue(hours: Int): TextReference =
+        pluralReference(R.plurals.earn_vault_withdrawals_expected_within, hours, wrappedList(hours))
+
+    fun withdrawalsInfo(hours: Int): TextReference =
+        pluralReference(R.plurals.earn_vault_withdrawals_info, hours, wrappedList(hours))
+
+    fun depositOnceText(curator: String): TextReference =
+        resourceReference(R.string.earn_vault_how_it_works_deposit_once_text, wrappedList(curator))
+
+    fun curatedText(curator: String, symbol: String): TextReference =
+        resourceReference(R.string.earn_vault_how_it_works_curated_text, wrappedList(curator, symbol))
+
+    fun curatedFootnote(curator: String): TextReference =
+        resourceReference(R.string.earn_vault_how_it_works_curated_by, wrappedList(curator))
+
+    fun feesText(performanceFee: String): TextReference =
+        resourceReference(R.string.earn_vault_how_it_works_fee_text, wrappedList(performanceFee))
+
+    fun feesWithManagementFeeText(performanceFee: String, managementFee: String): TextReference =
+        resourceReference(R.string.earn_vault_how_it_works_fees_text, wrappedList(performanceFee, managementFee))
+
+    fun takeItBackText(hours: Int, lock: String?): TextReference = withLock(
+        text = pluralReference(R.plurals.earn_vault_how_it_works_take_it_back_text, hours, wrappedList(hours)),
+        lock = lock,
+    )
+
+    fun takeItBackInstantText(lock: String?): TextReference = withLock(
+        text = resourceReference(R.string.earn_vault_how_it_works_take_it_back_instant_text),
+        lock = lock,
+    )
+
+    fun vaultTitle(name: String): TextReference = resourceReference(R.string.earn_vault_info_title, wrappedList(name))
+
+    fun vaultSubtitle(currencyName: String, networkName: String): TextReference =
+        resourceReference(R.string.earn_vault_info_subtitle, wrappedList(currencyName, networkName))
+
+    fun lockNotice(lock: String, timeLeft: String): TextReference = combinedReference(
+        resourceReference(R.string.earn_vault_lock_notice, wrappedList(lock)),
+        stringReference("\n"),
+        lockTimeLeft(timeLeft),
+    )
+
+    fun lockTimeLeft(timeLeft: String): TextReference =
+        resourceReference(R.string.earn_vault_lock_time_left, wrappedList(timeLeft))
+
+    private fun withLock(text: TextReference, lock: String?): TextReference = if (lock == null) {
+        text
+    } else {
+        combinedReference(
+            text,
+            stringReference(" "),
+            resourceReference(R.string.earn_vault_how_it_works_lock_text, wrappedList(lock)),
+        )
+    }
+}

@@ -5,7 +5,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.ReceiveAddressModel.DisplayType
 import com.tangem.domain.models.account.VirtualAccountOnramp
@@ -13,7 +13,9 @@ import com.tangem.domain.models.account.isOrderRequired
 import com.tangem.domain.tangempay.model.TangemPayTopUpData
 import com.tangem.domain.tangempay.usecase.GetBankCredentialsUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +30,9 @@ internal class TangemPayAddFundsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val analytics: AnalyticsEventHandler,
     private val router: Router,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayAddFundsComponent.Params>()
@@ -65,17 +69,24 @@ internal class TangemPayAddFundsModel @Inject constructor(
     private fun onBankTransferClick() {
         val onramp = params.virtualAccountOnramp
         when {
-            onramp is VirtualAccountOnramp.Available -> loadBankingDetails(onramp)
-            onramp.isOrderRequired -> openOnboarding()
+            onramp is VirtualAccountOnramp.Available -> if (tangemPayFeatureToggles.isBankDetailsScreenLoadingEnabled) {
+                openBankTransferRoute(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails())
+            } else {
+                loadBankingDetails(onramp)
+            }
+            onramp.isOrderRequired -> openBankTransferRoute(
+                route = TangemPayAccountDetailsInnerRoute.BankTransferOnrampOnboarding,
+            )
         }
     }
 
-    private fun openOnboarding() {
+    private fun openBankTransferRoute(route: TangemPayAccountDetailsInnerRoute) {
         analytics.send(TangemPayAnalyticsEvents.VaTopupButtonClicked())
         params.listener.onDismissAddFunds()
-        router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampOnboarding)
+        router.push(route)
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun loadBankingDetails(onramp: VirtualAccountOnramp.Available) {
         analytics.send(TangemPayAnalyticsEvents.VaTopupButtonClicked())
         setBankTransferLoading(isLoading = true)
@@ -92,6 +103,7 @@ internal class TangemPayAddFundsModel @Inject constructor(
         }
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun setBankTransferLoading(isLoading: Boolean) {
         uiState.update {
             converter.convert(TangemPayAddFundsUMConverter.Input(data = topUpData, isBankTransferLoading = isLoading))

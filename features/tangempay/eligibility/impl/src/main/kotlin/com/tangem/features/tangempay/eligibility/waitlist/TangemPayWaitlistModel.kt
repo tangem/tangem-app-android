@@ -5,7 +5,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
@@ -118,7 +118,7 @@ internal class TangemPayWaitlistModel @Inject constructor(
         uiMessageSender.send(
             SnackbarMessage(message = resourceReference(R.string.tangempay_waitlist_joined_message)),
         )
-        router.replaceAll(WalletFeatureEntry)
+        params.onJoined?.invoke() ?: router.replaceAll(WalletFeatureEntry)
     }
 
     private fun onJoinFailed(error: TangemPayApiError) {

@@ -24,6 +24,7 @@ import com.tangem.domain.swap.models.SwapCryptoCurrency
 import com.tangem.domain.swap.models.SwapCurrencies
 import com.tangem.domain.swap.models.SwapCurrenciesGroup
 import com.tangem.domain.swap.models.SwapDirection
+import com.tangem.domain.swap.models.SwapQuoteModel
 import com.tangem.domain.swap.usecase.GetSwapQuoteUseCase
 import com.tangem.domain.swap.usecase.SelectInitialPairUseCase
 import com.tangem.domain.tokens.GetMinimumTransactionAmountSyncUseCase
@@ -38,6 +39,7 @@ import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.DefaultSwapCho
 import com.tangem.features.swap.v2.impl.sendviaswap.SendWithSwapRoute
 import com.tangem.features.swap.v2.impl.sendviaswap.confirm.model.expressProvider
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
+import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorReloadTrigger
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -67,6 +69,7 @@ internal class SwapAmountModelTest {
     private val getWalletsUseCase: GetWalletsUseCase = mockk()
     private val getCurrencyUSDQuoteUseCase: GetCurrencyUSDQuoteUseCase = mockk()
     private val callback: SwapAmountComponent.ModelCallback = mockk(relaxed = true)
+    private val feeSelectorReloadTrigger: FeeSelectorReloadTrigger = mockk(relaxed = true)
 
     private val currencyFactory = MockCryptoCurrencyFactory()
     private val userWallet = MockUserWalletFactory.create()
@@ -103,6 +106,7 @@ internal class SwapAmountModelTest {
             getWalletsUseCase,
             getCurrencyUSDQuoteUseCase,
             callback,
+            feeSelectorReloadTrigger,
         )
         minimumAmountResult = CompletableDeferred()
         coEvery { getMinimumTransactionAmountSyncUseCase(any(), any()) } coAnswers { minimumAmountResult.await() }
@@ -161,30 +165,232 @@ internal class SwapAmountModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN fee-adjusted quote WHEN amount changed and changed back THEN the quote does not come back`() {
+        // Arrange
+        val scheduler = TestCoroutineScheduler()
+        val scope = TestScope(StandardTestDispatcher(scheduler))
+        val model = createModel(testScope = scope)
+        scheduler.runCurrent()
+        scope.launch {
+            swapChooseTokenNetworkTrigger.trigger(
+                swapCurrencies = swapCurrencies,
+                cryptoCurrency = ethereumStatus.currency,
+                shouldResetNavigation = false,
+            )
+        }
+        scheduler.runCurrent()
+        model.enterAmount(scope, scheduler, value = "0.001")
+        minimumAmountResult.complete(BigDecimal.ZERO.right())
+        scheduler.runCurrent()
+        val content = model.uiState.value as SwapAmountUM.Content
+        model.updateState(
+            content.copy(
+                feeAdjustedQuote = SwapAmountUM.FeeAdjustedQuote(
+                    key = requireNotNull(content.feeAdjustedQuoteKey),
+                    amount = BigDecimal("0.0009"),
+                ),
+            ),
+        )
+
+        // Act
+        model.enterAmount(scope, scheduler, value = "0.002")
+        model.enterAmount(scope, scheduler, value = "0.001")
+
+        // Assert
+        assertThat((model.uiState.value as SwapAmountUM.Content).feeAdjustedQuote).isNull()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN confirm amount block WHEN fee-adjusted quote triggered THEN the cut is quoted AND the fee selector kept`() {
+        // Arrange
+        val scheduler = TestCoroutineScheduler()
+        val scope = TestScope(StandardTestDispatcher(scheduler))
+        val amountScreen = createModel(testScope = scope)
+        scheduler.runCurrent()
+        scope.launch {
+            swapChooseTokenNetworkTrigger.trigger(
+                swapCurrencies = swapCurrencies,
+                cryptoCurrency = ethereumStatus.currency,
+                shouldResetNavigation = false,
+            )
+        }
+        scheduler.runCurrent()
+        amountScreen.enterAmount(scope, scheduler, value = "0.001")
+        minimumAmountResult.complete(BigDecimal.ZERO.right())
+        scheduler.runCurrent()
+        val block = createModel(testScope = scope, params = amountBlockParams(amountScreen.uiState.value))
+        block.onStart()
+        scheduler.runCurrent()
+        clearMocks(feeSelectorReloadTrigger, getSwapQuoteUseCase, answers = false)
+
+        // Act
+        scope.launch { swapAmountUpdateTrigger.triggerFeeAdjustedQuote(BigDecimal("0.0009")) }
+        scheduler.runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) {
+            getSwapQuoteUseCase(
+                userWallet = any(),
+                fromCryptoCurrency = bitcoinStatus.currency,
+                toCryptoCurrency = ethereumStatus.currency,
+                amount = match { it.compareTo(BigDecimal("0.0009")) == 0 },
+                amountType = any(),
+                rateType = any(),
+                provider = any(),
+            )
+        }
+        coVerify(exactly = 0) { feeSelectorReloadTrigger.triggerLoadingState() }
+        coVerify(exactly = 0) { feeSelectorReloadTrigger.triggerUpdate(any()) }
+        block.onDestroy()
+        amountScreen.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fee-adjusted quote loaded WHEN the next quote tick runs THEN the fee is reloaded`() {
+        // Arrange
+        val scheduler = TestCoroutineScheduler()
+        val scope = TestScope(StandardTestDispatcher(scheduler))
+        val amountScreen = createModel(testScope = scope)
+        scheduler.runCurrent()
+        scope.launch {
+            swapChooseTokenNetworkTrigger.trigger(
+                swapCurrencies = swapCurrencies,
+                cryptoCurrency = ethereumStatus.currency,
+                shouldResetNavigation = false,
+            )
+        }
+        scheduler.runCurrent()
+        amountScreen.enterAmount(scope, scheduler, value = "0.001")
+        minimumAmountResult.complete(BigDecimal.ZERO.right())
+        scheduler.runCurrent()
+        val block = createModel(testScope = scope, params = amountBlockParams(amountScreen.uiState.value))
+        block.onStart()
+        scheduler.runCurrent()
+        amountScreen.onDestroy()
+        scope.launch { swapAmountUpdateTrigger.triggerFeeAdjustedQuote(BigDecimal("0.0009")) }
+        scheduler.runCurrent()
+        clearMocks(feeSelectorReloadTrigger, answers = false)
+
+        // Act
+        scheduler.advanceTimeBy(QUOTES_UPDATE_DELAY_MS + 1)
+        scheduler.runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { feeSelectorReloadTrigger.triggerUpdate(any()) }
+        block.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN stopped confirm block WHEN fee-adjusted quote triggered THEN the cut is quoted only once started`() {
+        // Arrange
+        val scheduler = TestCoroutineScheduler()
+        val scope = TestScope(StandardTestDispatcher(scheduler))
+        val amountScreen = createModel(testScope = scope)
+        scheduler.runCurrent()
+        scope.launch {
+            swapChooseTokenNetworkTrigger.trigger(
+                swapCurrencies = swapCurrencies,
+                cryptoCurrency = ethereumStatus.currency,
+                shouldResetNavigation = false,
+            )
+        }
+        scheduler.runCurrent()
+        amountScreen.enterAmount(scope, scheduler, value = "0.001")
+        minimumAmountResult.complete(BigDecimal.ZERO.right())
+        scheduler.runCurrent()
+        val block = createModel(testScope = scope, params = amountBlockParams(amountScreen.uiState.value))
+        scheduler.runCurrent()
+        amountScreen.onDestroy()
+        clearMocks(getSwapQuoteUseCase, answers = false)
+
+        // Act
+        scope.launch { swapAmountUpdateTrigger.triggerFeeAdjustedQuote(BigDecimal("0.0009")) }
+        scheduler.runCurrent()
+        block.onStart()
+        scheduler.advanceTimeBy(BLOCK_INITIAL_QUOTE_DELAY_MS + 1)
+        scheduler.runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) {
+            getSwapQuoteUseCase(
+                userWallet = any(),
+                fromCryptoCurrency = any(),
+                toCryptoCurrency = any(),
+                amount = match { it.compareTo(BigDecimal("0.0009")) == 0 },
+                amountType = any(),
+                rateType = any(),
+                provider = any(),
+            )
+        }
+        block.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN cut quote in flight WHEN state replaced by an edit THEN the quote does not overwrite the edited amount`() {
+        // Arrange
+        val scheduler = TestCoroutineScheduler()
+        val scope = TestScope(StandardTestDispatcher(scheduler))
+        val amountScreen = createModel(testScope = scope)
+        scheduler.runCurrent()
+        scope.launch {
+            swapChooseTokenNetworkTrigger.trigger(
+                swapCurrencies = swapCurrencies,
+                cryptoCurrency = ethereumStatus.currency,
+                shouldResetNavigation = false,
+            )
+        }
+        scheduler.runCurrent()
+        amountScreen.enterAmount(scope, scheduler, value = "0.001")
+        minimumAmountResult.complete(BigDecimal.ZERO.right())
+        scheduler.runCurrent()
+        val block = createModel(testScope = scope, params = amountBlockParams(amountScreen.uiState.value))
+        block.onStart()
+        scheduler.runCurrent()
+        amountScreen.enterAmount(scope, scheduler, value = "0.0005")
+        val editedState = amountScreen.uiState.value
+        amountScreen.onDestroy()
+        val cutQuote = CompletableDeferred<SwapQuoteModel>()
+        coEvery {
+            getSwapQuoteUseCase(any(), any(), any(), any(), any(), any(), any())
+        } coAnswers { cutQuote.await().right() }
+        scope.launch { swapAmountUpdateTrigger.triggerFeeAdjustedQuote(BigDecimal("0.0009")) }
+        scheduler.runCurrent()
+
+        // Act
+        block.updateState(editedState)
+        cutQuote.complete(
+            SwapQuoteModel(
+                provider = expressProvider().copy(rateTypes = listOf(ExpressRateType.Float)),
+                toTokenAmount = BigDecimal.ONE,
+                fromTokenAmount = BigDecimal("0.0009"),
+                allowanceContract = null,
+            ),
+        )
+        scheduler.runCurrent()
+
+        // Assert
+        val enteredAmount = (block.uiState.value as SwapAmountUM.Content).enteredFromAmount
+        assertThat(enteredAmount?.compareTo(BigDecimal("0.0005"))).isEqualTo(0)
+        block.onDestroy()
+    }
+
+    private fun SwapAmountModel.enterAmount(scope: TestScope, scheduler: TestCoroutineScheduler, value: String) {
+        scope.launch { swapAmountUpdateTrigger.triggerUpdateAmount(amountValue = value, isEnterInFiatSelected = false) }
+        scheduler.advanceTimeBy(AMOUNT_DEBOUNCE_MS + 1)
+        scheduler.runCurrent()
+    }
+
     private fun SwapAmountUM.enteredPrimaryAmount(): String? {
         val field = (primaryAmount as? SwapAmountFieldUM.Content)?.amountField as? AmountState.Data
         return field?.amountTextField?.value
     }
 
-    private fun createModel(testScope: TestScope): SwapAmountModel {
-        val params = SwapAmountComponentParams.AmountParams(
-            amountUM = SwapAmountUM.Empty(swapDirection = SwapDirection.Direct),
-            analyticsCategoryName = CommonSendAnalyticEvents.SEND_CATEGORY,
-            userWallet = userWallet,
-            isBalanceHidingFlow = MutableStateFlow(false),
-            swapDirection = SwapDirection.Direct,
-            primaryCryptoCurrencyStatusFlow = MutableStateFlow(bitcoinStatus),
-            secondaryCryptoCurrency = null,
-            analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.SendWithSwap,
-            accountFlow = MutableStateFlow(null),
-            isAccountModeFlow = MutableStateFlow(false),
-            title = TextReference.EMPTY,
-            callback = callback,
-            route = SendWithSwapRoute.Amount(isEditMode = false),
-            filterProviderTypes = emptyList(),
-            hiddenProviderIdsFlow = MutableStateFlow(emptySet()),
-            onCloseFlow = {},
-        )
+    private fun createModel(
+        testScope: TestScope,
+        params: SwapAmountComponentParams = amountScreenParams(),
+    ): SwapAmountModel {
         return SwapAmountModel(
             paramsContainer = MutableParamsContainer(params),
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
@@ -201,7 +407,7 @@ internal class SwapAmountModelTest {
             swapAlertFactory = mockk(relaxed = true),
             swapAmountUpdateListener = swapAmountUpdateTrigger,
             swapAmountReduceListener = swapAmountUpdateTrigger,
-            feeSelectorReloadTrigger = mockk(relaxed = true),
+            feeSelectorReloadTrigger = feeSelectorReloadTrigger,
             shouldShowNotificationUseCase = mockk(),
             analyticsEventHandler = mockk(relaxed = true),
             getWalletsUseCase = getWalletsUseCase,
@@ -210,6 +416,41 @@ internal class SwapAmountModelTest {
         )
     }
 
+    private fun amountScreenParams() = SwapAmountComponentParams.AmountParams(
+        amountUM = SwapAmountUM.Empty(swapDirection = SwapDirection.Direct),
+        analyticsCategoryName = CommonSendAnalyticEvents.SEND_CATEGORY,
+        userWallet = userWallet,
+        isBalanceHidingFlow = MutableStateFlow(false),
+        swapDirection = SwapDirection.Direct,
+        primaryCryptoCurrencyStatusFlow = MutableStateFlow(bitcoinStatus),
+        secondaryCryptoCurrency = null,
+        analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.SendWithSwap,
+        accountFlow = MutableStateFlow(null),
+        isAccountModeFlow = MutableStateFlow(false),
+        title = TextReference.EMPTY,
+        callback = callback,
+        route = SendWithSwapRoute.Amount(isEditMode = false),
+        filterProviderTypes = emptyList(),
+        hiddenProviderIdsFlow = MutableStateFlow(emptySet()),
+        onCloseFlow = {},
+    )
+
+    private fun amountBlockParams(amountUM: SwapAmountUM) = SwapAmountComponentParams.AmountBlockParams(
+        amountUM = amountUM,
+        analyticsCategoryName = CommonSendAnalyticEvents.SEND_CATEGORY,
+        userWallet = userWallet,
+        isBalanceHidingFlow = MutableStateFlow(false),
+        swapDirection = SwapDirection.Direct,
+        primaryCryptoCurrencyStatusFlow = MutableStateFlow(bitcoinStatus),
+        secondaryCryptoCurrency = ethereumStatus.currency,
+        analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.SendWithSwap,
+        accountFlow = MutableStateFlow(null),
+        isAccountModeFlow = MutableStateFlow(false),
+        hiddenProviderIdsFlow = MutableStateFlow(emptySet()),
+        onCloseFlow = {},
+        blockClickEnableFlow = MutableStateFlow(true),
+    )
+
     private fun loadedStatus(currency: CryptoCurrency): CryptoCurrencyStatus = CryptoCurrencyStatus(
         currency = currency,
         value = CryptoCurrencyStatus.Loaded(
@@ -217,7 +458,6 @@ internal class SwapAmountModelTest {
             fiatAmount = BigDecimal.ONE,
             fiatRate = BigDecimal.ONE,
             priceChange = BigDecimal.ZERO,
-            yieldSupplyStatus = null,
             hasCurrentNetworkTransactions = false,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(
@@ -226,4 +466,10 @@ internal class SwapAmountModelTest {
             sources = CryptoCurrencyStatus.Sources(),
         ),
     )
+
+    private companion object {
+        const val AMOUNT_DEBOUNCE_MS = 500L
+        const val QUOTES_UPDATE_DELAY_MS = 10_000L
+        const val BLOCK_INITIAL_QUOTE_DELAY_MS = 1_000L
+    }
 }

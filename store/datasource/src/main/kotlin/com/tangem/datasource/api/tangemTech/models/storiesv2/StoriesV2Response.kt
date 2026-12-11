@@ -2,6 +2,7 @@ package com.tangem.datasource.api.tangemTech.models.storiesv2
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * `GET api/v2/stories`: placement → the stories shown there, in display order. A placement with nothing to show is
@@ -13,6 +14,7 @@ import com.squareup.moshi.JsonClass
  */
 typealias StoriesV2Response = Map<String, List<StoryV2DTO?>?>
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class StoryV2DTO(
     @Json(name = "slug")
@@ -32,6 +34,7 @@ data class StoryV2DTO(
 )
 
 /** @property id a string by contract; a number from the backend is read as its string form */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class StoryV2SlideDTO(
     @Json(name = "id")
@@ -52,6 +55,7 @@ data class StoryV2SlideDTO(
     val source: StoryV2SourceDTO?,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class StoryV2SourceDTO(
     @Json(name = "url")
@@ -64,6 +68,7 @@ data class StoryV2SourceDTO(
     val sizeBytes: Long?,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class StoryV2ActionDTO(
     @Json(name = "id")

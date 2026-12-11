@@ -1,11 +1,11 @@
 package com.tangem.features.collectibles.impl.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
@@ -71,9 +71,12 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
     private fun Entry.Open.toRoute(): CollectiblesFeatureEntry = CollectiblesFeatureEntry(
         userWalletId = userWalletId,
         startRoute = if (isOnboardingRequired) CollectiblesStartRoute.Onboarding else CollectiblesStartRoute.Main,
+        source = CollectiblesEntrySource.Deeplink,
     )
 
     companion object {
         const val DEEPLINK_KEY = "tangem://collectibles"
     }
 }
+
+private const val WALLET_ID_KEY = "user_wallet_id"

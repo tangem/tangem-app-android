@@ -1,3 +1,5 @@
+@file:RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
+
 package com.tangem.grow.datasource.stakekit
 
 import com.squareup.moshi.Moshi
@@ -12,6 +14,7 @@ import com.tangem.grow.datasource.stakekit.models.response.model.action.StakingA
 import com.tangem.grow.datasource.stakekit.models.response.model.action.StakingActionTypeDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.transaction.StakingTransactionStatusDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.transaction.StakingTransactionTypeDTO
+import com.tangem.utils.annotations.RemoveWithToggle
 
 fun Moshi.Builder.addStakeKitEnumFallbackAdapters(): Moshi.Builder {
     val map = mapOf(

@@ -3,11 +3,7 @@ package com.tangem.tap.common.analytics.paramsInterceptor
 import com.tangem.core.analytics.api.ParamsInterceptor
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.TrackingContextExcludedEvent
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
-import com.tangem.core.analytics.models.event.SignIn
-import com.tangem.domain.card.analytics.IntroductionProcess
+import com.tangem.core.analytics.models.CardContextExcluded
 import com.tangem.domain.card.analytics.ParamCardCurrencyConverter
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.models.scan.ProductType
@@ -32,18 +28,7 @@ class CardContextInterceptor @AssistedInject constructor(
     override fun id(): String = CardContextInterceptor.id()
 
     override fun canBeAppliedTo(event: AnalyticsEvent): Boolean {
-        return when (event) {
-            is TrackingContextExcludedEvent -> false
-            is IntroductionProcess.ButtonScanCard,
-            is IntroductionProcess.ButtonImportExistingWallet,
-            is SignIn.ScreenOpened,
-            is SignIn.ButtonAddWallet,
-            is Basic.CardWasScanned,
-            -> false
-            is SignIn.ErrorBiometricUpdated -> !event.isFromUnlockAll
-            is OnboardingAnalyticsEvent.Backup.ImportWalletRequest -> !event.isSelectedWalletUnrelated
-            else -> true
-        }
+        return event !is CardContextExcluded || !event.isTrackingContextExcluded
     }
 
     override fun intercept(params: MutableMap<String, String>) {

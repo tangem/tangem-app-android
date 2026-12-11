@@ -50,7 +50,7 @@ class PolymarketRelayerDeadlineTest {
         val deadline = "soon"
 
         // Act
-        val expired = PolymarketRelayerDeadline.isExpired(deadline = deadline)
+        val expired = PolymarketRelayerDeadline.isExpired(deadline = deadline, nowMillis = 1_735_689_600_000L)
 
         // Assert
         assertThat(expired).isTrue()

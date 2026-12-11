@@ -41,7 +41,11 @@ internal class VaultApyHistoryLoaderTest {
     @ProvideTestModels
     fun `GIVEN period id WHEN load THEN repository asked for its period`(model: PeriodModel) = runTest {
         // Act
-        VaultApyHistoryLoader(repository).load(marketId, EarnPeriod(id = model.id, label = stringReference(model.id)))
+        VaultApyHistoryLoader(repository).load(
+            marketId = marketId,
+            period = EarnPeriod(id = model.id, label = stringReference(model.id)),
+            performanceFee = BigDecimal.ZERO,
+        )
 
         // Assert
         assertThat(repository.apyHistoryRequests).containsExactly(marketId to model.expected)
@@ -56,7 +60,7 @@ internal class VaultApyHistoryLoaderTest {
         ).right()
 
         // Act
-        val actual = VaultApyHistoryLoader(repository).load(marketId, month(), TimeZone.of("UTC-05:00"))
+        val actual = VaultApyHistoryLoader(repository).load(marketId, month(), BigDecimal.ZERO, TimeZone.of("UTC-05:00"))
 
         // Assert
         val expected = EarnApyHistory(
@@ -72,9 +76,40 @@ internal class VaultApyHistoryLoaderTest {
     }
 
     @Test
+    fun `GIVEN fee WHEN load THEN positive points and average before fee and negative as is`() = runTest {
+        // Arrange
+        repository.apyHistory = history(
+            points = listOf(
+                EarnVaultApyPoint(date = LocalDate(2026, 11, 1), apy = BigDecimal("0.05")),
+                EarnVaultApyPoint(date = LocalDate(2026, 11, 2), apy = BigDecimal("-0.01")),
+            ),
+            average = BigDecimal("0.05"),
+        ).right()
+
+        // Act
+        val actual = VaultApyHistoryLoader(repository).load(marketId, month(), BigDecimal("0.15"), TimeZone.UTC)
+
+        // Assert
+        val expected = EarnApyHistory(
+            points = listOf(
+                EarnApyPoint(
+                    at = Instant.parse("2026-11-01T00:00:00Z"),
+                    rate = EarnProductRate(fraction = BigDecimal("0.05882352941176471"), type = EarnRateType.APY),
+                ),
+                EarnApyPoint(
+                    at = Instant.parse("2026-11-02T00:00:00Z"),
+                    rate = EarnProductRate(fraction = BigDecimal("-0.01"), type = EarnRateType.APY),
+                ),
+            ),
+            average = BigDecimal("0.05882352941176471"),
+        )
+        assertThat(actual.getOrNull()).isEqualTo(expected)
+    }
+
+    @Test
     fun `GIVEN empty history WHEN load THEN empty with null average`() = runTest {
         // Act
-        val actual = VaultApyHistoryLoader(repository).load(marketId, month())
+        val actual = VaultApyHistoryLoader(repository).load(marketId, month(), BigDecimal.ZERO)
 
         // Assert
         assertThat(actual.getOrNull()).isEqualTo(EarnApyHistory(points = emptyList(), average = null))
@@ -86,7 +121,7 @@ internal class VaultApyHistoryLoaderTest {
         repository.apyHistory = EarnVaultError.VaultUnavailable.left()
 
         // Act
-        val actual = VaultApyHistoryLoader(repository).load(marketId, month())
+        val actual = VaultApyHistoryLoader(repository).load(marketId, month(), BigDecimal.ZERO)
 
         // Assert
         assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)

@@ -34,7 +34,6 @@ dependencies {
     kapt(deps.hilt.kapt)
 
     /** Core modules */
-    implementation(projects.common.routing)
     implementation(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.ui)
@@ -65,7 +64,6 @@ dependencies {
     implementation(projects.domain.marketing.models)
     implementation(projects.domain.models)
     implementation(projects.domain.notifications.models)
-    implementation(projects.domain.offramp)
     implementation(projects.domain.onramp)
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.staking)

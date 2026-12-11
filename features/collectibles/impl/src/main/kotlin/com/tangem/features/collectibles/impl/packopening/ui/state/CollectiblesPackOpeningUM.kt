@@ -46,6 +46,7 @@ internal sealed interface CollectiblesPackOpeningUM {
         val isSkipped: Boolean = false,
         val onPackAnimationFinished: () -> Unit = {},
         val onRevealTap: () -> Unit = {},
+        val onCardTap: () -> Unit = {},
         val onSurfaceAttached: (SurfaceView) -> Unit = {},
         val onSurfaceDetached: (SurfaceView) -> Unit = {},
     )
@@ -55,6 +56,7 @@ internal sealed interface CollectiblesPackOpeningUM {
         val textRef: TextReference,
         val isEnabled: Boolean,
         val isLoading: Boolean,
+        val isHotWallet: Boolean,
     )
 
     /** Order: the confirm screen. Launching: the pack is thrown. Reveal: the video. Reward: the card. */

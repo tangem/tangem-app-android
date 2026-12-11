@@ -10,11 +10,10 @@ import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig.ShowRefreshState
 import com.tangem.core.ui.extensions.resourceReference
@@ -32,6 +31,8 @@ import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.*
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayDetailsInitialRoute
 import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
@@ -66,6 +67,7 @@ import com.tangem.features.tangempay.multichain.shouldUseChooseNetwork
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryUiActions
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryUpdateListener
 import com.tangem.features.tangempay.withdraw.buildWithdrawSwapRoute
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -93,6 +95,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     private val renewTangemPaySessionUseCase: RenewTangemPaySessionUseCase,
     private val onboardingRepository: OnboardingRepository,
     private val getCustomerOffers: GetCustomerOffersUseCase,
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
     private val findActiveBankOfframpOrderUseCase: FindActiveBankOfframpOrderUseCase,
     private val dismissVirtualAccountOrderFailureUseCase: DismissVirtualAccountOrderFailureUseCase,
@@ -100,7 +103,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     getUserWalletUseCase: GetUserWalletUseCase,
     cashbackControllerFactory: TangemPayCashbackController.Factory,
     tangemPayCurrencyFactory: TangemPayCurrencyFactory,
-    tangemPayFeatureToggles: TangemPayFeatureToggles,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore,
 ) : Model(),
     TangemPayTxHistoryUiActions,
@@ -122,9 +125,6 @@ internal class TangemPayDetailsModel @Inject constructor(
         onOpenMenu = ::onOpenMenu,
         intents = this,
         isColdWallet = getUserWalletUseCase(userWalletId).getOrNull()?.isColdWallet == true,
-        isCardRemovalAnimated = tangemPayFeatureToggles.isCardActionsEnabled,
-        isDsMenuEnabled = tangemPayFeatureToggles.isCardActionsEnabled,
-        isPlasticOnItsWayEnabled = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
     )
 
     private val baseState = MutableStateFlow(
@@ -157,6 +157,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     private var isCardIssueFailedBannerDismissed = false
 
     private val isInitialRouteHandled = MutableStateFlow(false)
+    private val hasScreenStarted = MutableStateFlow(false)
 
     private val kycAdditionalInfoNotice = KycAdditionalInfoNotice(
         account = KycAdditionalInfoAccount(userWalletId = userWalletId, accountType = AccountType.PAYMENT),
@@ -230,7 +231,10 @@ internal class TangemPayDetailsModel @Inject constructor(
 
         when (params.initialRoute) {
             TangemPayDetailsInitialRoute.ACCOUNT_DETAILS -> Unit
-            TangemPayDetailsInitialRoute.ADD_FUNDS -> openAddFunds()
+            TangemPayDetailsInitialRoute.ADD_FUNDS -> modelScope.launch {
+                hasScreenStarted.first { it }
+                openAddFunds()
+            }
             TangemPayDetailsInitialRoute.VA_ONRAMP,
             TangemPayDetailsInitialRoute.VA_ONRAMP_DETAILS,
             -> openBankTransferOnramp()
@@ -242,6 +246,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     fun onStart() {
+        hasScreenStarted.value = true
         onRefreshSwipe(refreshState = ShowRefreshState(false))
     }
 
@@ -338,16 +343,14 @@ internal class TangemPayDetailsModel @Inject constructor(
         sendFeatureIsBetaSupportEmail(paySupportContext = trackSupportRequest(PaySupportSource.PAY_MAIN_MENU))
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onBankingDetailsSupportClicked() {
         sendFeatureIsBetaSupportEmail(paySupportContext = trackSupportRequest(PaySupportSource.VIRTUAL_ACCOUNT_ERROR))
     }
 
-    private fun trackSupportRequest(source: PaySupportSource): PaySupportContext? {
+    private fun trackSupportRequest(source: PaySupportSource): PaySupportContext {
         val paySupportContext = paySupportRouting.context(source = source, status = currentStatus.value.value)
-        analytics.send(
-            paySupportContext?.toRequestSupportEvent()
-                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
+        analytics.send(paySupportContext.toRequestSupportEvent())
         return paySupportContext
     }
 
@@ -392,7 +395,12 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(KycFeatureEntry(userWalletId = userWalletId))
+        router.push(
+            KycFeatureEntry(
+                userWalletId = userWalletId,
+                origin = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null),
+            ),
+        )
     }
 
     override fun onCardIssueFailedSupportClick() {
@@ -437,6 +445,7 @@ internal class TangemPayDetailsModel @Inject constructor(
         )
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     override fun onBankingDetailsLoadFailed(productInstanceId: String) {
         showVaBankingDetailsError(productInstanceId)
     }
@@ -446,13 +455,18 @@ internal class TangemPayDetailsModel @Inject constructor(
             null,
             VirtualAccountOnramp.Processing,
             -> Unit
-            is VirtualAccountOnramp.Available -> fetchVirtualAccountBankingDetails(onramp)
+            is VirtualAccountOnramp.Available -> if (tangemPayFeatureToggles.isBankDetailsScreenLoadingEnabled) {
+                router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails())
+            } else {
+                fetchVirtualAccountBankingDetails(onramp)
+            }
             VirtualAccountOnramp.Eligible,
             VirtualAccountOnramp.Failed,
             -> router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampOnboarding)
         }
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun fetchVirtualAccountBankingDetails(onramp: VirtualAccountOnramp.Available) {
         modelScope.launch {
             getBankCredentialsUseCase(userWalletId = userWalletId, productInstanceId = onramp.productInstanceId)
@@ -461,6 +475,7 @@ internal class TangemPayDetailsModel @Inject constructor(
         }
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun showVaBankingDetailsError(productInstanceId: String) {
         analytics.send(TangemPayAnalyticsEvents.VaDetailsErrorShowed())
         bottomSheetNavigation.dismiss()
@@ -469,16 +484,19 @@ internal class TangemPayDetailsModel @Inject constructor(
         )
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     suspend fun retryBankCredentials(productInstanceId: String): Either<TangemPayApiError, Unit> =
         getBankCredentialsUseCase(userWalletId = userWalletId, productInstanceId = productInstanceId)
             .map(::onVaBankingDetailsResolved)
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     private fun onVaBankingDetailsResolved(bankCredentials: BankCredentials) {
         // Bank credentials just loaded on retry — show the requisites straight away ([REDACTED_TASK_KEY]),
         // instead of the intro deposit sheet that would need another "Show details" tap.
         onShowVirtualAccountRequisites(bankCredentials)
     }
 
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onShowVirtualAccountRequisites(bankCredentials: BankCredentials) {
         bottomSheetNavigation.dismiss()
         router.push(TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails(bankCredentials))
@@ -533,13 +551,6 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     override fun onTransactionClick(item: TangemPayTxHistoryItem) {
-        val customerId = currentStatus.value.customerId ?: run {
-            TangemLogger.withTag("TangemPayDetailsModel").w(
-                "CustomerId is null, cannot open transaction details. " +
-                    "Status: ${currentStatus.value.value.typeName}",
-            )
-            return
-        }
         val (type, status) = when (item) {
             is TangemPayTxHistoryItem.Collateral -> "collateral" to "unknown"
             is TangemPayTxHistoryItem.Fee -> "fee" to "unknown"
@@ -558,7 +569,7 @@ internal class TangemPayDetailsModel @Inject constructor(
                 transaction = item,
                 isBalanceHidden = uiState.value.isBalanceHidden,
                 userWalletId = userWalletId,
-                customerId = customerId,
+                customerId = currentStatus.value.customerId,
             ),
         )
     }
@@ -653,6 +664,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     private fun removeAccount() {
+        analytics.send(TangemPayAnalyticsEvents.KycCancelled(source = KycSource.REMOVE_ACCOUNT, kycCase = null))
         modelScope.launch {
             onboardingRepository.disableTangemPay(userWalletId)
                 .onRight {

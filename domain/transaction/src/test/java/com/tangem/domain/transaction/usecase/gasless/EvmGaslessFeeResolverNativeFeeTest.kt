@@ -54,7 +54,7 @@ internal class EvmGaslessFeeResolverNativeFeeTest {
         value = mockk(relaxed = true) {
             every { amount } returns BigDecimal("1000000")
             every { fiatRate } returns BigDecimal.ONE
-            every { yieldSupplyStatus } returns null
+            every { contributions } returns emptyList()
         },
     )
     private val accountStatusList: AccountStatusList = mockk {

@@ -9,6 +9,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -16,9 +18,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.tangem.core.ui.components.SpacerH8
-import com.tangem.core.ui.ds.TangemPagerIndicator
-import com.tangem.core.ui.ds.image.TangemIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.pagination.TangemPagination
+import com.tangem.core.ui.ds2.image.TangemIcon
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.CloseButton
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.stringReference
@@ -49,7 +51,7 @@ private fun PendingPacksCarousel(packs: ImmutableList<PendingPackUM>, modifier: 
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SmoothHeightPager(packs = packs, pagerState = pagerState, modifier = Modifier.fillMaxWidth())
         SpacerH8()
-        TangemPagerIndicator(pagerState = pagerState)
+        TangemPagination(pagerState = pagerState)
     }
 }
 
@@ -60,16 +62,18 @@ private fun SmoothHeightPager(
     pagerState: PagerState,
     modifier: Modifier = Modifier,
 ) {
+    val currentPacks by rememberUpdatedState(packs)
+
     SubcomposeLayout(modifier = modifier) { constraints ->
         val pageConstraints = constraints.copy(minHeight = 0)
 
         val position = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-            .coerceIn(0f, packs.lastIndex.toFloat())
-        val lowerPage = floor(position).toInt().coerceIn(packs.indices)
-        val upperPage = ceil(position).toInt().coerceIn(packs.indices)
+            .coerceIn(0f, currentPacks.lastIndex.toFloat())
+        val lowerPage = floor(position).toInt().coerceIn(currentPacks.indices)
+        val upperPage = ceil(position).toInt().coerceIn(currentPacks.indices)
 
         fun measureHeight(page: Int): Int = subcompose(slotId = "measure_$page") {
-            PendingPackBanner(pack = packs[page], modifier = Modifier.padding(horizontal = 16.dp))
+            PendingPackBanner(pack = currentPacks[page], modifier = Modifier.padding(horizontal = 16.dp))
         }.first().measure(pageConstraints).height
 
         val lowerHeight = measureHeight(lowerPage)
@@ -81,9 +85,9 @@ private fun SmoothHeightPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth(),
                 pageSpacing = 8.dp,
-                key = { page -> packs[page].txId },
+                key = { page -> currentPacks[page].txId },
             ) { page ->
-                PendingPackBanner(pack = packs[page], modifier = Modifier.padding(horizontal = 16.dp))
+                PendingPackBanner(pack = currentPacks[page], modifier = Modifier.padding(horizontal = 16.dp))
             }
         }.first().measure(constraints.copy(minHeight = height, maxHeight = height))
 

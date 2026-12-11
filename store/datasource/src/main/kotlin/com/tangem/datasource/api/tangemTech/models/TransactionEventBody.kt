@@ -2,7 +2,9 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TransactionEventBody(
     @Json(name = "transactionId") val transactionId: String,
@@ -10,6 +12,7 @@ data class TransactionEventBody(
     @Json(name = "userAddress") val userAddress: String? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = false)
 enum class OperationType {
 

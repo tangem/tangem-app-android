@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketHistoryToken
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
@@ -85,6 +86,24 @@ internal class PolymarketSoccerChartTest {
     }
 
     @Test
+    fun `GIVEN two-way moneyline WHEN mapped THEN team series form a complementary pair without draw`() {
+        // Arrange
+        val event = soccerEvent(listOf(twoWayCard()), PolymarketMatchSport.AMERICAN_FOOTBALL)
+
+        // Act
+        val content = requireNotNull(PolymarketSoccerChartContent.create(event, emptyMap()))
+
+        // Assert
+        assertThat(content.outcomes.map { it.key.assetId }).containsExactly("left-asset", "right-asset").inOrder()
+        assertThat(content.outcomes.map { it.title }).containsExactly("HOM", "AWY").inOrder()
+        assertThat(content.outcomes.map { it.color }).containsExactly(
+            PolymarketProbabilityChart.SeriesColor.Blue, PolymarketProbabilityChart.SeriesColor.Red,
+        ).inOrder()
+        assertThat(content.isComplementaryPair).isTrue()
+        assertThat(content.localizedTitles).isEmpty()
+    }
+
+    @Test
     fun `GIVEN live quote WHEN chart mapped THEN probability uses midpoint instead of buy ask`() {
         // Arrange
         val quotes = mapOf("left-yes" to PolymarketLiveQuote(
@@ -109,21 +128,6 @@ internal class PolymarketSoccerChartTest {
         // Act
         controller.onResume()
         controller.updateSoccer(other, emptyMap())
-        runCurrent()
-
-        // Assert
-        assertThat(controller.state.value).isNull()
-        coVerify(exactly = 0) { getHistory.getSoccerHistory(any(), any(), any()) }
-    }
-
-    @Test
-    fun `GIVEN disabled toggle WHEN soccer loads THEN history is not requested`() = runTest {
-        // Arrange
-        val controller = controller(enabled = false)
-
-        // Act
-        controller.onResume()
-        controller.updateSoccer(event, emptyMap())
         runCurrent()
 
         // Assert
@@ -617,8 +621,8 @@ internal class PolymarketSoccerChartTest {
         }
     }
 
-    private fun TestScope.controller(enabled: Boolean = true) = PolymarketEventChartController(
-        backgroundScope, getHistory, { NOW + testScheduler.currentTime }, enabled,
+    private fun TestScope.controller() = PolymarketEventChartController(
+        backgroundScope, getHistory, { NOW + testScheduler.currentTime },
     )
 
     private companion object { const val NOW = 1_790_000_000_000L }

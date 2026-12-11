@@ -21,10 +21,6 @@ internal object NetworkStatusDataModelConverter : Converter<NetworkStatus, Netwo
                     blockchainId = blockchainId,
                     derivationPath = value.network.derivationPath,
                 )
-                val yieldSupplyStatusConverter = NetworkYieldSupplyStatusConverter(
-                    blockchainId = blockchainId,
-                    derivationPath = value.network.derivationPath,
-                )
 
                 NetworkStatusDM.Verified(
                     networkId = NetworkStatusDM.ID(value = blockchainId),
@@ -32,7 +28,6 @@ internal object NetworkStatusDataModelConverter : Converter<NetworkStatus, Netwo
                     selectedAddress = address.selectedAddress,
                     availableAddresses = address.addresses,
                     amounts = amountsConverter.convertBack(value = status.amounts),
-                    yieldSupplyStatuses = yieldSupplyStatusConverter.convertBack(status.yieldSupplyStatuses),
                 )
             }
             is NetworkStatus.NoAccount -> {

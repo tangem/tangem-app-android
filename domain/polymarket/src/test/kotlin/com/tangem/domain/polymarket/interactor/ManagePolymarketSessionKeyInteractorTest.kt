@@ -1,6 +1,7 @@
 package com.tangem.domain.polymarket.interactor
 
 import com.tangem.domain.polymarket.sessionkey.FakePolymarketPendingAuthorizationStore
+import arrow.core.Either
 import arrow.core.NonEmptyList
 import arrow.core.left
 import arrow.core.nonEmptyListOf
@@ -8,13 +9,17 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.core.error.DataError
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.FakePredictionWithdrawalStore
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
+import com.tangem.domain.polymarket.SchedulerClock
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
 import com.tangem.domain.polymarket.model.PolymarketApprovalCall
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
+import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketSessionCredentialsError
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
@@ -31,6 +36,8 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
+import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorization
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
@@ -39,6 +46,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.usecase.DeriveApiCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketApiCredentialsUseCase
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -46,6 +54,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -63,13 +72,11 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigInteger
-import java.time.Clock
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,7 +92,18 @@ internal class ManagePolymarketSessionKeyInteractorTest {
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase = mockk()
     private val deriveApiCredentials: DeriveApiCredentialsUseCase = mockk()
     private val pendingAuthorizations = FakePolymarketPendingAuthorizationStore()
-    private val depositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations)
+    private val withdrawals = FakePredictionWithdrawalStore()
+    private val depositWalletLocks = mutableMapOf<TestCoroutineScheduler, PolymarketDepositWalletLock>()
+    private val TestScope.depositWalletLock: PolymarketDepositWalletLock
+        get() = depositWalletLocks.getOrPut(testScheduler) {
+            PolymarketDepositWalletLock(
+                pendingAuthorizations = pendingAuthorizations,
+                withdrawals = withdrawals,
+                appScope = backgroundScope,
+                clock = SchedulerClock(testScheduler, NOW),
+            )
+        }
+    private val walletRelinker: PolymarketWalletRelinker = mockk()
 
     @BeforeEach
     fun setup() {
@@ -99,7 +117,11 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             tradingStore,
             getApiCredentials,
             deriveApiCredentials,
+            walletRelinker,
         )
+        pendingAuthorizations.afterClear = {}
+        coEvery { walletRelinker.relink(USER_WALLET_ID) } returns false
+        every { walletRelinker.stopAsking(USER_WALLET_ID) } returns Unit
         coEvery { sessionKeyStore.getOrCreate(USER_WALLET_ID) } returns KEY.right()
         coEvery { sessionKeyStore.heldAddress(USER_WALLET_ID) } returns KEY
         coEvery { deviceIdProvider.deviceId() } returns DEVICE_ID
@@ -111,6 +133,772 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         coEvery { polymarketRepository.getWalletStatusByWalletId(USER_WALLET_ID.stringValue) } returns
             walletState(emptyList()).right()
     }
+
+    @ParameterizedTest
+    @EnumSource(LifecycleEntry::class)
+    fun `GIVEN a withdrawal record holds the wallet WHEN a lifecycle op starts THEN OperationInProgress, nothing sent`(
+        entry: LifecycleEntry,
+    ) = runTest {
+        // Arrange
+        withdrawals.save(USER_WALLET_ID, heldWithdrawal())
+        val interactor = createInteractor()
+
+        // Act
+        val actual = when (entry) {
+            LifecycleEntry.ENABLE -> interactor.enable(USER_WALLET_ID)
+            LifecycleEntry.REVOKE -> interactor.revoke(USER_WALLET_ID, KEY)
+            LifecycleEntry.RESUME -> interactor.resume(USER_WALLET_ID)
+            LifecycleEntry.RENEW -> interactor.renew(USER_WALLET_ID)
+            LifecycleEntry.REPLACE -> interactor.replace(
+                userWalletId = USER_WALLET_ID,
+                replacement = PolymarketSessionKeyDeviceState.Replace.ByRevocation(key(address = PREVIOUS)),
+            )
+        }.toList().last()
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
+        )
+        coVerify(exactly = 0) { signBatches(any(), any()) }
+        coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+        coVerify(exactly = 0) { sessionKeyRepository.revokeSessionKey(any(), any()) }
+    }
+
+    enum class LifecycleEntry { ENABLE, REVOKE, RESUME, RENEW, REPLACE }
+
+    @Nested
+    inner class DepositWalletHold {
+
+        @Test
+        fun `GIVEN a revocation accepted WHEN a batch starts THEN it is busy until the key is revoked`() = runTest {
+            // Arrange
+            val revocation = revocation(address = FOREIGN)
+            givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(FOREIGN)), signed(revocation))
+            coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                key(address = FOREIGN, status = PolymarketSessionKeyStatus.REVOKING).right()
+            givenWalletReads(listOf(key(address = FOREIGN, status = PolymarketSessionKeyStatus.REVOKED)))
+            val interactor = createInteractor()
+
+            // Act
+            val revoking = launch { interactor.revoke(USER_WALLET_ID, FOREIGN).toList() }
+            runCurrent()
+            val whileRevoking = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
+            revoking.join()
+            val afterRevoked = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
+
+            // Assert
+            assertThat(whileRevoking).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+            assertThat(afterRevoked).isEqualTo(Unit.right())
+        }
+
+        @Test
+        fun `GIVEN an authorization accepted WHEN enable THEN the wallet is held until the key is active`() = runTest {
+            // Arrange
+            givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization()) } returns
+                key(status = PolymarketSessionKeyStatus.PENDING).right()
+            givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.PENDING)), listOf(key()))
+            val interactor = createInteractor()
+
+            // Act
+            val enabling = launch { interactor.enable(USER_WALLET_ID).toList() }
+            runCurrent()
+            val whilePending = depositWalletLock.heldBy(USER_WALLET_ID)
+            enabling.join()
+            val afterActive = depositWalletLock.heldBy(USER_WALLET_ID)
+
+            // Assert
+            assertThat(whilePending).isEqualTo(Busy.FAST_TRADING_CHANGE)
+            assertThat(afterActive).isNull()
+        }
+
+        @Test
+        fun `GIVEN the authorization goes unanswered WHEN enable again THEN it is in progress until the deadline`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                    PolymarketSessionKeyError.Network.left()
+                val interactor = createInteractor()
+
+                // Act
+                val first = interactor.enable(USER_WALLET_ID).toList().last()
+                val second = interactor.enable(USER_WALLET_ID).toList().last()
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime - 1)
+                val heldBeforeDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(1)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(first).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network).left(),
+                    ),
+                )
+                assertThat(second).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
+                )
+                assertThat(heldBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+                coVerify(exactly = 1) { signBatches(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the signed authorization goes unanswered WHEN enableSigned THEN the wallet stays held`() =
+            runTest {
+                // Arrange
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                    PolymarketSessionKeyError.Network.left()
+
+                // Act
+                createInteractor().enableSigned(USER_WALLET_ID, authorization()).toList()
+
+                // Assert
+                assertThat(depositWalletLock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.FAST_TRADING_CHANGE)
+            }
+
+        @Test
+        fun `GIVEN the BFF refuses the key WHEN enable THEN the wallet is free`() = runTest {
+            // Arrange
+            givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                PolymarketSessionKeyError.SessionKeyLimitReached.left()
+
+            // Act
+            createInteractor().enable(USER_WALLET_ID).toList()
+            val batch = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
+
+            // Assert
+            assertThat(batch).isEqualTo(Unit.right())
+        }
+
+        @Test
+        fun `GIVEN the nonce is reported used WHEN enable THEN the wallet stays held`() = runTest {
+            // Arrange
+            givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                PolymarketSessionKeyError.NonceAlreadyUsed.left()
+
+            // Act
+            val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+            val batch = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.StaleSignature(PolymarketSessionKeyError.NonceAlreadyUsed).left(),
+                ),
+            )
+            assertThat(batch).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+        }
+
+        @Test
+        fun `GIVEN the revocation ends unsettled WHEN revoke THEN the wallet stays held`() = runTest {
+            // Arrange
+            givenDroppedWhileRevoking()
+            coEvery { getApiCredentials(USER_WALLET_ID) } returns null
+
+            // Act
+            val actual = createInteractor().revoke(USER_WALLET_ID, KEY).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.Unsettled(key(status = PolymarketSessionKeyStatus.REVOKING))
+                        .left(),
+                ),
+            )
+            assertThat(depositWalletLock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.FAST_TRADING_CHANGE)
+        }
+
+        @Test
+        fun `GIVEN the authorization fails WHEN enable THEN the wallet is free`() = runTest {
+            // Arrange
+            givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                key(status = PolymarketSessionKeyStatus.PENDING).right()
+            givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.FAILED)))
+
+            // Act
+            val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.AuthorizationFailed(
+                        key(status = PolymarketSessionKeyStatus.FAILED),
+                    ).left(),
+                ),
+            )
+            assertThat(depositWalletLock.heldBy(USER_WALLET_ID)).isNull()
+        }
+
+        @Test
+        fun `GIVEN the renewal authorization accepted WHEN renew THEN the wallet is held until the key is active`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(nonce = "7")
+                val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+                givenSigned(
+                    nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                    signed(revocation, authorization),
+                )
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    key(status = PolymarketSessionKeyStatus.REVOKING).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                givenWalletReads(emptyList(), listOf(key(status = PolymarketSessionKeyStatus.REVOKED)), listOf(key()))
+                val authorizing = CompletableDeferred<Unit>()
+                val interactor = createInteractor()
+
+                // Act
+                val renewing = launch {
+                    interactor.renew(USER_WALLET_ID).collect { progress ->
+                        if (progress is PolymarketSessionKeyProgress.Authorizing) authorizing.await()
+                    }
+                }
+                advanceUntilIdle()
+                val whileAuthorizing = depositWalletLock.heldBy(USER_WALLET_ID)
+                val pairWhileAuthorizing = pendingAuthorizations.stored(USER_WALLET_ID)
+                authorizing.complete(Unit)
+                renewing.join()
+                val afterActive = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(whileAuthorizing).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(pairWhileAuthorizing).isNull()
+                assertThat(afterActive).isNull()
+            }
+
+        @Test
+        fun `GIVEN renew is cancelled while the accepted pair is cleared WHEN a batch starts THEN the wallet is held`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(nonce = "7")
+                val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+                givenSigned(
+                    nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                    signed(revocation, authorization),
+                )
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    key(status = PolymarketSessionKeyStatus.REVOKING).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                givenWalletReads(emptyList(), listOf(key(status = PolymarketSessionKeyStatus.REVOKED)), listOf(key()))
+                pendingAuthorizations.afterClear = { awaitCancellation() }
+                val renewing = launch { createInteractor().renew(USER_WALLET_ID).toList() }
+                advanceUntilIdle()
+
+                // Act
+                renewing.cancel()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(pendingAuthorizations.stored(USER_WALLET_ID)).isNull()
+                assertThat(depositWalletLock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.FAST_TRADING_CHANGE)
+            }
+
+        @Test
+        fun `GIVEN renew failed with the pair kept WHEN resume THEN it runs while a batch is refused`() = runTest {
+            // Arrange
+            val revocation = revocation(nonce = "7")
+            val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+            givenSigned(
+                nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                signed(revocation, authorization),
+            )
+            coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                key(status = PolymarketSessionKeyStatus.REVOKING).right()
+            var isAuthorizationAnswered = false
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } coAnswers {
+                if (isAuthorizationAnswered) {
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                } else {
+                    PolymarketSessionKeyError.Network.left()
+                }
+            }
+            coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(8).right()
+            givenWalletReads(
+                emptyList(),
+                listOf(key(status = PolymarketSessionKeyStatus.REVOKED)),
+                listOf(key(status = PolymarketSessionKeyStatus.REVOKED)),
+                listOf(key()),
+            )
+            val interactor = createInteractor()
+            val renewed = interactor.renew(USER_WALLET_ID).toList().last()
+
+            // Act
+            val batch = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
+            val heldAfterRenew = depositWalletLock.heldBy(USER_WALLET_ID)
+            isAuthorizationAnswered = true
+            val resumed = interactor.resume(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(renewed).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network).left(),
+                ),
+            )
+            assertThat(batch).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+            assertThat(heldAfterRenew).isNull()
+            assertThat(resumed).isEqualTo(PolymarketSessionKeyProgress.Finished(key().right()))
+        }
+
+        @Test
+        fun `GIVEN enable cancelled while awaiting the key WHEN the deadline passes THEN it is held until then`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                coEvery { polymarketRepository.getWalletStatusByWalletId(USER_WALLET_ID.stringValue) } returns
+                    walletState(listOf(key(status = PolymarketSessionKeyStatus.PENDING))).right()
+                val interactor = createInteractor()
+                val enabling = launch { interactor.enable(USER_WALLET_ID).toList() }
+                advanceTimeBy(RELAY_POLL_MILLIS * 2)
+
+                // Act
+                enabling.cancel()
+                enabling.join()
+                val heldAfterCancel = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime - 1)
+                val heldBeforeDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(1)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(heldAfterCancel).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN revoke cancelled while awaiting WHEN the deadline passes THEN it is held until then`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(address = FOREIGN)
+                givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(FOREIGN)), signed(revocation))
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    key(address = FOREIGN, status = PolymarketSessionKeyStatus.REVOKING).right()
+                coEvery { polymarketRepository.getWalletStatusByWalletId(USER_WALLET_ID.stringValue) } returns
+                    walletState(listOf(key(address = FOREIGN, status = PolymarketSessionKeyStatus.REVOKING))).right()
+                val interactor = createInteractor()
+                val revoking = launch { interactor.revoke(USER_WALLET_ID, FOREIGN).toList() }
+                advanceTimeBy(RELAY_POLL_MILLIS * 2)
+
+                // Act
+                revoking.cancel()
+                revoking.join()
+                val heldAfterCancel = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime - 1)
+                val heldBeforeDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(1)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(heldAfterCancel).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN a resumed authorization accepted WHEN resume THEN the wallet is held until the key is active`() =
+            runTest {
+                // Arrange
+                val pending = PolymarketPendingAuthorization(
+                    revocation = revocation(nonce = "7"),
+                    authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE),
+                    purpose = PolymarketPendingAuthorization.Purpose.EXTEND,
+                )
+                pendingAuthorizations.store(USER_WALLET_ID, pending)
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(8).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, pending.authorization) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.REVOKED)), listOf(key()))
+                val interactor = createInteractor()
+
+                // Act
+                val resuming = launch { interactor.resume(USER_WALLET_ID).toList() }
+                runCurrent()
+                val whilePending = depositWalletLock.heldBy(USER_WALLET_ID)
+                resuming.join()
+                val afterActive = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(whilePending).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(afterActive).isNull()
+            }
+
+        @Test
+        fun `GIVEN the authorization goes unanswered then unauthorized WHEN enable THEN the wallet stays held`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.Unauthorized.left(),
+                )
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+                val heldAfterRefusal = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Unauthorized).left(),
+                    ),
+                )
+                assertThat(heldAfterRefusal).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN the revocation goes unanswered then unauthorized WHEN revoke THEN the wallet stays held`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(address = FOREIGN)
+                givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(FOREIGN)), signed(revocation))
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.Unauthorized.left(),
+                )
+
+                // Act
+                val actual = createInteractor().revoke(USER_WALLET_ID, FOREIGN).toList().last()
+                val heldAfterRefusal = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Unauthorized).left(),
+                    ),
+                )
+                assertThat(heldAfterRefusal).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN the authorization goes unanswered then the wallet is not ready WHEN enable THEN it stays held`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.WalletNotReady.left(),
+                )
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+                val heldAfterRefusal = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotReady).left(),
+                    ),
+                )
+                assertThat(heldAfterRefusal).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN the wallet is linked and the resend goes unanswered WHEN enable THEN it stays held`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    PolymarketSessionKeyError.Network.left(),
+                )
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+                val heldAfterResend = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network).left(),
+                    ),
+                )
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+                assertThat(heldAfterResend).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN an expired previous key WHEN replace THEN the wallet is held until the new key is active`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization()) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.PENDING)), listOf(key()))
+                val interactor = createInteractor()
+
+                // Act
+                val replacing = launch {
+                    interactor.replace(
+                        userWalletId = USER_WALLET_ID,
+                        replacement = PolymarketSessionKeyDeviceState.Replace.ByRevocation(
+                            key(address = PREVIOUS, validUntil = null),
+                        ),
+                    ).toList()
+                }
+                runCurrent()
+                val whilePending = depositWalletLock.heldBy(USER_WALLET_ID)
+                replacing.join()
+                val afterActive = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(whilePending).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(afterActive).isNull()
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization()) }
+            }
+
+        @Test
+        fun `GIVEN the renewal authorization goes unanswered then not ready WHEN renew THEN the pair is kept`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(nonce = "7")
+                val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+                givenSigned(
+                    nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                    signed(revocation, authorization),
+                )
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    key(status = PolymarketSessionKeyStatus.REVOKING).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.WalletNotReady.left(),
+                )
+                givenWalletReads(emptyList(), listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
+
+                // Act
+                val actual = createInteractor().renew(USER_WALLET_ID).toList().last()
+                val batch = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotReady).left(),
+                    ),
+                )
+                assertThat(pendingAuthorizations.stored(USER_WALLET_ID)).isEqualTo(
+                    PolymarketPendingAuthorization(
+                        revocation = revocation,
+                        authorization = authorization,
+                        purpose = PolymarketPendingAuthorization.Purpose.EXTEND,
+                    ),
+                )
+                assertThat(batch).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+            }
+
+        @Test
+        fun `GIVEN the send in flight WHEN enable is cancelled THEN the wallet stays held until the deadline`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } coAnswers {
+                    awaitCancellation()
+                }
+                val interactor = createInteractor()
+                val enabling = launch { interactor.enable(USER_WALLET_ID).toList() }
+                runCurrent()
+
+                // Act
+                val heldWhileSending = depositWalletLock.heldBy(USER_WALLET_ID)
+                enabling.cancel()
+                enabling.join()
+                val heldAfterCancel = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) }
+                assertThat(heldWhileSending).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAfterCancel).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN a claim holds the wallet WHEN enable THEN it is in progress and nothing is signed`() = runTest {
+            // Arrange
+            depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { hold(by = Busy.CLAIM, deadline = DEADLINE) }
+
+            // Act
+            val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
+            )
+            coVerify(exactly = 0) { signBatches(any(), any()) }
+            assertThat(depositWalletLock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.CLAIM)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class MayStillExecute {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a failed send WHEN mayStillExecute THEN only an unanswered or echoed one may execute`(
+            model: MayStillExecuteModel,
+        ) {
+            // Act
+            val actual = model.error.mayStillExecute()
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels(): List<MayStillExecuteModel> {
+            val echoes = listOf(
+                PolymarketSessionKeyError.Network,
+                PolymarketSessionKeyError.UpstreamUnavailable,
+                PolymarketSessionKeyError.WalletBusy(retryAfter = null),
+                PolymarketSessionKeyError.SessionKeyBusy,
+                PolymarketSessionKeyError.Unknown(httpCode = 500, reason = null, detail = null),
+                PolymarketSessionKeyError.Failure(IllegalStateException("boom")),
+                PolymarketSessionKeyError.NonceAlreadyUsed,
+                PolymarketSessionKeyError.RelayerRejected(detail = null),
+                PolymarketSessionKeyError.Unauthorized,
+                PolymarketSessionKeyError.WalletNotAuthorized,
+                PolymarketSessionKeyError.WalletNotReady,
+            )
+            val refusals = listOf(
+                PolymarketSessionKeyError.KeyMissing,
+                PolymarketSessionKeyError.InvalidDigest,
+                PolymarketSessionKeyError.InvalidAddress(address = KEY),
+                PolymarketSessionKeyError.PreparationFailed(PolymarketOnboardingError.Network),
+                PolymarketSessionKeyError.SigningFailed(PolymarketSigningError.UserCancelled),
+                PolymarketSessionKeyError.InvalidWalletId,
+                PolymarketSessionKeyError.MalformedRequest,
+                PolymarketSessionKeyError.InvalidDeadline,
+                PolymarketSessionKeyError.InvalidValidUntil,
+                PolymarketSessionKeyError.InvalidCall,
+                PolymarketSessionKeyError.InvalidSignature,
+                PolymarketSessionKeyError.WalletNotOwned,
+                PolymarketSessionKeyError.SessionKeyNotFound,
+                PolymarketSessionKeyError.SessionKeyOwnedByAnotherWallet,
+                PolymarketSessionKeyError.DeviceHasSessionKey,
+                PolymarketSessionKeyError.InvalidReplacement,
+                PolymarketSessionKeyError.SessionKeyLimitReached,
+                PolymarketSessionKeyError.SessionKeyNotToggleable,
+            )
+            val staleEchoes = listOf(
+                null,
+                PolymarketSessionKeyError.NonceAlreadyUsed,
+                PolymarketSessionKeyError.RelayerRejected(detail = null),
+            )
+            val staleRefusals = listOf(
+                PolymarketSessionKeyError.InvalidDeadline,
+                PolymarketSessionKeyError.InvalidValidUntil,
+            )
+            val others = listOf(
+                PolymarketSessionKeyLifecycleError.KeyMissing,
+                PolymarketSessionKeyLifecycleError.OperationInProgress,
+                PolymarketSessionKeyLifecycleError.AuthorizationFailed(key()),
+                PolymarketSessionKeyLifecycleError.RevocationFailed(key()),
+                PolymarketSessionKeyLifecycleError.Unsettled(key()),
+                PolymarketSessionKeyLifecycleError.CredentialsUnavailable(
+                    sessionKey = key(),
+                    cause = PolymarketSessionCredentialsError.Key(PolymarketSessionKeyError.KeyMissing),
+                ),
+                PolymarketSessionKeyLifecycleError.OwnerCredentialsUnavailable(key()),
+            )
+            return echoes.map { MayStillExecuteModel(PolymarketSessionKeyLifecycleError.Failed(it), expected = true) } +
+                refusals.map { MayStillExecuteModel(PolymarketSessionKeyLifecycleError.Failed(it), expected = false) } +
+                staleEchoes.map {
+                    MayStillExecuteModel(PolymarketSessionKeyLifecycleError.StaleSignature(it), expected = true)
+                } +
+                staleRefusals.map {
+                    MayStillExecuteModel(PolymarketSessionKeyLifecycleError.StaleSignature(it), expected = false)
+                } +
+                others.map { MayStillExecuteModel(it, expected = false) }
+        }
+    }
+
+    data class MayStillExecuteModel(val error: PolymarketSessionKeyLifecycleError, val expected: Boolean)
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SettlesHold {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN an awaited outcome WHEN settlesHold THEN only a settled or refused one frees the wallet`(
+            model: SettlesHoldModel,
+        ) {
+            // Act
+            val actual = model.outcome.settlesHold()
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            SettlesHoldModel(outcome = key().right(), expected = true),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.AuthorizationFailed(key()).left(),
+                expected = true,
+            ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.RevocationFailed(key()).left(),
+                expected = true,
+            ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.CredentialsUnavailable(
+                    sessionKey = key(),
+                    cause = PolymarketSessionCredentialsError.Key(PolymarketSessionKeyError.KeyMissing),
+                ).left(),
+                expected = true,
+            ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.OwnerCredentialsUnavailable(key()).left(),
+                expected = true,
+            ),
+            SettlesHoldModel(outcome = PolymarketSessionKeyLifecycleError.Unsettled(key()).left(), expected = false),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network).left(),
+                expected = false,
+            ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.StaleSignature(cause = null).left(),
+                expected = false,
+            ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.StaleSignature(
+                    cause = PolymarketSessionKeyError.InvalidDeadline,
+                ).left(),
+                expected = false,
+            ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.InvalidSignature).left(),
+                expected = false,
+            ),
+            SettlesHoldModel(outcome = PolymarketSessionKeyLifecycleError.KeyMissing.left(), expected = false),
+            SettlesHoldModel(outcome = PolymarketSessionKeyLifecycleError.OperationInProgress.left(), expected = false),
+        )
+    }
+
+    data class SettlesHoldModel(
+        val outcome: Either<PolymarketSessionKeyLifecycleError, PolymarketSessionKey>,
+        val expected: Boolean,
+    )
 
     @Nested
     inner class Enable {
@@ -226,6 +1014,124 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             coVerify(exactly = 1) { signBatches(any(), any()) }
             coVerify(exactly = 3) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
         }
+
+        @Test
+        fun `GIVEN the wallet is not linked and the link succeeds WHEN enable THEN the same authorization is sent again`() =
+            runTest {
+                // Arrange
+                val authorization = authorization()
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    key(status = PolymarketSessionKeyStatus.PENDING).right(),
+                )
+                givenWalletReads(listOf(key()))
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(PolymarketSessionKeyProgress.Finished(key().right()))
+                coVerify(exactly = 1) { signBatches(any(), any()) }
+                coVerify(exactly = 2) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is not linked and the link is refused WHEN enable THEN it fails and nothing is resent`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotAuthorized).left(),
+                    ),
+                )
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is still not authorized after linking WHEN enable THEN it stops asking and fails`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotAuthorized).left(),
+                    ),
+                )
+                coVerify(exactly = 2) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+                verify(exactly = 1) { walletRelinker.stopAsking(USER_WALLET_ID) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is busy twice and then not linked WHEN enable THEN the same authorization is sent after one link`() =
+            runTest {
+                // Arrange
+                val authorization = authorization()
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletBusy(5.seconds).left(),
+                    PolymarketSessionKeyError.WalletBusy(5.seconds).left(),
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    key(status = PolymarketSessionKeyStatus.PENDING).right(),
+                )
+                givenWalletReads(listOf(key()))
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(PolymarketSessionKeyProgress.Finished(key().right()))
+                coVerify(exactly = 1) { signBatches(any(), any()) }
+                coVerify(exactly = 4) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            }
+
+        @Test
+        fun `GIVEN the deadline passes while the link sheet is open WHEN enable THEN the authorization is not sent again`() =
+            runTest {
+                // Arrange
+                val authorization = authorization()
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } coAnswers {
+                    delay(REVOCATION_WINDOW_MILLIS)
+                    true
+                }
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotAuthorized).left(),
+                    ),
+                )
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+                verify(exactly = 0) { walletRelinker.stopAsking(any()) }
+            }
 
         @Test
         fun `GIVEN the BFF refuses the key WHEN enable THEN nothing is resent`() = runTest {
@@ -556,19 +1462,18 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(batch).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batch).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(isBatchRun).isFalse()
                 enabling.join()
             }
 
         @Test
-        fun `GIVEN the collector is slow on authorizing WHEN another deposit wallet operation starts THEN it runs`() =
+        fun `GIVEN the collector is slow on authorizing WHEN a deposit wallet batch starts THEN it is busy until active`() =
             runTest {
                 // Arrange
                 givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
                 coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returns key().right()
                 val collecting = CompletableDeferred<Unit>()
-                var isClaimStarted = false
                 val interactor = createInteractor()
 
                 // Act
@@ -578,15 +1483,14 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                     }
                 }
                 runCurrent()
-                launch { depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { isClaimStarted = true } }
-                runCurrent()
-                val isStartedWhileCollecting = isClaimStarted
+                val whileCollecting = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
                 collecting.complete(Unit)
-                advanceUntilIdle()
+                enabling.join()
+                val afterActive = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(isStartedWhileCollecting).isTrue()
-                enabling.join()
+                assertThat(whileCollecting).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+                assertThat(afterActive).isEqualTo(Unit.right())
             }
     }
 
@@ -619,6 +1523,26 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
                 coVerify(exactly = 1) { tradingStore.markReadyOnExchange(USER_WALLET_ID, KEY, VALID_UNTIL) }
             }
+
+        @Test
+        fun `GIVEN the wallet is not authorized WHEN enableSigned THEN the link is never asked`() = runTest {
+            // Arrange
+            val authorization = authorization(nonce = "7")
+            coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotAuthorized).left(),
+                ),
+            )
+            coVerify(exactly = 0) { walletRelinker.relink(any()) }
+        }
 
         @Test
         fun `GIVEN the wallet moved off the signed nonce WHEN enableSigned THEN it ends stale and nothing is sent`() =
@@ -1003,6 +1927,36 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         }
 
         @Test
+        fun `GIVEN the link is made after the revocation and the authorization is refused WHEN renew THEN it asks once`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(nonce = "7")
+                val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+                givenSigned(
+                    nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                    signed(revocation, authorization),
+                )
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    key(status = PolymarketSessionKeyStatus.REVOKING).right(),
+                )
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+                givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
+
+                // Act
+                createInteractor().renew(USER_WALLET_ID).toList()
+
+                // Assert
+                coVerify(exactly = 2) { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) }
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
+                coVerify(exactly = 1) { signBatches(any(), any()) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+                verify(exactly = 1) { walletRelinker.stopAsking(USER_WALLET_ID) }
+            }
+
+        @Test
         fun `GIVEN Polymarket does not list the renewed key yet WHEN renew THEN it is authorized not ready`() =
             runTest {
                 // Arrange
@@ -1270,6 +2224,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                     positionsRepository = mockk(),
                     signer = mockk(),
                     depositWalletLock = depositWalletLock,
+                    currentTimeMillis = System::currentTimeMillis,
                 )
                 val interactor = createInteractor()
 
@@ -1280,7 +2235,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(claim).isEqualTo(PredictionClaimFailure.WalletBusy.left())
+                assertThat(claim).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
                 coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
                 renewing.join()
             }
@@ -1364,7 +2319,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(testScheduler.currentTime).isLessThan(FOLLOW_UP_DEADLINE_MILLIS + RELAY_POLL_MILLIS)
                 assertThat(progress).containsExactly(
@@ -1408,7 +2363,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(progress.last()).isEqualTo(
                     PolymarketSessionKeyProgress.Finished(
@@ -1556,6 +2511,85 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 ),
             ).inOrder()
         }
+
+        @Test
+        fun `GIVEN the wallet is not linked and the link succeeds WHEN revoke THEN the same revocation is sent again`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(address = FOREIGN)
+                givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(FOREIGN)), signed(revocation))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    key(address = FOREIGN, status = PolymarketSessionKeyStatus.REVOKING).right(),
+                )
+                givenWalletReads(listOf(key(address = FOREIGN, status = PolymarketSessionKeyStatus.REVOKED)))
+
+                // Act
+                val actual = createInteractor().revoke(USER_WALLET_ID, FOREIGN).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        key(address = FOREIGN, status = PolymarketSessionKeyStatus.REVOKED).right(),
+                    ),
+                )
+                coVerify(exactly = 2) { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) }
+                coVerify(exactly = 1) { signBatches(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the deadline passes while the link sheet is open WHEN revoke THEN the revocation is not sent again`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(address = FOREIGN)
+                givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(FOREIGN)), signed(revocation))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } coAnswers {
+                    delay(REVOCATION_WINDOW_MILLIS)
+                    true
+                }
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().revoke(USER_WALLET_ID, FOREIGN).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotAuthorized).left(),
+                    ),
+                )
+                coVerify(exactly = 1) { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+                verify(exactly = 0) { walletRelinker.stopAsking(any()) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is busy and then not linked WHEN revoke THEN the same revocation is sent after one link`() =
+            runTest {
+                // Arrange
+                val revocation = revocation()
+                givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY)), signed(revocation))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletBusy(5.seconds).left(),
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    key(status = PolymarketSessionKeyStatus.REVOKING).right(),
+                )
+                givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
+
+                // Act
+                val actual = createInteractor().revoke(USER_WALLET_ID, KEY).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(key(status = PolymarketSessionKeyStatus.REVOKED).right()),
+                )
+                coVerify(exactly = 1) { signBatches(any(), any()) }
+                coVerify(exactly = 3) { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            }
 
         @Test
         fun `GIVEN an unknown signer the BFF never lists WHEN revoke THEN it counts as revoked`() = runTest {
@@ -2196,6 +3230,56 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         }
 
         @Test
+        fun `GIVEN the wallet is not linked and the link succeeds WHEN setEnabled THEN the toggle is repeated`() =
+            runTest {
+                // Arrange
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    key().right(),
+                )
+
+                // Act
+                val actual = createInteractor().setEnabled(USER_WALLET_ID, KEY, isEnabled = true)
+
+                // Assert
+                assertThat(actual).isEqualTo(key().right())
+                coVerify(exactly = 2) { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is not linked and the link is refused WHEN setEnabled THEN the failure is returned`() =
+            runTest {
+                // Arrange
+                coEvery { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().setEnabled(USER_WALLET_ID, KEY, isEnabled = true)
+
+                // Assert
+                assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletNotAuthorized.left())
+                coVerify(exactly = 1) { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is still not authorized after linking WHEN setEnabled THEN it stops asking`() =
+            runTest {
+                // Arrange
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().setEnabled(USER_WALLET_ID, KEY, isEnabled = true)
+
+                // Assert
+                assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletNotAuthorized.left())
+                coVerify(exactly = 2) { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) }
+                verify(exactly = 1) { walletRelinker.stopAsking(USER_WALLET_ID) }
+            }
+
+        @Test
         fun `GIVEN the key is not toggleable WHEN setEnabled THEN it is not retried`() = runTest {
             // Arrange
             coEvery { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) } returns
@@ -2365,7 +3449,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(progress.last()).isEqualTo(
                     PolymarketSessionKeyProgress.Finished(
@@ -2478,6 +3562,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(8).right()
             coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, pending.authorization) } returns
                 PolymarketSessionKeyError.WalletNotAuthorized.left()
+            coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
             givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
 
             // Act
@@ -2490,6 +3575,8 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 ),
             )
             assertThat(pendingAuthorizations.stored(USER_WALLET_ID)).isEqualTo(pending)
+            coVerify(exactly = 0) { walletRelinker.relink(any()) }
+            coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, pending.authorization) }
         }
 
         @Test
@@ -2647,7 +3734,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
             // Assert
-            assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+            assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
             assertThat(batchAfterDeadline).isEqualTo(Unit.right())
             assertThat(progress.last()).isEqualTo(
                 PolymarketSessionKeyProgress.Finished(
@@ -3269,7 +4356,8 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         deriveApiCredentials = deriveApiCredentials,
         depositWalletLock = depositWalletLock,
         pendingAuthorizations = pendingAuthorizations,
-        clock = SchedulerClock(testScheduler),
+        walletRelinker = walletRelinker,
+        clock = SchedulerClock(testScheduler, NOW),
     )
 
     private fun givenSigned(
@@ -3312,14 +4400,17 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         sessionKeys = sessionKeys,
     )
 
-    private class SchedulerClock(private val scheduler: TestCoroutineScheduler) : Clock() {
-
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-
-        override fun withZone(zone: ZoneId?): Clock = this
-
-        override fun instant(): Instant = NOW.plusMillis(scheduler.currentTime)
-    }
+    private fun heldWithdrawal() = PredictionWithdrawalRecord(
+        batch = PredictionWithdrawalBatch(
+            ownerAddress = "0xowner",
+            depositWalletAddress = "0xdeposit",
+            nonce = "9",
+            deadline = (Instant.now().epochSecond + 600).toString(),
+            call = PolymarketApprovalCall(target = "0xtarget", value = "0", data = "0xa9059cbb"),
+            signature = "0xsignature",
+        ),
+        transactionId = "0x4f2c",
+    )
 
     private fun claimParams() = SubmitPredictionClaimInteractor.Params(
         userWalletId = USER_WALLET_ID,
@@ -3361,6 +4452,8 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         val VALID_UNTIL: Instant = NOW.plusSeconds(180L * 24 * 60 * 60)
         val DEADLINE = (NOW.epochSecond + 600).toString()
         val FOLLOW_UP_DEADLINE = (NOW.epochSecond + 1_200).toString()
+        const val REVOCATION_WINDOW_MILLIS = 600_000L
+        const val DEADLINE_MILLIS = 600_000L
         val CALL = PolymarketApprovalCall(target = DEPOSIT_WALLET, value = "0", data = "0x")
         val OWNER_CREDENTIALS = PolymarketApiCredentials(apiKey = "owner", secret = "s", passphrase = "p")
         val SESSION_CREDENTIALS = PolymarketApiCredentials(apiKey = "session", secret = "s", passphrase = "p")

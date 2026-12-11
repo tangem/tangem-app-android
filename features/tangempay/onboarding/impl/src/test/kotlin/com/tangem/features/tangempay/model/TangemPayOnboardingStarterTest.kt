@@ -2,16 +2,20 @@
 
 package com.tangem.features.tangempay.model
 
+import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
+import com.tangem.domain.models.kyc.KycCase
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -425,7 +429,7 @@ internal class TangemPayOnboardingStarterTest {
                     )
                 }
                 verify(exactly = 0) {
-                    router.replaceAll(WalletFeatureEntry, KycFeatureEntry(USER_WALLET_ID), onComplete = any())
+                    router.replaceAll(WalletFeatureEntry, ofType<KycFeatureEntry>(), onComplete = any())
                 }
             }
 
@@ -599,7 +603,7 @@ internal class TangemPayOnboardingStarterTest {
             val keepingCallbacks = TangemPayOnboardingStarter.Callbacks(
                 onLoadingChange = { isLoading -> loadingChanges += isLoading },
                 onExit = { exitCount++ },
-                shouldKeepBackStack = true,
+                backStack = BackStack.KeepUntilKyc,
             )
 
             // Act
@@ -616,6 +620,31 @@ internal class TangemPayOnboardingStarterTest {
             }
             verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
         }
+
+        @Test
+        fun `GIVEN USD account Sell entry WHEN onboarding reaches residency THEN carries token back stack into KYC`() =
+            runTest {
+                // Arrange
+                val sellCallbacks = TangemPayOnboardingStarter.Callbacks(
+                    onLoadingChange = {},
+                    onExit = {},
+                    backStack = BackStack.KeepCaller,
+                )
+
+                // Act
+                starter.startOnboarding(USER_WALLET_ID, campaignKey = null, sellCallbacks)
+
+                // Assert
+                verify(exactly = 1) {
+                    router.replaceCurrent(
+                        TangemPayEligibilityFeatureEntry(
+                            userWalletId = USER_WALLET_ID,
+                            shouldPreserveStackThroughKyc = true,
+                        ),
+                        onComplete = any(),
+                    )
+                }
+            }
 
         @Test
         fun `GIVEN campaign WHEN startOnboarding THEN order created before residency`() =
@@ -647,13 +676,17 @@ internal class TangemPayOnboardingStarterTest {
             }
 
         @Test
-        fun `GIVEN wallet WHEN openKyc THEN KYC opened directly`() = runTest {
+        fun `GIVEN wallet and source WHEN openKyc THEN KYC opened directly with that source`() = runTest {
             // Act
-            starter.openKyc(USER_WALLET_ID)
+            starter.openKyc(USER_WALLET_ID, REJECTED_SHEET_ORIGIN)
 
             // Assert
             verify(exactly = 1) {
-                router.replaceAll(WalletFeatureEntry, KycFeatureEntry(USER_WALLET_ID), onComplete = any())
+                router.replaceAll(
+                    WalletFeatureEntry,
+                    KycFeatureEntry(USER_WALLET_ID, REJECTED_SHEET_ORIGIN),
+                    onComplete = any(),
+                )
             }
         }
     }
@@ -690,3 +723,5 @@ internal class TangemPayOnboardingStarterTest {
         const val ORDER_ID = "order_1"
     }
 }
+
+private val REJECTED_SHEET_ORIGIN = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)

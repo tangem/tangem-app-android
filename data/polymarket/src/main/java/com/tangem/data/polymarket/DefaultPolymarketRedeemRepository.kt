@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import arrow.core.toNonEmptyListOrNull
+import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.polymarket.converter.PolymarketMarketVersionConverter
 import com.tangem.data.polymarket.error.PolymarketRedeemErrorResolver
@@ -27,6 +28,7 @@ internal class DefaultPolymarketRedeemRepository @Inject constructor(
     private val polymarketApi: PolymarketApi,
     private val errorResolver: PolymarketRedeemErrorResolver,
     private val dispatchers: CoroutineDispatcherProvider,
+    private val networkConnectionManager: NetworkConnectionManager,
 ) : PolymarketRedeemRepository {
 
     override suspend fun getCalls(
@@ -50,6 +52,7 @@ internal class DefaultPolymarketRedeemRepository @Inject constructor(
         walletId: String,
         batch: PredictionClaimBatch,
     ): Either<PolymarketRedeemError, PredictionClaimReceipt> = withContext(dispatchers.io) {
+        if (!networkConnectionManager.isOnlineSync) return@withContext PolymarketRedeemError.NoConnection.left()
         safeApiCall(
             call = {
                 polymarketApi.submitRedeem(walletId = walletId, request = batch.toRequest())

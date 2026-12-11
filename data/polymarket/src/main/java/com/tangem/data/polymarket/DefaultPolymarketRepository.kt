@@ -54,6 +54,8 @@ import com.tangem.data.polymarket.converter.PolymarketCategoryConverter
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketClobMarketInfo
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketEventsBatchFlow
@@ -91,9 +93,9 @@ import kotlinx.serialization.SerializationException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.math.BigInteger
 import java.net.HttpURLConnection
-import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -103,18 +105,16 @@ internal class DefaultPolymarketRepository @Inject constructor(
     private val geoApi: PolymarketGeoApi,
     private val relayerApi: PolymarketRelayerApi,
     private val clobApi: PolymarketClobApi,
+    private val configurationSource: PolymarketConfigurationSource,
     private val walletErrorResolver: PolymarketWalletErrorResolver,
     private val authErrorResolver: PolymarketAuthErrorResolver,
     private val eventErrorResolver: PolymarketEventErrorResolver,
     private val placeOrderErrorResolver: PredictionPlaceOrderErrorResolver,
     private val problemDetailParser: ProblemDetailParser,
     private val l2HeaderBuilder: PolymarketL2HeaderBuilder,
-    private val serverClock: DefaultPolymarketServerClock,
     private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketRepository {
-
-    private val builderCodeCache = AtomicReference<String?>(null)
 
     override suspend fun getCategories(userWalletId: UserWalletId): Either<DataError, List<PolymarketCategory>> =
         withContext(dispatchers.io) {
@@ -224,7 +224,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
             limit = limit,
             cursor = cursor,
         )
-        serverClock.record(response)
         return when (response) {
             is ApiResponse.Success -> PolymarketEventsPage(
                 events = response.data.events.map(PolymarketEventConverter::convert),
@@ -242,7 +241,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
         safeApiCall(
             call = {
                 val response = polymarketApi.getEvent(walletId = userWalletId.stringValue, eventId = eventId)
-                    .also(serverClock::record)
                     .bind()
                 PolymarketEventConverter.convert(response.event).right()
             },
@@ -252,17 +250,19 @@ internal class DefaultPolymarketRepository @Inject constructor(
 
     override suspend fun getSoccerEvent(
         userWalletId: UserWalletId,
+        sport: PolymarketMatchSport,
         eventId: String,
     ): Either<PolymarketEventError, PolymarketSoccerEvent> = withContext(dispatchers.io) {
         safeApiCall(
             call = {
                 val response = polymarketApi.getSoccerEvent(
                     walletId = userWalletId.stringValue,
+                    sport = sport.value,
                     eventId = eventId,
                 ).bind()
-                Either.catch { PolymarketSoccerEventConverter.convert(response.event) }
+                Either.catch { PolymarketSoccerEventConverter.convert(response.event, sport) }
                     .mapLeft { error ->
-                        TangemLogger.e("Unable to convert soccer event", error)
+                        TangemLogger.e("Unable to convert ${sport.value} match", error)
                         PolymarketEventError.Unknown(httpCode = null, detail = error.message)
                     }
             },
@@ -355,6 +355,28 @@ internal class DefaultPolymarketRepository @Inject constructor(
                 PredictionOrderStateConverter.convert(value = response).right()
             },
             onError = { it.toOrderStateError().left() },
+        )
+    }
+
+    override suspend fun getClobMarketInfo(
+        conditionId: String,
+    ): Either<PredictionOrderQuoteError, PolymarketClobMarketInfo> = withContext(dispatchers.io) {
+        safeApiCall(
+            call = {
+                val info = clobApi.getMarketInfo(conditionId).bind()
+                Either.catch {
+                    val rate = info.fees?.rate?.toClobNumber() ?: BigDecimal.ZERO
+                    val exponent = info.fees?.exponent?.toClobNumber()
+                        ?.setScale(0, RoundingMode.DOWN)?.intValueExact() ?: 1
+                    require(rate.signum() >= 0)
+                    PolymarketClobMarketInfo(
+                        info.tickSize?.toClobNumber()?.takeIf { it.signum() > 0 },
+                        rate,
+                        exponent.coerceAtLeast(0),
+                    )
+                }.mapLeft { PredictionOrderQuoteError.Unknown(null, it.message) }
+            },
+            onError = { it.toQuoteError().left() },
         )
     }
 
@@ -456,7 +478,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
     ): Either<PolymarketWalletError, PolymarketWalletState> = withContext(dispatchers.io) {
         safeApiCall(
             call = {
-                val response = polymarketApi.getWalletStatusByWalletId(walletIdHeader = walletId, walletId = walletId)
+                val response = polymarketApi.getWalletStatusByWalletId(walletId = walletId)
                 PolymarketWalletConverter.toState(response.bind()).right()
             },
             onError = { walletErrorResolver.resolve(it).left() },
@@ -490,7 +512,6 @@ internal class DefaultPolymarketRepository @Inject constructor(
                     walletId = walletId,
                     request = PolymarketWalletDeployRequest(
                         ownerAddress = ownerAddress,
-                        walletId = walletId,
                         depositWalletAddress = depositWalletAddress,
                     ),
                 ).bind()
@@ -516,18 +537,8 @@ internal class DefaultPolymarketRepository @Inject constructor(
         )
     }
 
-    override suspend fun getBuilderCode(walletId: String): Either<DataError, String> = withContext(dispatchers.io) {
-        builderCodeCache.get()?.let { return@withContext it.right() }
-
-        safeApiCall(
-            call = {
-                polymarketApi.getConfiguration(walletId = walletId).bind().builderCode
-                    .also(builderCodeCache::set)
-                    .right()
-            },
-            onError = { DataError.NetworkError.NoInternetConnection().left() },
-        )
-    }
+    override suspend fun getBuilderCode(walletId: String): Either<DataError, String> =
+        configurationSource.get(walletId = walletId).map(PolymarketConfiguration::builderCode)
 
     override suspend fun checkGeoblock(): Either<DataError, PolymarketGeoblock> = withContext(dispatchers.io) {
         safeApiCall(
@@ -734,7 +745,11 @@ internal class DefaultPolymarketRepository @Inject constructor(
         return tail.startsWith(expected)
     }
 
+    private fun String.toClobNumber(): BigDecimal =
+        toBigDecimal().setScale(CLOB_NUMBER_SCALE, RoundingMode.HALF_UP).stripTrailingZeros()
+
     private companion object {
+        const val CLOB_NUMBER_SCALE = 6
         const val PRICE_BATCH_LIMIT = 500
         const val DEFAULT_LIMIT = 20
         const val WALLET_NONCE_TYPE = "WALLET"

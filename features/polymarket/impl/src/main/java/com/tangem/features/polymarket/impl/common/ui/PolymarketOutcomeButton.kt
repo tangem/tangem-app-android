@@ -46,6 +46,13 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.stateDescription
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.stringResourceSafe
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_checkmark_20
 
 /**
  * A market outcome button: the price is always shown whole, the title gives way and truncates with an ellipsis.
@@ -58,7 +65,10 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
  * @param appearance accent of the button, see [PolymarketOutcomeButton.Appearance]
  * @param size height preset, see [PolymarketOutcomeButton.Size]
  * @param price share price shown after the title, e.g. "25¢"; `null` shows the title alone
+ * @param hasPrediction the user holds this outcome: a checkmark stands before the title
  * @param isEnabled `false` fades the button and ignores taps
+ * @param horizontalPadding side padding instead of the one of [size]; a row of more than two buttons narrows it to
+ *  leave the titles their room
  */
 @Composable
 internal fun PolymarketOutcomeButton(
@@ -68,17 +78,23 @@ internal fun PolymarketOutcomeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     price: TextReference? = null,
+    hasPrediction: Boolean = false,
     isEnabled: Boolean = true,
+    horizontalPadding: Dp? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val colors = appearance.colors()
     val dimensions = size.dimensions()
+    val predictionDescription = stringResourceSafe(R.string.prediction_crypto_your_prediction)
 
     TangemSurface(
         modifier = modifier
             .alpha(if (isEnabled) 1f else DISABLED_ALPHA)
-            .semantics(mergeDescendants = true) { role = Role.Button },
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (hasPrediction) stateDescription = predictionDescription
+            },
         color = colors.background,
         border = if (isFocused) {
             BorderStroke(width = FOCUS_RING_WIDTH, color = TangemTheme.colors3.interaction.focusRing.brand)
@@ -95,10 +111,11 @@ internal fun PolymarketOutcomeButton(
                 modifier = Modifier
                     .heightIn(min = dimensions.height)
                     .widthIn(min = dimensions.minWidth)
-                    .padding(horizontal = dimensions.horizontalPadding),
+                    .padding(horizontal = horizontalPadding ?: dimensions.horizontalPadding),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (hasPrediction) PredictionMark(tint = colors.icon)
                 Text(
                     modifier = Modifier.weight(weight = 1f, fill = false),
                     text = title.resolveReference(),
@@ -108,35 +125,38 @@ internal fun PolymarketOutcomeButton(
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (price != null) {
-                    val priceText = price.resolveReference()
-                    if (LocalPolymarketPriceAnimationEnabled.current) {
-                        Text(text = PRICE_SEPARATOR, color = colors.content, style = labelStyle(), softWrap = false)
-                        val locale = Locale.getDefault()
-                        val decimalSeparator = remember(locale) {
-                            DecimalFormatSymbols.getInstance(locale).decimalSeparator
-                        }
-                        TextAnimatedCounter(
-                            text = priceText,
-                            decimalSeparator = decimalSeparator,
-                            style = labelStyle().copy(color = colors.content),
-                            animationSpec = tween(
-                                durationMillis = PRICE_ANIMATION_DURATION,
-                                easing = PriceAnimationEasing,
-                            ),
-                        )
-                    } else {
-                        Text(
-                            text = PRICE_SEPARATOR + priceText,
-                            color = colors.content,
-                            style = labelStyle(),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
+                price?.let { Price(text = it.resolveReference(), color = colors.content) }
             }
         }
+    }
+}
+
+@Composable
+private fun PredictionMark(tint: Color) {
+    Icon(
+        modifier = Modifier
+            .padding(end = PredictionMarkGap)
+            .size(PredictionMarkSize),
+        imageVector = Icons.ic_checkmark_20,
+        contentDescription = null,
+        tint = tint,
+    )
+}
+
+@Composable
+private fun Price(text: String, color: Color) {
+    if (LocalPolymarketPriceAnimationEnabled.current) {
+        Text(text = PRICE_SEPARATOR, color = color, style = labelStyle(), softWrap = false)
+        val locale = Locale.getDefault()
+        val decimalSeparator = remember(locale) { DecimalFormatSymbols.getInstance(locale).decimalSeparator }
+        TextAnimatedCounter(
+            text = text,
+            decimalSeparator = decimalSeparator,
+            style = labelStyle().copy(color = color),
+            animationSpec = tween(durationMillis = PRICE_ANIMATION_DURATION, easing = PriceAnimationEasing),
+        )
+    } else {
+        Text(text = PRICE_SEPARATOR + text, color = color, style = labelStyle(), maxLines = 1, softWrap = false)
     }
 }
 
@@ -157,7 +177,7 @@ internal object PolymarketOutcomeButton {
     }
 }
 
-private class AppearanceColors(val background: Color, val content: Color)
+private class AppearanceColors(val background: Color, val content: Color, val icon: Color)
 
 private class SizeDimensions(val height: Dp, val minWidth: Dp, val horizontalPadding: Dp)
 
@@ -167,14 +187,17 @@ private fun PolymarketOutcomeButton.Appearance.colors(): AppearanceColors = when
     PolymarketOutcomeButton.Appearance.Info -> AppearanceColors(
         background = TangemTheme.colors3.bg.status.infoSubtle,
         content = TangemTheme.colors3.text.accent.blue,
+        icon = TangemTheme.colors3.icon.status.info,
     )
     PolymarketOutcomeButton.Appearance.Neutral -> AppearanceColors(
         background = TangemTheme.colors3.bg.tertiary,
         content = TangemTheme.colors3.text.primary,
+        icon = TangemTheme.colors3.icon.primary,
     )
     PolymarketOutcomeButton.Appearance.Error -> AppearanceColors(
         background = TangemTheme.colors3.bg.status.errorSubtle,
         content = TangemTheme.colors3.text.accent.red,
+        icon = TangemTheme.colors3.icon.status.error,
     )
 }
 
@@ -215,6 +238,8 @@ private const val PRICE_SEPARATOR = " • "
 private const val MAX_FONT_SCALE = 1.3f
 private const val DISABLED_ALPHA = 0.4f
 private val FOCUS_RING_WIDTH = 2.dp
+private val PredictionMarkSize = 20.dp
+private val PredictionMarkGap = 6.dp
 
 @Preview(name = "Light", showBackground = true, widthDp = 360)
 @Preview(name = "Dark", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -247,6 +272,7 @@ private fun PolymarketOutcomeButtonPreview() {
                     modifier = Modifier.weight(1f),
                     title = stringReference("Yes"),
                     price = stringReference("25¢"),
+                    hasPrediction = true,
                     appearance = PolymarketOutcomeButton.Appearance.Info,
                     size = PolymarketOutcomeButton.Size.X11,
                     onClick = {},

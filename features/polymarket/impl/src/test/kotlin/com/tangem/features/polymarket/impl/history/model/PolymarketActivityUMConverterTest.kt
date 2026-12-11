@@ -154,6 +154,41 @@ internal class PolymarketActivityUMConverterTest {
         assertThat(rows.last().onClick).isNotNull()
     }
 
+    @Test
+    fun `GIVEN won and lost redeem rows of the same claim WHEN converted THEN both rows stay separate`() {
+        // Arrange
+        val base = historyTrade(PolymarketActivity.Type.REDEEM).copy(transactionHash = "0xabc")
+        val market = requireNotNull(base.market).copy(conditionId = "0xdef")
+        val won = base.copy(
+            id = "won",
+            amount = BigDecimal("400.00"),
+            redeemResult = PolymarketActivity.RedeemResult.WON,
+            market = market.copy(outcome = "Yes", outcomeIndex = 0),
+        )
+        val lost = base.copy(
+            id = "lost",
+            amount = BigDecimal.ZERO,
+            redeemResult = PolymarketActivity.RedeemResult.LOST,
+            market = market.copy(outcome = "No", outcomeIndex = 1),
+        )
+        val clicked = mutableListOf<PolymarketActivity>()
+
+        // Act
+        val rows = PolymarketActivityUMConverter(clock).convert(listOf(won, lost)) { clicked += it }
+            .single().activities
+        rows.forEach { requireNotNull(it.onClick).invoke() }
+
+        // Assert
+        assertThat(rows.map { it.id }).containsExactly("won", "lost").inOrder()
+        assertThat(rows.map { it.type })
+            .containsExactly(PolymarketActivityRowUM.Type.REDEEMED, PolymarketActivityRowUM.Type.LOST)
+            .inOrder()
+        assertThat(rows.map { it.amount })
+            .containsExactly(stringReference("+ $400.00"), stringReference(MINUS))
+            .inOrder()
+        assertThat(clicked).containsExactly(won, lost).inOrder()
+    }
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN an activity amount WHEN converted THEN the row shows whole cents or a dash when they round to zero`(

@@ -20,7 +20,9 @@ internal data class BlockchainProvidersUM(
         val blockchainSymbol: String,
         val providers: ImmutableList<ProviderUM>,
         val isExpanded: Boolean,
+        val canRemoveProvider: Boolean,
         val onDrop: (prev: Int, current: Int) -> Unit,
+        val onRemoveProviderClick: (index: Int) -> Unit,
         val addPublicProviderDialog: AddPublicProviderDialogUM,
     )
 

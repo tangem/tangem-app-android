@@ -217,7 +217,7 @@ internal fun FooStory(state: FooStory, modifier: Modifier = Modifier) {
 **Stateless (`data object`) pages are reserved for components with no
 configurable parameters at all.**
 
-See `TangemLoaderStory` and `TangemBadgeStory` for reference implementations.
+See `TangemLoaderStory` and `TangemBadgeV2Story` for reference implementations.
 
 ### Layout
 
@@ -261,7 +261,7 @@ Row(
 }
 ```
 
-See `TangemLoaderStory` (size selector) and `TangemBadgeStory.ColorToggle`
+See `TangemLoaderStory` (size selector) and `TangemBadgeV2Story.StatusSelector`
 for reference implementations.
 
 ### Colors

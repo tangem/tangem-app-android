@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
@@ -17,6 +16,7 @@ import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
+import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.TangemPayBankWithdrawComponent
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
@@ -24,7 +24,6 @@ import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithd
 import com.tangem.features.tangempay.withdraw.bank.preview.TangemPayBankWithdrawPreviewComponent
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,9 +42,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     private val getBankAccountsUseCase: GetBankAccountsUseCase,
     private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase,
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase,
-    private val speiAvailability: BankWithdrawSpeiAvailability,
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model(), TangemPayBankWithdrawPreviewComponent.ModelCallback {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawComponent.Params>()
@@ -62,9 +59,8 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     val isSavedAccountsLoaded: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
-    @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED")
-    val isMxnEnabled: Boolean
-        get() = moneyAccountFeatureToggles.isMxnEnabled
+    val isSuccessShown: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
     private val savedNewRecipients = mutableSetOf<BankAccountDetails>()
 
@@ -173,6 +169,10 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         params.onWithdrawSent()
     }
 
+    fun onSuccessShown() {
+        isSuccessShown.value = true
+    }
+
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */
     private fun prefetchResidency() {
         if (TangemPayBankWithdrawInnerRoute.RecipientDetails !in BankWithdrawFlow.steps(params.entry)) return
@@ -187,7 +187,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         modelScope.launch {
             getBankAccountsUseCase(
                 userWalletId = params.userWalletId,
-                includeSpeiRecipients = speiAvailability.isOffered(params.sourceAccount),
+                includeSpeiRecipients = params.sourceAccount is BankWithdrawSourceAccount.Money,
             ).fold(
                 ifLeft = { error -> TangemLogger.withTag(TAG).e("Failed to load saved bank accounts: $error") },
                 ifRight = { accounts ->

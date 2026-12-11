@@ -3,8 +3,8 @@ package com.tangem.common.ui.markets.action
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.account.AccountStatus
@@ -13,6 +13,9 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
+import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorSource
 import com.tangem.utils.Provider
 import io.mockk.clearMocks
 import io.mockk.every
@@ -34,15 +37,16 @@ internal class TokenActionsHandlerUnavailabilityTest {
     private val router: Router = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val jointAccountAnalyticsEvents: ExternalJointAccountAnalyticsEvents = mockk()
     private val handledActions = mutableListOf<TokenActionsHandler.HandledQuickAction>()
 
     private val handler = TokenActionsHandler(
         router = router,
         clipboardManager = mockk(relaxed = true),
         uiMessageSender = uiMessageSender,
-        getOfframpUrlUseCase = mockk(relaxed = true),
-        urlOpener = mockk(relaxed = true),
+        offrampLauncher = mockk(relaxed = true),
         analyticsEventHandler = analyticsEventHandler,
+        jointAccountAnalyticsEvents = jointAccountAnalyticsEvents,
         currentAppCurrency = Provider { mockk(relaxed = true) },
         onHandleQuickAction = { handled, _ -> handledActions.add(handled) },
         coroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -57,7 +61,8 @@ internal class TokenActionsHandlerUnavailabilityTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, uiMessageSender, analyticsEventHandler)
+        clearMocks(router, uiMessageSender, analyticsEventHandler, jointAccountAnalyticsEvents)
+        every { jointAccountAnalyticsEvents.fakedoorPopupDisplayed(any(), any(), any()) } returns FAKEDOOR_EVENT
         handledActions.clear()
     }
 
@@ -150,29 +155,27 @@ internal class TokenActionsHandlerUnavailabilityTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(
-                JointAccountFakedoorAnalyticsEvent(
-                    source = JointAccountFakedoorAnalyticsEvent.Source.Transfer,
-                    action = model.expected,
-                    blockchain = currency.network.name,
-                    token = currency.symbol,
-                ),
+            jointAccountAnalyticsEvents.fakedoorPopupDisplayed(
+                source = FakedoorSource.Transfer,
+                action = model.expected,
+                currency = currency,
             )
         }
+        verify(exactly = 1) { analyticsEventHandler.send(FAKEDOOR_EVENT) }
     }
 
     data class FakedoorModel(
         val action: TokenActionsBSContentUM.Action,
-        val expected: JointAccountFakedoorAnalyticsEvent.Action,
+        val expected: FakedoorAction,
     )
 
     private fun provideFakedoorModels() = listOf(
-        FakedoorModel(TokenActionsBSContentUM.Action.Exchange, JointAccountFakedoorAnalyticsEvent.Action.Swap),
+        FakedoorModel(TokenActionsBSContentUM.Action.Exchange, FakedoorAction.Swap),
         FakedoorModel(
             action = TokenActionsBSContentUM.Action.SendWithSwap,
-            expected = JointAccountFakedoorAnalyticsEvent.Action.SwapAndSend,
+            expected = FakedoorAction.SwapAndSend,
         ),
-        FakedoorModel(TokenActionsBSContentUM.Action.Sell, JointAccountFakedoorAnalyticsEvent.Action.Sell),
+        FakedoorModel(TokenActionsBSContentUM.Action.Sell, FakedoorAction.Sell),
     )
 
     @Test
@@ -194,11 +197,15 @@ internal class TokenActionsHandlerUnavailabilityTest {
         )
 
         // Assert
-        verify(exactly = 0) { analyticsEventHandler.send(ofType<JointAccountFakedoorAnalyticsEvent>()) }
+        verify(exactly = 0) { jointAccountAnalyticsEvents.fakedoorPopupDisplayed(any(), any(), any()) }
     }
 
     private val jointHeldBackActions = listOf(
         TokenActionsState.ActionState.Swap(ScenarioUnavailabilityReason.JointAccount, shouldShowBadge = false),
         TokenActionsState.ActionState.Sell(ScenarioUnavailabilityReason.JointAccount),
     )
+
+    private companion object {
+        val FAKEDOOR_EVENT = AnalyticsEvent(category = "Joint Account", event = "Fakedoor Popup Displayed")
+    }
 }
