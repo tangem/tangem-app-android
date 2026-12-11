@@ -21,12 +21,13 @@ internal class PolymarketEventOrders(
     private val messageSender: UiMessageSender,
     private val regionAccess: PredictionRegionAccess,
     private val isQuickOrderEnabled: () -> Boolean,
-    private val orderOrigin: PredictionsAnalytics.OrderOrigin =
-        PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+    private val orderOrigin: PredictionsAnalytics.Origin =
+        PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
 ) {
 
     val quickOrderNavigation = SlotNavigation<PolymarketQuickOrderConfig>()
 
+    @Suppress("LongParameterList")
     fun buy(
         eventTitle: String?,
         eventId: String,
@@ -35,7 +36,8 @@ internal class PolymarketEventOrders(
         market: PolymarketMarket?,
         outcomePresentation: PolymarketOutcomePresentation? = null,
         windowEndMillis: Long? = null,
-        orderOrigin: PredictionsAnalytics.OrderOrigin = this.orderOrigin,
+        orderOrigin: PredictionsAnalytics.Origin = this.orderOrigin,
+        analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = eventId),
     ) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
@@ -49,6 +51,7 @@ internal class PolymarketEventOrders(
                 market = market,
                 outcomePresentation = outcomePresentation,
                 orderOrigin = orderOrigin,
+                analyticsEvent = analyticsEvent,
             )
             quickOrderNavigation.activate(
                 PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = windowEndMillis),
@@ -63,6 +66,7 @@ internal class PolymarketEventOrders(
                     market = market,
                     outcomePresentation = outcomePresentation,
                     orderOrigin = orderOrigin,
+                    analyticsEvent = analyticsEvent,
                 ),
             )
         }
@@ -74,6 +78,7 @@ internal class PolymarketEventOrders(
         assetId: String,
         market: PolymarketMarket,
         outcomePresentation: PolymarketOutcomePresentation? = null,
+        analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties.Empty,
     ) {
         if (assetId in held.confirming) return
         val position = held.positions[assetId] ?: return
@@ -87,6 +92,7 @@ internal class PolymarketEventOrders(
                 marketId = market.id,
                 outcomePresentation = outcomePresentation,
                 orderOrigin = orderOrigin,
+                analyticsEvent = analyticsEvent,
             )
             quickOrderNavigation.activate(
                 PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = null),
@@ -99,6 +105,7 @@ internal class PolymarketEventOrders(
                     marketId = market.id,
                     outcomePresentation = outcomePresentation,
                     orderOrigin = orderOrigin,
+                    analyticsEvent = analyticsEvent,
                 ),
             )
         }

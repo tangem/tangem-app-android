@@ -9,6 +9,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetConfig
@@ -173,7 +174,15 @@ internal class PlacePredictionOrderModel @Inject constructor(
             PolymarketRoute.EventDetails(
                 eventId = liveEventId,
                 userWalletId = params.userWalletId,
-                analyticsCategory = params.orderOrigin.category,
+                analyticsOrigin = PredictionsAnalytics.Origin(
+                    source = PredictionsAnalytics.Source.Other,
+                    category = params.orderOrigin.category,
+                ),
+                analyticsEvent = PredictionsAnalytics.EventProperties(
+                    id = liveEventId,
+                    slug = params.analyticsEvent.slug.takeIf { params.analyticsEvent.id == liveEventId },
+                    type = params.analyticsEvent.type,
+                ),
             ),
         )
     }

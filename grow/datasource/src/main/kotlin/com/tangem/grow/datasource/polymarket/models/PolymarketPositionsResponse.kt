@@ -67,6 +67,7 @@ data class PolymarketOpenPositionDto(
     @Json(name = "dataFetchedAt") val dataFetchedAt: String? = null,
     @Json(name = "version") val version: String? = null,
     @Json(name = "resolutionSource") val resolutionSource: String? = null,
+    @Json(name = "eventType") val eventType: String? = null,
 )
 
 @Serializable

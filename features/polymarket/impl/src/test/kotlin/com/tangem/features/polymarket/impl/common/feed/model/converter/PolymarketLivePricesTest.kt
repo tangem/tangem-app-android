@@ -108,7 +108,7 @@ internal class PolymarketLivePricesTest {
         // Arrange
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
-            {}, { event, market, asset -> clicks += Triple(event, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
+            {}, { event, market, asset -> clicks += Triple(event.id, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
         val event = event()
         val refreshed = event.copy(title = "New title", markets = event.markets.map { market ->
@@ -150,7 +150,7 @@ internal class PolymarketLivePricesTest {
         val quotes = asks.mapValues { (id, ask) -> quote(ask).copy(assetId = id) }
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
-            {}, { id, market, asset -> clicks += Triple(id, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
+            {}, { event, market, asset -> clicks += Triple(event.id, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
         // Act

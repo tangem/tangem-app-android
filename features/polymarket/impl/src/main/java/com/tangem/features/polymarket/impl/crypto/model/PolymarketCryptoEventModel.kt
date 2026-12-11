@@ -105,7 +105,10 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     init {
         if (!params.isAnalyticsOpenedReported) {
             analyticsEventHandler.send(
-                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+                PredictionsAnalyticsEvent.EventScreenOpened(
+                    origin = params.analyticsOrigin,
+                    event = params.analyticsEvent,
+                ),
             )
         }
         modelScope.launch { controller.state.collect(::show) }
@@ -174,7 +177,8 @@ internal class PolymarketCryptoEventModel @Inject constructor(
         val market = shown.markets.firstOrNull() ?: return
         val options = content.quickBetOptions(assetId)
         val windowEndMillis = content.windows.window.end.toEpochMilli()
-        val orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory)
+        val orderOrigin = PredictionsAnalytics.Origin.eventDetails(params.analyticsOrigin.category)
+        val analyticsEvent = PredictionsAnalytics.EventProperties.from(shown)
         val order = when (action) {
             is PolymarketCryptoQuickBetUM.Action.Buy -> {
                 if (PolymarketCryptoQuickBetOption.CustomAmount !in options) return
@@ -186,6 +190,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
                     amount = action.amount,
                     closesAtMillis = windowEndMillis,
                     orderOrigin = orderOrigin,
+                    analyticsEvent = analyticsEvent,
                 )
             }
             PolymarketCryptoQuickBetUM.Action.CashOut -> {
@@ -197,6 +202,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
                     marketId = market.id,
                     closesAtMillis = windowEndMillis,
                     orderOrigin = orderOrigin,
+                    analyticsEvent = analyticsEvent,
                 )
             }
         }

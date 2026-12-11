@@ -129,7 +129,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         messageSender = messageSender,
         regionAccess = regionAccess,
         isQuickOrderEnabled = { toggles.isPolymarketFastOrdersEnabled },
-        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory),
+        orderOrigin = PredictionsAnalytics.Origin.eventDetails(params.analyticsOrigin.category),
     )
     val quickOrderNavigation = orders.quickOrderNavigation
 
@@ -139,7 +139,10 @@ internal class PolymarketSoccerModel @Inject constructor(
     init {
         if (!params.isAnalyticsOpenedReported) {
             analyticsEventHandler.send(
-                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+                PredictionsAnalyticsEvent.EventScreenOpened(
+                    origin = params.analyticsOrigin,
+                    event = params.analyticsEvent,
+                ),
             )
         }
         if (toggles.isMatchScreenEnabled(params.sport)) {
@@ -223,6 +226,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             assetId = target.assetId,
             market = loaded?.findMarket(marketId = target.marketId)?.withMatchIcon(loaded),
             outcomePresentation = loaded?.resolveMatchPick(marketId = target.marketId, assetId = target.assetId),
+            analyticsEvent = loaded?.let(PredictionsAnalytics.EventProperties::from) ?: params.analyticsEvent,
         )
     }
 
@@ -259,6 +263,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             } else {
                 loaded.resolveMatchPick(marketId = bet.marketId, assetId = bet.assetId) ?: betPresentation
             },
+            analyticsEvent = PredictionsAnalytics.EventProperties.from(loaded),
         )
     }
 

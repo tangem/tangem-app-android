@@ -18,6 +18,7 @@ import com.tangem.domain.polymarket.model.PolymarketActivity.Type
 import com.tangem.domain.polymarket.model.PolymarketActivityFilter
 import com.tangem.domain.polymarket.model.PolymarketActivityState
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.history.PolymarketHistoryComponent
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.Content
@@ -191,21 +192,29 @@ internal class PolymarketHistoryModel @Inject constructor(
     }
 
     private fun openDetails(activity: PolymarketActivity) {
-        val openPrediction = activity.market?.event?.let { it.parentEventId ?: it.eventId }
-            ?.takeIf(String::isNotBlank)
-            ?.let { eventId ->
-                {
-                    dismissDetails()
-                    router.push(
-                        PolymarketRoute.EventDetails(
-                            eventId = eventId,
-                            userWalletId = params.userWalletId,
-                            marketId = activity.market?.marketId,
-                            assetId = activity.order?.assetId,
+        val activityEvent = activity.market?.event
+        val targetEventId = activityEvent?.let { it.parentEventId ?: it.eventId }?.takeIf(String::isNotBlank)
+        val openPrediction = if (activityEvent != null && targetEventId != null) {
+            {
+                dismissDetails()
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = targetEventId,
+                        userWalletId = params.userWalletId,
+                        marketId = activity.market?.marketId,
+                        assetId = activity.order?.assetId,
+                        analyticsOrigin = PredictionsAnalytics.Origin.Activity,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = targetEventId,
+                            slug = activityEvent.slug.takeIf { activityEvent.parentEventId == null },
+                            type = activityEvent.eventType,
                         ),
-                    )
-                }
+                    ),
+                )
             }
+        } else {
+            null
+        }
         uiState.update { it.copy(details = detailsConverter.convert(activity, openPrediction)) }
     }
 

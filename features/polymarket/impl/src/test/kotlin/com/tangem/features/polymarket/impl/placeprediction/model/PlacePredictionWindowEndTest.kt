@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.usecase.WINDOW_END_CHECK_MILLIS
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionNotificationUM
@@ -410,7 +411,11 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
             // Assert
             verify(exactly = 1) {
                 router.replaceCurrent(
-                    PolymarketRoute.EventDetails(eventId = NEXT_EVENT_ID, userWalletId = USER_WALLET_ID),
+                    PolymarketRoute.EventDetails(
+                        eventId = NEXT_EVENT_ID,
+                        userWalletId = USER_WALLET_ID,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = NEXT_EVENT_ID),
+                    ),
                     any(),
                 )
             }

@@ -359,6 +359,7 @@ internal class PolymarketSoccerModelTest {
                         title = stringReference("HOM +1.5"),
                         accent = PolymarketOutcomeAccent.Info,
                     ),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
             )
         }
@@ -392,6 +393,7 @@ internal class PolymarketSoccerModelTest {
                         title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
             )
         }
@@ -423,6 +425,7 @@ internal class PolymarketSoccerModelTest {
                     marketId = market.id,
                     assetId = outcome.assetId,
                     market = market.withMatchIcon(),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
             )
         }
@@ -458,6 +461,11 @@ internal class PolymarketSoccerModelTest {
                         outcomePresentation = PolymarketOutcomePresentation(
                             title = stringReference("HOM +1.5"),
                             accent = PolymarketOutcomeAccent.Info,
+                        ),
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "main",
+                            slug = "match",
+                            type = "american_football",
                         ),
                     ),
                     eventTitle = nflMatch.title,
@@ -496,6 +504,7 @@ internal class PolymarketSoccerModelTest {
                         title = resourceReference(R.string.prediction_sports_draw),
                         accent = PolymarketOutcomeAccent.Neutral,
                     ),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
             )
         }
@@ -529,6 +538,7 @@ internal class PolymarketSoccerModelTest {
                         title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(soccerEvent(listOf(card))),
                 ),
                 eventTitle = soccerEvent(listOf(card)).title,
                 windowEndMillis = null,
@@ -548,7 +558,17 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         assertThat(quickOrders?.configuration).isNull()
-        verify { router.push(PolymarketRoute.PlacePrediction(wallet, "child", "market", "token")) }
+        verify {
+            router.push(
+                PolymarketRoute.PlacePrediction(
+                    userWalletId = wallet,
+                    eventId = "child",
+                    marketId = "market",
+                    assetId = "token",
+                    analyticsEvent = PredictionsAnalytics.EventProperties(id = "child", type = "soccer"),
+                ),
+            )
+        }
         model.onDestroy()
     }
 
@@ -589,7 +609,8 @@ internal class PolymarketSoccerModelTest {
                     positionId = HOME_POSITION,
                     marketId = "left",
                     outcomePresentation = HOME_PICK,
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
                 eventTitle = "Home vs Away",
                 windowEndMillis = null,
@@ -617,7 +638,12 @@ internal class PolymarketSoccerModelTest {
                     positionId = HOME_POSITION,
                     marketId = "left",
                     outcomePresentation = HOME_PICK,
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "main",
+                        slug = "match",
+                        type = "soccer",
+                    ),
                 ),
             )
         }
@@ -684,7 +710,8 @@ internal class PolymarketSoccerModelTest {
                     positionId = HOME_POSITION,
                     marketId = "left",
                     outcomePresentation = HOME_PICK,
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
             )
         } else {
@@ -695,7 +722,12 @@ internal class PolymarketSoccerModelTest {
                         positionId = HOME_POSITION,
                         marketId = "left",
                         outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "main",
+                            slug = "match",
+                            type = "soccer",
+                        ),
                     ),
                 )
             }
@@ -728,7 +760,12 @@ internal class PolymarketSoccerModelTest {
                         positionId = HOME_POSITION,
                         marketId = "left",
                         outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "main",
+                            slug = "match",
+                            type = "soccer",
+                        ),
                     ),
                 )
             }
@@ -778,7 +815,8 @@ internal class PolymarketSoccerModelTest {
                         title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
             )
         }
@@ -807,7 +845,8 @@ internal class PolymarketSoccerModelTest {
                         title = stringReference("AWY -1.5"),
                         accent = PolymarketOutcomeAccent.Error,
                     ),
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
                 ),
             )
         }
@@ -861,7 +900,8 @@ internal class PolymarketSoccerModelTest {
                             title = stringReference("Away -1.5"),
                             accent = PolymarketOutcomeAccent.Error,
                         ),
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                        analyticsEvent = SOCCER_EVENT_PROPERTIES,
                     ),
                 )
             }
@@ -889,7 +929,12 @@ internal class PolymarketSoccerModelTest {
                         positionId = HOME_POSITION,
                         marketId = "left",
                         outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "main",
+                            slug = "match",
+                            type = "soccer",
+                        ),
                     ),
                 )
             }
@@ -919,7 +964,12 @@ internal class PolymarketSoccerModelTest {
                         positionId = HOME_POSITION,
                         marketId = "left",
                         outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "main",
+                            slug = "match",
+                            type = "soccer",
+                        ),
                     ),
                 )
             }
@@ -1518,7 +1568,8 @@ internal class PolymarketSoccerModelTest {
                             title = stringReference("AWY -1.5"),
                             accent = PolymarketOutcomeAccent.Error,
                         ),
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                        analyticsEvent = SOCCER_EVENT_PROPERTIES,
                     ),
                 )
             }
@@ -1528,11 +1579,14 @@ internal class PolymarketSoccerModelTest {
     @Test
     fun `GIVEN soccer match opened WHEN resumed repeatedly THEN EventScreenOpened is sent once`() = runTest {
         // Arrange
-        val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS)
+        val origin = PredictionsAnalytics.Origin.discovery(
+            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+        )
+        val eventProps = PredictionsAnalytics.EventProperties(id = "child", slug = "match-slug", type = "soccer")
         coEvery { getEvent(any(), any(), any()) } returns soccerEvent(emptyList()).right()
 
         // Act
-        val model = createModel(analyticsCategory = category)
+        val model = createModel(analyticsOrigin = origin, analyticsEvent = eventProps)
         model.onResume()
         runCurrent()
         model.onPause()
@@ -1541,7 +1595,9 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(PredictionsAnalyticsEvent.EventScreenOpened(category = category))
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(origin = origin, event = eventProps),
+            )
         }
         model.onDestroy()
     }
@@ -1564,32 +1620,36 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
-    fun `GIVEN soccer match with category WHEN outcome clicked THEN both quick order and order route carry EventDetails origin`() =
+    fun `GIVEN soccer match with category WHEN outcome clicked THEN both quick order and order route carry EventDetails origin and parent event properties`() =
         runTest {
             // Arrange
             val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS)
+            val origin = PredictionsAnalytics.Origin.discovery(category)
             val card = soccerPickerCard()
-            coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
+            val match = soccerEvent(listOf(card))
+            coEvery { getEvent(any(), any(), any()) } returns match.right()
             val market = card.markets.first()
             val outcome = market.outcomes.first()
             val target = PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId)
-            val fastModel = createModel(fastOrders = true, analyticsCategory = category)
+            val fastModel = createModel(fastOrders = true, analyticsOrigin = origin)
             fastModel.onResume()
             runCurrent()
 
             // Act
             fastModel.onOutcomeClick(target)
-            val quickOrigin = quickOrders?.configuration?.order?.orderOrigin
+            val quickOrder = quickOrders?.configuration?.order
             fastModel.onDestroy()
 
-            val fullModel = createModel(fastOrders = false, analyticsCategory = category)
+            val fullModel = createModel(fastOrders = false, analyticsOrigin = origin)
             fullModel.onResume()
             runCurrent()
             fullModel.onOutcomeClick(target)
 
             // Assert
-            val expectedOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(category)
-            assertThat(quickOrigin).isEqualTo(expectedOrigin)
+            val expectedOrigin = PredictionsAnalytics.Origin.eventDetails(category)
+            val expectedEvent = PredictionsAnalytics.EventProperties.from(match)
+            assertThat(quickOrder?.orderOrigin).isEqualTo(expectedOrigin)
+            assertThat(quickOrder?.analyticsEvent).isEqualTo(expectedEvent)
             verify(exactly = 1) {
                 router.push(
                     PolymarketRoute.PlacePrediction(
@@ -1603,6 +1663,7 @@ internal class PolymarketSoccerModelTest {
                             accent = PolymarketOutcomeAccent.Error,
                         ),
                         orderOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                     ),
                 )
             }
@@ -1620,7 +1681,11 @@ internal class PolymarketSoccerModelTest {
         enabled: Boolean = true,
         sport: PolymarketMatchSport = PolymarketMatchSport.SOCCER,
         fastOrders: Boolean = false,
-        analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(
+            id = "child",
+            type = sport.value,
+        ),
         isAnalyticsOpenedReported: Boolean = false,
         sports: Boolean = true,
     ): PolymarketSoccerModel = PolymarketSoccerModel(
@@ -1629,7 +1694,8 @@ internal class PolymarketSoccerModelTest {
                 eventId = "child",
                 userWalletId = wallet,
                 sport = sport,
-                analyticsCategory = analyticsCategory,
+                analyticsOrigin = analyticsOrigin,
+                analyticsEvent = analyticsEvent,
                 isAnalyticsOpenedReported = isAnalyticsOpenedReported,
             ),
         ),
@@ -1669,6 +1735,11 @@ internal class PolymarketSoccerModelTest {
         val HOME_PICK = PolymarketOutcomePresentation(
             title = stringReference("HOM"),
             accent = PolymarketOutcomeAccent.Info,
+        )
+        val SOCCER_EVENT_PROPERTIES = PredictionsAnalytics.EventProperties(
+            id = "main",
+            slug = "match",
+            type = "soccer",
         )
     }
 }

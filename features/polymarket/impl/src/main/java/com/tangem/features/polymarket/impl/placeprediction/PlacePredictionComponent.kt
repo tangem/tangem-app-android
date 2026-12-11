@@ -115,7 +115,8 @@ internal class PlacePredictionComponent(
         val marketId: String
         val assetId: String
         val side: PredictionOrderSide
-        val orderOrigin: PredictionsAnalytics.OrderOrigin
+        val orderOrigin: PredictionsAnalytics.Origin
+        val analyticsEvent: PredictionsAnalytics.EventProperties
 
         /** End of the order's crypto Up/Down window, when the screen that opens the order has read it. */
         val closesAtMillis: Long?
@@ -126,7 +127,11 @@ internal class PlacePredictionComponent(
             get() = false
 
         val analyticsOrder: PredictionsAnalytics.Order
-            get() = PredictionsAnalytics.Order(action = side.toAnalyticsAction(), origin = orderOrigin)
+            get() = PredictionsAnalytics.Order(
+                action = side.toAnalyticsAction(),
+                origin = orderOrigin,
+                event = analyticsEvent,
+            )
 
         /** @property market the market when the opening screen hands it over; the event is then not requested */
         data class Buy(
@@ -138,8 +143,10 @@ internal class PlacePredictionComponent(
             override val closesAtMillis: Long? = null,
             val market: PolymarketMarket? = null,
             override val outcomePresentation: PolymarketOutcomePresentation? = null,
-            override val orderOrigin: PredictionsAnalytics.OrderOrigin =
-                PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+            override val orderOrigin: PredictionsAnalytics.Origin =
+                PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+            override val analyticsEvent: PredictionsAnalytics.EventProperties =
+                PredictionsAnalytics.EventProperties(id = eventId),
         ) : Params {
 
             override val side: PredictionOrderSide = PredictionOrderSide.BUY
@@ -151,8 +158,9 @@ internal class PlacePredictionComponent(
             override val marketId: String,
             override val closesAtMillis: Long? = null,
             override val outcomePresentation: PolymarketOutcomePresentation? = null,
-            override val orderOrigin: PredictionsAnalytics.OrderOrigin =
-                PredictionsAnalytics.OrderOrigin.PositionDetails,
+            override val orderOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.PositionDetails,
+            override val analyticsEvent: PredictionsAnalytics.EventProperties =
+                PredictionsAnalytics.EventProperties.Empty,
             override val shouldReturnToMainOnFullClose: Boolean = false,
         ) : Params {
 

@@ -104,7 +104,7 @@ internal class PolymarketSearchModel @Inject constructor(
         messageSender = messageSender,
         regionAccess = regionAccess,
         toggles = polymarketFeatureToggles,
-        orderOrigin = { PredictionsAnalytics.OrderOrigin.Search },
+        orderOrigin = { PredictionsAnalytics.Origin.Search },
     )
 
     val quickOrderNavigation = orders.quickOrderNavigation
@@ -285,6 +285,8 @@ internal class PolymarketSearchModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 kind = event.kind,
                 isCryptoUpDown = event.cryptoWindow != null,
+                analyticsOrigin = PredictionsAnalytics.Origin.Search,
+                analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
             ),
         )
     }

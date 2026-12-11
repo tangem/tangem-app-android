@@ -48,7 +48,8 @@ internal fun PolymarketRoute.EventDetails.createEventDetailsComponent(
                 eventId = eventId,
                 userWalletId = userWalletId,
                 categoryLabel = categoryLabel,
-                analyticsCategory = analyticsCategory,
+                analyticsOrigin = analyticsOrigin,
+                analyticsEvent = analyticsEvent,
                 isAnalyticsOpenedReported = isAnalyticsOpenedReported,
             ),
         )
@@ -58,7 +59,10 @@ internal fun PolymarketRoute.EventDetails.createEventDetailsComponent(
                 eventId = eventId,
                 userWalletId = userWalletId,
                 sport = match.sport,
-                analyticsCategory = analyticsCategory,
+                analyticsOrigin = analyticsOrigin,
+                analyticsEvent = analyticsEvent.copy(
+                    type = analyticsEvent.type?.takeIf(String::isNotBlank) ?: match.sport.value,
+                ),
                 isAnalyticsOpenedReported = isAnalyticsOpenedReported,
             ),
         )
@@ -71,7 +75,8 @@ internal fun PolymarketRoute.EventDetails.createEventDetailsComponent(
                 assetId = assetId,
                 categoryLabel = categoryLabel,
                 kind = kind,
-                analyticsCategory = analyticsCategory,
+                analyticsOrigin = analyticsOrigin,
+                analyticsEvent = analyticsEvent,
                 isAnalyticsOpenedReported = isAnalyticsOpenedReported,
             ),
         )

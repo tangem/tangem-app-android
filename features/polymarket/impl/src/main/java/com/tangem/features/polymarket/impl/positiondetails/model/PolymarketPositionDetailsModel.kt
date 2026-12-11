@@ -310,13 +310,16 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private fun openEvent() {
         val loaded = position ?: return
         val eventId = loaded.eventId ?: return
+        val targetEventId = loaded.parentEventId ?: eventId
         val market = eventMarket(loaded)
         router.push(
             PolymarketRoute.EventDetails(
-                eventId = loaded.parentEventId ?: eventId,
+                eventId = targetEventId,
                 userWalletId = params.userWalletId,
                 marketId = loaded.marketId,
                 assetId = market?.findOutcome(loaded)?.assetId ?: loaded.id.assetId,
+                analyticsOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                analyticsEvent = analyticsEventFor(loaded),
             ),
         )
     }
@@ -374,10 +377,20 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 marketId = marketId,
                 closesAtMillis = event?.takeIf { it.id == loaded.eventId }?.cryptoWindow?.end?.toEpochMilli(),
                 outcomePresentation = outcomePresentationFor(loaded),
-                orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                analyticsEvent = analyticsEventFor(loaded),
                 shouldReturnToMainOnFullClose = true,
             ),
         )
+    }
+
+    private fun analyticsEventFor(loaded: PolymarketPosition.Open): PredictionsAnalytics.EventProperties {
+        val targetEventId = loaded.parentEventId ?: loaded.eventId
+        val loadedMatch = matchingMatch(loaded)?.takeIf { it.id == targetEventId }
+        if (loadedMatch != null) return PredictionsAnalytics.EventProperties.from(loadedMatch)
+        val loadedEvent = event?.takeIf { it.id == targetEventId }
+        if (loadedEvent != null) return PredictionsAnalytics.EventProperties.from(loadedEvent)
+        return PredictionsAnalytics.EventProperties(id = targetEventId, slug = null, type = loaded.eventType)
     }
 
     private fun eventMarket(loaded: PolymarketPosition.Open): PolymarketMarket? =
@@ -412,7 +425,8 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 assetId = outcome.assetId,
                 market = market.takeIf { it === matchMarket },
                 outcomePresentation = presentation,
-                orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                analyticsEvent = analyticsEventFor(loaded),
             ),
         )
     }

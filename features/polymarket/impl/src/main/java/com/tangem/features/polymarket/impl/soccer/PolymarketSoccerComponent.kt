@@ -80,7 +80,11 @@ internal class PolymarketSoccerComponent(
         val eventId: String,
         val userWalletId: UserWalletId,
         val sport: PolymarketMatchSport,
-        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(
+            id = eventId,
+            type = sport.value,
+        ),
         val isAnalyticsOpenedReported: Boolean = false,
     )
 }
