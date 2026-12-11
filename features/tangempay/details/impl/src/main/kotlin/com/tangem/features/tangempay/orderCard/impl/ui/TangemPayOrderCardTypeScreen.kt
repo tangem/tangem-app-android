@@ -569,7 +569,7 @@ private fun ColumnScope.OrderTypeErrorState(onRetryClick: () -> Unit) {
             Icon(
                 painter = painterResource(CoreUiR.drawable.ic_refresh_24),
                 contentDescription = resourceReference(CoreResR.string.common_reload).resolveReference(),
-                tint = TangemTheme.colors3.icon.inverse,
+                tint = TangemTheme.colors3.icon.inverse.primary,
                 modifier = Modifier.size(20.dp),
             )
         }

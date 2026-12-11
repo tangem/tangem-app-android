@@ -98,7 +98,7 @@ private fun EarnIcon() {
         Icon(
             imageVector = Icons.ic_chart_line_vertical_24,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier.size(size = 24.dp),
         )
     }

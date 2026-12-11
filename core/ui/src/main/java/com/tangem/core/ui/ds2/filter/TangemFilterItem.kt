@@ -347,7 +347,7 @@ private fun resolveColorTokens(variant: TangemFilterItem.Variant, isActive: Bool
         backgroundColor = Color.Transparent,
         textColor = colors.text.inverse.primary,
         counterColor = colors.text.inverse.secondary,
-        iconTint = colors.icon.inverse,
+        iconTint = colors.icon.inverse.primary,
     )
     val inactiveContent = FilterColorTokens(
         backgroundColor = Color.Transparent,

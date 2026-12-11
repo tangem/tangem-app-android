@@ -123,7 +123,7 @@ private fun ReferralIcon() {
         Icon(
             painter = painterResource(id = CoreUiR.drawable.ic_gift_24),
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier.size(size = 24.dp),
         )
     }

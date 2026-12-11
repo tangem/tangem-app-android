@@ -99,9 +99,21 @@ internal fun lightColors3() =
             secondary = TangemColorPalette.Opaque.Neutral95.`60`,
             tertiary = TangemColorPalette.Opaque.Neutral95.`40`,
             brand = TangemColorPalette.Blue.`50`,
-            staticLight = TangemColorPalette.Base.black,
-            staticDark = TangemColorPalette.Base.white,
-            inverse = TangemColorPalette.Base.white,
+            staticLight = TangemColors3.Icon.StaticLight(
+                primary = TangemColorPalette.Base.black,
+                secondary = TangemColorPalette.Opaque.BaseBlack.`60`,
+                tertiary = TangemColorPalette.Opaque.BaseBlack.`40`,
+            ),
+            staticDark = TangemColors3.Icon.StaticDark(
+                primary = TangemColorPalette.Base.white,
+                secondary = TangemColorPalette.Opaque.BaseWhite.`60`,
+                tertiary = TangemColorPalette.Opaque.BaseWhite.`30`,
+            ),
+            inverse = TangemColors3.Icon.Inverse(
+                primary = TangemColorPalette.Base.white,
+                secondary = TangemColorPalette.Opaque.BaseWhite.`60`,
+                tertiary = TangemColorPalette.Opaque.BaseWhite.`30`,
+            ),
             status = TangemColors3.Icon.Status(
                 success = TangemColorPalette.Green.`50`,
                 error = TangemColorPalette.Red.`50`,

@@ -65,7 +65,7 @@ private fun TangemPayIcon() {
         Icon(
             painter = painterResource(id = CoreUiR.drawable.ic_visa_logo),
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier.width(width = 22.dp),
         )
     }

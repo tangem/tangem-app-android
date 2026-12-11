@@ -253,7 +253,7 @@ private fun ProviderIcon(iconUrl: String, isGrayscale: Boolean, isBestRate: Bool
             Icon(
                 painter = painterResource(CoreUiR.drawable.ic_rounded_star_24),
                 contentDescription = null,
-                tint = TangemTheme.colors3.icon.staticLight,
+                tint = TangemTheme.colors3.icon.staticLight.primary,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = 3.dp, y = (-3).dp)

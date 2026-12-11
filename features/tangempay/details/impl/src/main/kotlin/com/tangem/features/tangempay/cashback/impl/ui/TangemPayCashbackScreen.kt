@@ -157,7 +157,7 @@ private fun CashbackError(onReloadClick: () -> Unit, modifier: Modifier = Modifi
             Icon(
                 imageVector = Icons.ic_arrow_refresh_20,
                 contentDescription = resourceReference(CoreResR.string.common_reload).resolveReference(),
-                tint = TangemTheme.colors3.icon.inverse,
+                tint = TangemTheme.colors3.icon.inverse.primary,
                 modifier = Modifier.size(20.dp),
             )
         }

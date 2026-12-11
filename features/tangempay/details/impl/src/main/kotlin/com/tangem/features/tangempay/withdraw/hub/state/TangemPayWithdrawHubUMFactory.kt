@@ -72,7 +72,7 @@ internal class TangemPayWithdrawHubUMFactory(
             withinPortfolio = ActionCardUM(
                 icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_arrow_swap_horizontal_20,
-                    tintReference = { TangemTheme.colors3.icon.staticDark },
+                    tintReference = { TangemTheme.colors3.icon.staticDark.primary },
                 ),
                 title = resourceReference(CoreResR.string.tangempay_withdraw_hub_within_portfolio),
                 onClick = callbacks.onWithinPortfolioClick,
@@ -90,7 +90,7 @@ internal class TangemPayWithdrawHubUMFactory(
                 toPersonalAccount = ActionCardUM(
                     icon = TangemIconUM.Icon(
                         iconRes = R.drawable.ic_user_filled_16,
-                        tintReference = { TangemTheme.colors3.icon.staticDark },
+                        tintReference = { TangemTheme.colors3.icon.staticDark.primary },
                     ),
                     title = resourceReference(CoreResR.string.tangempay_withdraw_hub_to_personal_account),
                     onClick = callbacks.onToPersonalAccountClick,
@@ -114,7 +114,7 @@ internal class TangemPayWithdrawHubUMFactory(
         return ActionCardUM(
             icon = TangemIconUM.Icon(
                 iconRes = R.drawable.ic_briefcase_filled_16,
-                tintReference = { TangemTheme.colors3.icon.staticDark },
+                tintReference = { TangemTheme.colors3.icon.staticDark.primary },
             ),
             title = resourceReference(CoreResR.string.tangempay_withdraw_hub_to_business_account),
             onClick = callbacks.onToBusinessAccountClick,

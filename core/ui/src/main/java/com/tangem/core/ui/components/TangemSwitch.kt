@@ -92,7 +92,7 @@ fun TangemSwitch(
                     .size(this.maxWidth / 2)
                     .offset(x = xOffset, y = 0.dp)
                     .padding(3.dp)
-                    .background(color = TangemTheme.colors3.icon.staticDark, shape = RoundedCornerShape(100)),
+                    .background(color = TangemTheme.colors3.icon.staticDark.primary, shape = RoundedCornerShape(100)),
             )
         }
     }

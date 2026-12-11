@@ -31,14 +31,14 @@ internal fun BankRailIcon(rail: BankRail, size: Dp, modifier: Modifier = Modifie
         BankRail.ACH -> LabelMark(
             label = ACH_LABEL,
             brandColor = Color(ACH_BRAND_COLOR),
-            labelColor = TangemTheme.colors3.icon.staticDark,
+            labelColor = TangemTheme.colors3.icon.staticDark.primary,
             size = size,
             modifier = modifier,
         )
         BankRail.WIRE -> LabelMark(
             label = FEDWIRE_LABEL,
             brandColor = Color(FEDWIRE_BRAND_COLOR),
-            labelColor = TangemTheme.colors3.icon.staticLight,
+            labelColor = TangemTheme.colors3.icon.staticLight.primary,
             size = size,
             modifier = modifier,
         )

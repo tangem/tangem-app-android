@@ -385,7 +385,7 @@ private fun CardTopBlock(modifier: Modifier = Modifier) {
         Icon(
             modifier = Modifier.size(20.dp),
             imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_cloud_fill_16),
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             contentDescription = null,
         )
     }
@@ -446,7 +446,7 @@ private fun DisplayOnlyCardDisplayName(state: DisplayNameState.Display, modifier
                 imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_edit_card_20),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
             )
         }
     }
@@ -645,7 +645,7 @@ private fun CardDetailsField(
             Icon(
                 modifier = Modifier.size(16.dp),
                 imageVector = Icons.ic_copy_16,
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
                 contentDescription = null,
             )
         }

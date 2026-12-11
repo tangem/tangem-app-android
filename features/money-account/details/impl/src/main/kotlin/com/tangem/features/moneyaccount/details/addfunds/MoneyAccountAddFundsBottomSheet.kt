@@ -283,7 +283,7 @@ private fun UsdcIcon(modifier: Modifier = Modifier) {
                 modifier = Modifier.size(16.dp),
                 painter = painterResource(CoreUiR.drawable.ic_polygon_22),
                 contentDescription = null,
-                tint = TangemTheme.colors3.icon.inverse,
+                tint = TangemTheme.colors3.icon.inverse.primary,
             )
         }
     }

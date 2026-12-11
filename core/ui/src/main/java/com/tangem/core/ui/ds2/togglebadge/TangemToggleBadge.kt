@@ -125,7 +125,7 @@ private fun resolveToggleColorTokens(isSelected: Boolean): BadgeColorTokens {
         BadgeColorTokens(
             backgroundColor = colors.bg.inverse,
             textColor = colors.text.inverse.primary,
-            iconTint = colors.icon.inverse,
+            iconTint = colors.icon.inverse.primary,
         )
     } else {
         BadgeColorTokens(

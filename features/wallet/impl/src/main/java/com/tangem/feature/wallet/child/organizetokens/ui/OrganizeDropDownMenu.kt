@@ -128,7 +128,7 @@ private fun GroupTokensMenuSection(organizeMenuUM: OrganizeTokensUM.OrganizeMenu
                     Icon(
                         imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_check_default_24),
                         contentDescription = null,
-                        tint = TangemTheme.colors3.icon.inverse,
+                        tint = TangemTheme.colors3.icon.inverse.primary,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(2.dp)

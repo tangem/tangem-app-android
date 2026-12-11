@@ -76,7 +76,7 @@ internal fun BalanceFilterDropdown(um: BalanceFilterUM, modifier: Modifier = Mod
                                     Icon(
                                         imageVector = ImageVector.vectorResource(R.drawable.ic_check_default_24),
                                         contentDescription = null,
-                                        tint = TangemTheme.colors3.icon.inverse,
+                                        tint = TangemTheme.colors3.icon.inverse.primary,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(2.dp)

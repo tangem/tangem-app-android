@@ -19,7 +19,7 @@ fun createRenewSessionBannerState(onRenewClick: () -> Unit, isColdWallet: Boolea
             onClick = onRenewClick,
             iconEnd = TangemIconUM.Icon(
                 iconRes = CoreUiR.drawable.ic_tangem_24,
-                tintReference = { TangemTheme.colors3.icon.inverse },
+                tintReference = { TangemTheme.colors3.icon.inverse.primary },
             ).takeIf { isColdWallet },
         ),
         iconStart = TangemIconUM.Icon(

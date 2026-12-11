@@ -225,7 +225,7 @@ private fun PendingIndicator(size: Dp, overhang: Dp, modifier: Modifier = Modifi
         Icon(
             imageVector = Icons.ic_clock_hands_12,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier.size(size),
         )
     }
