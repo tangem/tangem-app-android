@@ -15,7 +15,6 @@ dependencies {
 
     // region Domain models
     api(projects.domain.models)
-    implementation(projects.domain.common)
     api(projects.domain.quotes)
     // endregion
 

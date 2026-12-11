@@ -6,6 +6,7 @@ import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
 import com.tangem.datasource.local.preferences.utils.getObjectMap
 import com.tangem.datasource.local.preferences.utils.getObjectMapSync
+import com.tangem.datasource.local.preferences.utils.getSyncOrNull
 import com.tangem.domain.hotwallet.repository.HotWalletRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.coroutines.flow.Flow
@@ -106,13 +107,17 @@ internal class DefaultHotWalletRepository(
         firstTopUpDetectedThisSession[userWalletId.stringValue] = Unit
     }
 
-    override suspend fun markMobileWalletCreated(): Boolean {
-        var wasCreated = false
+    override suspend fun rememberFirstMobileWallet(userWalletId: UserWalletId) {
         appPreferencesStore.editData { mutablePreferences ->
-            wasCreated = mutablePreferences[storePreferencesKeys.isMobileWalletCreatedKey] == true
-            if (!wasCreated) mutablePreferences[storePreferencesKeys.isMobileWalletCreatedKey] = true
+            if (mutablePreferences[storePreferencesKeys.firstMobileWalletIdKey] == null) {
+                mutablePreferences[storePreferencesKeys.firstMobileWalletIdKey] = userWalletId.stringValue
+            }
         }
-        return wasCreated
+    }
+
+    override suspend fun isFirstMobileWallet(userWalletId: UserWalletId): Boolean {
+        val firstMobileWalletId = appPreferencesStore.getSyncOrNull(storePreferencesKeys.firstMobileWalletIdKey)
+        return firstMobileWalletId == userWalletId.stringValue
     }
 
     override fun isBalanceThresholdReached(userWalletId: UserWalletId): Flow<Boolean> = appPreferencesStore

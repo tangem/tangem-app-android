@@ -12,7 +12,7 @@ import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.error.SaveWalletError
-import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.HotUserWalletBuilder
@@ -69,7 +69,7 @@ internal class HotWalletImporter @Inject constructor(
     private val tangemHotSdk: TangemHotSdk,
     private val hotUserWalletBuilderFactory: HotUserWalletBuilder.Factory,
     private val saveUserWalletUseCase: SaveWalletUseCase,
-    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase,
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
@@ -104,6 +104,7 @@ internal class HotWalletImporter @Inject constructor(
         currentCoroutineContext().ensureActive()
         saveResult.bind()
         sendWalletCreatedEvents(
+            userWalletId = userWallet.walletId,
             mnemonic = mnemonic,
             passphrase = passphrase,
             creationType = creationType,
@@ -213,6 +214,7 @@ internal class HotWalletImporter @Inject constructor(
     }
 
     private suspend fun sendWalletCreatedEvents(
+        userWalletId: UserWalletId,
         mnemonic: Mnemonic,
         passphrase: CharArray?,
         creationType: WalletCreationType,
@@ -232,7 +234,7 @@ internal class HotWalletImporter @Inject constructor(
                     AnalyticsParam.EmptyFull.Empty
                 },
                 referralId = appsFlyerRepository.getConversionData()?.refcode,
-                isFirstMobileWallet = markMobileWalletCreatedUseCase(),
+                isFirstMobileWallet = isFirstMobileWalletUseCase(userWalletId),
             ),
         )
     }

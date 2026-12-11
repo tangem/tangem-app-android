@@ -37,6 +37,8 @@ interface HotWalletRepository {
 
     suspend fun setBalanceThresholdReached(userWalletId: UserWalletId, isReached: Boolean)
 
-    /** Persists that a mobile wallet has been created on this install; returns whether it had been already */
-    suspend fun markMobileWalletCreated(): Boolean
+    /** Persists [userWalletId] as the first mobile wallet this install has had, unless one is persisted already */
+    suspend fun rememberFirstMobileWallet(userWalletId: UserWalletId)
+
+    suspend fun isFirstMobileWallet(userWalletId: UserWalletId): Boolean
 }

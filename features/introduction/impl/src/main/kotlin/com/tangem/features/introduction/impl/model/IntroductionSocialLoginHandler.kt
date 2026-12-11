@@ -23,8 +23,9 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.feedback.models.WalletMetaInfo
-import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.sociallogin.models.SocialLoginError
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.GetAvailableSocialLoginProvidersUseCase
@@ -60,7 +61,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
     private val getAvailableSocialLoginProvidersUseCase: GetAvailableSocialLoginProvidersUseCase,
     private val socialLoginUseCase: SocialLoginUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
-    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase,
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val trackingContextProxy: TrackingContextProxy,
@@ -223,7 +224,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
             is SocialLoginOutcome.WalletCreated -> WalletCreationType.NewSeed
             is SocialLoginOutcome.WalletRestored -> WalletCreationType.SeedImport
         }
-        sendWalletCreated(creationType)
+        sendWalletCreated(creationType = creationType, userWalletId = outcome.userWalletId)
 
         // Leaving the previous wallet selected would open its portfolio, as if the sign-in went elsewhere.
         val userWallet = userWalletsListRepository.select(outcome.userWalletId).getOrElse { error ->
@@ -254,7 +255,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
         router.replaceAll(WalletFeatureEntry)
     }
 
-    private suspend fun sendWalletCreated(creationType: WalletCreationType) {
+    private suspend fun sendWalletCreated(creationType: WalletCreationType, userWalletId: UserWalletId) {
         analyticsEventHandler.send(
             onboardingAnalyticsEvents.walletCreatedSuccessfully(
                 source = AnalyticsParam.ScreensSources.SocialLogin,
@@ -262,7 +263,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
                 seedPhraseLength = SEED_PHRASE_LENGTH,
                 passPhraseState = AnalyticsParam.EmptyFull.Empty,
                 referralId = referral.readId(),
-                isFirstMobileWallet = markMobileWalletCreatedUseCase(),
+                isFirstMobileWallet = isFirstMobileWalletUseCase(userWalletId),
             ),
         )
     }

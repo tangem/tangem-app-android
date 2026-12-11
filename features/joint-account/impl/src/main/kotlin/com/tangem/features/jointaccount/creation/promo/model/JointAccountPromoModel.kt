@@ -33,8 +33,8 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
-import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
@@ -66,7 +66,7 @@ internal class JointAccountPromoModel @Inject constructor(
     private val urlOpener: UrlOpener,
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
     private val createHotWalletUseCase: CreateHotWalletUseCase,
-    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase,
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     accountWalletPickerFactory: AccountWalletPicker.Factory,
@@ -200,7 +200,7 @@ internal class JointAccountPromoModel @Inject constructor(
                 ifLeft = ::onMobileWalletCreationError,
                 ifRight = { userWallet ->
                     logger.i(messageString = "Mobile wallet created")
-                    sendWalletCreated()
+                    sendWalletCreated(userWallet.walletId)
                     uiState.update { it.copy(isContinueLoading = false) }
                     continueWith(userWallet.walletId)
                 },
@@ -232,7 +232,7 @@ internal class JointAccountPromoModel @Inject constructor(
         messageSender.send(message)
     }
 
-    private suspend fun sendWalletCreated() {
+    private suspend fun sendWalletCreated(userWalletId: UserWalletId) {
         analyticsEventHandler.send(
             onboardingAnalyticsEvents.walletCreatedSuccessfully(
                 source = AnalyticsParam.ScreensSources.CreateWalletIntro,
@@ -240,7 +240,7 @@ internal class JointAccountPromoModel @Inject constructor(
                 seedPhraseLength = SEED_PHRASE_LENGTH,
                 passPhraseState = AnalyticsParam.EmptyFull.Empty,
                 referralId = readReferralId(),
-                isFirstMobileWallet = markMobileWalletCreatedUseCase(),
+                isFirstMobileWallet = isFirstMobileWalletUseCase(userWalletId),
             ),
         )
     }

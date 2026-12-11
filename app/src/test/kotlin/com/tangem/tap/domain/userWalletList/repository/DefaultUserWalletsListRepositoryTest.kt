@@ -35,6 +35,7 @@ import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.tap.domain.userWalletList.model.UserWalletEncryptionKey
 import com.tangem.tap.domain.userWalletList.model.UserWalletSensitiveInformation
+import com.tangem.tap.domain.userWalletList.utils.publicInformation
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.Provider
 import com.tangem.utils.ProviderSuspend
@@ -92,6 +93,7 @@ internal class DefaultUserWalletsListRepositoryTest {
             walletRegistrationTrigger,
             seenWalletCardReporter,
             passwordRequester,
+            hotWalletRepository,
         )
 
         coEvery { publicInformationRepository.delete(any()) } returns CompletionResult.Success(Unit)
@@ -418,6 +420,55 @@ internal class DefaultUserWalletsListRepositoryTest {
 
         // Assert
         verify(exactly = 0) { seenWalletCardReporter.report(any(), isNewWallet = true) }
+    }
+
+    @Test
+    fun `GIVEN new hot wallet WHEN saved THEN it is remembered as the first mobile wallet`() = runTest {
+        // Arrange
+        val hotWallet = hotWallet(index = 0)
+        repository.userWallets.value = listOf(walletB)
+        coEvery { publicInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
+        coEvery { sensitiveInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
+
+        // Act
+        repository.saveWithoutLock(hotWallet, canOverride = false)
+
+        // Assert
+        coVerify(exactly = 1) { hotWalletRepository.rememberFirstMobileWallet(hotWallet.walletId) }
+    }
+
+    @Test
+    fun `GIVEN stored hot wallets WHEN loaded THEN the first of them is remembered as the first mobile wallet`() =
+        runTest {
+            // Arrange
+            val hotWallets = hotWallets(count = 2)
+            coEvery { userWalletEncryptionKeysRepository.getAllUnsecured() } returns emptyList()
+            coEvery { publicInformationRepository.getAll() } returns CompletionResult.Success(
+                listOf(walletA.publicInformation) + hotWallets.map { it.publicInformation },
+            )
+            coEvery { sensitiveInformationRepository.getAll(any()) } returns CompletionResult.Success(emptyMap())
+
+            // Act
+            repository.load()
+
+            // Assert
+            coVerify(exactly = 1) { hotWalletRepository.rememberFirstMobileWallet(hotWallets.first().walletId) }
+        }
+
+    @Test
+    fun `GIVEN only cold wallets stored WHEN loaded THEN no mobile wallet is remembered`() = runTest {
+        // Arrange
+        coEvery { userWalletEncryptionKeysRepository.getAllUnsecured() } returns emptyList()
+        coEvery { publicInformationRepository.getAll() } returns CompletionResult.Success(
+            listOf(walletA.publicInformation),
+        )
+        coEvery { sensitiveInformationRepository.getAll(any()) } returns CompletionResult.Success(emptyMap())
+
+        // Act
+        repository.load()
+
+        // Assert
+        coVerify(exactly = 0) { hotWalletRepository.rememberFirstMobileWallet(any()) }
     }
 
     @Test

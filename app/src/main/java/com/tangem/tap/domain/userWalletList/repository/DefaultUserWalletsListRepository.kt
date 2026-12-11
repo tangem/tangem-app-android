@@ -50,6 +50,7 @@ import com.tangem.utils.ProviderSuspend
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.extensions.addOrReplace
 import com.tangem.utils.extensions.indexOfFirstOrNull
+import com.tangem.utils.logging.TangemLogger
 import dagger.Lazy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +116,8 @@ internal class DefaultUserWalletsListRepository(
                         }
                     setSelectedUserWallet(initialSelection)
                     userWallets.value = loadedWallets
+                    // Mobile wallets saved before the first one was tracked
+                    loadedWallets.firstOrNull { it is UserWallet.Hot }?.let { rememberFirstMobileWallet(it.walletId) }
                 }
         }
     }
@@ -177,6 +180,7 @@ internal class DefaultUserWalletsListRepository(
         }
 
         if (oldUserWallet == null && userWallet is UserWallet.Hot) {
+            rememberFirstMobileWallet(userWallet.walletId)
             // A newly added hot wallet is registered with the Tangem Auth Service right away, while its
             // unlock context is fresh (fire-and-forget, idempotent per walletId).
             walletRegistrationTrigger.get().onMobileWalletCreated(userWallet, mobileWalletOrigin)
@@ -553,6 +557,11 @@ internal class DefaultUserWalletsListRepository(
             userWalletEncryptionKeysRepository.removeEncryptedWithPasswordKey(oldUserWallet.walletId)
             userWalletEncryptionKeysRepository.removeUnsecuredKey(oldUserWallet.walletId)
         }
+    }
+
+    private suspend fun rememberFirstMobileWallet(userWalletId: UserWalletId) {
+        runSuspendCatching { hotWalletRepository.rememberFirstMobileWallet(userWalletId) }
+            .onFailure { TangemLogger.e("Unable to remember the first mobile wallet", it) }
     }
 
     private suspend fun removeHotWalletsFromSDKAndRepos(walletIds: List<UserWalletId>) {

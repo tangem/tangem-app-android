@@ -71,7 +71,7 @@ internal class IntroductionMobileWalletCreatorCancellationTest {
     private val creator = IntroductionMobileWalletCreator(
         createHotWalletUseCase = createHotWalletUseCase,
         referral = IntroductionReferral(appsFlyerRepository),
-        markMobileWalletCreatedUseCase = mockk(relaxed = true),
+        isFirstMobileWalletUseCase = mockk(relaxed = true),
         analyticsEventHandler = analyticsEventHandler,
         onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         router = router,

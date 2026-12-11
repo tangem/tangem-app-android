@@ -17,8 +17,8 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
-import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
@@ -60,8 +60,8 @@ internal class JointAccountPromoModelTest {
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported = mockk()
     private val createHotWalletUseCase: CreateHotWalletUseCase = mockk()
-    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase = mockk {
-        coEvery { this@mockk.invoke() } returns true
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase = mockk {
+        coEvery { this@mockk.invoke(any()) } returns true
     }
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents = stubAnalyticsEventsFactory()
@@ -480,7 +480,7 @@ internal class JointAccountPromoModelTest {
         urlOpener = urlOpener,
         isHotWalletCreationSupported = isHotWalletCreationSupported,
         createHotWalletUseCase = createHotWalletUseCase,
-        markMobileWalletCreatedUseCase = markMobileWalletCreatedUseCase,
+        isFirstMobileWalletUseCase = isFirstMobileWalletUseCase,
         appsFlyerRepository = appsFlyerRepository,
         onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         accountWalletPickerFactory = walletPickerFactory,
