@@ -371,9 +371,8 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
 
         // Assert
         val expected = mapOf(
-            VaultDepositLockKey(state.market.id, state.address.orEmpty()) to VaultDepositLock(
-                until = Instant.fromEpochMilliseconds(NOW_MILLIS) + 1.hours,
-                txHash = "0xdeposit",
+            VaultDepositLockKey(state.market.id, state.address.orEmpty()) to setOf(
+                VaultDepositLock(until = Instant.fromEpochMilliseconds(NOW_MILLIS) + 1.hours, txHash = "0xdeposit"),
             ),
         )
         assertThat(depositLocks.locks.value).isEqualTo(expected)

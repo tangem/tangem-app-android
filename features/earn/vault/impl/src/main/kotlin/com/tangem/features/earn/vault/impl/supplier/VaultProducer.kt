@@ -292,8 +292,10 @@ internal class DefaultVaultProducer @AssistedInject constructor(
 
 private fun VaultMarketState.key() = VaultMarketKey(currency.id, market.id.vaultId)
 
-private fun VaultMarketState.withDepositLock(locks: Map<VaultDepositLockKey, VaultDepositLock>): VaultMarketState =
-    copy(depositLockedUntil = address?.let { locks[VaultDepositLockKey(market.id, it)]?.until })
+private fun VaultMarketState.withDepositLock(locks: Map<VaultDepositLockKey, Set<VaultDepositLock>>): VaultMarketState {
+    val keyLocks = address?.let { owner -> locks[VaultDepositLockKey(market.id, owner)] }
+    return copy(depositLockedUntil = keyLocks?.maxOfOrNull(VaultDepositLock::until))
+}
 
 /** A delisted market leaves the snapshot once the backend reports no position there */
 private fun VaultPositionState.mayHoldMoney(): Boolean = this is VaultPositionState.Loading || lastKnown() != null
