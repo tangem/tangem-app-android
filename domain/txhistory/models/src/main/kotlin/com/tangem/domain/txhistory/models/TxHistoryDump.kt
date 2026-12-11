@@ -20,11 +20,12 @@ data class TxHistoryDump(
 )
 
 /**
- * One network of the wallet. Several accounts may have it, so the coin and the tokens sit in [addresses], one entry
- * per account, not here.
+ * One network of the wallet. The derivation path is a part of the network and every account derives its own, so a
+ * network belongs to one account and [addresses] holds one entry; the loading relies on that, as it loads every address
+ * of the network for every entry. The coin and the tokens sit in [addresses], not here.
  *
  * @property network the network the entries belong to
- * @property addresses what each account that has the network held in it; never empty
+ * @property addresses what the account that has the network held in it; never empty
  */
 @Serializable
 data class DumpedNetwork(
