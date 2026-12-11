@@ -260,6 +260,7 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             TangemPayBankWithdrawField.FirstName,
             TangemPayBankWithdrawField.LastName,
             TangemPayBankWithdrawField.Country,
+            TangemPayBankWithdrawField.Region,
             TangemPayBankWithdrawField.City,
             TangemPayBankWithdrawField.AddressLine1,
             TangemPayBankWithdrawField.PostalCode,
@@ -368,9 +369,24 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
                     input(TangemPayBankWithdrawField.FirstName).assertTextContains(EMILY.firstName)
                 }
             }
+            step("Assert routing number '${EMILY.routingNumber}' is kept") {
+                onTangemPayBankWithdrawFormScreen {
+                    input(TangemPayBankWithdrawField.RoutingNumber).assertTextContains(EMILY.routingNumber)
+                }
+            }
+            step("Assert last name '${EMILY.lastName}' is kept") {
+                onTangemPayBankWithdrawFormScreen {
+                    input(TangemPayBankWithdrawField.LastName).assertTextContains(EMILY.lastName)
+                }
+            }
             step("Assert country '${EMILY.country}' is kept") {
                 onTangemPayBankWithdrawFormScreen {
                     valueOf(TangemPayBankWithdrawField.Country, EMILY.country).assertIsDisplayed()
+                }
+            }
+            step("Assert region '${EMILY.region}' is kept") {
+                onTangemPayBankWithdrawFormScreen {
+                    valueOf(TangemPayBankWithdrawField.Region, EMILY.region).assertIsDisplayed()
                 }
             }
             step("Enter city '${EMILY.city}'") {
@@ -393,6 +409,9 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
                     }
                 }
             }
+            step("Choose bank state '${EMILY.bankRegion}' from the states list") {
+                selectTangemPayBankWithdrawResidency(TangemPayBankWithdrawField.BankRegion, EMILY.bankRegion)
+            }
         }
     }
 
@@ -403,6 +422,7 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
         val amount = "1"
         val balance = "$25"
         val sendTotal = "$2.51"
+        val usdAccountName = getResourceString(CoreResR.string.money_account_main_name)
         val feesFooter = getResourceString(CoreResR.string.money_account_send_fees_footer, achRoute.title)
 
         setupHooks().run {
@@ -413,8 +433,16 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Click on 'To personal account' button") { openTangemPayBankWithdrawToPersonalAccount() }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Fill in new recipient '${EMILY.fullName}' with '$checkingAccount' account") {
-                fillTangemPayNewBankRecipient(ownAccount, checkingAccount, EMILY)
+            step("Choose '$ownAccount' and '$checkingAccount' account") {
+                chooseTangemPayBankWithdrawAccountTypes(ownAccount, checkingAccount)
+            }
+            step("Fill in recipient details of '${EMILY.fullName}'") { fillTangemPayBankRecipientDetails(EMILY) }
+            step("Fill in bank details of '${EMILY.bankName}'") { fillTangemPayBankDetails(EMILY) }
+            step("Assert 'Confirm transfer' screen is displayed") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { title.assertIsDisplayed() } }
+            }
+            step("Assert source '$usdAccountName' is displayed") {
+                onTangemPayBankWithdrawPreviewScreen { amountCardSource(usdAccountName).assertIsDisplayed() }
             }
             step("Assert amount '$$amount' and balance '$balance' are displayed") {
                 onTangemPayBankWithdrawPreviewScreen { amountCard("$$amount", balance).assertIsDisplayed() }
@@ -428,6 +456,7 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
                 EMILY.firstName,
                 EMILY.lastName,
                 EMILY.country,
+                EMILY.region,
                 EMILY.city,
                 EMILY.addressLine1,
                 EMILY.postalCode,
@@ -436,10 +465,18 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
                     onTangemPayBankWithdrawPreviewScreen { recipientCard(value).assertIsDisplayed() }
                 }
             }
-            step("Assert bank name '${EMILY.bankName}' is displayed") {
-                onTangemPayBankWithdrawPreviewScreen {
-                    detailValue(EMILY.bankName).performScrollTo()
-                    detailValue(EMILY.bankName).assertIsDisplayed()
+            listOf(
+                EMILY.bankName,
+                EMILY.bankRegion,
+                EMILY.bankCity,
+                EMILY.bankAddressLine1,
+                EMILY.bankPostalCode,
+            ).distinct().forEach { value ->
+                step("Assert bank info '$value' is displayed") {
+                    onTangemPayBankWithdrawPreviewScreen {
+                        recipientCard(value).performScrollTo()
+                        recipientCard(value).assertIsDisplayed()
+                    }
                 }
             }
             step("Assert '$feesFooter' footer is displayed") {
