@@ -51,6 +51,7 @@ import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
 import com.tangem.domain.qrscanning.usecases.ResolveQrSendTargetsUseCase
 import com.tangem.domain.settings.*
 import com.tangem.domain.tokens.RefreshMultiCurrencyWalletQuotesUseCase
+import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
 import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
 import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.walletconnect.WcPairService
@@ -112,6 +113,7 @@ internal class WalletModel @Inject constructor(
     private val walletScreenContentLoader: WalletScreenContentLoader,
     private val getSelectedWalletUseCase: GetSelectedWalletUseCase,
     private val appTxHistoryFetcher: AppTxHistoryFetcher,
+    private val csvHistoryLoadManager: CsvHistoryLoadManager,
     private val getWalletsUseCase: GetWalletsUseCase,
     private val shouldShowAskBiometryUseCase: ShouldShowAskBiometryUseCase,
     private val shouldShowMarketsTooltipUseCase: ShouldShowMarketsTooltipUseCase,
@@ -205,6 +207,7 @@ internal class WalletModel @Inject constructor(
     init {
         trackScreenOpened()
 
+        csvHistoryLoadManager.resumeIfInterrupted()
         suggestToOpenMarkets()
 
         maybeMigrateNames()
