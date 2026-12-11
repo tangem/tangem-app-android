@@ -64,6 +64,18 @@ internal class DefaultHotWalletRepositoryTest {
         assertThat(dataStore.data.first()).isEqualTo(emptyPreferences())
     }
 
+    @Test
+    fun `GIVEN no mobile wallet created before WHEN marked twice THEN only the first mark reports none before`() =
+        runTest {
+            // Act
+            val first = repository.markMobileWalletCreated()
+            val second = repository.markMobileWalletCreated()
+
+            // Assert
+            assertThat(first).isFalse()
+            assertThat(second).isTrue()
+        }
+
     private companion object {
         val WALLET_ID = UserWalletId("011")
         val OTHER_WALLET_ID = UserWalletId("022")

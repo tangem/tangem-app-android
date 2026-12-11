@@ -14,8 +14,8 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
-import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
+import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
@@ -52,8 +52,8 @@ internal class CreateMobileWalletModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxed = true)
-    private val userWalletsListRepository: UserWalletsListRepository = mockk {
-        coEvery { userWalletsSync() } returns listOf(USER_WALLET)
+    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase = mockk {
+        coEvery { this@mockk.invoke() } returns true
     }
 
     @BeforeEach
@@ -155,7 +155,7 @@ internal class CreateMobileWalletModelTest {
         paramsContainer = paramsContainer,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         createHotWalletUseCase = createHotWalletUseCase,
-        userWalletsListRepository = userWalletsListRepository,
+        markMobileWalletCreatedUseCase = markMobileWalletCreatedUseCase,
         router = router,
         trackingContextProxy = mockk(relaxed = true),
         isHotWalletCreationSupported = isHotWalletCreationSupported,

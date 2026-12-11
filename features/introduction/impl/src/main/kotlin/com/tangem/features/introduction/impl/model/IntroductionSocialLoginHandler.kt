@@ -1,6 +1,5 @@
 package com.tangem.features.introduction.impl.model
 
-import com.tangem.domain.common.wallets.hotWalletsCount
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -24,6 +23,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.sociallogin.models.SocialLoginError
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
@@ -60,6 +60,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
     private val getAvailableSocialLoginProvidersUseCase: GetAvailableSocialLoginProvidersUseCase,
     private val socialLoginUseCase: SocialLoginUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
+    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val trackingContextProxy: TrackingContextProxy,
@@ -261,7 +262,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
                 seedPhraseLength = SEED_PHRASE_LENGTH,
                 passPhraseState = AnalyticsParam.EmptyFull.Empty,
                 referralId = referral.readId(),
-                isFirstMobileWallet = userWalletsListRepository.userWalletsSync().hotWalletsCount() == 1,
+                isFirstMobileWallet = markMobileWalletCreatedUseCase(),
             ),
         )
     }

@@ -108,6 +108,8 @@ class StorePreferencesKeys @Inject constructor() {
 
     val hasHadFirstTopUpKey: Preferences.Key<String> = stringPreferencesKey(name = "hasHadFirstTopUp")
 
+    val isMobileWalletCreatedKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "isMobileWalletCreated")
+
     val upgradeBalanceThresholdReachedKey: Preferences.Key<String> =
         stringPreferencesKey(name = "upgradeBalanceThresholdReached")
 

@@ -20,6 +20,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SelectWalletError
+import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.sociallogin.models.SocialLoginError
@@ -76,6 +77,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
     private val socialLoginUseCase: SocialLoginUseCase = mockk(relaxed = true)
     private val userWalletsListRepository: UserWalletsListRepository = mockk(relaxed = true)
+    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
@@ -92,6 +94,7 @@ internal class IntroductionSocialLoginHandlerTest {
         getAvailableSocialLoginProvidersUseCase = getAvailableSocialLoginProvidersUseCase,
         socialLoginUseCase = socialLoginUseCase,
         userWalletsListRepository = userWalletsListRepository,
+        markMobileWalletCreatedUseCase = markMobileWalletCreatedUseCase,
         analyticsEventHandler = analyticsEventHandler,
         onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         trackingContextProxy = trackingContextProxy,
@@ -418,7 +421,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns model.outcome.right()
         coEvery { referral.readId() } returns REFERRAL_ID
-        coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet.Hot>())
+        coEvery { markMobileWalletCreatedUseCase() } returns true
         val events = mutableListOf<AnalyticsEvent>()
         every { analyticsEventHandler.send(capture(events)) } just Runs
 

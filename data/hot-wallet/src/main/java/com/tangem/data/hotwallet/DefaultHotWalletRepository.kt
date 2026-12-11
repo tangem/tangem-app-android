@@ -106,6 +106,15 @@ internal class DefaultHotWalletRepository(
         firstTopUpDetectedThisSession[userWalletId.stringValue] = Unit
     }
 
+    override suspend fun markMobileWalletCreated(): Boolean {
+        var wasCreated = false
+        appPreferencesStore.editData { mutablePreferences ->
+            wasCreated = mutablePreferences[storePreferencesKeys.isMobileWalletCreatedKey] == true
+            if (!wasCreated) mutablePreferences[storePreferencesKeys.isMobileWalletCreatedKey] = true
+        }
+        return wasCreated
+    }
+
     override fun isBalanceThresholdReached(userWalletId: UserWalletId): Flow<Boolean> = appPreferencesStore
         .getObjectMap<Boolean>(storePreferencesKeys.upgradeBalanceThresholdReachedKey)
         .map { it[userWalletId.stringValue] == true }

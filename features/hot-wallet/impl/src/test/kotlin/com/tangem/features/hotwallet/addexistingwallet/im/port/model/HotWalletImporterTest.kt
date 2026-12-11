@@ -11,8 +11,8 @@ import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.common.wallets.MobileWalletOrigin
-import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SaveWalletError
+import com.tangem.domain.hotwallet.MarkMobileWalletCreatedUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.HotUserWalletBuilder
@@ -61,7 +61,7 @@ internal class HotWalletImporterTest {
     private val hotUserWalletBuilderFactory: HotUserWalletBuilder.Factory = mockk()
     private val hotUserWalletBuilder: HotUserWalletBuilder = mockk()
     private val saveUserWalletUseCase: SaveWalletUseCase = mockk()
-    private val userWalletsListRepository: UserWalletsListRepository = mockk()
+    private val markMobileWalletCreatedUseCase: MarkMobileWalletCreatedUseCase = mockk()
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
@@ -76,7 +76,7 @@ internal class HotWalletImporterTest {
         tangemHotSdk = tangemHotSdk,
         hotUserWalletBuilderFactory = hotUserWalletBuilderFactory,
         saveUserWalletUseCase = saveUserWalletUseCase,
-        userWalletsListRepository = userWalletsListRepository,
+        markMobileWalletCreatedUseCase = markMobileWalletCreatedUseCase,
         startAssetsDiscoveryUseCase = startAssetsDiscoveryUseCase,
         analyticsEventHandler = analyticsEventHandler,
         onboardingAnalyticsEvents = onboardingAnalyticsEvents,
@@ -102,9 +102,9 @@ internal class HotWalletImporterTest {
             analyticsEventHandler,
             appsFlyerRepository,
             hotWalletRestoreSyncer,
-            userWalletsListRepository,
+            markMobileWalletCreatedUseCase,
         )
-        coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(USER_WALLET)
+        coEvery { markMobileWalletCreatedUseCase() } returns true
         coEvery { isWalletAlreadySavedUseCase(mnemonic, null) } returns false.right()
         coEvery { getHotWalletAdditionRestrictionUseCase() } returns null
         coEvery { tangemHotSdk.importWallet(mnemonic, null, HotAuth.NoAuth) } returns HOT_WALLET_ID
