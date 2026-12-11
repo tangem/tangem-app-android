@@ -5,7 +5,6 @@ import com.tangem.common.getTotalCryptoAmount
 import com.tangem.common.getTotalFiatAmount
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.getResId
-import com.tangem.common.ui.account.getUiColor
 import com.tangem.common.ui.account.toUM
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.markets.action.CryptoCurrencyData
@@ -18,11 +17,9 @@ import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.ui.components.token.state.TokenItemState
-import com.tangem.core.ui.ds.badge.TangemBadgeIconPosition
-import com.tangem.core.ui.ds.badge.TangemBadgeShape
-import com.tangem.core.ui.ds.badge.TangemBadgeSize
-import com.tangem.core.ui.ds.badge.TangemBadgeUM
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -138,15 +135,11 @@ internal class TokenActionsUiBuilder @Inject constructor(
                 PortfolioBadgeUM.Account(
                     badge = TangemBadgeUM(
                         text = name,
-                        tangemIconUM = TangemIconUM.Icon(
-                            iconRes = icon.value.getResId(),
-                            tintReference = { icon.color.getUiColor() },
-                        ),
-                        size = TangemBadgeSize.X6,
-                        shape = TangemBadgeShape.Rounded,
-                        iconPosition = TangemBadgeIconPosition.Start,
-                        shouldRespectIconTint = true,
+                        variant = TangemBadge.Variant.Solid,
+                        size = TangemBadge.Size.X6,
+                        iconStart = TangemIconUM.Icon(iconRes = icon.value.getResId()),
                     ),
+                    iconColor = icon.color,
                 )
             }
             isSingleWallet() -> PortfolioBadgeUM.None

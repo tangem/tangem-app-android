@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
@@ -26,19 +28,30 @@ internal fun PredictionOrderDetailsCard(
     onSlippageClick: (() -> Unit)? = null,
     onTotalClick: (() -> Unit)? = null,
 ) {
+    val focusManager = LocalFocusManager.current
+
     TangemSurface(modifier = modifier, color = TangemTheme.colors3.bg.secondary, shape = PolymarketCardShape) {
         Column {
-            PredictionSlippageRow(slippage = slippage, divider = total != null, onClick = onSlippageClick)
+            PredictionSlippageRow(
+                slippage = slippage,
+                divider = total != null,
+                onClick = onSlippageClick?.afterClearingFocus(focusManager),
+            )
             if (total != null) {
                 PredictionUsdValueRow(
                     value = total,
                     isLoading = isTotalLoading,
                     titleRes = R.string.prediction_fee_sheet_total,
-                    onClick = onTotalClick,
+                    onClick = onTotalClick?.afterClearingFocus(focusManager),
                 )
             }
         }
     }
+}
+
+private fun (() -> Unit).afterClearingFocus(focusManager: FocusManager): () -> Unit = {
+    focusManager.clearFocus()
+    invoke()
 }
 
 @Preview(name = "Light", showBackground = true, widthDp = 360)

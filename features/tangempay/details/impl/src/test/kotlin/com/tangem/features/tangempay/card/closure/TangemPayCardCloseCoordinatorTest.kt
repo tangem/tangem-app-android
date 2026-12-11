@@ -2,11 +2,11 @@ package com.tangem.features.tangempay.card.closure
 
 import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.features.tangempay.tangemPayCard
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
@@ -20,7 +20,6 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_28
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
@@ -39,7 +38,6 @@ import com.tangem.test.core.getEmittedValues
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -58,16 +56,8 @@ internal class TangemPayCardCloseCoordinatorTest {
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
-    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
 
-    private val coordinator = TangemPayCardCloseCoordinator(
-        closeTangemPayCardUseCase = closeTangemPayCardUseCase,
-        sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-        analytics = analytics,
-        uiMessageSender = uiMessageSender,
-        appCoroutineScope = TestAppCoroutineScope(),
-        paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
-    )
+    private val coordinator = createCoordinator()
 
     @BeforeEach
     fun resetMocks() {
@@ -76,9 +66,7 @@ internal class TangemPayCardCloseCoordinatorTest {
             sendFeedbackEmailUseCase,
             analytics,
             uiMessageSender,
-            feedbackFeatureToggles,
         )
-        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
     }
 
     @Nested
@@ -201,7 +189,9 @@ internal class TangemPayCardCloseCoordinatorTest {
                 sentErrorModal().buttons.first().onClick(dismissScope)
 
                 // Assert
-                coVerify(exactly = 1) { sendFeedbackEmailUseCase(FEATURE_IS_BETA_EMAIL) }
+                coVerify(exactly = 1) {
+                    sendFeedbackEmailUseCase(type = FEATURE_IS_BETA_EMAIL, paySupportContext = any())
+                }
                 assertThat(dismissScope.dismissCount).isEqualTo(1)
             }
 
@@ -229,14 +219,10 @@ internal class TangemPayCardCloseCoordinatorTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class ContactSupport {
 
         @Test
-        fun `GIVEN pay support routing enabled WHEN contactSupport THEN close card error routed with card context`() {
-            // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
-
+        fun `GIVEN card with customer id WHEN contactSupport THEN close card error routed with card context`() {
             // Act
             coordinator.contactSupport(CARD)
 
@@ -259,7 +245,6 @@ internal class TangemPayCardCloseCoordinatorTest {
         @Test
         fun `GIVEN no mail app WHEN contactSupport THEN no-mail card emitted with the error`() = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             val error = NoMailAppError(address = "support@tangempay.com", attachment = File("log.zip"))
             coEvery { sendFeedbackEmailUseCase(any(), any()) } returns error.left()
             val noMailAppCards = getEmittedValues(coordinator.noMailAppCards)
@@ -274,51 +259,87 @@ internal class TangemPayCardCloseCoordinatorTest {
         }
 
         @Test
-        fun `GIVEN pay support routing disabled WHEN contactSupport THEN production event and email sent`() {
-            // Act
-            coordinator.contactSupport(CARD)
-
-            // Assert
-            verify(exactly = 1) { analytics.send(Basic.ButtonSupport(AnalyticsParam.ScreensSources.TangemPay)) }
-            coVerify(exactly = 1) { sendFeedbackEmailUseCase(type = FEATURE_IS_BETA_EMAIL, paySupportContext = null) }
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN no customer id WHEN contactSupport THEN support click reported and no email sent`(
-            model: NoCustomerIdModel,
-        ) {
-            // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isPaySupportRoutingEnabled
-
+        fun `GIVEN no customer id WHEN contactSupport THEN support click reported and no email sent`() {
             // Act
             coordinator.contactSupport(CARD.copy(customerId = null))
 
             // Assert
-            verify(exactly = 1) { analytics.send(model.expectedEvent) }
+            verify(exactly = 1) {
+                analytics.send(Basic.ButtonSupport(sourceId = "close_card_error", destination = "l1"))
+            }
             coVerify(exactly = 0) { sendFeedbackEmailUseCase(any(), any()) }
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ClosingOrClosed {
+
+        @Test
+        fun `GIVEN close started WHEN close request in flight THEN card already reported as closing`() = runTest {
+            // Arrange
+            val coordinator = createCoordinator()
+            var isClosingDuringRequest = false
+            coEvery { closeTangemPayCardUseCase(any(), any(), any()) } coAnswers {
+                isClosingDuringRequest = coordinator.isClosingOrClosed(CARD_ID)
+                Unit.right()
+            }
+
+            // Act
+            coordinator.close(CARD)
+
+            // Assert
+            assertThat(isClosingDuringRequest).isTrue()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN close outcome WHEN isClosingOrClosed THEN true unless close refused or order failed`(
+            model: CloseOutcomeModel,
+        ) = runTest {
+            // Arrange
+            val coordinator = createCoordinator()
+            val onOrderEnded = slot<suspend (Boolean) -> Unit>()
+            coEvery { closeTangemPayCardUseCase(any(), any(), capture(onOrderEnded)) } returns model.closeResult
+
+            // Act
+            coordinator.close(CARD)
+            model.orderEndedWith?.let { isCompleted -> onOrderEnded.captured(isCompleted) }
+
+            // Assert
+            assertThat(coordinator.isClosingOrClosed(CARD_ID)).isEqualTo(model.expectedIsClosingOrClosed)
         }
 
         private fun provideTestModels() = listOf(
-            NoCustomerIdModel(
-                isPaySupportRoutingEnabled = true,
-                expectedEvent = Basic.ButtonSupport(sourceId = "close_card_error", destination = "l1"),
-            ),
-            NoCustomerIdModel(
-                isPaySupportRoutingEnabled = false,
-                expectedEvent = Basic.ButtonSupport(AnalyticsParam.ScreensSources.TangemPay),
+            CloseOutcomeModel(closeResult = Unit.right(), orderEndedWith = null, expectedIsClosingOrClosed = true),
+            CloseOutcomeModel(closeResult = Unit.right(), orderEndedWith = true, expectedIsClosingOrClosed = true),
+            CloseOutcomeModel(closeResult = Unit.right(), orderEndedWith = false, expectedIsClosingOrClosed = false),
+            CloseOutcomeModel(
+                closeResult = TangemPayApiError.Unspecified.left(),
+                orderEndedWith = null,
+                expectedIsClosingOrClosed = false,
             ),
         )
     }
 
+    private fun createCoordinator() = TangemPayCardCloseCoordinator(
+        closeTangemPayCardUseCase = closeTangemPayCardUseCase,
+        sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
+        analytics = analytics,
+        uiMessageSender = uiMessageSender,
+        appCoroutineScope = TestAppCoroutineScope(),
+        paySupportRouting = PaySupportRouting(),
+    )
+
     internal data class CloseRefusedModel(val error: TangemPayApiError, val expectedResult: Result)
 
-    internal data class ClosedToastModel(val card: TangemPayClosingCard, val expectedMessage: TextReference)
-
-    internal data class NoCustomerIdModel(
-        val isPaySupportRoutingEnabled: Boolean,
-        val expectedEvent: Basic.ButtonSupport,
+    internal data class CloseOutcomeModel(
+        val closeResult: Either<TangemPayApiError, Unit>,
+        val orderEndedWith: Boolean?,
+        val expectedIsClosingOrClosed: Boolean,
     )
+
+    internal data class ClosedToastModel(val card: TangemPayClosingCard, val expectedMessage: TextReference)
 
     private class RecordingActionScope : TangemModalActionScope {
         var dismissCount = 0

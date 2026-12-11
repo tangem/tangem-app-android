@@ -5,7 +5,6 @@ import com.tangem.common.ui.expressStatus.ExpressStatusBottomSheetConfig
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionStateUM
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionsBlockState
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.ExpressAnalyticsStatus
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -15,8 +14,6 @@ import com.tangem.domain.onramp.GetOnrampTransactionsUseCase
 import com.tangem.domain.onramp.OnrampRemoveTransactionUseCase
 import com.tangem.domain.onramp.OnrampUpdateTransactionStatusUseCase
 import com.tangem.domain.onramp.model.OnrampStatus
-import com.tangem.domain.onramp.model.OnrampStatus.Status.*
-import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.feature.tokendetails.presentation.tokendetails.model.ExpressTransactionsClickIntents
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.factory.TokenDetailsOnrampTransactionStateConverter
 import com.tangem.utils.Provider
@@ -88,7 +85,7 @@ internal class OnrampStatusFactory @AssistedInject constructor(
                     onrampTx
                 },
                 ifRight = { statusModel ->
-                    sendStatusUpdateAnalytics(onrampTx, statusModel)
+                    updateStoredStatusIfChanged(onrampTx, statusModel)
                     onrampTx.copy(
                         activeStatus = statusModel.status,
                         info = onrampTx.info.copy(
@@ -106,48 +103,17 @@ internal class OnrampStatusFactory @AssistedInject constructor(
             .forEach { onrampRemoveTransactionUseCase(txId = it.info.txId) }
     }
 
-    private suspend fun sendStatusUpdateAnalytics(
+    private suspend fun updateStoredStatusIfChanged(
         onrampTx: ExpressTransactionStateUM.OnrampUM,
         statusModel: OnrampStatus,
     ) {
-        val txId = statusModel.txId
-        val status = toAnalyticStatus(statusModel.status) ?: return
-
         if (statusModel.status != onrampTx.activeStatus) {
-            analyticsEventHandler.send(
-                TokenOnrampAnalyticsEvent.OnrampStatusChanged(
-                    tokenSymbol = cryptoCurrency.symbol,
-                    status = status.name,
-                    provider = onrampTx.providerName,
-                    fiatCurrency = onrampTx.fromCurrencyCode,
-                ),
-            )
             onrampUpdateTransactionStatusUseCase(
-                txId = txId,
+                txId = statusModel.txId,
                 externalTxUrl = statusModel.externalTxUrl.orEmpty(),
                 externalTxId = statusModel.externalTxId.orEmpty(),
                 status = statusModel.status,
             )
-        }
-    }
-
-    private fun toAnalyticStatus(status: OnrampStatus.Status?): ExpressAnalyticsStatus? {
-        return when (status) {
-            Expired,
-            Paused,
-            -> ExpressAnalyticsStatus.Cancelled
-            Created,
-            WaitingForPayment,
-            PaymentProcessing,
-            Paid,
-            Sending,
-            RefundInProgress,
-            -> ExpressAnalyticsStatus.InProgress
-            Verifying -> ExpressAnalyticsStatus.KYC
-            Failed -> ExpressAnalyticsStatus.Fail
-            Finished -> ExpressAnalyticsStatus.Done
-            Refunded -> ExpressAnalyticsStatus.Refunded
-            null -> null
         }
     }
 

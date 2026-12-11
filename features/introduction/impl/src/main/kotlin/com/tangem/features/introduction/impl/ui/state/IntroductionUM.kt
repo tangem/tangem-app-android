@@ -1,10 +1,12 @@
 package com.tangem.features.introduction.impl.ui.state
 
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
+import com.tangem.store.features.adoffer.api.AdOfferUM
 import kotlinx.collections.immutable.ImmutableList
 
 internal data class IntroductionUM(
     val scenes: ImmutableList<WelcomeSceneUM>,
+    val adOffer: AdOfferUM?,
     val bottomSheetConfig: TangemBottomSheetConfig?,
     val haveWalletBottomSheetConfig: TangemBottomSheetConfig?,
     val socialLoginProgress: SocialLoginProgressUM?,

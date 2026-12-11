@@ -37,18 +37,17 @@ import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.components.text.applyBladeBrush
 import com.tangem.core.ui.components.topFade
 import com.tangem.core.ui.decompose.ComposableContentComponent
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.Back
 import com.tangem.core.ui.ds2.button.TangemButton
-import com.tangem.core.ui.ds.image.TangemIcon
+import com.tangem.core.ui.ds2.image.TangemIcon
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.CloseButton
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.topnavigation.TangemNavigationText
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
-import com.tangem.core.ui.extensions.conditional
 import com.tangem.core.ui.extensions.copy
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
@@ -283,16 +282,10 @@ private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBanner
                         .testTag(TangemPayTestTags.DELIVERY_BANNER),
                     showGlowRing = false,
                     description = resourceReference(R.string.tangempay_card_delivery_banner_description),
-                    secondaryButton = progressBanner.onActivateClick?.let { onActivateClick ->
-                        TangemMessageBanner.Button(
-                            text = if (progressBanner.isGotCardButton) {
-                                resourceReference(R.string.tangempay_card_delivery_got_card_button)
-                            } else {
-                                resourceReference(R.string.tangempay_card_details_activate)
-                            },
-                            onClick = onActivateClick,
-                        )
-                    },
+                    secondaryButton = TangemMessageBanner.Button(
+                        text = resourceReference(R.string.tangempay_card_delivery_got_card_button),
+                        onClick = progressBanner.onActivateClick,
+                    ),
                     slotStart = {
                         Icon(
                             modifier = Modifier.size(20.dp),
@@ -518,15 +511,9 @@ private fun CardsBlock(
     ) {
         items(
             items = cardsBlockState.cards,
-            key = if (cardsBlockState.isCardRemovalAnimated) {
-                { card -> card.id }
-            } else {
-                null
-            },
+            key = { card -> card.id },
         ) { item ->
-            Row(
-                modifier = Modifier.conditional(cardsBlockState.isCardRemovalAnimated) { animateItem() },
-            ) {
+            Row(modifier = Modifier.animateItem()) {
                 TangemPayCardView(
                     isIssueInProgress = item.state != TangemPayCardUiState.Active,
                     lastDigits = item.lastDigits,

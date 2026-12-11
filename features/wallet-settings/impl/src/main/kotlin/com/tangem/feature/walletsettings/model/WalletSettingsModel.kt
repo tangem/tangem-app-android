@@ -13,7 +13,7 @@ import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.settings.SettingsManager
@@ -62,7 +62,6 @@ import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
 import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
@@ -112,7 +111,6 @@ internal class WalletSettingsModel @Inject constructor(
     private val jointAccountPollingCoordinator: JointAccountPollingCoordinator,
     private val accountListSortingSaver: AccountListSortingSaver,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val socialLoginFeatureToggles: SocialLoginFeatureToggles,
     private val getCloudBackupStateUseCase: GetCloudBackupStateUseCase,
@@ -128,9 +126,6 @@ internal class WalletSettingsModel @Inject constructor(
 
     private val upgradeJobHolder = JobHolder()
     private val forgetWalletJobHolder = JobHolder()
-
-    private val isJointAccountEnabled: Boolean
-        get() = jointAccountFeatureToggles.isJointAccountEnabled
 
     private val walletCardItemDelegate = walletCardItemDelegateFactory.create(
         dialogNavigation = dialogNavigation,
@@ -546,16 +541,12 @@ internal class WalletSettingsModel @Inject constructor(
     private fun onAddAccountClick(isAddCryptoAccountEnabled: Boolean, isAddJointAccountEnabled: Boolean) {
         if (forgetWalletJobHolder.isActive) return
 
-        if (isJointAccountEnabled) {
-            bottomSheetNavigation.activate(
-                WalletSettingsBSConfig.AddAccountType(
-                    isCryptoAccountEnabled = isAddCryptoAccountEnabled,
-                    isJointAccountEnabled = isAddJointAccountEnabled,
-                ),
-            )
-        } else {
-            openCreateCryptoAccount()
-        }
+        bottomSheetNavigation.activate(
+            WalletSettingsBSConfig.AddAccountType(
+                isCryptoAccountEnabled = isAddCryptoAccountEnabled,
+                isJointAccountEnabled = isAddJointAccountEnabled,
+            ),
+        )
     }
 
     fun onAddCryptoAccountClick(isEnabled: Boolean) {

@@ -62,6 +62,8 @@ internal fun CardFaces(
     backImageUrl: String?,
     isInteractive: Boolean,
     modifier: Modifier = Modifier,
+    onFrontAspectLoaded: ((Float) -> Unit)? = null,
+    onTap: () -> Unit = {},
 ) {
     val hapticManager = LocalHapticManager.current
     var turns by remember { mutableIntStateOf(0) }
@@ -74,6 +76,7 @@ internal fun CardFaces(
             onTap = {
                 turns++
                 hapticManager.perform(TangemHapticEffect.View.SegmentTick)
+                onTap()
             },
             onHold = { position, size ->
                 if (!tilt.isHeld) hapticManager.perform(TangemHapticEffect.View.ContextClick)
@@ -89,6 +92,7 @@ internal fun CardFaces(
             cameraDistance = cameraDistance,
             frontImageUrl = frontImageUrl,
             backImageUrl = backImageUrl,
+            onFrontAspectLoaded = onFrontAspectLoaded,
         )
 
         if (isInteractive) {
@@ -106,6 +110,7 @@ private fun BoxScope.TurningCard(
     cameraDistance: Float,
     frontImageUrl: String?,
     backImageUrl: String?,
+    onFrontAspectLoaded: ((Float) -> Unit)?,
 ) {
     val flipAngle by animateFloatAsState(
         targetValue = turns * FLIP_DEGREES,
@@ -132,7 +137,11 @@ private fun BoxScope.TurningCard(
                     .graphicsLayer { rotationY = BACK_FACE_COUNTER_ROTATION },
             )
         } else {
-            CardFace(imageUrl = frontImageUrl, modifier = Modifier.fillMaxSize())
+            CardFace(
+                imageUrl = frontImageUrl,
+                onAspectLoaded = onFrontAspectLoaded,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -164,7 +173,7 @@ private fun BoxScope.CardGlare(tilt: CardTiltState, cameraDistance: Float) {
 
 /** A face whose image is missing or still on its way shimmers in its place. */
 @Composable
-private fun CardFace(imageUrl: String?, modifier: Modifier = Modifier) {
+private fun CardFace(imageUrl: String?, modifier: Modifier = Modifier, onAspectLoaded: ((Float) -> Unit)? = null) {
     var isLoading by remember(imageUrl) { mutableStateOf(true) }
 
     Box(modifier = modifier) {
@@ -174,7 +183,13 @@ private fun CardFace(imageUrl: String?, modifier: Modifier = Modifier) {
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 onLoading = { isLoading = true },
-                onSuccess = { isLoading = false },
+                onSuccess = { success ->
+                    isLoading = false
+                    val size = success.painter.intrinsicSize
+                    if (onAspectLoaded != null && size.width > 0f && size.height > 0f) {
+                        onAspectLoaded(size.height / size.width)
+                    }
+                },
                 onError = { isLoading = false },
                 modifier = Modifier.matchParentSize(),
             )

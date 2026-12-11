@@ -5,13 +5,19 @@
 An endpoint of any Tangem backend that requires the mobile session needs two things — miss either one and
 the request silently goes out without DPoP headers, getting a 401 from the server.
 
-**1. Annotate each method** (`com.tangem.lib.auth.api`, add `implementation(projects.libs.auth)`):
+**1. Annotate the interface** (`com.tangem.lib.auth.api`, add `implementation(projects.libs.auth)`) — every
+method it declares then requires the session:
 
 ```kotlin
-@GET("…")
 @RequiresSessionAuth
-suspend fun getFoo(): ApiResponse<FooResponse>
+interface FooApi {
+
+    @GET("…")
+    suspend fun getFoo(): ApiResponse<FooResponse>
+}
 ```
+
+Annotate single methods instead only when the interface mixes public and protected endpoints (`AuthApi`).
 
 **2. Build the client with session auth** in the module's Hilt module:
 
@@ -26,8 +32,8 @@ factory.build(
 ```
 
 `shouldUseSessionAuth` installs the DPoP interceptor and the session authenticator on the whole client; the
-annotations decide per method whether they act. Methods without an annotation on such a client go out
-unchanged, so public and protected endpoints can share one interface. An annotation on a client built with
+annotations decide per method whether they act. Methods with no annotation on themselves or on their interface
+go out unchanged, so public and protected endpoints can share one interface. An annotation on a client built with
 `shouldUseSessionAuth = false` does nothing — the Express `/v1`/`/v2` toggle relies on exactly that.
 
 ### Which annotation

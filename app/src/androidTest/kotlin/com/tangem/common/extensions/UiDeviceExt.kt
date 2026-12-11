@@ -6,6 +6,7 @@ import androidx.test.uiautomator.Until
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_SHORT
+import java.util.regex.Pattern
 
 
 fun BaseTestCase.swipeVertical(
@@ -32,29 +33,24 @@ fun BaseTestCase.pullToRefresh(steps: Int = 1000) {
     )
 }
 
+// The launcher differs per system image (AOSP launcher3, Pixel launcher), only the resource name is shared
+private val RECENTS_SNAPSHOT_RESOURCE = Pattern.compile(".*:id/snapshot")
+
 fun BaseTestCase.openTheAppFromRecents() {
+    val appPackage = InstrumentationRegistry.getInstrumentation().targetContext.packageName
     device.uiDevice.waitForIdle()
 
     device.uiDevice.pressRecentApps()
     device.uiDevice.waitForIdle()
 
-    val recentsOpened = device.uiDevice.wait(
-        Until.hasObject(By.res("com.android.launcher3:id/snapshot")),
-        3_000
-    )
-
-    if (!recentsOpened) {
-        device.uiDevice.pressRecentApps()
-        device.uiDevice.wait(
-            Until.hasObject(By.res("com.android.launcher3:id/snapshot")),
-            3_000
-        )
+    val snapshot = device.uiDevice.wait(Until.findObject(By.res(RECENTS_SNAPSHOT_RESOURCE)), 5_000)
+    if (snapshot != null) {
+        snapshot.click()
+        device.uiDevice.wait(Until.hasObject(By.pkg(appPackage).depth(0)), 3_000)
+    } else {
+        // Recents layout is unknown: a blind tap would land on the Main token list and open a token
+        bringAppToForeground(appPackage)
     }
-
-    val centerX = device.uiDevice.displayWidth / 2
-    val centerY = device.uiDevice.displayHeight / 3
-    device.uiDevice.click(centerX, centerY)
-    device.uiDevice.click(centerX, centerY)
 }
 
 fun BaseTestCase.clickNearScreenBottom() {

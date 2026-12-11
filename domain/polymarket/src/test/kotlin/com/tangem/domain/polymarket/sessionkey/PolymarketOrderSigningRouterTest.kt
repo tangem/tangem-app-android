@@ -20,6 +20,7 @@ import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -44,12 +45,15 @@ internal class PolymarketOrderSigningRouterTest {
     private val sessionKeyStore: PolymarketSessionKeyStore = mockk()
     private val tradingStore: PolymarketSessionKeyTradingStore = mockk(relaxUnitFun = true)
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider = mockk()
+    private val operationRunner: PolymarketSessionKeyOperationRunner = mockk()
+    private var isOperationInFlight = false
 
     private val router = PolymarketOrderSigningRouter(
         polymarketRepository = repository,
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
         sessionCredentialsProvider = sessionCredentialsProvider,
+        operationRunner = operationRunner,
         clock = Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
@@ -60,7 +64,10 @@ internal class PolymarketOrderSigningRouterTest {
             sessionKeyStore,
             tradingStore,
             sessionCredentialsProvider,
+            operationRunner,
         )
+        isOperationInFlight = false
+        coEvery { operationRunner.isInFlight(any()) } answers { isOperationInFlight }
     }
 
     @Nested
@@ -99,6 +106,35 @@ internal class PolymarketOrderSigningRouterTest {
                 assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Owner)
                 coVerify(exactly = 0) { repository.getWalletStatusByWalletId(any()) }
                 coVerify(exactly = 0) { sessionCredentialsProvider.get(any()) }
+            }
+
+        @Test
+        fun `GIVEN an own session key operation is in progress WHEN route THEN signs with the owner key`() = runTest {
+            // Arrange
+            isOperationInFlight = true
+
+            // Act
+            val actual = router.route(addresses = ADDRESSES)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Owner)
+            coVerify(exactly = 0) { sessionCredentialsProvider.get(any()) }
+        }
+
+        @Test
+        fun `GIVEN an own operation starts while the credentials are derived WHEN route THEN signs with the owner key`() =
+            runTest {
+                // Arrange
+                coEvery { sessionCredentialsProvider.get(USER_WALLET_ID) } coAnswers {
+                    isOperationInFlight = true
+                    SESSION_IDENTITY.right()
+                }
+
+                // Act
+                val actual = router.route(addresses = ADDRESSES)
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Owner)
             }
 
         @Test
@@ -316,6 +352,15 @@ internal class PolymarketOrderSigningRouterTest {
             PeekModel(case = "the exchange refused the key", expected = null) {
                 every { tradingStore.isRefused(USER_WALLET_ID, SESSION_KEY) } returns true
             },
+            PeekModel(case = "an own session key operation is in progress", expected = null) {
+                isOperationInFlight = true
+            },
+            PeekModel(case = "an own operation starts while the wallet is read", expected = null) {
+                coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } coAnswers {
+                    isOperationInFlight = true
+                    walletState().right()
+                }
+            },
             PeekModel(case = "the key is gone from Polymarket", expected = null) {
                 every { tradingStore.isMissingOnExchange(USER_WALLET_ID, SESSION_KEY) } returns true
             },
@@ -336,6 +381,31 @@ internal class PolymarketOrderSigningRouterTest {
             coEvery { repository.getWalletStatusByWalletId(WALLET_ID) } returns
                 walletState(keys = listOf(sessionKey(validUntil = validUntil))).right()
             coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, SESSION_KEY, validUntil) } returns true
+        }
+    }
+
+    @Nested
+    inner class IsOperationInFlight {
+
+        @Test
+        fun `GIVEN an own operation runs WHEN isOperationInFlight THEN it is in flight`() = runTest {
+            // Arrange
+            isOperationInFlight = true
+
+            // Act
+            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isTrue()
+        }
+
+        @Test
+        fun `GIVEN no own operation runs WHEN isOperationInFlight THEN nothing is in flight`() = runTest {
+            // Act
+            val actual = router.isOperationInFlight(userWalletId = USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isFalse()
         }
     }
 

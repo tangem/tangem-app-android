@@ -48,6 +48,8 @@ internal class JointOperationVerifierTest {
 
     private val verifier = JointOperationVerifier(
         payloadCodec = payloadCodec,
+        batchCodec = mockk(),
+        yieldCodec = mockk(),
         safeAddressCalculator = safeAddressCalculator,
         signatureRecoverer = signatureRecoverer,
     )
@@ -73,7 +75,7 @@ internal class JointOperationVerifierTest {
     }
 
     @Test
-    fun `GIVEN a Yield Mode operation WHEN verify THEN refused as a forbidden form`() {
+    fun `GIVEN a Yield Mode operation without its bounds WHEN verify THEN refused as a forbidden form`() {
         // Arrange
         val displayed = JointOperationIntent.Yield(
             yield = JointYieldIntent.Disable(tokenContract = RECIPIENT, moduleAddress = MALLORY),

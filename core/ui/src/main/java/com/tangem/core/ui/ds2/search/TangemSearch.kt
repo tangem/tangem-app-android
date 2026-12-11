@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.test.BaseSearchBarTestTags
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -49,14 +50,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.rememberIsKeyboardVisible
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.DsVersion
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -67,7 +69,7 @@ import com.tangem.core.ui.res.generated.icons.ic_search_20
 /**
  * Search component (DS V3)
  *
- * Version: 1.0.2
+ * Version: 1.0.3
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=3953-249&m=dev)
  *
@@ -77,12 +79,14 @@ import com.tangem.core.ui.res.generated.icons.ic_search_20
  * @param focusRequester Focus requester wired to the text field. Pass a hoisted instance to
  *   programmatically focus the field from the caller (e.g., on screen entry). Tapping anywhere on
  *   the surface also invokes [FocusRequester.requestFocus] on this instance.
+ * @param isEnabled When `false`, the field ignores taps and can't take focus, and the clear and close buttons are hidden.
  */
 @Composable
 fun TangemSearch(
     state: TangemSearch.State,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester = remember { FocusRequester() },
+    isEnabled: Boolean = true,
 ) {
     val dismissKeyboard = rememberDismissKeyboard()
     val openingEasing = CubicBezierEasing(a = 0.8f, b = 0f, c = 0.2f, d = 1f)
@@ -99,12 +103,18 @@ fun TangemSearch(
             isMaterial = true,
             shape = CircleShape,
             onClick = focusRequester::requestFocus,
+            enabled = isEnabled,
         ) {
-            SearchField(state = state, focusRequester = focusRequester, onDismissKeyboard = dismissKeyboard)
+            SearchField(
+                state = state,
+                focusRequester = focusRequester,
+                isEnabled = isEnabled,
+                onDismissKeyboard = dismissKeyboard,
+            )
         }
 
         AnimatedVisibility(
-            visible = state.onCloseClick != null && (state.isActive || state.query.isNotEmpty()),
+            visible = isEnabled && state.onCloseClick != null && (state.isActive || state.query.isNotEmpty()),
             enter = expandHorizontally(animationSpec = tween(durationMillis = 150, easing = openingEasing)) +
                 fadeIn(animationSpec = tween(durationMillis = 150, delayMillis = 150, easing = openingEasing)) +
                 scaleIn(animationSpec = tween(durationMillis = 150, delayMillis = 150, easing = openingEasing)),
@@ -119,7 +129,7 @@ fun TangemSearch(
 
 object TangemSearch {
 
-    val version = DsVersion(major = 1, minor = 0, patch = 2)
+    val version = DsVersion(major = 1, minor = 0, patch = 3)
 
     @Immutable
     data class State(
@@ -135,7 +145,12 @@ object TangemSearch {
 }
 
 @Composable
-private fun SearchField(state: TangemSearch.State, focusRequester: FocusRequester, onDismissKeyboard: () -> Unit) {
+private fun SearchField(
+    state: TangemSearch.State,
+    focusRequester: FocusRequester,
+    isEnabled: Boolean,
+    onDismissKeyboard: () -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier
@@ -157,11 +172,16 @@ private fun SearchField(state: TangemSearch.State, focusRequester: FocusRequeste
                 },
                 contentDescription = null,
             )
-            QueryTextField(state = state, focusRequester = focusRequester, onDismissKeyboard = onDismissKeyboard)
+            QueryTextField(
+                state = state,
+                focusRequester = focusRequester,
+                isEnabled = isEnabled,
+                onDismissKeyboard = onDismissKeyboard,
+            )
         }
 
         AnimatedVisibility(
-            visible = state.query.isNotEmpty(),
+            visible = isEnabled && state.query.isNotEmpty(),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -176,9 +196,15 @@ private fun SearchField(state: TangemSearch.State, focusRequester: FocusRequeste
 }
 
 @Composable
-private fun QueryTextField(state: TangemSearch.State, focusRequester: FocusRequester, onDismissKeyboard: () -> Unit) {
+private fun QueryTextField(
+    state: TangemSearch.State,
+    focusRequester: FocusRequester,
+    isEnabled: Boolean,
+    onDismissKeyboard: () -> Unit,
+) {
     // Initial composition reports isFocused = false. Without this guard the field would
-    // clobber a parent-supplied `state.isActive = true` on the first frame.
+    // clobber a parent-supplied `state.isActive = true` on the first frame. A gained focus is still
+    // reported: a parent may request focus before this guard is lifted.
     var isInitialComposition by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { isInitialComposition = false }
 
@@ -201,11 +227,12 @@ private fun QueryTextField(state: TangemSearch.State, focusRequester: FocusReque
             .testTag(BaseSearchBarTestTags.SEARCH_BAR)
             .onFocusChanged { focusState ->
                 isFocused = focusState.isFocused
-                if (!isInitialComposition) {
+                if (!isInitialComposition || focusState.isFocused) {
                     state.onActiveChange(focusState.isFocused)
                 }
             },
         value = state.query,
+        enabled = isEnabled,
         onValueChange = state.onQueryChange,
         singleLine = true,
         textStyle = sharedTextStyle.copy(color = TangemTheme.colors3.text.primary),
@@ -283,6 +310,7 @@ private fun CloseButton(onClick: () -> Unit, onDismissKeyboard: () -> Unit) {
         size = TangemButton.Size.X11,
         variant = TangemButton.Variant.Material,
         iconStart = TangemIconUM.Icon(Icons.ic_cross_20),
+        contentDescription = stringResourceSafe(R.string.common_close),
         onClick = {
             onDismissKeyboard()
             onClick()

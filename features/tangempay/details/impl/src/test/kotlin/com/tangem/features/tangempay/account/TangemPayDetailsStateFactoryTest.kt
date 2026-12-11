@@ -1,10 +1,10 @@
 package com.tangem.features.tangempay.account
 
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.domain.models.tangempay.TangemPayImage
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -45,7 +45,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import kotlin.reflect.KClass
 
@@ -65,27 +64,6 @@ internal class TangemPayDetailsStateFactoryTest {
         onOpenMenu = {},
         intents = intents,
         isColdWallet = true,
-        isCardRemovalAnimated = false,
-        isDsMenuEnabled = false,
-    )
-
-    private val dsMenuFactory = TangemPayDetailsStateFactory(
-        onBack = {},
-        onOpenMenu = {},
-        intents = intents,
-        isColdWallet = true,
-        isCardRemovalAnimated = false,
-        isDsMenuEnabled = true,
-    )
-
-    private val plasticOnItsWayFactory = TangemPayDetailsStateFactory(
-        onBack = {},
-        onOpenMenu = {},
-        intents = intents,
-        isColdWallet = true,
-        isCardRemovalAnimated = false,
-        isDsMenuEnabled = false,
-        isPlasticOnItsWayEnabled = true,
     )
 
     @BeforeEach
@@ -325,28 +303,6 @@ internal class TangemPayDetailsStateFactoryTest {
         assertThat(cardsBlockState?.isAddCardEnabled).isFalse()
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN card removal animation flag WHEN getLoadedState THEN cards block carries the flag`(
-        isCardRemovalAnimated: Boolean,
-    ) {
-        // Arrange
-        val animatedFactory = TangemPayDetailsStateFactory(
-            onBack = {},
-            onOpenMenu = {},
-            intents = intents,
-            isColdWallet = true,
-            isCardRemovalAnimated = isCardRemovalAnimated,
-            isDsMenuEnabled = false,
-        )
-
-        // Act
-        val cardsBlockState = animatedFactory.getLoadedState(loadedStatus()).balanceBlockState.cardsBlockState
-
-        // Assert
-        assertThat(cardsBlockState?.isCardRemovalAnimated).isEqualTo(isCardRemovalAnimated)
-    }
-
     @Test
     fun `GIVEN several cards WHEN getLoadedState THEN each tile is keyed by its card id`() {
         // Arrange
@@ -513,12 +469,12 @@ internal class TangemPayDetailsStateFactoryTest {
     }
 
     @Test
-    fun `GIVEN ds menu enabled WHEN getLoadedState THEN menu has change plan and support`() {
+    fun `GIVEN account WHEN getLoadedState THEN menu has change plan and support`() {
         // Arrange
         val planState = tariffPlanState()
 
         // Act
-        val menu = dsMenuFactory.getLoadedState(loadedStatus(statusTariffPlan = planState)).topBarConfig.menu
+        val menu = factory.getLoadedState(loadedStatus(statusTariffPlan = planState)).topBarConfig.menu
 
         // Assert
         assertThat(menu?.withoutClicks()).isEqualTo(
@@ -530,12 +486,12 @@ internal class TangemPayDetailsStateFactoryTest {
     }
 
     @Test
-    fun `GIVEN ds menu enabled and plan transition WHEN getLoadedState THEN change plan shows changing plan`() {
+    fun `GIVEN plan transition WHEN getLoadedState THEN change plan shows changing plan`() {
         // Arrange
         val planState = tariffPlanState(order = awaitingDepositOrder())
 
         // Act
-        val menu = dsMenuFactory.getLoadedState(loadedStatus(statusTariffPlan = planState)).topBarConfig.menu
+        val menu = factory.getLoadedState(loadedStatus(statusTariffPlan = planState)).topBarConfig.menu
 
         // Assert
         assertThat(menu?.withoutClicks()).isEqualTo(
@@ -550,9 +506,9 @@ internal class TangemPayDetailsStateFactoryTest {
     }
 
     @Test
-    fun `GIVEN ds menu enabled WHEN getDeactivatedState THEN remove account goes red in its own section`() {
+    fun `GIVEN account WHEN getDeactivatedState THEN remove account goes red in its own section`() {
         // Act
-        val menu = dsMenuFactory.getDeactivatedState(deactivatedStatus(availableForWithdrawal = BigDecimal.ZERO))
+        val menu = factory.getDeactivatedState(deactivatedStatus(availableForWithdrawal = BigDecimal.ZERO))
             .topBarConfig.menu
 
         // Assert
@@ -571,34 +527,20 @@ internal class TangemPayDetailsStateFactoryTest {
     }
 
     @Test
-    fun `GIVEN ds menu enabled WHEN loading THEN menu has only support`() {
+    fun `GIVEN account WHEN loading THEN menu has only support`() {
         // Act
-        val menu = dsMenuFactory.getLoadingState().topBarConfig.menu
+        val menu = factory.getLoadingState().topBarConfig.menu
 
         // Assert
         assertThat(menu?.withoutClicks()).isEqualTo(menuOf(DS_SUPPORT_ITEM))
     }
 
     @Test
-    fun `GIVEN ds menu disabled WHEN building states THEN menu is absent`() {
-        // Act
-        val menus = listOf(
-            factory.getLoadingState(),
-            factory.getLoadedState(loadedStatus(statusTariffPlan = tariffPlanState())),
-            factory.getDeactivatedState(deactivatedStatus(availableForWithdrawal = BigDecimal.ZERO)),
-            factory.getCardIssueFailedState(cardIssueFailedStatus(planState = tariffPlanState()), false),
-        ).map { it.topBarConfig.menu }
-
-        // Assert
-        assertThat(menus).containsExactly(null, null, null, null)
-    }
-
-    @Test
-    fun `GIVEN ds menu enabled WHEN menu items clicked THEN matching intents called`() {
+    fun `GIVEN account WHEN menu items clicked THEN matching intents called`() {
         // Arrange
         val planState = tariffPlanState()
-        val loadedMenu = dsMenuFactory.getLoadedState(loadedStatus(statusTariffPlan = planState)).topBarConfig.menu
-        val deactivatedMenu = dsMenuFactory
+        val loadedMenu = factory.getLoadedState(loadedStatus(statusTariffPlan = planState)).topBarConfig.menu
+        val deactivatedMenu = factory
             .getDeactivatedState(deactivatedStatus(availableForWithdrawal = BigDecimal.ZERO))
             .topBarConfig.menu
 
@@ -898,7 +840,7 @@ internal class TangemPayDetailsStateFactoryTest {
 
         // Act
         val banner = factory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
-        (banner as CardsProgressBannerUM.Delivering).onActivateClick!!.invoke()
+        (banner as CardsProgressBannerUM.Delivering).onActivateClick.invoke()
 
         // Assert
         verify(exactly = 1) { intents.onActivateCardClick("plastic") }
@@ -906,7 +848,7 @@ internal class TangemPayDetailsStateFactoryTest {
     }
 
     @Test
-    fun `GIVEN a single delivering placeholder WHEN state built THEN the banner has no activation action`() {
+    fun `GIVEN single delivering placeholder WHEN getLoadedState THEN banner is PlasticIssuing`() {
         // Arrange
         val status = loadedStatus(
             statusCards = listOf(
@@ -919,47 +861,26 @@ internal class TangemPayDetailsStateFactoryTest {
         val banner = factory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
 
         // Assert
-        val delivering = banner as CardsProgressBannerUM.Delivering
-        assertThat(delivering.onActivateClick).isNull()
-        assertThat(delivering.isGotCardButton).isFalse()
-    }
-
-    @Test
-    fun `GIVEN plastic on its way enabled and single delivering placeholder WHEN getLoadedState THEN banner is PlasticIssuing`() {
-        // Arrange
-        val status = loadedStatus(
-            statusCards = listOf(
-                activeUnfrozenCard,
-                tangemPayCard(id = "order_1", state = TangemPayCardState.Delivering, isPlaceholder = true),
-            ),
-        )
-
-        // Act
-        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
-
-        // Assert
         assertThat(banner).isEqualTo(CardsProgressBannerUM.PlasticIssuing)
     }
 
     @Test
-    fun `GIVEN plastic on its way enabled and single issued delivering card WHEN banner clicked THEN got card button opens activation`() {
+    fun `GIVEN single issued delivering card WHEN banner clicked THEN got card button opens activation`() {
         // Arrange
         val status = loadedStatus(
             statusCards = listOf(activeUnfrozenCard, deliveringCard(id = "plastic")),
         )
 
         // Act
-        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
-        val delivering = banner as CardsProgressBannerUM.Delivering
-        delivering.onActivateClick!!.invoke()
+        val banner = factory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+        (banner as CardsProgressBannerUM.Delivering).onActivateClick.invoke()
 
         // Assert
-        assertThat(delivering.isGotCardButton).isTrue()
         verify(exactly = 1) { intents.onActivateCardClick("plastic") }
     }
 
     @Test
-    fun `GIVEN plastic on its way enabled and placeholder plus issued card delivering WHEN getLoadedState THEN banner is DeliveringMultiple`() {
+    fun `GIVEN placeholder plus issued card delivering WHEN getLoadedState THEN banner is DeliveringMultiple`() {
         // Arrange
         val status = loadedStatus(
             statusCards = listOf(
@@ -969,7 +890,7 @@ internal class TangemPayDetailsStateFactoryTest {
         )
 
         // Act
-        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+        val banner = factory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
 
         // Assert
         assertThat(banner).isEqualTo(CardsProgressBannerUM.DeliveringMultiple)

@@ -6,7 +6,7 @@ import com.tangem.common.ui.extensions.iconResId
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.network.Network
 import com.tangem.features.walletconnect.connections.components.WcSelectNetworksComponent.WcSelectNetworksParams
 import com.tangem.features.walletconnect.connections.entity.WcNetworkInfoItem

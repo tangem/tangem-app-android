@@ -103,16 +103,22 @@ class OpenCollectiblePackUseCase @Inject constructor(
         val owner = ownerDeriver.storedOwner(userWallet.walletId)
             ?: fail(OpenPackStep.Failed.PurchaseFailed, cause = "owner key is not stored")
         ensureSessionKeyLinked(userWallet)
+        val vault = gachaVaultRepository.getVaultAddress(userWallet)
+            .getOrElse { error -> fail(OpenPackStep.Failed.PurchaseFailed, cause = error) }
 
         val purchase = runSuspendCatching {
             collectiblesRepository.generatePurchaseTx(
                 userWalletId = userWallet.walletId,
                 params = GeneratePurchaseTxParams(
-                    fromAddress = owner,
+                    fromAddress = vault,
                     machineId = request.machineId,
-                    // The vault pays, so it is the player; Day 1 delivers the prize to the owner (the card's key)
+                    // Day 1 delivers the prize to the owner (the card's key)
                     toAddress = owner,
-                    collectibleTurboMode = if (isTurboEnabled) turboMode(userWallet) else null,
+                    collectibleTurboMode = if (isTurboEnabled) {
+                        CollectibleTurboMode(isEnabled = true, buybackAddress = vault)
+                    } else {
+                        null
+                    },
                 ),
             )
         }.getOrElse { cause ->
@@ -148,13 +154,6 @@ class OpenCollectiblePackUseCase @Inject constructor(
 
         TangemLogger.i("open pack: purchase sent, txId=${purchase.txId}, txHash=$txHash", shouldSanitize = false)
         return SentPurchase(txId = purchase.txId, txHash = txHash)
-    }
-
-    private suspend fun Raise<OpenPackStep.Failed>.turboMode(userWallet: UserWallet): CollectibleTurboMode {
-        val vault = gachaVaultRepository.getVaultAddress(userWallet)
-            .getOrElse { error -> fail(OpenPackStep.Failed.PurchaseFailed, cause = error) }
-
-        return CollectibleTurboMode(isEnabled = true, buybackAddress = vault)
     }
 
     /** A vault that cannot be read is not paid from: whether it still answers to this device is unknown. */

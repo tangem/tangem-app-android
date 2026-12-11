@@ -1,7 +1,8 @@
 package com.tangem.features.txhistory.joint.operation.model
 
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignerState
-import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import java.math.BigInteger
@@ -18,7 +19,7 @@ import java.math.BigInteger
  */
 internal data class JointOperationState(
     val account: Account.Joint,
-    val displayed: JointTransferIntent,
+    val displayed: JointOperationIntent,
     val feeAmount: BigInteger,
     val feeCurrency: CryptoCurrency?,
     val threshold: Int,
@@ -41,6 +42,18 @@ internal data class JointOperationState(
     }
 
     enum class Role { INITIATOR, MEMBER, UNKNOWN }
+
+    /** A token earning yield is sent through its module; for the member it is the same transfer */
+    private val sending: Pair<String, BigInteger>? = when (displayed) {
+        is JointOperationIntent.Transfer -> displayed.transfer.recipient to displayed.transfer.amountWei
+        is JointOperationIntent.Yield -> (displayed.yield as? JointYieldIntent.Send)?.let { send ->
+            send.recipient to send.amountWei
+        }
+    }
+
+    /** `null` for an operation that switches Yield Mode: it names no recipient and no amount */
+    val recipient: String? = sending?.first
+    val amountWei: BigInteger? = sending?.second
 
     /** The initiator signed on creation, so their answer counts towards the threshold */
     val collected: Int = signers.count { signer ->

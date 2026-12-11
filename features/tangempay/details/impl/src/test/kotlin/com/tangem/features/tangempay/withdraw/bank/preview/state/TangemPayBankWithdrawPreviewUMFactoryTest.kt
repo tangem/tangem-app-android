@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
@@ -391,11 +393,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideFooterModels")
-    fun `GIVEN source account, network fee and MXN toggle WHEN create THEN rail fee footer and button follow them`(
+    fun `GIVEN source account and network fee WHEN create THEN rail fee footer and button follow them`(
         model: FooterModel,
     ) {
         // Arrange
-        val accountFactory = factoryFor(account = model.account, isMxnEnabled = model.isMxnEnabled)
+        val accountFactory = factoryFor(account = model.account)
 
         // Act
         val actual = accountFactory.create(
@@ -413,7 +415,6 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     private fun provideFooterModels() = listOf(
         FooterModel(
             account = BankWithdrawSourceAccount.Payment(userWalletId),
-            isMxnEnabled = true,
             networkFee = BigDecimal.ZERO,
             expectedRailFee = "$1",
             expectedSummary = resourceReference(
@@ -424,18 +425,6 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         ),
         FooterModel(
             account = MONEY_ACCOUNT,
-            isMxnEnabled = false,
-            networkFee = BigDecimal("0.03"),
-            expectedRailFee = "$1.03",
-            expectedSummary = resourceReference(
-                R.string.money_account_send_fees_footer,
-                wrappedList(resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
-            ),
-            expectedSendText = resourceReference(R.string.money_account_send_pay_button, wrappedList("$501.03")),
-        ),
-        FooterModel(
-            account = MONEY_ACCOUNT,
-            isMxnEnabled = true,
             networkFee = BigDecimal("0.03"),
             expectedRailFee = "$1.03",
             expectedSummary = resourceReference(
@@ -448,7 +437,6 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     internal data class FooterModel(
         val account: BankWithdrawSourceAccount,
-        val isMxnEnabled: Boolean,
         val networkFee: BigDecimal,
         val expectedRailFee: String,
         val expectedSummary: TextReference,
@@ -675,10 +663,29 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
     }
 
-    @Test
-    fun `GIVEN quote off the requested amount WHEN create THEN its fees stay hidden and Send waits`() {
+    @ParameterizedTest
+    @CsvSource("505.58, false", "505.59, true")
+    fun `GIVEN locked quote WHEN create THEN Send is enabled only while the balance covers the quoted total`(
+        balance: BigDecimal,
+        isSendEnabled: Boolean,
+    ) {
         // Arrange
-        val quote = speiQuote().copy(sourceAmount = BigDecimal("506.00"))
+        val draft = speiDraft().copy(source = bankWithdrawSource(fiatBalance = balance))
+        val state = PreviewState(quote = LockedQuote(quote = speiQuote(), secondsLeft = 868))
+
+        // Act
+        val actual = moneyAccountFactory().create(draft = draft, state = state) as Summary
+
+        // Assert
+        assertThat(actual.isSendEnabled).isEqualTo(isSendEnabled)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideQuotesOffTheRequest")
+    fun `GIVEN quote off the requested amount, fee or tariff WHEN create THEN its fees stay hidden and Send waits`(
+        quote: BankOfframpQuote,
+    ) {
+        // Arrange
         val state = PreviewState(quote = LockedQuote(quote = quote, secondsLeft = 868))
 
         // Act
@@ -743,6 +750,12 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         assertThat(actual.isSendEnabled).isTrue()
     }
 
+    private fun provideQuotesOffTheRequest() = listOf(
+        speiQuote().copy(sourceAmount = BigDecimal("506.00")),
+        speiQuote().copy(feeAmount = BigDecimal("5.58")),
+        speiQuote().copy(feeAmount = BigDecimal("5.06"), fee = speiDestination().fee.copy(fixedAmount = null)),
+    )
+
     private fun provideNoConversionModels() = listOf(
         NoConversionModel(account = MONEY_ACCOUNT, draft = savedDraft()),
         NoConversionModel(account = BankWithdrawSourceAccount.Payment(userWalletId), draft = speiDraft()),
@@ -752,20 +765,14 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     private fun moneyAccountFactory() = factoryFor(account = MONEY_ACCOUNT)
 
-    private fun factoryFor(
-        account: BankWithdrawSourceAccount,
-        isMxnEnabled: Boolean = true,
-        isFeeBreakdownEnabled: Boolean = true,
-    ) = TangemPayBankWithdrawPreviewUMFactory(
+    private fun factoryFor(account: BankWithdrawSourceAccount) = TangemPayBankWithdrawPreviewUMFactory(
         sourceAccount = account,
-        isMxnEnabled = isMxnEnabled,
-        isBankWithdrawFeeBreakdownEnabled = isFeeBreakdownEnabled,
         callbacks = callbacks,
     )
 
     @ParameterizedTest
     @MethodSource("provideFeeBreakdownModels")
-    fun `GIVEN money account bank transfer and fee breakdown enabled WHEN create THEN fees list rail network and total`(
+    fun `GIVEN money account bank transfer WHEN create THEN fees list rail network and total`(
         model: FeeBreakdownModel,
     ) {
         // Arrange
@@ -830,25 +837,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
     }
 
-    @Test
-    fun `GIVEN money account SPEI draft and fee breakdown disabled WHEN create THEN SPEI keeps its fees block`() {
-        // Arrange
-        val accountFactory = factoryFor(account = MONEY_ACCOUNT, isFeeBreakdownEnabled = false)
-
-        // Act
-        val actual = accountFactory.create(draft = speiDraft(), state = PreviewState()) as Summary
-
-        // Assert
-        assertThat(actual.transfer?.fees).isEqualTo(speiFees(railFee = null, total = null))
-    }
-
     @ParameterizedTest
     @MethodSource("provideNoFeeBreakdownModels")
-    fun `GIVEN ACH from money account with breakdown off or payment account WHEN create THEN no fees block`(
-        model: NoFeeBreakdownModel,
-    ) {
+    fun `GIVEN payment account WHEN create THEN no fees block`(model: NoFeeBreakdownModel) {
         // Arrange
-        val accountFactory = factoryFor(account = model.account, isFeeBreakdownEnabled = model.isFeeBreakdownEnabled)
+        val accountFactory = factoryFor(account = model.account)
 
         // Act
         val actual = accountFactory.create(draft = model.draft, state = PreviewState()) as Summary
@@ -858,24 +851,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     }
 
     private fun provideNoFeeBreakdownModels() = listOf(
-        NoFeeBreakdownModel(account = MONEY_ACCOUNT, isFeeBreakdownEnabled = false, draft = savedDraft()),
-        NoFeeBreakdownModel(
-            account = BankWithdrawSourceAccount.Payment(userWalletId),
-            isFeeBreakdownEnabled = true,
-            draft = savedDraft(),
-        ),
-        NoFeeBreakdownModel(
-            account = BankWithdrawSourceAccount.Payment(userWalletId),
-            isFeeBreakdownEnabled = true,
-            draft = speiDraft(),
-        ),
+        NoFeeBreakdownModel(account = BankWithdrawSourceAccount.Payment(userWalletId), draft = savedDraft()),
+        NoFeeBreakdownModel(account = BankWithdrawSourceAccount.Payment(userWalletId), draft = speiDraft()),
     )
 
-    internal data class NoFeeBreakdownModel(
-        val account: BankWithdrawSourceAccount,
-        val isFeeBreakdownEnabled: Boolean,
-        val draft: BankWithdrawDraft,
-    )
+    internal data class NoFeeBreakdownModel(val account: BankWithdrawSourceAccount, val draft: BankWithdrawDraft)
 
     private fun fees(railLabel: TextReference, railFee: String?, total: String?) = FeesUM(
         rows = persistentListOf(

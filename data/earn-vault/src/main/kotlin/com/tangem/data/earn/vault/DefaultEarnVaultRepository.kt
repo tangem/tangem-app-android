@@ -3,6 +3,7 @@ package com.tangem.data.earn.vault
 import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import arrow.core.right
 import com.tangem.core.local.datastore.RuntimeStateStore
 import com.tangem.core.remote.response.ApiResponse
@@ -13,6 +14,7 @@ import com.tangem.data.earn.vault.converter.EarnVaultErrorConverter
 import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
 import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
 import com.tangem.data.earn.vault.converter.EarnVaultRegistrationConverter
+import com.tangem.data.earn.vault.converter.EarnVaultTransactionConverter
 import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
 import com.tangem.datasource.api.common.response.fold
 import com.tangem.domain.earn.vault.EarnVaultRepository
@@ -25,6 +27,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.domain.earn.vault.models.EarnVaultRegistration
 import com.tangem.domain.earn.vault.models.EarnVaultSendResult
+import com.tangem.domain.earn.vault.models.EarnVaultTransaction
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.grow.datasource.earnvault.EarnVaultApi
@@ -32,6 +35,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultApyPeriodDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultSendResultDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -59,6 +63,7 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     private val depositPreparationConverter: EarnVaultDepositPreparationConverter,
     private val withdrawPreparationConverter: EarnVaultWithdrawPreparationConverter,
     private val registrationConverter: EarnVaultRegistrationConverter,
+    private val transactionConverter: EarnVaultTransactionConverter,
     private val errorConverter: EarnVaultErrorConverter,
     private val dispatchers: CoroutineDispatcherProvider,
     private val currentTimeProvider: CurrentTimeProvider,
@@ -190,23 +195,61 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     override suspend fun reportSendResult(
         userWalletId: UserWalletId,
         networkId: String,
-        txHash: String,
+        id: String,
         result: EarnVaultSendResult,
     ): Either<EarnVaultError, Unit> = withContext(dispatchers.io) {
         either {
             val body = when (result) {
-                EarnVaultSendResult.Sent -> EarnVaultUpdateTransactionBody(
+                is EarnVaultSendResult.Sent -> EarnVaultUpdateTransactionBody(
                     network = networkId,
                     sendResult = EarnVaultSendResultDto.SENT,
+                    txHash = result.txHash,
                 )
                 is EarnVaultSendResult.Failed -> EarnVaultUpdateTransactionBody(
                     network = networkId,
                     sendResult = EarnVaultSendResultDto.FAILED,
-                    error = result.error,
+                    // A longer error is refused by the backend, which then never learns the batch failed
+                    error = result.error.take(MAX_ERROR_LENGTH),
                 )
             }
-            bodyOf(api.updateTransaction(userWalletId.stringValue, txHash, body))
+            bodyOf(api.updateTransaction(userWalletId.stringValue, id, body))
         }
+    }
+
+    override suspend fun findTransaction(
+        networkId: String,
+        address: String,
+        vaultId: String,
+        txHash: String,
+    ): Either<EarnVaultError, EarnVaultTransaction?> = withContext(dispatchers.io) {
+        either {
+            val response = bodyOf(
+                api.getTransactions(
+                    address = address,
+                    network = networkId,
+                    vaultId = vaultId,
+                    limit = FIND_LIMIT,
+                    cursor = null,
+                ),
+            )
+            response.items
+                .firstOrNull { it.txHash.equals(txHash, ignoreCase = true) }
+                ?.let { convertTransaction(it) }
+        }
+    }
+
+    override suspend fun getTransaction(id: String): Either<EarnVaultError, EarnVaultTransaction> =
+        withContext(dispatchers.io) {
+            either {
+                // The id may come from a push and goes into the request path
+                ensure(PLAIN_ID.matches(id)) { EarnVaultError.UnknownTransaction }
+                convertTransaction(bodyOf(api.getTransaction(id)))
+            }
+        }
+
+    private suspend fun Raise<EarnVaultError>.convertTransaction(dto: EarnVaultTransactionDto): EarnVaultTransaction {
+        val decimals = findMarket(EarnVaultMarketId(vaultId = dto.vaultId, networkId = dto.network)).token.decimals
+        return transactionConverter.convert(EarnVaultTransactionConverter.Input(dto, decimals)).bind()
     }
 
     private suspend fun Raise<EarnVaultError>.findMarket(marketId: EarnVaultMarketId): EarnVaultMarket {
@@ -266,5 +309,8 @@ internal class DefaultEarnVaultRepository @Inject constructor(
 
     private companion object {
         const val POSITIONS_REUSE_MILLIS = 60 * 1000L
+        const val FIND_LIMIT = 20
+        const val MAX_ERROR_LENGTH = 1000
+        val PLAIN_ID = Regex("[A-Za-z0-9_-]+")
     }
 }

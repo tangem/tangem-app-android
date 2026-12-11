@@ -6,14 +6,17 @@ import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker
 import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.express.ExpressRepository
 import com.tangem.domain.express.models.*
 import com.tangem.domain.express.models.ExpressError
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
@@ -26,8 +29,11 @@ import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.grow.datasource.express.models.request.LeastTokenInfo
 import com.tangem.grow.datasource.express.models.response.*
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -58,7 +64,11 @@ internal class DefaultSwapRepositoryV2Test {
         singleQuoteStatusSupplier = singleQuoteStatusSupplier,
         singleQuoteStatusFetcher = singleQuoteStatusFetcher,
         walletManagersFacade = walletManagersFacade,
-        moshi = moshi,
+        jsonDecoder = createNetworkJsonCodec(),
+        expressCallAnalyticsTracker = ExpressCallAnalyticsTracker(
+            analyticsEventHandler = mockk(relaxed = true),
+            featureTogglesManager = mockk { every { isFeatureEnabled(any()) } returns false },
+        ),
     )
 
     @BeforeEach
@@ -1013,7 +1023,7 @@ internal class DefaultSwapRepositoryV2Test {
 
         fun createCryptoCurrencyStatus(currency: CryptoCurrency): CryptoCurrencyStatus {
             val value: CryptoCurrencyStatus.Value = mockk(relaxed = true) {
-                every { yieldSupplyStatus } returns null
+                every { contributions } returns emptyList()
                 every { networkAddress } returns mockk(relaxed = true) {
                     every { defaultAddress } returns mockk(relaxed = true) {
                         every { value } returns "0xAddress"
@@ -1028,7 +1038,9 @@ internal class DefaultSwapRepositoryV2Test {
                 every { isActive } returns true
             }
             val value: CryptoCurrencyStatus.Value = mockk(relaxed = true) {
-                every { yieldSupplyStatus } returns yieldStatus
+                every { contributions } returns listOf(
+                    YieldSupplyContribution(status = yieldStatus, source = StatusSource.ACTUAL),
+                )
                 every { networkAddress } returns mockk(relaxed = true) {
                     every { defaultAddress } returns mockk(relaxed = true) {
                         every { value } returns "0xAddress"

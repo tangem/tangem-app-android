@@ -1,9 +1,9 @@
 package com.tangem.features.jointaccount.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.ENTRY_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.ACCOUNT_ID_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.ENTRY_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.TYPE_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.WALLET_ID_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -18,7 +18,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.wallet.WalletFeatureEntry
@@ -40,21 +39,11 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
     private val expandedAccountsHolder: MainExpandedAccountsHolder,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger,
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val jointAccountCompromisedAlert: JointAccountCompromisedAlert,
 ) : DeepLinkHandler, JointAccountDeepLinkHandler {
 
-    override val isEnabled: Boolean
-        get() = jointAccountFeatureToggles.isJointAccountEnabled
-
     override fun handle(request: DeepLinkRequest) {
         val router = request.router
-        if (!jointAccountFeatureToggles.isJointAccountEnabled) {
-            TangemLogger.e("Joint account feature is disabled, ignoring deeplink")
-            router.popTo(WalletFeatureEntry)
-            return
-        }
-
         if (JointAccountDeepLinkHandler.isCreation(request.uri)) {
             openCreation(request)
             return

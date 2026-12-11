@@ -1,6 +1,6 @@
 package com.tangem.features.earn.impl.flow
 
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnEntryComponent
 import com.tangem.features.earn.api.EarnEntrySource
@@ -20,6 +20,8 @@ internal class EarnFlowExitHandler(
             // Replaces the whole stack: a replace of the top would leave Info twice when Earn started from Info
             EarnFlowExit.ToYield -> innerRouter.replaceAll(EarnInfoRoute(productId))
             EarnFlowExit.ToToken -> openToken()
+            // The flow handles Support itself and never finishes with it
+            EarnFlowExit.Support -> Unit
         }
     }
 

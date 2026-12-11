@@ -13,9 +13,8 @@ import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
-import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
+import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
-import com.tangem.domain.jointaccount.verifier.JointOperationDisplayGate
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
@@ -35,11 +34,10 @@ import java.math.BigInteger
 internal class GetPendingJointOperationsUseCaseTest {
 
     private val jointAccountListSupplier: SingleJointAccountListSupplier = mockk()
-    private val transferResolver: JointOperationTransferResolver = mockk()
+    private val subjectResolver: JointOperationSubjectResolver = mockk()
     private val signersResolver: JointOperationSignersResolver = mockk()
     private val ownerAddressResolver: JointOwnerAddressResolver = mockk()
     private val networkReader: JointNetworkReader = mockk()
-    private val displayGate: JointOperationDisplayGate = mockk()
 
     private val network: Network = mockk()
     private val coin: CryptoCurrency.Coin = mockk {
@@ -60,35 +58,30 @@ internal class GetPendingJointOperationsUseCaseTest {
 
     private val useCase = GetPendingJointOperationsUseCase(
         jointAccountListSupplier = jointAccountListSupplier,
-        transferResolver = transferResolver,
+        subjectResolver = subjectResolver,
         signersResolver = signersResolver,
         ownerAddressResolver = ownerAddressResolver,
         networkReader = networkReader,
-        displayGate = displayGate,
     )
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(
             jointAccountListSupplier,
-            transferResolver,
+            subjectResolver,
             signersResolver,
             ownerAddressResolver,
             networkReader,
-            displayGate,
         )
         every { jointAccountListSupplier(userWalletId = account.userWalletId) } returns flowOf(listOf(jointAccount))
-        every {
-            transferResolver.resolve(safeTx = any(), currencies = any(), network = network, safeAddress = SAFE_ADDRESS)
-        } returns transfer
+        coEvery { subjectResolver.resolve(any(), any(), any(), any(), any()) } returns transfer
         every { signersResolver.signers(jointAccount = jointAccount, operation = OPERATION) } returns SIGNERS
         coEvery { ownerAddressResolver.resolve(userWalletId = any(), ownerKeyIndex = any()) } returns ALICE.right()
         coEvery { networkReader.getChainId(network = network) } returns CHAIN_ID.right()
-        coEvery { displayGate.isShown(any(), any(), any(), any(), any()) } returns true
     }
 
     @Test
-    fun `GIVEN the operation passes the display gate WHEN invoke THEN it is listed`() = runTest {
+    fun `GIVEN the operation resolves to what it does WHEN invoke THEN it is listed`() = runTest {
         // Act
         val actual = useCase(userWalletId = account.userWalletId, accounts = listOf(account)).first()
 
@@ -96,7 +89,7 @@ internal class GetPendingJointOperationsUseCaseTest {
         val expected = JointPendingOperation(
             account = account,
             operationId = OPERATION.operationId,
-            transfer = transfer,
+            subject = transfer,
             initiatorName = ALICE_MEMBER.name,
             initiatorAddress = ALICE,
             isOwn = true,
@@ -106,20 +99,20 @@ internal class GetPendingJointOperationsUseCaseTest {
         )
         assertThat(actual).containsExactly(expected)
         coVerify(exactly = 1) {
-            displayGate.isShown(
+            subjectResolver.resolve(
                 account = account,
                 jointAccount = jointAccount,
                 operation = OPERATION,
                 network = network,
-                transfer = transfer,
+                currencies = listOf(coin),
             )
         }
     }
 
     @Test
-    fun `GIVEN the operation fails the display gate WHEN invoke THEN nothing is listed`() = runTest {
+    fun `GIVEN the operation is not one to show WHEN invoke THEN nothing is listed`() = runTest {
         // Arrange
-        coEvery { displayGate.isShown(any(), any(), any(), any(), any()) } returns false
+        coEvery { subjectResolver.resolve(any(), any(), any(), any(), any()) } returns null
 
         // Act
         val actual = useCase(userWalletId = account.userWalletId, accounts = listOf(account)).first()

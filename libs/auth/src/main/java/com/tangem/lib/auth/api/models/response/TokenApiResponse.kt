@@ -2,8 +2,10 @@ package com.tangem.lib.auth.api.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /** Token response — contains JWT access token and optional refresh token. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TokenApiResponse(
     /** JWT access token (HMAC-SHA256 signed). */

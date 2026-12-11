@@ -28,8 +28,13 @@ internal class DefaultTangemPayOnboardingComponentFactory @Inject constructor(
         is TangemPayOnboardingFeatureEntry.TangemPayOnboarding -> tangemPayOnboardingComponentFactory.create(
             context = context,
             params = when (val mode = entry.mode) {
+                is OnboardingMode.FromUsdAccountSell -> OnboardingParams.FromUsdAccountSell(
+                    userWalletId = mode.userWalletId,
+                    isResidencyApproved = mode.isResidencyApproved,
+                )
                 is OnboardingMode.ContinueOnboarding -> OnboardingParams.ContinueOnboarding(
                     userWalletId = mode.userWalletId,
+                    kycOrigin = mode.kycOrigin,
                 )
                 is OnboardingMode.FirstSetup -> OnboardingParams.HotWalletOnboarding(
                     userWalletId = mode.userWalletId,
@@ -38,7 +43,7 @@ internal class DefaultTangemPayOnboardingComponentFactory @Inject constructor(
                     deeplink = mode.deeplink,
                 )
                 is OnboardingMode.FromBannerInSettings -> OnboardingParams.FromBannerInSettings
-                is OnboardingMode.FromAllServices -> OnboardingParams.FromAllServices
+                is OnboardingMode.FromAllServices -> OnboardingParams.FromAllServices(item = mode.item)
                 is OnboardingMode.FromBannerOnMain -> OnboardingParams.FromBannerOnMain
                 is OnboardingMode.MobileOnboardingDeeplink -> OnboardingParams.MobileOnboardingDeeplink
             },

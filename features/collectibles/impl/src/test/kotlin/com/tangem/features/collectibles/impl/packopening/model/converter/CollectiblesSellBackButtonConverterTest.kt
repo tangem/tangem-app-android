@@ -19,18 +19,27 @@ internal class CollectiblesSellBackButtonConverterTest {
     @ProvideTestModels
     fun `GIVEN a buyback state WHEN convert THEN the button reads it`(model: ButtonModel) {
         // Act
-        val actual = CollectiblesSellBackButtonConverter.convert(model.state)
+        val actual = CollectiblesSellBackButtonConverter(isHotWallet = model.isHotWallet).convert(model.state)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
 
-    internal data class ButtonModel(val state: BuybackState, val expected: SellBackButtonUM)
+    internal data class ButtonModel(
+        val state: BuybackState,
+        val expected: SellBackButtonUM,
+        val isHotWallet: Boolean = false,
+    )
 
     private fun provideTestModels() = listOf(
         ButtonModel(state = BuybackState.Unavailable, expected = UNAVAILABLE),
         ButtonModel(state = BuybackState.Available(OFFER), expected = AVAILABLE),
         ButtonModel(state = BuybackState.InProgress(OFFER), expected = AVAILABLE.copy(isLoading = true)),
+        ButtonModel(
+            state = BuybackState.Available(OFFER),
+            expected = AVAILABLE.copy(isHotWallet = true),
+            isHotWallet = true,
+        ),
     )
 
     private companion object {
@@ -41,11 +50,13 @@ internal class CollectiblesSellBackButtonConverterTest {
             textRef = resourceReference(R.string.collectibles_open_pack_sell_back_button, wrappedList("$42.50")),
             isEnabled = true,
             isLoading = false,
+            isHotWallet = false,
         )
         val UNAVAILABLE = SellBackButtonUM(
             textRef = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
             isEnabled = false,
             isLoading = false,
+            isHotWallet = false,
         )
     }
 }

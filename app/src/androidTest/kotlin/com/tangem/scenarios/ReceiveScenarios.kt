@@ -36,7 +36,7 @@ fun BaseTestCase.assertQrCodesMatchForBothAddressTypes() {
         firstAddress = assertQrCodeEncodesDisplayedAddress()
     }
     step("Go back to the receive addresses") {
-        device.uiDevice.pressBack()
+        onTokenReceiveQrCodeBottomSheet { backButton.clickWithAssertion() }
     }
     step("Switch to the second address type") {
         awaitSuccess(WAIT_UNTIL_TIMEOUT_LONG) { onReceiveAssetsBottomSheet { addressesPager.assertIsDisplayed() } }
@@ -98,4 +98,12 @@ fun BaseTestCase.assertQrCodeEncodesDisplayedAddress(): String {
         }
     }
     return displayedAddress
+}
+
+fun BaseTestCase.assertDisplayedAddressEqualsIgnoringCase(expectedAddress: String) {
+    awaitSuccess {
+        onTokenReceiveQrCodeBottomSheet {
+            Assert.assertEquals(expectedAddress.lowercase(), address.extractText().lowercase())
+        }
+    }
 }

@@ -16,7 +16,6 @@ import com.tangem.utils.converter.Converter
 
 internal class MoneyAccountMainBlockConverter(
     private val moneyAccountIntents: MoneyAccountMainBlockIntents,
-    private val isYieldModeEnabled: Boolean,
 ) : Converter<AccountStatus.Money, MoneyAccountMainUM> {
 
     override fun convert(value: AccountStatus.Money): MoneyAccountMainUM {
@@ -30,6 +29,10 @@ internal class MoneyAccountMainBlockConverter(
             )
             is MoneyAccountStatusValue.Onboarding.Activating -> MoneyAccountMainUM.Onboarding(
                 subtitle = resourceReference(statusValue.step.subtitleRes()),
+                onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
+            )
+            is MoneyAccountStatusValue.Onboarding.ActionRequired -> MoneyAccountMainUM.Onboarding(
+                subtitle = resourceReference(R.string.money_account_main_status_activating),
                 onClick = moneyAccountIntents::onMoneyAccountActivatingClicked,
             )
             is MoneyAccountStatusValue.Onboarding.Failed -> MoneyAccountMainUM.Failed(
@@ -55,7 +58,6 @@ internal class MoneyAccountMainBlockConverter(
     private fun MoneyAccountStatusValue.Account.Active.toUM(userWalletId: UserWalletId): MoneyAccountMainUM {
         val subtitleRes = when {
             isKycAdditionalInfoRequired -> R.string.tangempay_action_required_title
-            !isYieldModeEnabled -> R.string.money_account_main_status_active_v2
             cryptoCurrencyStatus?.value?.yieldSupply != null -> R.string.money_account_main_status_yield_mode_enabled
             else -> R.string.money_account_main_status_yield_mode_disabled
         }

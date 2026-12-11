@@ -2,10 +2,13 @@ package com.tangem.tests.moneyaccount
 
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.USER_TOKENS_API_SCENARIO
+import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
+import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
 import com.tangem.scenarios.*
+import com.tangem.screens.onDialog
 import com.tangem.screens.onSwapSuccessScreen
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
@@ -21,6 +24,7 @@ class MoneyAccountWithdrawSwapTamperingTest : BaseTestCase() {
     private val storiesScenario = "stories_first_time_swap_v2"
     private val storiesErrorState = "Error"
     private val exchangeDataScenario = "money_account_withdraw_exchange_data"
+    private val exchangeDataPath = "/v[12]/exchange-data"
     private val mainAccountName = getResourceString(CoreResR.string.account_main_account_title)
     private val receiveTokenSymbol = "POL"
     private val polygon = "Polygon"
@@ -97,10 +101,11 @@ class MoneyAccountWithdrawSwapTamperingTest : BaseTestCase() {
     }
 
     @AllureId("13447")
-    @DisplayName("Money account: a substituted txExtraId in exchange-data does not get into the signed transfer")
+    @DisplayName("Money account: a txExtraId in exchange-data that Polygon cannot carry stops the swap before signing")
     @Test
     fun substitutedTxExtraIdIsNotSignedTest() {
         val tamperedTxExtraIdState = "TamperedTxExtraId"
+        val unknownErrorText = getResourceString(CoreResR.string.common_unknown_error)
 
         setupHooks(
             additionalBeforeAppLaunchSection = { setWireMockScenarioState(storiesScenario, storiesErrorState) },
@@ -117,15 +122,16 @@ class MoneyAccountWithdrawSwapTamperingTest : BaseTestCase() {
             step("Open the swap of '$amount' USDC to '$receiveTokenSymbol' of '$mainAccountName'") {
                 openMoneyAccountWithdrawSwapWithAmount(accountBalance, mainAccountName, receiveTokenSymbol, polygon, amount)
             }
+            val exchangeDataRequestsBefore = getWireMockRequestCount("GET", exchangeDataPath)
             step("Confirm swap by holding the button") { confirmTangemPayWithdrawByHolding() }
-            step("Assert 'Swap in progress' screen is displayed") {
-                flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { onSwapSuccessScreen { title.assertIsDisplayed() } }
+            step("Assert the swap error dialog is displayed") {
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onDialog { containerWithText(unknownErrorText).assertIsDisplayed() } }
             }
-            step("Assert exactly a $amount USDC transfer to txTo '$exchangeTxTo' is signed, without a memo") {
-                assertEquals(
-                    listOf(polygonUsdcTransfer(exchangeTxTo, amount)),
-                    findMoneyAccountTransfersSignedSince(signsBefore),
-                )
+            step("Assert exchange-data is requested once") {
+                assertEquals(exchangeDataRequestsBefore + 1, getWireMockRequestCount("GET", exchangeDataPath))
+            }
+            step("Assert no transfer is signed") {
+                assertEquals(signsBefore, countMoneyAccountTransferSignRequests())
             }
         }
     }

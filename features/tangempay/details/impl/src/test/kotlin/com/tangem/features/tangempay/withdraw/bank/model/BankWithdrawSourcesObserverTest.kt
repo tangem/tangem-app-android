@@ -4,11 +4,11 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency.USD
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.PaymentNetworkStatus
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.model.FeeCalculationType
@@ -43,7 +43,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.util.Currency
 
@@ -52,14 +51,10 @@ internal class BankWithdrawSourcesObserverTest {
     private val userWalletId = UserWalletId("011")
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
-    private val speiAvailability = BankWithdrawSpeiAvailability(moneyAccountFeatureToggles)
 
     private val observer = BankWithdrawSourcesObserver(
         paymentAccountStatusSupplier = paymentAccountStatusSupplier,
         moneyAccountStatusSupplier = moneyAccountStatusSupplier,
-        speiAvailability = speiAvailability,
-        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
     private val usdcPolygon = paymentToken()
@@ -71,8 +66,6 @@ internal class BankWithdrawSourcesObserverTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(moneyAccountFeatureToggles)
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
         clearMocks(paymentAccountStatusSupplier, moneyAccountStatusSupplier)
     }
 
@@ -267,46 +260,30 @@ internal class BankWithdrawSourcesObserverTest {
                         fiatBalance = BigDecimal("2325.55"),
                     ),
                 ),
+                isLimitedPerRail = true,
             )
             assertThat(actual).containsExactly(expected)
         }
 
-        @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN active account WHEN observed THEN the rail limits apply only with MXN on`(isMxnEnabled: Boolean) =
-            runTest {
-                // Arrange
-                every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
-                emitMoneyStatus(activeMoneyAccount(token = usdcPolygon, balance = moneyAccountBalance()))
+        @Test
+        fun `GIVEN SPEI among the rails WHEN observed THEN it is offered`() = runTest {
+            // Arrange
+            emitMoneyStatus(activeMoneyAccount(token = usdcPolygon, balance = moneyAccountBalance()))
+            val spei = offrampDestination(
+                rail = BankRail.SPEI,
+                fee = BigDecimal("1"),
+                calculationType = FeeCalculationType.PERCENTAGE,
+            )
 
-                // Act
-                val actual = observer.observe(account, offrampOptions()).toList()
+            // Act
+            val actual = observer.observe(account, offrampOptions(destinations = listOf(offrampDestination(), spei)))
+                .toList()
 
-                // Assert
-                assertThat(actual.single()?.isLimitedPerRail).isEqualTo(isMxnEnabled)
-            }
-
-        @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN SPEI among the rails WHEN observed THEN it is offered only with MXN on`(isMxnEnabled: Boolean) =
-            runTest {
-                // Arrange
-                every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
-                emitMoneyStatus(activeMoneyAccount(token = usdcPolygon, balance = moneyAccountBalance()))
-                val spei = offrampDestination(
-                    rail = BankRail.SPEI,
-                    fee = BigDecimal("1"),
-                    calculationType = FeeCalculationType.PERCENTAGE,
-                )
-
-                // Act
-                val actual = observer.observe(account, offrampOptions(destinations = listOf(offrampDestination(), spei)))
-                    .toList()
-
-                // Assert
-                val expectedRails = if (isMxnEnabled) listOf(BankRail.ACH, BankRail.SPEI) else listOf(BankRail.ACH)
-                assertThat(actual.single()?.destinations?.map { it.rail }).isEqualTo(expectedRails)
-            }
+            // Assert
+            assertThat(actual.single()?.destinations?.map { it.rail })
+                .containsExactly(BankRail.ACH, BankRail.SPEI)
+                .inOrder()
+        }
 
         @ParameterizedTest
         @ProvideTestModels
@@ -361,7 +338,11 @@ internal class BankWithdrawSourcesObserverTest {
         )
 
         private fun emitMoneyStatus(value: MoneyAccountStatusValue) {
-            every { moneyAccountStatusSupplier(userWalletId) } returns flowOf(moneyAccountStatus(userWalletId, value))
+            every {
+                moneyAccountStatusSupplier(
+                    userWalletId, USD,
+                )
+            } returns flowOf(moneyAccountStatus(userWalletId, value))
         }
     }
 

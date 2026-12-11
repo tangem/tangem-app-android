@@ -1,8 +1,11 @@
+@file:RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
+
 package com.tangem.store.datasource.markets
 
 import com.squareup.moshi.Moshi
 import com.tangem.core.remote.moshi.UnknownEnumMoshiAdapter
 import com.tangem.store.datasource.markets.models.response.GetCoinIndicatorsResponse.Asset.Indicator
+import com.tangem.utils.annotations.RemoveWithToggle
 
 fun Moshi.Builder.addCoinIndicatorsEnumFallbackAdapters(): Moshi.Builder {
     val map = mapOf(

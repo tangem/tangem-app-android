@@ -18,7 +18,7 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics.models)
-    implementation(projects.core.decompose)
+    implementation(projects.core.navigation)
 
     /** Domain */
     implementation(projects.domain.account)
@@ -27,7 +27,6 @@ dependencies {
     implementation(projects.domain.yieldSupply)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Libs */
     implementation(projects.libs.crypto)

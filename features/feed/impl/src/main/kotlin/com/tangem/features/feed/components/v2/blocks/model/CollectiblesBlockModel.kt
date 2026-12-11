@@ -6,8 +6,8 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushZooming
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushZooming
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
@@ -17,6 +17,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
@@ -154,7 +155,11 @@ internal class CollectiblesBlockModel @Inject constructor(
         }
 
         router.pushZooming(
-            route = CollectiblesFeatureEntry(userWalletId = userWalletId, startRoute = startRoute),
+            route = CollectiblesFeatureEntry(
+                userWalletId = userWalletId,
+                startRoute = startRoute,
+                source = CollectiblesEntrySource.Shtorka,
+            ),
             sourceKey = CollectiblesBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

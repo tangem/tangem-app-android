@@ -1,6 +1,6 @@
 package com.tangem.features.collectibles.impl
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.serialization.Serializable

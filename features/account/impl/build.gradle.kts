@@ -20,6 +20,7 @@ dependencies {
     api(projects.core.analytics.models)
     api(projects.core.decompose)
     api(projects.core.error)
+    api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
     implementation(projects.core.res)
@@ -36,7 +37,6 @@ dependencies {
 
     /** Common */
     implementation(projects.common.ui)
-    implementation(projects.common.routing)
 
     /** Features */
     implementation(projects.features.commonFeatures.api)

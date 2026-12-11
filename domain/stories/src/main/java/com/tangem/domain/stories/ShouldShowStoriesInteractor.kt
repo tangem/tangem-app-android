@@ -10,5 +10,7 @@ class ShouldShowStoriesInteractor(
         return getStoryContentUseCase.invokeSync(storyId).getOrNull() != null
     }
 
+    suspend fun isNotShownYet(storyId: String): Boolean = storiesRepository.isReadyToShowStoriesSync(storyId)
+
     suspend fun neverToShow(storyId: String) = storiesRepository.setNeverToShowStories(storyId)
 }

@@ -38,6 +38,7 @@ import com.tangem.features.earn.product.api.session.EarnTxRef
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.product.api.session.EarnVerification
 import com.tangem.features.earn.product.api.session.VerifiedPlan
+import com.tangem.lib.crypto.ethGasLimit
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -199,7 +200,7 @@ internal class LendingSession @AssistedInject constructor(
         if (isRebuilt) return@either EarnVerification.Changed(newPlan)
 
         val canRunOutOfGas = newPlan.txs.zip(sentGasLimits).any { (tx, sentGasLimit) ->
-            val freshGasLimit = tx.gasLimit ?: return@any true
+            val freshGasLimit = tx.ethGasLimit ?: return@any true
             freshGasLimit > sentGasLimit
         }
         if (canRunOutOfGas) {

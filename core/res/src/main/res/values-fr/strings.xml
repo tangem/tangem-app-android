@@ -1450,6 +1450,7 @@
   <string name="markets_loading_error_title">Impossible de charger les données…</string>
   <string name="markets_loading_no_data_title">Aucune donnée</string>
   <string name="markets_portfolio_block_add_token_title">**Ajouter à votre portfolio** pour acheter, échanger ou recevoir cet asset</string>
+  <string name="markets_portfolio_block_get_token">Obtenir %1$s</string>
   <string name="markets_portfolio_block_subtitle">Dans votre portfolio</string>
   <string name="markets_portfolio_block_title">Votre portfolio</string>
   <string name="markets_portfolio_block_token_unsupported">**Token non pris en charge**. Ce token n\'est actuellement pas pris en charge dans le portefeuille</string>
@@ -1639,6 +1640,15 @@
   <string name="money_account_send_send_button">Envoyer %s</string>
   <string name="money_account_send_unavailable_description">Réessayez dans 5 minutes</string>
   <string name="money_account_send_unavailable_title">Opération actuellement indisponible</string>
+  <string name="native_survey_comment_placeholder">Écrivez quelque chose</string>
+  <string name="native_survey_done_description">Cela nous aide à améliorer Tangem.</string>
+  <string name="native_survey_done_title">Merci pour votre avis</string>
+  <string name="native_survey_invite_description">Nous aimerions connaître votre avis.</string>
+  <string name="native_survey_invite_title">Que pensez-vous de Tangem?</string>
+  <string name="native_survey_nps_scale_hint">0 signifie pas du tout probable, 10 extrêmement probable</string>
+  <string name="native_survey_optional">Facultatif</string>
+  <string name="native_survey_send_feedback">Envoyer mon avis</string>
+  <string name="native_survey_share_feedback">Partager mon avis</string>
   <string name="news_all_news">Toutes les actualités</string>
   <string name="news_like">Like</string>
   <plurals name="news_published_hours_ago">
@@ -1880,7 +1890,12 @@
     <item quantity="one">jusqu\'à %d jour</item>
     <item quantity="other">jusqu\'à %d jours</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="one">jusqu’à %d heure</item>
+    <item quantity="other">jusqu’à %d heures</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s min</string>
+  <string name="onramp_timing_minutes_range">%1$d à %2$d min</string>
   <string name="onramp_title_available_from">Disponible auprès de</string>
   <string name="onramp_title_available_up_to">Disponible jusqu\'à</string>
   <string name="onramp_title_you_get">Vous obtenez</string>
@@ -1900,7 +1915,7 @@
   <string name="organize_tokens_ungroup">Dégrouper</string>
   <string name="phone_call_protection_banner_title">Ce n’est pas Tangem qui vous appelle</string>
   <string name="phone_call_protection_warning_description">Si votre interlocuteur prétend travailler pour Tangem, il s’agit d’une arnaque. Vous pouvez raccrocher sans crainte. Ne communiquez jamais votre phrase de récupération ni votre code d’accès. Ne transférez pas de cryptomonnaies et ne scannez pas votre carte à la demande de qui que ce soit.</string>
-  <string name="phone_call_protection_warning_title">Ce n’est pas Tangem qui vous appelle</string>
+  <string name="phone_call_protection_warning_title">Tangem n\'appelle jamais</string>
   <string name="prediction_account_open_detailed_view">Ouvrir la vue détaillée</string>
   <string name="prediction_account_subtitle">Ajoutez des fonds et commencez à prédire</string>
   <string name="prediction_account_title">Compte de prédictions</string>
@@ -1919,6 +1934,14 @@
   <string name="prediction_balance_total">Solde total</string>
   <string name="prediction_balance_withdraw">Retirer</string>
   <string name="prediction_cash_out">Encaisser</string>
+  <string name="prediction_chart_empty_description">Le graphique s\'affichera après les premières prédictions</string>
+  <string name="prediction_chart_empty_title">Pas encore de données</string>
+  <string name="prediction_chart_period_1d">1 j</string>
+  <string name="prediction_chart_period_1h">1 h</string>
+  <string name="prediction_chart_period_1m">1 mois</string>
+  <string name="prediction_chart_period_1w">1 sem.</string>
+  <string name="prediction_chart_period_6h">6 h</string>
+  <string name="prediction_chart_period_max">Max</string>
   <string name="prediction_claim_error_failed">La réclamation n\'a pas abouti. Rien n\'a quitté votre compte, vous pouvez réessayer.</string>
   <string name="prediction_claim_error_generic">La réclamation n\'a pas pu être envoyée. Veuillez réessayer.</string>
   <string name="prediction_claim_error_rejected">Polymarket a refusé de relayer la réclamation. Actualisez vos positions et réessayez.</string>
@@ -1955,6 +1978,8 @@
   <string name="prediction_fee_sheet_polymarket_fee">Frais Polymarket</string>
   <string name="prediction_fee_sheet_sell_description">Vente de %1$s parts à %2$s¢ chacune. Le nombre final de parts (et le montant en %3$s exécuté correspondant) peut varier dans la limite de votre tolérance au glissement de %4$s, selon la liquidité du marché.</string>
   <string name="prediction_fee_sheet_total">Total</string>
+  <string name="prediction_feed_banner_caption">Explorer les marchés</string>
+  <string name="prediction_feed_banner_message">Pariez sur l\'actualité du moment</string>
   <string name="prediction_history_bought">Acheté</string>
   <string name="prediction_history_csv_average_price">Prix moyen</string>
   <string name="prediction_history_csv_date">Date</string>
@@ -2089,8 +2114,10 @@
   <string name="prediction_position_result_split_title">Partagé %s</string>
   <string name="prediction_position_result_won_title">Vous avez gagné %s</string>
   <string name="prediction_positions_active">Actives</string>
+  <string name="prediction_positions_active_count">%s actives</string>
   <string name="prediction_positions_closed">Fermées</string>
   <string name="prediction_positions_closure_date">Date de clôture</string>
+  <string name="prediction_positions_current_value">Valeur actuelle</string>
   <string name="prediction_positions_disputed">Contesté</string>
   <string name="prediction_positions_disputed_description">Le résultat proposé est en cours d\'examen.</string>
   <string name="prediction_positions_disputed_title">En litige</string>
@@ -2098,10 +2125,12 @@
   <string name="prediction_positions_empty_finished">Aucune position terminée pour le moment</string>
   <string name="prediction_positions_finished">Terminées</string>
   <string name="prediction_positions_finished_title">Position terminée</string>
+  <string name="prediction_positions_if_you_win">Si vous gagnez</string>
   <string name="prediction_positions_invested">Investi</string>
   <string name="prediction_positions_load_error">Impossible de charger les positions</string>
   <string name="prediction_positions_lost">Perdu</string>
   <string name="prediction_positions_main_title">Mes prédictions</string>
+  <string name="prediction_positions_notional">Montant de la position</string>
   <string name="prediction_positions_open">Ouverte</string>
   <string name="prediction_positions_outcome">Résultat</string>
   <string name="prediction_positions_payout">Gain en cas de victoire %s</string>
@@ -2109,6 +2138,7 @@
   <string name="prediction_positions_pending_description">Le marché est fermé et attend son résultat final.</string>
   <string name="prediction_positions_pending_title">En attente du résultat final</string>
   <string name="prediction_positions_price_changes">Variations du prix de la position</string>
+  <string name="prediction_positions_profit_amount">%s de gain</string>
   <string name="prediction_positions_quantity">Parts</string>
   <string name="prediction_positions_realized_description">Profit ou perte déjà verrouillé. Il provient des parts que vous avez vendues (partiellement ou totalement) et des positions résolues comme gagnées, perdues ou partagées. Le P&amp;L réalisé inclut tous les frais.</string>
   <string name="prediction_positions_realized_pnl">P&amp;L réalisé</string>
@@ -2120,6 +2150,7 @@
   <string name="prediction_positions_unknown">Inconnu</string>
   <string name="prediction_positions_unrealized_description">Votre profit ou perte estimé si vous fermiez la position au prix actuel. Évolue dynamiquement jusqu\'à ce que vous vendiez ou que l\'événement soit résolu.</string>
   <string name="prediction_positions_unrealized_pnl">P&amp;L latent</string>
+  <string name="prediction_positions_value">Valeur des positions</string>
   <string name="prediction_positions_view_all_active">Voir toutes les positions actives</string>
   <string name="prediction_positions_won">Gagné</string>
   <string name="prediction_region_restrictions_subtitle">Les prédictions ne sont pas disponibles dans votre région selon votre adresse IP. Vous pouvez toujours consulter les événements.</string>
@@ -2129,6 +2160,17 @@
   <string name="prediction_search_initial_subtitle">Recherchez des événements ou vos prédictions</string>
   <string name="prediction_search_initial_title">Commencez à taper pour rechercher</string>
   <string name="prediction_search_results_title">Résultats de recherche</string>
+  <string name="prediction_session_key_banner_activate_text">C\'est sécurisé et vous pouvez passer des ordres sans utiliser votre carte à chaque fois. Valable jusqu\'à 180 jours.</string>
+  <string name="prediction_session_key_banner_activate_text_hot">C\'est sécurisé et vous pouvez passer des ordres sans saisir votre code d\'accès à chaque fois. Valable jusqu\'à 180 jours.</string>
+  <string name="prediction_session_key_banner_activate_title">Faites des prédictions instantanément, sans confirmer chacune</string>
+  <string name="prediction_session_key_banner_extend_text">Prolongez-le de 180 jours en utilisant votre carte une fois pour continuer à passer des ordres instantanément</string>
+  <string name="prediction_session_key_banner_extend_text_hot">Prolongez-le de 180 jours avec votre code d\'accès pour continuer à passer des ordres instantanément</string>
+  <plurals name="prediction_session_key_banner_extend_title">
+    <item quantity="one">Le mode instantané se termine dans %d jour</item>
+    <item quantity="other">Le mode instantané se termine dans %d jours</item>
+  </plurals>
+  <string name="prediction_session_key_banner_reactivate_text">Réactivez-le une fois pour continuer à passer des ordres sans confirmer chacun.</string>
+  <string name="prediction_session_key_banner_reactivate_title">Le mode instantané ne fonctionne plus sur cet appareil</string>
   <string name="prediction_withdraw_balance_unavailable">Impossible de charger le solde de votre compte de prédictions. Actualisez ou rouvrez cet écran.</string>
   <string name="prediction_withdraw_confirm_fee_footer">Aucuns frais de réseau ne sont facturés pour ce retrait. Le montant reçu peut légèrement différer en raison de la conversion du pont.</string>
   <string name="prediction_withdraw_confirm_title">Confirmer le retrait</string>
@@ -2705,9 +2747,12 @@
   <string name="survey_demand_current_solution_cash_exchange">Échange en espèces</string>
   <string name="survey_demand_current_solution_exchange">Bourse crypto</string>
   <string name="survey_demand_current_solution_otc_desk">Desk OTC</string>
+  <string name="survey_demand_current_solution_other">Autre</string>
   <string name="survey_demand_current_solution_p2p">P2P</string>
   <string name="survey_demand_current_solution_question">Où achetez-vous et vendez-vous de la crypto actuellement ?</string>
   <string name="survey_demand_footer">Sans engagement - vos réponses servent uniquement à planifier le lancement</string>
+  <string name="survey_demand_footer_privacy_policy">Politique de confidentialité de Tangem</string>
+  <string name="survey_demand_footer_v2">Sans engagement. Vos réponses nous aident à planifier le lancement et nous permettent de vous prévenir dans l’application.</string>
   <string name="survey_demand_frequency_few_times_month">Quelques fois par mois</string>
   <string name="survey_demand_frequency_few_times_year">Quelques fois par an</string>
   <string name="survey_demand_frequency_one_off">Une seule fois</string>
@@ -2730,6 +2775,7 @@
   <string name="survey_demand_optional">Facultatif</string>
   <string name="survey_demand_subtitle">Concierge n’est pas encore disponible pour vous. Quelques questions rapides nous aident à choisir où lancer ensuite.</string>
   <string name="survey_demand_success_description">Nous lançons Concierge pays par pays. Nous vous écrirons dans l’application dès qu’il sera disponible chez vous.</string>
+  <string name="survey_demand_success_description_v2">Si Concierge devient disponible chez vous, nous vous préviendrons dans l’application.</string>
   <string name="survey_demand_success_title">Tout est prêt</string>
   <string name="survey_demand_title">Rejoignez la liste d’attente</string>
   <string name="survey_demand_transaction_size_1m_plus">$1M+</string>

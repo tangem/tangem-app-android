@@ -132,7 +132,7 @@ sealed class WalletScreenAnalyticsEvent {
 
         class NoticePermanentUpgradeBanner(
             userWalletId: UserWalletId,
-        ) : MainScreen(event = "Notice - Permanent Upgrade Banner"), OneTimePerSessionEvent {
+        ) : MainScreen(event = "Notice - Permanent Upgrade Banner"), OncePerSignInSessionEvent {
             override val oneTimeEventId: String = "$event ${userWalletId.stringValue}"
         }
 
@@ -158,6 +158,55 @@ sealed class WalletScreenAnalyticsEvent {
                 if (blockchain != null) put("Blockchain", blockchain)
             },
         )
+
+        data class ButtonBuy(
+            val status: AnalyticsParam.Status,
+            val screenType: String? = null,
+        ) : MainScreen(
+            event = "Button - Buy",
+            params = buildMap {
+                put(AnalyticsParam.STATUS, status.value)
+                screenType?.let { put(AnalyticsParam.TYPE, it) }
+            },
+        )
+
+        data class ButtonSwap(val status: AnalyticsParam.Status) : MainScreen(
+            event = "Button - Swap",
+            params = mapOf(AnalyticsParam.STATUS to status.value),
+        )
+
+        data class ButtonSell(val status: AnalyticsParam.Status) : MainScreen(
+            event = "Button - Sell",
+            params = mapOf(AnalyticsParam.STATUS to status.value),
+        )
+
+        data class ButtonAddFunds(val status: AnalyticsParam.Status) : MainScreen(
+            event = "Button - Add Funds",
+            params = mapOf(AnalyticsParam.STATUS to status.value),
+        )
+
+        data class ButtonTransfer(val status: AnalyticsParam.Status) : MainScreen(
+            event = "Button - Transfer",
+            params = mapOf(AnalyticsParam.STATUS to status.value),
+        )
+
+        class ButtonQrScan : MainScreen(event = "Button - QR Scan")
+
+        class AccountShowTokens : MainScreen(event = "Button - Account Show Tokens")
+
+        class AccountHideTokens : MainScreen(event = "Button - Account Hide Tokens")
+
+        data class YieldPromo(val token: String, val blockchain: String) : MainScreen(
+            event = "Yield Promo",
+            params = mapOf(AnalyticsParam.Key.TOKEN_PARAM to token, AnalyticsParam.Key.BLOCKCHAIN to blockchain),
+        )
+
+        data class YieldPromoClicked(val token: String, val blockchain: String) : MainScreen(
+            event = "Yield Promo Clicked",
+            params = mapOf(AnalyticsParam.Key.TOKEN_PARAM to token, AnalyticsParam.Key.BLOCKCHAIN to blockchain),
+        )
+
+        class NoticeSoftUpdate : MainScreen(event = "Notice - Soft Update")
     }
 
     sealed class PushBannerPromo(
@@ -169,4 +218,11 @@ sealed class WalletScreenAnalyticsEvent {
         class ButtonAllowPush : PushBannerPromo(event = "Button - Allow Push")
         class ButtonLaterPush : PushBannerPromo(event = "Button - Later Push")
     }
+
+    class MarketsScreenAutoOpen : AnalyticsEvent(category = "Markets", event = "Markets Screen Auto Open")
+
+    class CollectiblesSyncAddressesClicked : AnalyticsEvent(
+        category = "Collectibles Main Tangem Screen",
+        event = "Button - Synchronize Addresses",
+    )
 }

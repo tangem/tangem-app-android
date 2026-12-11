@@ -182,13 +182,16 @@ The `unitTest` aggregator lives in the root `build.gradle.kts`; it is wired auto
 
 ## Gradle wiring for a new test-bearing module
 
-The `configuration` convention plugin (`configureUnitTests` in `plugins/configuration/.../TestConfigurations.kt`) centralizes the JUnit 5 setup for **every** module:
+The `configuration` convention plugin (`configureUnitTests` in `plugins/configuration/.../TestConfigurations.kt`) centralizes the unit-test setup for **every** module:
 
 1. `useJUnitPlatform()` on all `Test` tasks — so Jupiter tests are discovered (without it the default JUnit 4 runner runs zero Jupiter tests).
 2. `testRuntimeOnly(<test-junit5-engine>)` — the Jupiter runtime engine. The platform without the engine silently runs **zero** tests, so these two are paired in one place.
 3. Test logging (full exception format, standard streams, PASSED/SKIPPED/FAILED events, per-task summary).
+4. The test JVM heap, from the Gradle property `unitTest.maxHeapSize.<module path>`: the path without the leading `:`, with `.` for `:` (`unitTest.maxHeapSize.app=1g`, `unitTest.maxHeapSize.features.swap.impl=…`). Without the key the fork gets Gradle's default 512m. CI overwrites the root `gradle.properties` with `tangem-android-tools/CI/gradle_properties/tests_ci_gradle_{64g,32g}.properties`, so add the key to the root file and to both profiles (the tools PR first, then the submodule bump), and update the RAM budget in the profiles and in `CI/shell_scripts/setup-gradle-properties.sh`.
+5. Extra JVM arguments of every test fork, from the Gradle property `unitTest.jvmArgs` (space-separated). The root `gradle.properties` and both CI profiles set `-XX:+UseSerialGC -XX:TieredStopAtLevel=1`: a test JVM lives for seconds, so C2 and a parallel collector cost more CPU than they give back — this alone cut the code quality check from ~11 to ~7.5 minutes. Keep the three files in sync, as with the heap key.
+6. The locale of every test fork: `en_US`. Gradle would otherwise hand the machine's locale down, and a test that asserts on a formatted amount (`$25.99`) fails on a machine whose region prints `US$25.99`. A test that needs another locale sets it itself and restores it afterwards.
 
-So a test module must **not** re-declare `useJUnitPlatform()`, the engine, or `testLogging { … }`. It only needs the Jupiter **API** (provided transitively by `:test:core`, or declared explicitly):
+So a test module must **not** re-declare `useJUnitPlatform()`, the engine, `testLogging { … }` or the heap (`unitTests.all { it.maxHeapSize = … }`). It only needs the Jupiter **API** (provided transitively by `:test:core`, or declared explicitly):
 
 ```kotlin
 // Any module (JVM or Android library) — plugin already supplies platform + engine + logging

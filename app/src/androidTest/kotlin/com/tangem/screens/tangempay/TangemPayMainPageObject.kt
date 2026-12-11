@@ -49,6 +49,13 @@ class TangemPayMainPageObject(semanticsProvider: SemanticsNodeInteractionsProvid
         useUnmergedTree = true
     }
 
+    fun tileWithTitleAndSubtitle(title: String, subtitle: String): KNode = child {
+        hasTestTag(TangemPayTestTags.MAIN_SCREEN_TILE)
+        hasAnyDescendant(withText(title))
+        hasAnyDescendant(withText(subtitle))
+        useUnmergedTree = true
+    }
+
     fun tileWithSubtitleAndBalance(subtitle: String, balance: String): KNode = child {
         hasTestTag(TangemPayTestTags.MAIN_SCREEN_TILE)
         hasAnyDescendant(withText(subtitle))
@@ -78,6 +85,11 @@ class TangemPayMainPageObject(semanticsProvider: SemanticsNodeInteractionsProvid
 
     val cardFrozenIcon: KNode = child {
         hasTestTag(TangemPayTestTags.PAYMENT_ACCOUNT_CARD_FROZEN_ICON)
+        useUnmergedTree = true
+    }
+
+    val cardInProgressIcon: KNode = child {
+        hasTestTag(TangemPayTestTags.PAYMENT_ACCOUNT_CARD_IN_PROGRESS_ICON)
         useUnmergedTree = true
     }
 

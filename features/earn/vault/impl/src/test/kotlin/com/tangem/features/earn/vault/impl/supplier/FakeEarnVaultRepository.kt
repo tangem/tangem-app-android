@@ -13,6 +13,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.domain.earn.vault.models.EarnVaultRegistration
 import com.tangem.domain.earn.vault.models.EarnVaultSendResult
+import com.tangem.domain.earn.vault.models.EarnVaultTransaction
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.coroutines.CompletableDeferred
@@ -33,6 +34,9 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     var positionsOnUpdate: Map<String, EarnVaultPositions> = emptyMap()
     var positionsError: EarnVaultError? = null
     var apyHistory: Either<EarnVaultError, EarnVaultApyHistory>? = null
+    var transactions: List<EarnVaultTransaction> = emptyList()
+    var findError: EarnVaultError? = null
+    var getResults: ArrayDeque<Either<EarnVaultError, EarnVaultTransaction>> = ArrayDeque()
 
     val marketUpdates = mutableListOf<Unit>()
     val positionUpdates = mutableListOf<PositionsUpdate>()
@@ -92,9 +96,24 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     override suspend fun reportSendResult(
         userWalletId: UserWalletId,
         networkId: String,
-        txHash: String,
+        id: String,
         result: EarnVaultSendResult,
     ): Either<EarnVaultError, Unit> = EarnVaultError.MarketNotFound.left()
+
+    override suspend fun findTransaction(
+        networkId: String,
+        address: String,
+        vaultId: String,
+        txHash: String,
+    ): Either<EarnVaultError, EarnVaultTransaction?> {
+        findError?.let { return it.left() }
+        return transactions
+            .firstOrNull { it.txHash.equals(txHash, ignoreCase = true) }
+            .right()
+    }
+
+    override suspend fun getTransaction(id: String): Either<EarnVaultError, EarnVaultTransaction> =
+        getResults.removeFirstOrNull() ?: EarnVaultError.UnknownTransaction.left()
 
     fun storePositions(networkId: String, address: String, value: EarnVaultPositions) {
         positions.value += key(networkId, address) to StoredRead(value)

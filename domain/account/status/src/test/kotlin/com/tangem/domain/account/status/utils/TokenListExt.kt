@@ -45,7 +45,6 @@ internal fun createStatus(currency: CryptoCurrency, fiatAmount: BigDecimal): Cry
             fiatAmount = fiatAmount,
             priceChange = BigDecimal.ZERO,
             hasCurrentNetworkTransactions = false,
-            yieldSupplyStatus = null,
             pendingTransactions = emptySet(),
             networkAddress = NetworkAddress.Single(
                 defaultAddress = NetworkAddress.Address(

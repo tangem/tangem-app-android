@@ -73,7 +73,7 @@ fun ZoomTransitionChild(
 
 /**
  * Marks the view a screen zooms out of. Push the screen with
- * [com.tangem.core.decompose.navigation.pushZooming] and this [key] to zoom into it; going back zooms into this
+ * [com.tangem.core.navigation.pushZooming] and this [key] to zoom into it; going back zooms into this
  * view again.
  *
  * The shared bounds live on a stand-in at each enclosing [ZoomTransitionChild], not on this view: Compose takes

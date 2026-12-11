@@ -17,11 +17,13 @@ import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.components.haze.ProvideHaze
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.earn.api.EarnEntryComponent
+import com.tangem.features.earn.flow.api.EarnFinishedTxComponent
 import com.tangem.features.earn.flow.api.EarnFlowComponent
 import com.tangem.features.earn.impl.flow.EarnFlowExitHandler
 import com.tangem.features.earn.impl.flow.EarnFlowParamsFactory
 import com.tangem.features.earn.impl.info.EarnInfoComponent
 import com.tangem.features.earn.impl.picker.EarnYieldPickerComponent
+import com.tangem.features.earn.product.api.navigation.EarnFinishedTxRoute
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
@@ -33,12 +35,14 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.launch
 
+@Suppress("LongParameterList")
 internal class DefaultEarnEntryComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
     @Assisted private val params: EarnEntryComponent.Params,
     private val pickerComponentFactory: EarnYieldPickerComponent.Factory,
     private val infoComponentFactory: EarnInfoComponent.Factory,
     private val flowComponentFactory: EarnFlowComponent.Factory,
+    private val finishedTxComponentFactory: EarnFinishedTxComponent.Factory,
     private val flowParamsFactory: EarnFlowParamsFactory,
 ) : EarnEntryComponent, AppComponentContext by appComponentContext {
 
@@ -55,7 +59,9 @@ internal class DefaultEarnEntryComponent @AssistedInject constructor(
         key = "earnEntryStack",
         source = stackNavigation,
         serializer = null,
-        initialConfiguration = params.start.toInitialRoute(),
+        initialConfiguration = params.start.toInitialRoute(
+            flowActionOf = flowParamsFactory::flowAction,
+        ),
         handleBackButton = true,
         childFactory = { route, factoryContext ->
             createChild(
@@ -103,6 +109,20 @@ internal class DefaultEarnEntryComponent @AssistedInject constructor(
                 ),
             )
             is EarnFlowRoute -> createFlowChild(route = route, childContext = childContext)
+            is EarnFinishedTxRoute -> finishedTxComponentFactory.create(
+                context = childContext,
+                params = EarnFinishedTxComponent.Params(
+                    userWalletId = params.userWalletId,
+                    currency = params.cryptoCurrency,
+                    transactionId = route.transactionId,
+                    callback = object : EarnFinishedTxComponent.ModelCallback {
+                        // Posted: the model may finish while the stack is still creating this child
+                        override fun onFinished(exit: EarnFlowExit) {
+                            componentScope.launch(dispatchers.main) { innerRouter.pop() }
+                        }
+                    },
+                ),
+            )
         }
     }
 

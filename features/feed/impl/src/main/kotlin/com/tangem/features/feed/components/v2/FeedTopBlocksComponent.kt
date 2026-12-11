@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 
@@ -43,7 +44,11 @@ internal class FeedTopBlocksComponent(
     portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
     addAccountTypeComponentFactory: AddAccountTypeComponent.Factory,
     private val blocksAnalytics: FeedBlocksAnalytics,
+    private val onUse: () -> Unit,
 ) : ComposableContentComponent, AppComponentContext by context {
+
+    private val blocksOnScreen = MutableStateFlow<Set<String>>(emptySet())
+    private val isRowSettled = MutableStateFlow(false)
 
     private val blocks: List<FeedBlock> = listOf(
         ForYouBlockComponent(
@@ -73,19 +78,19 @@ internal class FeedTopBlocksComponent(
         PredictionsBlockComponent(
             context = child(key = PredictionsBlockComponent.KEY),
             shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
-        ),
-        CollectiblesBlockComponent(
-            context = child(key = CollectiblesBlockComponent.KEY),
-            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
+            isOnScreen = blocksOnScreen.map { keys -> PredictionsBlockComponent.KEY in keys },
+            isRowSettled = isRowSettled,
         ),
         ReferralBlockComponent(
             context = child(key = ReferralBlockComponent.KEY),
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
             blocksAnalytics = blocksAnalytics,
         ),
+        CollectiblesBlockComponent(
+            context = child(key = CollectiblesBlockComponent.KEY),
+            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
+        ),
     )
-
-    private val blocksOnScreen = MutableStateFlow<Set<String>>(emptySet())
 
     private val visibleBlocks: StateFlow<ImmutableList<FeedBlock>> = combine(
         flows = blocks.map { it.isVisible },
@@ -97,6 +102,10 @@ internal class FeedTopBlocksComponent(
         combine(blocksOnScreen, blocksAnalytics.shtorkaExpansion, ::shownProductCards)
             .onEach { productCards -> productCards.forEach(blocksAnalytics::onProductCardShown) }
             .launchIn(componentScope)
+    }
+
+    fun setRowSettled(isSettled: Boolean) {
+        isRowSettled.value = isSettled
     }
 
     private fun shownProductCards(keysOnScreen: Set<String>, expansion: ShtorkaExpansion): List<ProductCard> {
@@ -112,6 +121,7 @@ internal class FeedTopBlocksComponent(
         FeedTopBlocksContent(
             blocks = visible,
             onBlocksOnScreenChange = { keys -> blocksOnScreen.value = keys },
+            onUse = onUse,
             modifier = modifier,
         )
         // Outside the row: it is lazy, so a card scrolled out of sight would take its sheet with it.

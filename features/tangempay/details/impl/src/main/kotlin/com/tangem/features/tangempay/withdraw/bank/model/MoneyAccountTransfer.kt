@@ -12,9 +12,10 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.getCryptoCurrencyStatus
+import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.findCryptoCurrencyStatusSync
+import com.tangem.domain.transaction.error.GaslessSendFailure
 import com.tangem.domain.transaction.error.GetFeeError
-import com.tangem.domain.transaction.error.SendTransactionError
+import com.tangem.domain.transaction.models.GaslessSignedMessage
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.CreateTransferTransactionUseCase
 import com.tangem.domain.transaction.usecase.gasless.CreateAndSendGaslessTransactionUseCase
@@ -23,6 +24,7 @@ import com.tangem.domain.utils.convertToSdkAmount
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.utils.logging.TangemLogger
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.math.RoundingMode
 import javax.inject.Inject
 
@@ -53,8 +55,13 @@ internal class MoneyAccountTransfer @Inject constructor(
         amount: BigDecimal,
         destination: String,
         maxNetworkFee: BigDecimal,
-    ): Either<MoneyAccountTransferError, Unit> = either {
+        executorNonce: BigInteger? = null,
+        onSigned: suspend (GaslessSignedMessage) -> Unit = {},
+    ): Either<MoneyAccountTransferError, String> = either {
         val source = source(userWalletId, token).getOrElse { notSent(step = "account lookup", cause = it) }
+        if (source.isOwnAddress(destination)) {
+            notSent(step = "destination check", cause = "it is the account's own address")
+        }
         val quote = quote(source = source, amount = amount, destination = destination)
             .getOrElse { notSent(step = "network fee", cause = it) }
         if (quote.feeAmount > maxNetworkFee) {
@@ -72,19 +79,22 @@ internal class MoneyAccountTransfer @Inject constructor(
             userWalletId = userWalletId,
             network = token.network,
         ).getOrElse { notSent(step = "transaction build", cause = it) }
-        val txHash = createAndSendGaslessTransactionUseCase(
+        val txHash = createAndSendGaslessTransactionUseCase.sendTracked(
             userWallet = source.userWallet,
             transactionData = feeTransaction,
             fee = quote.fee,
-        ).getOrElse { error -> raise(error.toTransferError()) }
+            executorNonce = executorNonce,
+            onSigned = onSigned,
+        ).getOrElse { failure -> raise(failure.toTransferError()) }
         TangemLogger.withTag(TAG).i("Money account transfer sent: $txHash", shouldSanitize = false)
+        txHash
     }
 
     private suspend fun source(userWalletId: UserWalletId, token: CryptoCurrency.Token): Either<GetFeeError, Source> =
         either {
             val userWallet = getUserWalletUseCase(userWalletId).mapLeft { GetFeeError.UnknownError }.bind()
             val status = ensureNotNull(
-                moneyAccountStatusSupplier.getSyncOrNull(userWalletId).getCryptoCurrencyStatus(token).getOrNull(),
+                moneyAccountStatusSupplier.findCryptoCurrencyStatusSync(userWalletId, token).getOrNull(),
             ) { GetFeeError.UnknownError }
             Source(userWalletId = userWalletId, userWallet = userWallet, token = token, status = status)
         }
@@ -113,12 +123,12 @@ internal class MoneyAccountTransfer @Inject constructor(
         raise(MoneyAccountTransferError.NotSent)
     }
 
-    private fun SendTransactionError.toTransferError(): MoneyAccountTransferError {
+    private fun GaslessSendFailure.toTransferError(): MoneyAccountTransferError {
         TangemLogger.withTag(TAG).e("Money account transfer failed: $this")
         return when (this) {
-            SendTransactionError.UserCancelledError -> MoneyAccountTransferError.Cancelled
-            is SendTransactionError.NetworkError -> MoneyAccountTransferError.OutcomeUnknown
-            else -> MoneyAccountTransferError.NotSent
+            GaslessSendFailure.Cancelled -> MoneyAccountTransferError.Cancelled
+            is GaslessSendFailure.NotSent -> MoneyAccountTransferError.NotSent
+            is GaslessSendFailure.OutcomeUnknown -> MoneyAccountTransferError.OutcomeUnknown
         }
     }
 
@@ -127,7 +137,10 @@ internal class MoneyAccountTransfer @Inject constructor(
         val userWallet: UserWallet,
         val token: CryptoCurrency.Token,
         val status: CryptoCurrencyStatus,
-    )
+    ) {
+        fun isOwnAddress(address: String): Boolean = status.value.networkAddress?.availableAddresses.orEmpty()
+            .any { own -> own.value.equals(address, ignoreCase = true) }
+    }
 
     private class Quote(val fee: TransactionFeeExtended, val feeAmount: BigDecimal)
 

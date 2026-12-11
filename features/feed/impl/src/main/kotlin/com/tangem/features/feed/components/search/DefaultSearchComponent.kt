@@ -14,10 +14,10 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.components.bottomsheets.state.BottomSheetState
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.decompose.ComposableModularBottomSheetContentComponent
-import com.tangem.core.ui.ds.field.search.TangemFieldShape
-import com.tangem.core.ui.ds.field.search.TangemSearchField
+import com.tangem.core.ui.components.fields.entity.SearchBarUM
 import com.tangem.core.ui.ds.topbar.TangemTopBar
 import com.tangem.core.ui.ds.topbar.TangemTopBarType
+import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.features.feed.model.search.SearchModel
@@ -53,12 +53,11 @@ internal class DefaultSearchComponent(
             type = TangemTopBarType.Default,
             reserveSlotSpace = false,
             content = {
-                TangemSearchField(
-                    state = state.searchBar,
-                    shape = TangemFieldShape.Circle,
+                TangemSearch(
+                    state = state.searchBar.toSearchState(),
                     focusRequester = focusRequester,
                     modifier = Modifier.weight(1f),
-                    enabled = bottomSheetState.value == BottomSheetState.EXPANDED,
+                    isEnabled = bottomSheetState.value == BottomSheetState.EXPANDED,
                 )
             },
         )
@@ -115,3 +114,13 @@ internal class DefaultSearchComponent(
         val onSeeAllMarketsClick: () -> Unit,
     )
 }
+
+private fun SearchBarUM.toSearchState() = TangemSearch.State(
+    placeholderText = placeholderText,
+    query = query,
+    onQueryChange = onQueryChange,
+    isActive = isActive,
+    onActiveChange = onActiveChange,
+    onClearClick = onClearClick,
+    onCloseClick = onCancelClick,
+)

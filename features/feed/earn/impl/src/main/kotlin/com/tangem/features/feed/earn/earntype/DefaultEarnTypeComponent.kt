@@ -51,7 +51,7 @@ internal class DefaultEarnTypeComponent @AssistedInject constructor(
     private fun createChild(step: Step, componentContext: ComponentContext): ComposableContentComponent = when (step) {
         Step.Intro -> EarnTypeIntroComponent(
             context = childByContext(componentContext),
-            type = params.type,
+            params = params,
             onContinue = { navigation.replaceAll(Step.List) },
             onClose = router::pop,
         )

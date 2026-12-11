@@ -82,7 +82,8 @@ class MoneyAccountMenuTest : BaseTestCase() {
     @Test
     fun termsOpensAccountTermsTest() {
         val accountActiveState = "AccountActive"
-        val accountTermsUrl = "https://paera.com/tangempay"
+        val accountTermsUrl =
+            "https://209ac998-318c-47bf-9d28-3253dc0b1670.filesusr.com/ugd/58afc4_064f2e243c72419ca67e8850338d68aa.pdf"
 
         setupHooks().run {
             step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {

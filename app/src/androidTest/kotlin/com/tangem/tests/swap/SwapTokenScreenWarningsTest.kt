@@ -269,15 +269,15 @@ class SwapTokenScreenWarningsTest : BaseTestCase() {
     }
 
     @AllureId("8964")
-    @DisplayName("Warnings: 'High price impact' banner on swap opened from Main screen")
+    @DisplayName("Warnings: 'Liquidity impact' banner on swap opened from Main screen")
     @Test
-    fun checkHighPriceImpactWarningFromMainScreenTest() {
+    fun checkLiquidityImpactWarningFromMainScreenTest() {
         val swapTokenName = "Polygon"
         val receiveTokenName = "Ethereum"
         val inputAmount = "300"
         // swap-v2 raises the "High price impact" banner already at the MEDIUM threshold — hence the Medium mock.
         val quotesScenarioState = "MediumPriceImpactMain"
-        val bannerTitle = getResourceString(R.string.swapping_high_price_impact_title)
+        val bannerTitle = getResourceString(R.string.swapping_liquidity_impact_title)
 
         setupHooks().run {
 
@@ -322,7 +322,7 @@ class SwapTokenScreenWarningsTest : BaseTestCase() {
                     }
                 }
             }
-            step("Assert 'High price impact' warning banner is displayed") {
+            step("Assert 'Liquidity impact' warning banner is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
                     onSwapTokenScreen { warningTitle(bannerTitle).assertIsDisplayed() }
                 }
@@ -331,14 +331,14 @@ class SwapTokenScreenWarningsTest : BaseTestCase() {
     }
 
     @AllureId("8965")
-    @DisplayName("Warnings: 'Trade too large' price impact on swap opened from Main screen")
+    @DisplayName("Warnings: 'Liquidity exceeded' banner on swap opened from Main screen")
     @Test
-    fun checkTradeTooLargePriceImpactFromMainScreenTest() {
+    fun checkLiquidityExceededWarningFromMainScreenTest() {
         val swapTokenName = "Polygon"
         val receiveTokenName = "Ethereum"
         val inputAmount = "300"
         val quotesScenarioState = "HighPriceImpact"
-        val bannerTitle = getResourceString(R.string.swapping_trade_too_large_title)
+        val bannerMessage = getResourceString(R.string.swapping_liquidity_exceeded_text)
 
         setupHooks().run {
 
@@ -383,9 +383,9 @@ class SwapTokenScreenWarningsTest : BaseTestCase() {
                     }
                 }
             }
-            step("Assert 'Trade too large' warning banner is displayed") {
+            step("Assert 'Liquidity exceeded' warning banner is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
-                    onSwapTokenScreen { warningTitle(bannerTitle).assertIsDisplayed() }
+                    onSwapTokenScreen { warningMessage(bannerMessage).assertIsDisplayed() }
                 }
             }
         }

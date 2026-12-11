@@ -29,6 +29,12 @@ class SwapSuccessPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
         useUnmergedTree = true
     }
 
+    val swapInProgressTitle: KNode = child {
+        hasTestTag(TransactionSuccessScreenTestTags.TITLE)
+        hasText(getResourceString(R.string.swap_in_progress))
+        useUnmergedTree = true
+    }
+
     val closeButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
         hasAnyDescendant(withText(getResourceString(R.string.common_close)))

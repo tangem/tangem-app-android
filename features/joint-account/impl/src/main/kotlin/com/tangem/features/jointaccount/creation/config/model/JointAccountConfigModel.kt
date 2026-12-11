@@ -8,11 +8,12 @@ import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isLocked
+import com.tangem.domain.wallets.extension.isAccountsSupported
 import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
@@ -57,7 +58,7 @@ internal class JointAccountConfigModel @Inject constructor(
 
     val portfolioFetcher: PortfolioFetcher by lazy {
         portfolioFetcherFactory.create(
-            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = false),
+            mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
             scope = modelScope,
         )
     }
@@ -73,8 +74,8 @@ internal class JointAccountConfigModel @Inject constructor(
             .map { it?.first }
             .stateIn(modelScope, SharingStarted.Eagerly, null)
 
-    private val unlockedWallets: Flow<List<UserWallet>> = userWalletsListRepository.userWallets
-        .map { wallets -> wallets.orEmpty().filterNot(UserWallet::isLocked) }
+    private val eligibleWallets: Flow<List<UserWallet>> = userWalletsListRepository.userWallets
+        .map { wallets -> wallets.orEmpty().filter { it.isAccountsSupported && !it.isLocked } }
 
     /**
 
@@ -82,7 +83,7 @@ internal class JointAccountConfigModel @Inject constructor(
      */
     private val selectedWallet: StateFlow<UserWallet?> = combine(
         pickedWallet,
-        unlockedWallets,
+        eligibleWallets,
     ) { picked, wallets ->
         val draft = params.draftHolder.draft.value
         val defaultWalletId = draft.config?.walletId ?: draft.walletId
@@ -96,6 +97,7 @@ internal class JointAccountConfigModel @Inject constructor(
         get() = stateController.uiState
 
     init {
+        portfolioSelectorController.isEnabled.value = { wallet, _ -> wallet.isAccountsSupported }
         updateInitialState()
         restoreDraft()
         observeWallets()
@@ -122,7 +124,7 @@ internal class JointAccountConfigModel @Inject constructor(
     }
 
     private fun observeWallets() {
-        combine(unlockedWallets, selectedWallet) { wallets, selected ->
+        combine(eligibleWallets, selectedWallet) { wallets, selected ->
             UpdateWalletsTransformer(
                 wallets = wallets,
                 selectedWallet = selected,

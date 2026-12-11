@@ -1,15 +1,16 @@
 package com.tangem.feature.tokendetails.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.DERIVATION_PATH_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TRANSACTION_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.ACCOUNT_ID_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.DERIVATION_PATH_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.NETWORK_ID_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TOKEN_ID_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TRANSACTION_ID_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TYPE_KEY
+import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.WALLET_ID_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushOrReplaceCurrent
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushOrReplaceCurrent
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
@@ -26,6 +27,7 @@ import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
@@ -112,37 +114,81 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
             }
 
             if (userWallet.isMultiCurrency) {
-                router.pushOrReplaceCurrent(
-                    route = TokenDetailsFeatureEntry(
-                        userWalletId = userWallet.walletId,
-                        currency = cryptoCurrency,
-                        navigationAction = navigationActionFor(type = type, transactionId = transactionId),
-                    ),
-                    onComplete = { walletDeepLinkActionTrigger.selectWallet(userWallet.walletId) },
+                openTokenDetails(
+                    router = router,
+                    userWalletId = userWallet.walletId,
+                    currency = cryptoCurrency,
+                    type = type,
+                    transactionId = transactionId,
                 )
             } else {
                 walletDeepLinkActionTrigger.selectWallet(userWallet.walletId)
             }
 
-            if (transactionId != null) {
-                when (type) {
-                    NotificationType.SwapStatus,
-                    NotificationType.OnrampStatus,
-                    -> tokenDetailsDeepLinkActionTrigger.trigger(transactionId)
-                    NotificationType.JointTx,
-                    NotificationType.Promo,
-                    NotificationType.IncomeTransactions,
-                    NotificationType.JointMembers,
-                    NotificationType.JointOverview,
-                    NotificationType.JointTxSent,
-                    NotificationType.JointTokens,
-                    NotificationType.SupportMessage,
-                    NotificationType.Unknown,
-                    -> Unit
-                }
-            }
+            if (transactionId != null) openHistoryDetails(type = type, transactionId = transactionId)
             if (isFromOnNewIntent) fetchCurrency(userWallet, cryptoCurrency)
         }
+    }
+
+    /** A vault row's id is the vault operation id */
+    private suspend fun openHistoryDetails(type: NotificationType, transactionId: String) {
+        when (type) {
+            NotificationType.SwapStatus,
+            NotificationType.OnrampStatus,
+            NotificationType.VaultWithdrawalReturned,
+            -> tokenDetailsDeepLinkActionTrigger.trigger(transactionId)
+            NotificationType.VaultWithdrawalCompleted,
+            NotificationType.JointTx,
+            NotificationType.Promo,
+            NotificationType.IncomeTransactions,
+            NotificationType.JointMembers,
+            NotificationType.JointOverview,
+            NotificationType.JointTxSent,
+            NotificationType.JointTokens,
+            NotificationType.SupportMessage,
+            NotificationType.Unknown,
+            -> Unit
+        }
+    }
+
+    private fun openTokenDetails(
+        router: Router,
+        userWalletId: UserWalletId,
+        currency: CryptoCurrency,
+        type: NotificationType,
+        transactionId: String?,
+    ) {
+        val tokenDetails = TokenDetailsFeatureEntry(
+            userWalletId = userWalletId,
+            currency = currency,
+            navigationAction = navigationActionFor(type = type, transactionId = transactionId),
+        )
+        val overTokenDetails = entryOverTokenDetails(
+            type = type,
+            userWalletId = userWalletId,
+            currency = currency,
+            transactionId = transactionId,
+        )
+        router.navigate(
+            transformer = { stack -> stack.pushOrReplaceCurrent(tokenDetails) + listOfNotNull(overTokenDetails) },
+            onComplete = { walletDeepLinkActionTrigger.selectWallet(userWalletId) },
+        )
+    }
+
+    private fun entryOverTokenDetails(
+        type: NotificationType,
+        userWalletId: UserWalletId,
+        currency: CryptoCurrency,
+        transactionId: String?,
+    ): Route? {
+        if (transactionId == null || type != NotificationType.VaultWithdrawalCompleted) return null
+
+        return EarnFeatureEntry(
+            userWalletId = userWalletId,
+            cryptoCurrency = currency,
+            source = EarnFeatureEntry.Source.Deeplink,
+            start = EarnFeatureEntry.Start.FinishedTx(transactionId = transactionId),
+        )
     }
 
     /**

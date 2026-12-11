@@ -16,16 +16,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_dot_12_filled
-import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesSignButton
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.RewardCardAccent
 import com.tangem.features.collectibles.impl.packopening.ui.state.CollectiblesPackOpeningUM.SellBackButtonUM
 import com.tangem.features.collectibles.impl.packopening.ui.state.RewardCardUM
@@ -115,11 +115,9 @@ internal fun RewardFooter(
                     isEnabled = isKeepCardEnabled,
                     onClick = onKeepCardClick,
                 )
-                TangemButton(
-                    variant = TangemButton.Variant.Primary,
-                    size = TangemButton.Size.X12,
+                CollectiblesSignButton(
+                    isHotWallet = sellBack.isHotWallet,
                     text = sellBack.textRef,
-                    iconEnd = TangemIconUM.Icon(Icons.ic_logo_tangem_24).takeIf { sellBack.isEnabled },
                     isLoading = sellBack.isLoading,
                     isEnabled = sellBack.isEnabled,
                     onClick = onSellBackClick,
@@ -150,6 +148,5 @@ private fun RewardCardAccent.badgeStatus(): TangemBadge.Status = when (this) {
     RewardCardAccent.Neutral -> TangemBadge.Status.Neutral
     RewardCardAccent.Green -> TangemBadge.Status.Success
     RewardCardAccent.Blue -> TangemBadge.Status.Info
-    // TODO([REDACTED_TASK_KEY]): the design's epic badge is a placeholder copy of rare; the badge has no violet status
-    RewardCardAccent.Violet -> TangemBadge.Status.Info
+    RewardCardAccent.Violet -> TangemBadge.Status.Violet
 }

@@ -8,7 +8,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -158,7 +158,7 @@ internal class EarnInfoModel @Inject constructor(
     val chartReloads: SharedFlow<Unit>
         field = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    private val chartRate: StateFlow<EarnProductRate> by lazy {
+    private val chartRate: StateFlow<EarnProductRate?> by lazy {
         val initial = requireNotNull(readyState.value) { "The chart is activated once the product is Ready" }.rate
 
         readyState.filterNotNull().map { it.rate }.stateIn(modelScope, SharingStarted.Eagerly, initial)
@@ -199,6 +199,7 @@ internal class EarnInfoModel @Inject constructor(
             defaultPeriod = periods.last(),
             history = { period -> product.apyHistory(productParams, period) },
             currentRate = chartRate,
+            rateType = product.rateType,
             reloads = chartReloads,
             hasCalculator = ready.projection != null,
             callback = this,
@@ -354,7 +355,7 @@ internal class EarnInfoModel @Inject constructor(
                     source = params.source,
                     positionBucket = usdValuation.bucket(params.cryptoCurrency, position.cryptoAmount),
                     earnedBucket = position.earned?.let { usdValuation.bucket(params.cryptoCurrency, it) },
-                    currentApy = ready.rate.toAnalyticsApy(),
+                    currentApy = ready.rate?.toAnalyticsApy(),
                 ),
             )
         }

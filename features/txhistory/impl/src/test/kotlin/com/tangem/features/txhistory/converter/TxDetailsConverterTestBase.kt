@@ -128,8 +128,9 @@ internal open class TxDetailsConverterTestBase {
             TxInfo.DestinationType.Single(addressType = TxInfo.AddressType.User(USER_ADDRESS)),
         sourceType: TxInfo.SourceType = TxInfo.SourceType.Single(address = USER_ADDRESS),
         fee: SdkAmount? = null,
+        txHash: String = TX_HASH,
     ): TxInfo.Single = TxInfo.Single(
-        txHash = TX_HASH,
+        txHash = txHash,
         timestampInMillis = TIMESTAMP,
         isOutgoing = isOutgoing,
         destinationType = destinationType,
@@ -260,12 +261,13 @@ internal open class TxDetailsConverterTestBase {
         externalTxId: String? = null,
         payoutAddress: String = PAYOUT_ADDRESS,
         fiatCurrency: OnrampCurrency? = null,
+        provider: ExpressProvider? = null,
     ): ExpressTx.Onramp = ExpressTx.Onramp(
         tx = OnrampTransaction(
             txId = "onramp-1",
             status = status,
             createdAtMillis = TIMESTAMP,
-            provider = null,
+            provider = provider,
             payoutHash = null,
             payoutAddress = payoutAddress,
             externalTxUrl = externalTxUrl,

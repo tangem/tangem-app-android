@@ -2,15 +2,13 @@ package com.tangem.features.yield.supply.impl.entry.model
 
 import arrow.core.getOrElse
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
-import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.yield.supply.yieldSupply
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.yield.supply.promo.usecase.IsYieldBoostPromoEnabledForTokenUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyEnterStatusUseCase
@@ -34,7 +32,6 @@ internal class YieldSupplyEntryModel @Inject constructor(
     private val currencyStatusResolver: YieldSupplyCurrencyStatusResolver,
     private val isYieldBoostPromoEnabledForTokenUseCase: IsYieldBoostPromoEnabledForTokenUseCase,
     private val yieldSupplyGetTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase,
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<YieldSupplyEntryComponent.Params>()
@@ -49,13 +46,6 @@ internal class YieldSupplyEntryModel @Inject constructor(
         val userWalletId = params.userWalletId
         val cryptoCurrency = params.cryptoCurrency
         modelScope.launch(dispatchers.default) {
-            // A Money flow can outlive the toggle that let Money details open it, if the toggle turns off meanwhile
-            if (params.account == AccountKind.Money && !moneyAccountFeatureToggles.isYieldModeEnabled) {
-                TangemLogger.i("Yield Mode for the Money account is off, closing ${cryptoCurrency.id}")
-                withContext(dispatchers.mainImmediate) { router.pop() }
-                return@launch
-            }
-
             currencyStatusResolver.getSync(
                 userWalletId = userWalletId,
                 currency = cryptoCurrency,

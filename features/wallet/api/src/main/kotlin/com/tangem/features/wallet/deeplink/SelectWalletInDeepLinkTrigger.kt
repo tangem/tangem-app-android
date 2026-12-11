@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface WalletDeepLinkActionTrigger {
     fun selectWallet(userWalletId: UserWalletId)
-    fun showTangemPayTransaction(transaction: TangemPayTxHistoryItem, customerId: String)
+    fun showTangemPayTransaction(userWalletId: UserWalletId, transaction: TangemPayTxHistoryItem, customerId: String?)
 
     fun onOpenedByLinkOrPush()
 }
@@ -21,6 +21,7 @@ interface WalletDeepLinkActionListener {
 }
 
 data class TangemPayTransactionDeepLinkData(
+    val userWalletId: UserWalletId,
     val transaction: TangemPayTxHistoryItem,
-    val customerId: String,
+    val customerId: String?,
 )

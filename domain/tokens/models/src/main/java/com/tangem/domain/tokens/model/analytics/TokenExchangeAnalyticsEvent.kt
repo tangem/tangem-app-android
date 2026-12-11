@@ -19,11 +19,15 @@ class TokenExchangeAnalyticsEvent(
         ),
     )
 
-    class CexTxStatusChanged(token: String, status: String, provider: String) : TokenScreenAnalyticsEvent(
+    class CexTxStatusChanged(
+        token: String,
+        status: ExpressAnalyticsStatus,
+        provider: String,
+    ) : TokenScreenAnalyticsEvent(
         event = "Swap Status",
         params = mapOf(
             TOKEN_PARAM to token,
-            STATUS to status,
+            STATUS to status.value,
             PROVIDER to provider,
         ),
     )

@@ -2,6 +2,7 @@ package com.tangem.domain.yield.supply.status
 
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.balance.ContributionResolver
+import com.tangem.domain.models.currency.isJoint
 import com.tangem.domain.models.network.NetworkStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceProvider
@@ -11,6 +12,7 @@ import com.tangem.domain.yield.supply.isWrappedNative
 import com.tangem.domain.yield.supply.models.status.YieldModuleStatus
 import com.tangem.domain.yield.supply.models.status.findFor
 import com.tangem.domain.yield.supply.models.status.toYieldSupplyStatus
+import com.tangem.utils.extensions.orZero
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -27,6 +29,7 @@ import java.math.BigDecimal
 class YieldModuleStatusContributionProvider(
     private val yieldModuleStatusSupplier: YieldModuleStatusSupplier,
     private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
+    private val isJointAccountYieldModeEnabled: () -> Boolean,
 ) : YieldSupplyBalanceProvider {
 
     override fun contributions(userWallet: UserWallet): Flow<ContributionResolver> {
@@ -45,6 +48,8 @@ class YieldModuleStatusContributionProvider(
         networkStatus: NetworkStatus?,
     ): YieldSupplyContribution? {
         val token = currency as? CryptoCurrency.Token ?: return null
+        // A status stored while Yield Mode of joint accounts was on outlives the toggle and must not count without it
+        if (token.isJoint && !isJointAccountYieldModeEnabled()) return null
         val yieldStatus = yieldStatuses.findFor(token) ?: return null
 
         if (wrappedNativeFactory.isWrappedNative(token)) return null
@@ -61,13 +66,8 @@ class YieldModuleStatusContributionProvider(
         val networkAmount = (verified.amounts[currency.id] as? NetworkStatus.Amount.Loaded)?.value
             ?: return BigDecimal.ZERO
 
-        // An SDK not yet reading the wallet balance alone (or a network status cached before it did) reports an
-        // active token's amount as the module's effective balance and attaches its yield status
-        val isSuppliedInsideNetworkAmount = verified.yieldSupplyStatuses[currency.id]?.isActive == true
+        if (!isActive) return BigDecimal.ZERO
 
-        if (!isActive || isSuppliedInsideNetworkAmount) return BigDecimal.ZERO
-
-        // A position stored before it carried the paired total falls back to the supplied part until it is refreshed
-        return effectiveBalance?.minus(networkAmount) ?: effectiveProtocolBalance ?: BigDecimal.ZERO
+        return effectiveBalance?.minus(networkAmount).orZero()
     }
 }

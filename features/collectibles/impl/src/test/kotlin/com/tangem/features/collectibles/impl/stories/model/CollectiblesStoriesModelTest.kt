@@ -2,7 +2,7 @@ package com.tangem.features.collectibles.impl.stories.model
 
 import android.view.SurfaceView
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoryVideoPlayer
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks

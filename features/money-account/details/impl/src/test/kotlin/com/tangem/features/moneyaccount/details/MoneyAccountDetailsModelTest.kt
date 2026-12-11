@@ -8,14 +8,14 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -23,7 +23,6 @@ import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
-import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
@@ -36,8 +35,11 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.kyc.KycOrigin
+import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -46,7 +48,7 @@ import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.Bala
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
+import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.moneyaccount.usecase.RenewTangemPaySessionUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents
@@ -59,18 +61,21 @@ import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.Pla
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.PopupShown
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.ProvideInformationClicked
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.Source
+import com.tangem.domain.txhistory.model.EarnVaultOperation
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.tangempay.model.BankDetails
 import com.tangem.domain.tangempay.model.KycAdditionalInfoAccount
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
@@ -80,6 +85,7 @@ import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerSta
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.mock.earn.MockEarnVault
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -123,12 +129,10 @@ internal class MoneyAccountDetailsModelTest {
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier = mockk()
     private val router: Router = mockk(relaxed = true)
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
-    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val getExploreUrlUseCase: GetExploreUrlUseCase = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
-    private val getMoneyAccountBankCredentialsUseCase: GetMoneyAccountBankCredentialsUseCase = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val getBankDetailsUseCase: GetBankDetailsUseCase = mockk()
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher = mockk()
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter = mockk(relaxed = true)
     private val renewTangemPaySessionUseCase: RenewTangemPaySessionUseCase = mockk()
@@ -142,17 +146,14 @@ internal class MoneyAccountDetailsModelTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(moneyAccountStatusSupplier, router, sendFeedbackEmailUseCase, urlOpener, analytics)
-        clearMocks(getMoneyAccountBankCredentialsUseCase, moneyAccountStatusFetcher, txHistoryContentUpdateEmitter)
+        clearMocks(getBankDetailsUseCase, moneyAccountStatusFetcher, txHistoryContentUpdateEmitter)
         clearMocks(renewTangemPaySessionUseCase, uiMessageSender, getBalanceHidingSettingsUseCase)
-        clearMocks(moneyAccountFeatureToggles, getExploreUrlUseCase, getUserWalletUseCase)
-        clearMocks(kycAdditionalInfoPopupStore, feedbackFeatureToggles)
+        clearMocks(getExploreUrlUseCase, getUserWalletUseCase)
+        clearMocks(kycAdditionalInfoPopupStore)
         detailsRequester = DefaultMoneyAccountDetailsRequester()
-        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
         coEvery { kycAdditionalInfoPopupStore.tryMarkShown(any()) } returns true
         coEvery { kycAdditionalInfoPopupStore.reset(any()) } returns Unit
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
-        every { moneyAccountFeatureToggles.isYieldModeEnabled } returns false
         isBalanceHiddenFlow.value = false
         every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns isBalanceHiddenFlow
         coEvery { moneyAccountStatusFetcher(userWalletId) } returns Unit.right()
@@ -375,15 +376,11 @@ internal class MoneyAccountDetailsModelTest {
                 model.onDestroy()
             }
 
-        @ParameterizedTest
-        @ValueSource(booleans = [false, true])
-        fun `GIVEN error sheet WHEN retried THEN credentials requested again, details pushed and retry event sent`(
-            isMxnEnabled: Boolean,
-        ) = runTest {
+        @Test
+        fun `GIVEN error sheet WHEN retried THEN details pushed and retry event sent`() = runTest {
             // Arrange
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns isMxnEnabled
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, isMxnEnabled) } returns
-                listOf(CREDENTIALS).right()
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
+                BankDetails(credentials = listOf(CREDENTIALS), onrampFees = null).right()
             val model = createModel(activeAccount(balance = balance()))
             advanceUntilIdle()
 
@@ -400,7 +397,7 @@ internal class MoneyAccountDetailsModelTest {
         @Test
         fun `GIVEN credentials fail WHEN error sheet retried THEN error returned and the error sheet kept`() = runTest {
             // Arrange
-            coEvery { getMoneyAccountBankCredentialsUseCase(userWalletId, false) } returns
+            coEvery { getBankDetailsUseCase(userWalletId, TangemPayProduct.BANKING_ACCOUNT) } returns
                 TangemPayApiError.ServerUnavailable.left()
             val model = createModel(activeAccount(balance = balance()))
             val openedSheets = model.bottomSheetNavigation.trackSlot()
@@ -414,6 +411,27 @@ internal class MoneyAccountDetailsModelTest {
             assertThat(actual).isEqualTo(TangemPayApiError.ServerUnavailable.left())
             assertThat(openedSheets.last()).isEqualTo(MoneyAccountDetailsNavigation.BankDetailsError)
             verify(exactly = 0) { router.push(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN add funds sheet WHEN bank details clicked THEN details opened to load the credentials`() = runTest {
+            // Arrange
+            val model = createModel(activeAccount(balance = balance()))
+            val openedSheets = model.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+            model.uiState.value.onAddFundsClick()
+
+            // Act
+            model.onBankDetailsClick()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                null,
+            ).inOrder()
+            verify(exactly = 1) { router.push(MoneyAccountDetailsRoute.BankDetails(), any()) }
+            verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown>()) }
             model.onDestroy()
         }
 
@@ -433,7 +451,7 @@ internal class MoneyAccountDetailsModelTest {
                 assertThat(openedSheets.last()).isNull()
                 verify(exactly = 1) { router.push(MoneyAccountDetailsRoute.BankDetails(listOf(CREDENTIALS)), any()) }
                 verify(exactly = 1) {
-                    analytics.send(MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = null))
+                    analytics.send(MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = DepositCurrency.USD))
                 }
                 model.onDestroy()
             }
@@ -444,7 +462,6 @@ internal class MoneyAccountDetailsModelTest {
             model: BankDetailsCurrencyModel,
         ) = runTest {
             // Arrange
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns true
             val detailsModel = createModel(activeAccount(balance = balance()))
             advanceUntilIdle()
 
@@ -475,7 +492,16 @@ internal class MoneyAccountDetailsModelTest {
                 assertThat(openedSheets.last()).isNull()
                 verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.DetailsErrorSupportTapped>()) }
                 verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.SupportClicked>()) }
-                coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType()) }
+                coVerify(exactly = 1) {
+                    sendFeedbackEmailUseCase(
+                        supportEmailType(),
+                        PaySupportContext(
+                            source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
+                            customerId = CUSTOMER_ID,
+                            details = emptyList(),
+                        ),
+                    )
+                }
                 model.onDestroy()
             }
 
@@ -525,7 +551,16 @@ internal class MoneyAccountDetailsModelTest {
 
                 // Assert
                 verify(exactly = 1) { analytics.send(MoneyAccountAnalyticsEvents.SupportClicked()) }
-                coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType()) }
+                coVerify(exactly = 1) {
+                    sendFeedbackEmailUseCase(
+                        supportEmailType(),
+                        PaySupportContext(
+                            source = PaySupportSource.MONEY_ACCOUNT_MENU,
+                            customerId = CUSTOMER_ID,
+                            details = emptyList(),
+                        ),
+                    )
+                }
                 model.onDestroy()
             }
 
@@ -569,11 +604,10 @@ internal class MoneyAccountDetailsModelTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN routing toggle WHEN support opened THEN email context and request support event follow it`(
+        fun `GIVEN support entry point WHEN support opened THEN email context and request support event routed`(
             model: SupportRoutingModel,
         ) = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isRoutingEnabled
             val detailsModel = createModel(activeAccount(balance = balance()))
             advanceUntilIdle()
 
@@ -584,7 +618,8 @@ internal class MoneyAccountDetailsModelTest {
             // Assert
             val sentEvents = mutableListOf<AnalyticsEvent>()
             verify { analytics.send(capture(sentEvents)) }
-            assertThat(sentEvents.filterIsInstance<Basic.ButtonSupport>()).isEqualTo(model.expectedRequestSupportEvents)
+            assertThat(sentEvents.filterIsInstance<Basic.ButtonSupport>())
+                .containsExactly(model.expectedRequestSupportEvent)
             coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType(), model.expectedContext) }
             detailsModel.onDestroy()
         }
@@ -593,7 +628,6 @@ internal class MoneyAccountDetailsModelTest {
         @MethodSource("provideNoMailAppModels")
         fun `GIVEN no mail app WHEN support opened THEN pay support sheet opened`(model: NoMailAppModel) = runTest {
             // Arrange
-            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
                 NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
             val detailsModel = createModel(activeAccount(balance = balance()))
@@ -628,10 +662,7 @@ internal class MoneyAccountDetailsModelTest {
         private fun provideTestModels() = listOf(
             SupportRoutingModel(
                 entryPoint = SupportEntryPoint.ACCOUNT_MENU,
-                isRoutingEnabled = true,
-                expectedRequestSupportEvents = listOf(
-                    Basic.ButtonSupport(sourceId = "money_account_menu", destination = "l1"),
-                ),
+                expectedRequestSupportEvent = Basic.ButtonSupport(sourceId = "money_account_menu", destination = "l1"),
                 expectedContext = PaySupportContext(
                     source = PaySupportSource.MONEY_ACCOUNT_MENU,
                     customerId = CUSTOMER_ID,
@@ -639,28 +670,16 @@ internal class MoneyAccountDetailsModelTest {
                 ),
             ),
             SupportRoutingModel(
-                entryPoint = SupportEntryPoint.ACCOUNT_MENU,
-                isRoutingEnabled = false,
-                expectedRequestSupportEvents = emptyList(),
-                expectedContext = null,
-            ),
-            SupportRoutingModel(
                 entryPoint = SupportEntryPoint.BANK_DETAILS_ERROR,
-                isRoutingEnabled = true,
-                expectedRequestSupportEvents = listOf(
-                    Basic.ButtonSupport(sourceId = "virtual_account_error", destination = "desk"),
+                expectedRequestSupportEvent = Basic.ButtonSupport(
+                    sourceId = "virtual_account_error",
+                    destination = "desk",
                 ),
                 expectedContext = PaySupportContext(
                     source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
                     customerId = CUSTOMER_ID,
                     details = emptyList(),
                 ),
-            ),
-            SupportRoutingModel(
-                entryPoint = SupportEntryPoint.BANK_DETAILS_ERROR,
-                isRoutingEnabled = false,
-                expectedRequestSupportEvents = emptyList(),
-                expectedContext = null,
             ),
         )
     }
@@ -833,9 +852,39 @@ internal class MoneyAccountDetailsModelTest {
                 expectedStatus = "completed",
             ),
             TransactionClickModel(
-                item = JointOperationTx(operation = mockk(), transfer = mockk(), txInfo = null),
+                item = JointOperationTx.Transfer(operation = mockk(), transfer = mockk(), txInfo = null),
                 expectedType = "send",
                 expectedStatus = "unknown",
+            ),
+            vaultClick(
+                isIncoming = false,
+                status = EarnVaultOperation.Status.SUBMITTED,
+                expectedType = "send",
+                expectedStatus = "pending",
+            ),
+            vaultClick(
+                isIncoming = true,
+                status = EarnVaultOperation.Status.WITHDRAWAL_IN_PROGRESS,
+                expectedType = "deposit",
+                expectedStatus = "pending",
+            ),
+            vaultClick(
+                isIncoming = true,
+                status = EarnVaultOperation.Status.COMPLETED,
+                expectedType = "deposit",
+                expectedStatus = "completed",
+            ),
+            vaultClick(
+                isIncoming = true,
+                status = EarnVaultOperation.Status.RETURNED,
+                expectedType = "deposit",
+                expectedStatus = "declined",
+            ),
+            vaultClick(
+                isIncoming = false,
+                status = EarnVaultOperation.Status.FAILED,
+                expectedType = "send",
+                expectedStatus = "declined",
             ),
             collateralClick(collateralType = TangemPayTxHistoryItem.Type.Deposit, expectedType = "deposit"),
             collateralClick(collateralType = TangemPayTxHistoryItem.Type.Cashback, expectedType = "deposit"),
@@ -1040,7 +1089,7 @@ internal class MoneyAccountDetailsModelTest {
                     ProvideInformationClicked(AccountType.MONEY, Source.ACCOUNT_BLOCK, EntryPoint.ACCOUNT_BLOCK),
                 )
             }
-            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId, ADDITIONAL_INFO_ORIGIN), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             model.onDestroy()
         }
@@ -1059,7 +1108,7 @@ internal class MoneyAccountDetailsModelTest {
             verify(exactly = 1) {
                 analytics.send(ProvideInformationClicked(AccountType.MONEY, Source.POPUP, EntryPoint.ACCOUNT_ENTRY))
             }
-            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId, ADDITIONAL_INFO_ORIGIN), any()) }
             model.onDestroy()
         }
 
@@ -1086,10 +1135,9 @@ internal class MoneyAccountDetailsModelTest {
             }
 
         @Test
-        fun `GIVEN routing enabled WHEN popup contact support clicked THEN email sent without pay support context`() =
+        fun `GIVEN popup shown WHEN popup contact support clicked THEN email sent without pay support context`() =
             runTest {
                 // Arrange
-                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
                 val model = createModel(activeAccount(balance = balance(), isKycAdditionalInfoRequired = true))
                 advanceUntilIdle()
                 val popup = capturePopup()
@@ -1304,32 +1352,22 @@ internal class MoneyAccountDetailsModelTest {
             model.onDestroy()
         }
 
-        @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN yield mode toggle WHEN account loaded THEN yield supply currency follows toggle`(
-            isYieldModeEnabled: Boolean,
-        ) = runTest {
-            // Arrange
-            every { moneyAccountFeatureToggles.isYieldModeEnabled } returns isYieldModeEnabled
-
+        @Test
+        fun `GIVEN active account WHEN account loaded THEN yield supply currency is the account token`() = runTest {
             // Act
             val model = createModel(activeAccount(balance = balance()))
             advanceUntilIdle()
 
             // Assert
-            val expected = token.takeIf { isYieldModeEnabled }
-            assertThat(model.uiState.value.yieldSupplyCurrency).isEqualTo(expected)
+            assertThat(model.uiState.value.yieldSupplyCurrency).isEqualTo(token)
             model.onDestroy()
         }
 
         @ParameterizedTest
         @MethodSource("provideNonAccountStatuses")
-        fun `GIVEN yield mode enabled WHEN status is not an account THEN yield supply currency is absent`(
+        fun `GIVEN non account status WHEN model created THEN yield supply currency is absent`(
             status: MoneyAccountStatusValue,
         ) = runTest {
-            // Arrange
-            every { moneyAccountFeatureToggles.isYieldModeEnabled } returns true
-
             // Act
             val model = createModel(status)
             advanceUntilIdle()
@@ -1714,8 +1752,11 @@ internal class MoneyAccountDetailsModelTest {
         statuses: Flow<MoneyAccountStatusValue>,
         isOpenedFromKycPush: Boolean = false,
     ): MoneyAccountDetailsModel {
-        every { moneyAccountStatusSupplier(userWalletId) } returns statuses.map { status ->
-            AccountStatus.Money(account = Account.Money(userWalletId = userWalletId), value = status)
+        every { moneyAccountStatusSupplier(userWalletId, MoneyAccountCurrency.USD) } returns statuses.map { status ->
+            AccountStatus.Money(
+                account = Account.Money(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD),
+                value = status,
+            )
         }
         return MoneyAccountDetailsModel(
             paramsContainer = MutableParamsContainer(
@@ -1729,12 +1770,11 @@ internal class MoneyAccountDetailsModelTest {
             dispatchers = createTestingCoroutineDispatcherProvider(),
             router = router,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-            paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
+            paySupportRouting = PaySupportRouting(),
             urlOpener = urlOpener,
             getExploreUrlUseCase = getExploreUrlUseCase,
             analytics = analytics,
-            getMoneyAccountBankCredentialsUseCase = getMoneyAccountBankCredentialsUseCase,
-            moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+            getBankDetailsUseCase = getBankDetailsUseCase,
             moneyAccountStatusFetcher = moneyAccountStatusFetcher,
             txHistoryContentUpdateEmitter = txHistoryContentUpdateEmitter,
             renewTangemPaySessionUseCase = renewTangemPaySessionUseCase,
@@ -1763,9 +1803,8 @@ internal class MoneyAccountDetailsModelTest {
 
     data class SupportRoutingModel(
         val entryPoint: SupportEntryPoint,
-        val isRoutingEnabled: Boolean,
-        val expectedRequestSupportEvents: List<Basic.ButtonSupport>,
-        val expectedContext: PaySupportContext?,
+        val expectedRequestSupportEvent: Basic.ButtonSupport,
+        val expectedContext: PaySupportContext,
     )
 
     data class BankDetailsCurrencyModel(
@@ -1810,6 +1849,21 @@ internal class MoneyAccountDetailsModelTest {
     private fun spendClick(spendStatus: TangemPayTxHistoryItem.Status, expectedStatus: String) = TransactionClickModel(
         item = OnChainTx.TangemPay(mockk<TangemPayTxHistoryItem.Spend> { every { status } returns spendStatus }),
         expectedType = "send",
+        expectedStatus = expectedStatus,
+    )
+
+    private fun vaultClick(
+        isIncoming: Boolean,
+        status: EarnVaultOperation.Status,
+        expectedType: String,
+        expectedStatus: String,
+    ) = TransactionClickModel(
+        item = EarnVaultTx(
+            operation = MockEarnVault.createEarnVaultOperation(status = status),
+            isIncoming = isIncoming,
+            legs = emptyList(),
+        ),
+        expectedType = expectedType,
         expectedStatus = expectedStatus,
     )
 
@@ -1882,8 +1936,11 @@ internal class MoneyAccountDetailsModelTest {
         const val SUPPORT_ADDRESS = "support@tangem.com"
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val PRODUCT_INSTANCE_ID = "instance-1"
-        const val TERMS_URL = "https://paera.com/tangempay"
+        const val TERMS_URL =
+            "https://209ac998-318c-47bf-9d28-3253dc0b1670.filesusr.com/ugd/58afc4_064f2e243c72419ca67e8850338d68aa.pdf"
 
         val CREDENTIALS = MockBankCredentials.bankCredentials()
     }
 }
+
+private val ADDITIONAL_INFO_ORIGIN = KycOrigin(source = KycSource.ADDITIONAL_INFO, kycCase = null)

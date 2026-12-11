@@ -30,6 +30,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 
@@ -219,6 +220,114 @@ internal class DefaultVaultTransactionsTest {
         verify(exactly = 1) { builder.withdraw(withdrawal.preparation, market, Blockchain.Ethereum, OWNER, fee) }
     }
 
+    @Nested
+    inner class PrepareUnwrap {
+
+        private val owed = BigDecimal("0.005")
+
+        @Test
+        fun `GIVEN wallet holds less than owed WHEN prepareUnwrap THEN the held balance is unwrapped`() = runTest {
+            // Arrange
+            stubWrappedBalance(BigDecimal("0.003"))
+
+            // Act
+            val actual = transactions.prepareUnwrap(userWallet, state, owed, BATCH_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(unwrap(BigDecimal("0.003")).right())
+        }
+
+        @Test
+        fun `GIVEN wallet holds more than owed WHEN prepareUnwrap THEN the owed amount is unwrapped`() = runTest {
+            // Arrange
+            stubWrappedBalance(BigDecimal("0.009"))
+
+            // Act
+            val actual = transactions.prepareUnwrap(userWallet, state, owed, BATCH_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(unwrap(owed).right())
+        }
+
+        @Test
+        fun `GIVEN wallet holds no wrapped coin WHEN prepareUnwrap THEN rejected`() = runTest {
+            // Arrange
+            stubWrappedBalance(BigDecimal.ZERO)
+
+            // Act
+            val actual = transactions.prepareUnwrap(userWallet, state, owed, BATCH_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(VaultTxError.Unverified("nothing to unwrap")))
+        }
+
+        @Test
+        fun `GIVEN balance read fails WHEN prepareUnwrap THEN BalanceUnavailable`() = runTest {
+            // Arrange
+            coEvery { contractReader.getTokenBalance(any(), any(), any(), any(), any()) } returns
+                EarnVaultError.VaultUnavailable.left()
+
+            // Act
+            val actual = transactions.prepareUnwrap(userWallet, state, owed, BATCH_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(VaultTxError.BalanceUnavailable))
+        }
+
+        @Test
+        fun `GIVEN no address WHEN prepareUnwrap THEN MissingAddress and balance not read`() = runTest {
+            // Act
+            val actual = transactions.prepareUnwrap(userWallet, createState(address = null), owed, BATCH_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(VaultTxError.MissingAddress))
+            coVerify(exactly = 0) { contractReader.getTokenBalance(any(), any(), any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN market without wrapped token WHEN prepareUnwrap THEN rejected and balance not read`() = runTest {
+            // Arrange
+            val noWrapping = state.copy(market = createMarket(wrappedTokenAddress = null))
+
+            // Act
+            val actual = transactions.prepareUnwrap(userWallet, noWrapping, owed, BATCH_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(Either.Left(VaultTxError.Unverified("missing wrapped token")))
+            coVerify(exactly = 0) { contractReader.getTokenBalance(any(), any(), any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN verified unwrap WHEN build THEN builder gets market, owner and amount`() {
+            // Arrange
+            val fee = mockk<Fee.Ethereum>()
+            val batch = unwrap(owed)
+            every { builder.unwrap(any(), any(), any(), any(), any()) } returns
+                emptyList<VaultStepTransaction>().right()
+
+            // Act
+            val actual = transactions.build(batch, fee)
+
+            // Assert
+            assertThat(actual).isEqualTo(emptyList<VaultStepTransaction>().right())
+            verify(exactly = 1) { builder.unwrap(market, Blockchain.Ethereum, OWNER, owed, fee) }
+        }
+
+        private fun stubWrappedBalance(balance: BigDecimal) {
+            coEvery {
+                contractReader.getTokenBalance(walletId, currency.network, VaultBatchTestFactory.WETH, OWNER, 18)
+            } returns balance.right()
+        }
+
+        private fun unwrap(amount: BigDecimal) = VerifiedVaultBatch.Unwrap(
+            market = market,
+            blockchain = Blockchain.Ethereum,
+            owner = OWNER,
+            batchId = BATCH_ID,
+            amount = amount,
+        )
+    }
+
     private fun stubProvisioner() {
         coEvery { contractReader.getProvisioner(walletId, currency.network, market.vaultAddress) } returns
             PROVISIONER.right()
@@ -245,5 +354,6 @@ internal class DefaultVaultTransactionsTest {
     private companion object {
         const val OWNER = "0x3333333333333333333333333333333333333333"
         const val PROVISIONER = VaultBatchTestFactory.PROVISIONER
+        const val BATCH_ID = "0b8f2a4e-unwrap"
     }
 }

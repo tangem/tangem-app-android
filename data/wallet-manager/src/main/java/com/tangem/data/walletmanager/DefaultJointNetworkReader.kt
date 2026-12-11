@@ -2,13 +2,18 @@ package com.tangem.data.walletmanager
 
 import arrow.core.Either
 import arrow.core.left
+import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
 import arrow.core.right
+import com.tangem.blockchain.blockchains.ethereum.EthereumUtils
 import com.tangem.blockchain.blockchains.ethereum.SafeEthereumWalletManager
+import com.tangem.blockchain.common.Token
 import com.tangem.blockchain.extensions.Result
 import com.tangem.blockchainsdk.utils.toBlockchain
+import com.tangem.domain.jointaccount.model.JointYieldTokenState
 import com.tangem.domain.jointaccount.network.JointNetworkReader
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.walletmanager.WalletManagersFacade
@@ -71,23 +76,85 @@ internal class DefaultJointNetworkReader @Inject constructor(
         return withManager(userWalletId, network) { manager -> manager.callSafeContract(data = data) }
     }
 
-    /** No manager means the account has no Safe address yet — an operation cannot be built for it */
+    override suspend fun getYieldModuleAddress(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): Either<Throwable, String> = either {
+        val manager = safeManager(userWalletId, network)
+
+        Either.catch { manager.getDeployedYieldModuleAddress() ?: manager.calculateYieldModuleAddress() }.bind()
+    }
+
+    override suspend fun getYieldTokenState(
+        userWalletId: UserWalletId,
+        network: Network,
+        token: CryptoCurrency.Token,
+    ): Either<Throwable, JointYieldTokenState> = either {
+        val manager = safeManager(userWalletId, network)
+
+        Either.catch {
+            // A failed read is taken for "no module" too: the SDK does not tell them apart. The deployment chosen
+            // on it reverts at gas estimation, so the operation fails before anything is signed
+            if (manager.getDeployedYieldModuleAddress() == null) return@catch JointYieldTokenState.NO_MODULE
+
+            // The SDK answers a failed read with null, which must not pass for a token the module never held
+            val status = manager.getYieldSupplyStatus(token.contractAddress)
+                ?: error("Yield supply status of ${token.contractAddress} is unavailable")
+            val sdkToken = Token(
+                symbol = token.symbol,
+                contractAddress = token.contractAddress,
+                decimals = token.decimals,
+            )
+
+            JointYieldTokenState(
+                isModuleDeployed = true,
+                isInitialized = status.isInitialized,
+                isActive = status.isActive,
+                isAllowedToSpend = manager.isAllowedToSpend(sdkToken),
+            )
+        }.bind()
+    }
+
+    override suspend fun getYieldFactoryAddress(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): Either<Throwable, String> = either {
+        val addresses = safeManager(userWalletId, network).getYieldSupplyContractAddresses()
+
+        ensureNotNull(addresses?.factoryContractAddress) {
+            IllegalStateException("No Yield Mode contracts in the joint network ${network.id}")
+        }
+    }
+
+    // The SDK answers the zero address both for "no module" and for a failed read; the calculated address covers
+    // either, and it is the same contract whenever the factory still deploys the version the Safe holds
+    private suspend fun SafeEthereumWalletManager.getDeployedYieldModuleAddress(): String? {
+        return getYieldModuleAddress().takeIf { it != EthereumUtils.ZERO_ADDRESS }
+    }
+
     private suspend fun <T> withManager(
         userWalletId: UserWalletId,
         network: Network,
         read: suspend (SafeEthereumWalletManager) -> Result<T>,
     ): Either<Throwable, T> = either {
+        when (val result = read(safeManager(userWalletId, network))) {
+            is Result.Success -> result.data
+            is Result.Failure -> raise(r = result.error)
+        }
+    }
+
+    /** No manager means the account has no Safe address yet — an operation cannot be built for it */
+    private suspend fun Raise<Throwable>.safeManager(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): SafeEthereumWalletManager {
         val manager = walletManagersFacade.get().getOrCreateWalletManager(
             userWalletId = userWalletId,
             network = network,
         )
-        val safeManager = ensureNotNull(manager as? SafeEthereumWalletManager) {
-            IllegalStateException("No Safe wallet manager for the joint network ${network.id}")
-        }
 
-        when (val result = read(safeManager)) {
-            is Result.Success -> result.data
-            is Result.Failure -> raise(r = result.error)
+        return ensureNotNull(manager as? SafeEthereumWalletManager) {
+            IllegalStateException("No Safe wallet manager for the joint network ${network.id}")
         }
     }
 

@@ -2,13 +2,12 @@ package com.tangem.features.tangempay
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.core.ui.message.EventMessage
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
 import io.mockk.mockk
@@ -32,12 +31,11 @@ internal abstract class TangemPayModelTestBase {
 
     protected fun <M : Model> M.destroyAfterTest(): M = also(modelsToDestroy::add)
 
-    protected fun withdrawAnalyticsFactory(moneyAccountFeatureToggles: MoneyAccountFeatureToggles) =
+    protected fun withdrawAnalyticsFactory() =
         object : BankWithdrawAnalytics.Factory {
             override fun create(sourceAccount: BankWithdrawSourceAccount) = BankWithdrawAnalytics(
                 sourceAccount = sourceAccount,
                 analytics = analytics,
-                moneyAccountFeatureToggles = moneyAccountFeatureToggles,
             )
         }
 

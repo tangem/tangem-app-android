@@ -17,6 +17,7 @@ internal class DefaultCollectiblesComponentFactory @Inject constructor(
             params = CollectiblesEntryComponent.Params(
                 userWalletId = entry.userWalletId,
                 startRoute = entry.startRoute,
+                source = entry.source,
             ),
         )
     }

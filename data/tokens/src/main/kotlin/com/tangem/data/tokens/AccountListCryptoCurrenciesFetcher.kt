@@ -4,7 +4,6 @@ import arrow.core.Either
 import com.tangem.data.common.account.WalletAccountsFetcher
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -23,7 +22,6 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
  * @property userWalletsListRepository repository to get user wallets
  * @property walletAccountsFetcher instance of [WalletAccountsFetcher] to fetch accounts for a multi wallet
  * @property singleJointAccountListFetcher fetcher of the joint accounts the wallet participates in
- * @property jointAccountFeatureToggles joint account feature toggles
  * @property dispatchers provider for coroutine dispatchers used to run fetch operations
  *
 [REDACTED_AUTHOR]
@@ -32,7 +30,6 @@ internal class AccountListCryptoCurrenciesFetcher(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val walletAccountsFetcher: WalletAccountsFetcher,
     private val singleJointAccountListFetcher: SingleJointAccountListFetcher,
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : MultiWalletAccountListFetcher {
 
@@ -45,9 +42,7 @@ internal class AccountListCryptoCurrenciesFetcher(
             coroutineScope {
                 // Independent of the accounts, so they load side by side; and they never fail the accounts — the
                 // balance path copes with their absence
-                if (jointAccountFeatureToggles.isJointAccountEnabled) {
-                    launch { fetchJointAccounts(userWalletId = params.userWalletId) }
-                }
+                launch { fetchJointAccounts(userWalletId = params.userWalletId) }
 
                 walletAccountsFetcher.fetch(userWalletId = params.userWalletId)
             }

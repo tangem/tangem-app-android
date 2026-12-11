@@ -4,12 +4,11 @@ import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -28,15 +27,13 @@ internal class JointAccountEntryModelTest {
     private val router: Router = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
-    private val jointAccountFeatureToggles: JointAccountFeatureToggles = mockk()
 
     private val userWallets = MutableStateFlow<List<UserWallet>?>(null)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, analyticsEventHandler, userWalletsListRepository, jointAccountFeatureToggles)
+        clearMocks(router, analyticsEventHandler, userWalletsListRepository)
         every { userWalletsListRepository.userWallets } returns userWallets
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
     }
 
     @Test
@@ -66,20 +63,6 @@ internal class JointAccountEntryModelTest {
     }
 
     @Test
-    fun `GIVEN joint accounts disabled WHEN model created THEN hidden`() = runTest {
-        // Arrange
-        every { jointAccountFeatureToggles.isJointAccountEnabled } returns false
-        userWallets.value = listOf(hotWallet(isLocked = false))
-
-        // Act
-        val model = createModel()
-
-        // Assert
-        assertThat(model.isVisible.value).isFalse()
-        model.onDestroy()
-    }
-
-    @Test
     fun `GIVEN entry shown WHEN clicked THEN button event sent and flow opened without a wallet`() = runTest {
         // Arrange
         userWallets.value = listOf(hotWallet(isLocked = false))
@@ -96,7 +79,7 @@ internal class JointAccountEntryModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.JointAccount))
         }
-        verify(exactly = 1) { router.push(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source)) }
+        verify(exactly = 1) { router.replaceCurrent(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source)) }
         model.onDestroy()
     }
 
@@ -106,7 +89,6 @@ internal class JointAccountEntryModelTest {
         analyticsEventHandler = analyticsEventHandler,
         analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
         userWalletsListRepository = userWalletsListRepository,
-        jointAccountFeatureToggles = jointAccountFeatureToggles,
     )
 
     private fun hotWallet(isLocked: Boolean) = UserWallet.Hot(

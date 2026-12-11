@@ -7,6 +7,7 @@ import com.tangem.domain.models.account.Account.Personal.Error.AccountNameError
 import com.tangem.domain.models.account.Account.Personal.Error.DerivationIndexError
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -215,15 +216,23 @@ sealed interface Account {
 
     @Serializable
     data class Money private constructor(
-        override val accountId: AccountId,
+        @SerialName("account_id") override val accountId: AccountId,
+        @SerialName("currency") val currency: MoneyAccountCurrency,
     ) : Account {
+        @SerialName("account_name")
         override val accountName: AccountName.Custom = AccountName.Custom("Money").getOrElse {
             error("Can not create account name for Money account with userWalletId = ${accountId.userWalletId}")
         }
 
         companion object {
-            operator fun invoke(userWalletId: UserWalletId): Money {
-                return Money(accountId = AccountId.forMoneyAccount(userWalletId = userWalletId))
+            operator fun invoke(
+                userWalletId: UserWalletId,
+                currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+            ): Money {
+                return Money(
+                    accountId = AccountId.forMoneyAccount(userWalletId = userWalletId, currency = currency),
+                    currency = currency,
+                )
             }
         }
     }

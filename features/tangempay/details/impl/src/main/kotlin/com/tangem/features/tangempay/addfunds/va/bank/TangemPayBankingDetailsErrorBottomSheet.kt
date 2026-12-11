@@ -1,3 +1,5 @@
+@file:RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
+
 package com.tangem.features.tangempay.addfunds.va.bank
 
 import android.content.res.Configuration
@@ -21,6 +23,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.tangempay.common.TangemPayErrorAction
 import com.tangem.features.tangempay.common.TangemPayErrorContent
 import com.tangem.features.tangempay.details.impl.R
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable

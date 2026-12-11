@@ -19,8 +19,6 @@ internal interface MeaWalletGooglePay {
 
     fun initialize()
 
-    fun isWalletAvailable(): Boolean
-
     fun checkWalletForCardSuffix(lastFourDigits: String, listener: GooglePayRegisteredTokensListener)
 
     fun hasEligibleTokenizationTarget(lastFourDigits: String, listener: GooglePayHasEligibleTokenizationTargetListener)

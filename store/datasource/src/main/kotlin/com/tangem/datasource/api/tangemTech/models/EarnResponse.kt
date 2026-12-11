@@ -2,13 +2,16 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class EarnListResponse(
     @Json(name = "meta") val meta: MetaEarnListResponse,
     @Json(name = "items") val items: List<EarnResponse>,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class EarnResponse(
     @Json(name = "apy") val apy: String,
@@ -18,6 +21,7 @@ data class EarnResponse(
     @Json(name = "token") val token: EarnTokenResponse,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class EarnTokenResponse(
     @Json(name = "id") val id: String,
@@ -27,6 +31,7 @@ data class EarnTokenResponse(
     @Json(name = "decimalCount") val decimalCount: Int? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class MetaEarnListResponse(
     @Json(name = "page") val page: Int,

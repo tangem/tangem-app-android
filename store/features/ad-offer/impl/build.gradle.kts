@@ -19,8 +19,10 @@ dependencies {
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.remote)
-    implementation(projects.core.ui)
     implementation(projects.core.utils)
+
+    /* Project - Domain */
+    implementation(projects.domain.common)
 
     /* Project - Data */
     implementation(projects.store.datasource)
@@ -29,12 +31,13 @@ dependencies {
     implementation(deps.androidx.datastore.core)
     implementation(deps.coil)
     implementation(deps.kotlin.coroutines)
-    implementation(deps.moshi)
+    implementation(deps.okio)
 
     /* DI */
     implementation(deps.hilt.android)
     kapt(deps.hilt.kapt)
 
     /* Test */
+    testImplementation(projects.domain.models)
     testImplementation(projects.test.core)
 }

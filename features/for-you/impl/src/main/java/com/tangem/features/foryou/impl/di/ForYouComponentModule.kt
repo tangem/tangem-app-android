@@ -4,6 +4,8 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.features.foryou.ForYouComponent
 import com.tangem.features.foryou.impl.DefaultForYouComponent
 import com.tangem.features.foryou.impl.model.ForYouModel
+import com.tangem.features.foryou.impl.toggles.DefaultForYouFeatureToggles
+import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -24,4 +26,8 @@ internal interface ForYouComponentModule {
     @IntoMap
     @ClassKey(ForYouModel::class)
     fun bindForYouModel(impl: ForYouModel): Model
+
+    @Binds
+    @Singleton
+    fun bindForYouFeatureToggles(impl: DefaultForYouFeatureToggles): ForYouFeatureToggles
 }

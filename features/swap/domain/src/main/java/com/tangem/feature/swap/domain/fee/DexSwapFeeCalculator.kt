@@ -549,6 +549,9 @@ class DexSwapFeeCalculator(
      *    estimation would otherwise be attributed to `txFrom`, which is the module itself here;
      *  - the estimation call fails or throws `IllegalStateException` (e.g. payload too large).
      *
+     * An on-chain revert of the estimation (see [isExecutionReverted]) is raised instead of priced: the swap would
+     * fail and the user would only lose the network fee.
+     *
      * Yield-module errors ([YieldModuleUpgradeUnavailableException],
      * [YieldModuleVersionIndeterminateException]) are mapped to [ExpressDataError.UnknownError]
      * to keep the unified error surface a single type.
@@ -579,7 +582,7 @@ class DexSwapFeeCalculator(
 
         val spenderAddress = transaction.allowanceContract ?: raise(GetFeeError.UnknownError)
 
-        val rawFee = try {
+        val estimation = try {
             val wrappedCallData = buildYieldSwapCallData(
                 fromSwapCurrencyStatus = fromSwapCurrencyStatus,
                 txTo = transaction.txTo,
@@ -603,12 +606,18 @@ class DexSwapFeeCalculator(
                 transactionData = transactionData,
                 network = network,
                 userWallet = fromSwapCurrencyStatus.userWallet,
-            ).getOrNull()
+            )
         } catch (_: YieldModuleUpgradeUnavailableException) {
             raise(GetFeeError.UnknownError)
         } catch (_: YieldModuleVersionIndeterminateException) {
             raise(GetFeeError.UnknownError)
         } catch (_: IllegalStateException) {
+            null
+        }
+
+        // Raised outside the try: a raise is a CancellationException, which the IllegalStateException catch swallows
+        val rawFee = estimation?.getOrElse { error ->
+            if (error.isExecutionReverted()) raise(error)
             null
         }
 

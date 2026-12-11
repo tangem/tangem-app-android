@@ -17,7 +17,7 @@ internal class JointPendingOperationTest {
         val operation = JointPendingOperation(
             account = mockk(),
             operationId = "27ca1f4e",
-            transfer = mockk(),
+            subject = mockk(),
             initiatorName = null,
             initiatorAddress = null,
             isOwn = model.ownAnswer == Answer.CREATED,

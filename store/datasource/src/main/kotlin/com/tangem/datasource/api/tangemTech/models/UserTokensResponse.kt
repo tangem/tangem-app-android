@@ -1,5 +1,8 @@
 package com.tangem.datasource.api.tangemTech.models
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.StrictEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.common.extensions.calculateHashCode
@@ -9,6 +12,7 @@ import com.tangem.datasource.api.tangemTech.models.UserTokensResponse.SortType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 @Suppress("BooleanPropertyNaming")
 data class UserTokensResponse(
@@ -17,9 +21,9 @@ data class UserTokensResponse(
     @Json(name = "sort") val sort: SortType,
     @Json(name = "tokens") val tokens: List<Token> = emptyList(),
     @Json(name = "notifyStatus") val notifyStatus: Boolean? = null,
-    @Json(name = "name") val walletName: String? = null,
-    @Json(name = "type") val walletType: WalletType? = null,
-    @Json(name = "ref") val refcode: String? = null,
+    @SerialName("name") @Json(name = "name") val walletName: String? = null,
+    @SerialName("type") @Json(name = "type") val walletType: WalletType? = null,
+    @SerialName("ref") @Json(name = "ref") val refcode: String? = null,
     @Json(name = "campaign") val campaign: String? = null,
 ) {
 
@@ -58,7 +62,9 @@ data class UserTokensResponse(
         )
     }
 
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = GroupType.Serializer::class)
     @JsonClass(generateAdapter = false)
     enum class GroupType {
         @SerialName("none")
@@ -72,9 +78,14 @@ data class UserTokensResponse(
         @SerialName("network")
         @Json(name = "network")
         NETWORK,
+        ;
+
+        object Serializer : StrictEnumSerializer<GroupType>(generatedSerializer())
     }
 
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = SortType.Serializer::class)
     @JsonClass(generateAdapter = false)
     enum class SortType {
         @SerialName("balance")
@@ -88,6 +99,9 @@ data class UserTokensResponse(
         @SerialName("marketcap")
         @Json(name = "marketcap")
         MARKETCAP,
+        ;
+
+        object Serializer : StrictEnumSerializer<SortType>(generatedSerializer())
     }
 }
 

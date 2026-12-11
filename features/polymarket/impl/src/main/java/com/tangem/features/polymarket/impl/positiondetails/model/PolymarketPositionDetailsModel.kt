@@ -4,7 +4,7 @@ import arrow.core.getOrElse
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
@@ -13,17 +13,26 @@ import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
+import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
+import com.tangem.domain.polymarket.model.findChildMarket
 import com.tangem.domain.polymarket.model.findMarket
 import com.tangem.domain.polymarket.model.findOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketConst
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
+import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
+import com.tangem.features.polymarket.impl.common.resolvePositionOutcomePresentation
+import com.tangem.features.polymarket.impl.common.spreadOutcomePresentation
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.positiondetails.PolymarketPositionDetailsComponent
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Content
+import com.tangem.features.polymarket.impl.soccer.model.withMatchIcon
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
@@ -45,6 +54,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private val repository: PolymarketPositionsRepository,
     private val deriveAddresses: DerivePolymarketAddressesUseCase,
     private val getEvent: GetPolymarketEventUseCase,
+    private val getMatch: GetPolymarketSoccerEventUseCase,
     private val messageSender: UiMessageSender,
     private val regionAccess: PredictionRegionAccess,
     private val urlOpener: UrlOpener,
@@ -57,6 +67,8 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
     private var position: PolymarketPosition.Open? = null
     private var hasShownPosition = false
     private var event: PolymarketEvent? = null
+    private var match: PolymarketSoccerEvent? = null
+    private var matchMarket: PolymarketMarket? = null
     private var isEventSettled = false
 
     val uiState: StateFlow<PolymarketPositionDetailsUM>
@@ -87,6 +99,8 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         val shownSize = position?.size
         position = null
         event = null
+        match = null
+        matchMarket = null
         isEventSettled = false
         uiState.update { it.copy(content = Content.Loading) }
         loadJob = modelScope.launch {
@@ -130,31 +144,58 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         }
         position = loaded
         hasShownPosition = true
-        val isEventKnown = event?.id == loaded.eventId || eventJob?.isActive == true
-        loaded.eventId?.takeUnless { isEventKnown }?.let(::loadEvent)
+        val isMarketKnown = event?.id == loaded.eventId ||
+            loaded.parentEventId != null && match != null && matchMarket?.id == loaded.marketId
+        val isEventKnown = isMarketKnown || eventJob?.isActive == true
+        val eventId = loaded.eventId
+        if (eventId != null && !isEventKnown) loadEvent(eventId = eventId, parentEventId = loaded.parentEventId)
         publishPosition()
     }
 
-    private fun loadEvent(eventId: String) {
+    private fun loadEvent(eventId: String, parentEventId: String?) {
         eventJob?.cancel()
         isEventSettled = false
         eventJob = modelScope.launch {
-            val result =
-                withContext(dispatchers.default) { getEvent(userWalletId = params.userWalletId, eventId = eventId) }
+            val isRead = if (parentEventId == null) readEvent(eventId) else readMatchMarket(eventId, parentEventId)
             ensureActive()
-            if (position?.eventId != eventId) return@launch
-            result.fold(
-                ifLeft = { TangemLogger.e("Failed to load position event: $it") },
-                ifRight = { loaded -> if (loaded.id == eventId) event = loaded },
-            )
+            if (!isRead) return@launch
             isEventSettled = true
             publishPosition()
         }
     }
 
+    /** @return false when the position has moved to another event meanwhile, so the answer is of no use */
+    private suspend fun readEvent(eventId: String): Boolean {
+        val result =
+            withContext(dispatchers.default) { getEvent(userWalletId = params.userWalletId, eventId = eventId) }
+        if (position?.eventId != eventId) return false
+        result.fold(
+            ifLeft = { TangemLogger.e("Failed to load position event: $it") },
+            ifRight = { loaded -> if (loaded.id == eventId) event = loaded },
+        )
+        return true
+    }
+
+    /** A child event of a match cannot be read by its id: its market comes with the match. */
+    private suspend fun readMatchMarket(eventId: String, parentEventId: String): Boolean {
+        val result = withContext(dispatchers.default) { getMatch(params.userWalletId, parentEventId) }
+        val held = position?.takeIf { it.eventId == eventId && it.parentEventId == parentEventId } ?: return false
+        result.fold(
+            ifLeft = { TangemLogger.e("Failed to load position match: $it") },
+            ifRight = { loadedMatch ->
+                match = loadedMatch
+                matchMarket = held.marketId
+                    ?.let { loadedMatch.findChildMarket(marketId = it)?.withMatchIcon(loadedMatch) }
+            },
+        )
+        return true
+    }
+
     private fun publishPosition() {
         val loaded = position ?: return
-        val content = converter.convert(PolymarketPositionDetailsConverter.Input(position = loaded, event = event))
+        val content = converter.convert(
+            PolymarketPositionDetailsConverter.Input(position = loaded, event = event, match = match),
+        )
         uiState.update { state ->
             state.copy(
                 content = content.copy(
@@ -173,7 +214,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
         val market = eventMarket(loaded)
         router.push(
             PolymarketRoute.EventDetails(
-                eventId = eventId,
+                eventId = loaded.parentEventId ?: eventId,
                 userWalletId = params.userWalletId,
                 marketId = loaded.marketId,
                 assetId = market?.findOutcome(loaded)?.assetId ?: loaded.id.assetId,
@@ -228,24 +269,42 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 positionId = loaded.id,
                 marketId = marketId,
                 closesAtMillis = event?.takeIf { it.id == loaded.eventId }?.cryptoWindow?.end?.toEpochMilli(),
+                outcomePresentation = outcomePresentationFor(loaded),
+                orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
             ),
         )
     }
 
     private fun eventMarket(loaded: PolymarketPosition.Open): PolymarketMarket? =
         event?.takeIf { it.id == loaded.eventId }?.findMarket(loaded)
+            ?: matchMarket?.takeIf { it.id == loaded.marketId }
+
+    private fun outcomePresentationFor(loaded: PolymarketPosition.Open): PolymarketOutcomePresentation? =
+        match?.takeIf { loaded.parentEventId != null }
+            ?.resolvePositionOutcomePresentation(loaded, useShortLabel = true)
+            ?: event?.takeIf { it.id == loaded.eventId }?.resolvePositionOutcomePresentation(loaded)
 
     private fun buyMore(market: PolymarketMarket, outcome: PolymarketOutcome) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
         val loaded = position ?: return
         val eventId = loaded.eventId ?: return
+        val presentation = match?.takeIf { loaded.parentEventId != null }
+            ?.resolveOutcomePresentation(
+                marketId = market.id,
+                assetId = outcome.assetId,
+                fallbackTitle = outcome.title,
+            )
+            ?: market.spreadOutcomePresentation(outcome)
         router.push(
             PolymarketRoute.PlacePrediction(
                 userWalletId = params.userWalletId,
                 eventId = eventId,
                 marketId = market.id,
                 assetId = outcome.assetId,
+                market = market.takeIf { it === matchMarket },
+                outcomePresentation = presentation,
+                orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
             ),
         )
     }

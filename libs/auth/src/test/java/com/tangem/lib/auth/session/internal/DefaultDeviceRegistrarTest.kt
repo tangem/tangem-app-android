@@ -9,12 +9,21 @@ import arrow.core.Some
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.lib.auth.api.models.request.NonceApiRequest
+import com.tangem.test.core.ProvideTestModels
+import io.mockk.coVerifyOrder
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.lib.auth.api.AuthApi
 import com.tangem.lib.auth.api.models.request.RegisterApiRequest
 import com.tangem.lib.auth.api.models.response.NonceApiResponse
 import com.tangem.lib.auth.api.models.response.TokenApiResponse
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.lib.auth.session.AuthError
 import com.tangem.lib.auth.session.AuthPreferenceKeys
 import com.tangem.lib.auth.attestation.AttestationProvider
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
@@ -31,7 +40,9 @@ import dagger.Lazy
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
@@ -56,6 +67,7 @@ class DefaultDeviceRegistrarTest {
     private val attestationProvider: AttestationProvider = mockk()
     private val sessionTokenRefresher: SessionTokenRefresher = mockk()
     private val walletRegistrar: WalletRegistrar = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val errorConverter = AuthErrorConverter()
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
@@ -72,7 +84,7 @@ class DefaultDeviceRegistrarTest {
     fun setup() {
         clearMocks(
             authApi, store, deviceKeyManager, nonceDecryptor, attestationProvider, sessionTokenRefresher,
-            walletRegistrar,
+            walletRegistrar, analyticsEventHandler, appInfoProvider,
         )
         // the store answers with the set that ends up in effect
         coEvery { store.save(any()) } answers { firstArg() }
@@ -97,6 +109,7 @@ class DefaultDeviceRegistrarTest {
             nonceRequestTracker = { _, request -> request() },
             sessionTokenRefresher = Lazy { sessionTokenRefresher },
             walletRegistrar = walletRegistrar,
+            analyticsEventHandler = analyticsEventHandler,
             dispatchers = dispatchers,
         )
     }
@@ -404,6 +417,235 @@ class DefaultDeviceRegistrarTest {
         assertThat(preferencesDataStore.current()[AuthPreferenceKeys.IS_DEVICE_REGISTERED_KEY]).isEqualTo(false)
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class MigrateDeviceKey {
+
+        @BeforeEach
+        fun setup() {
+            preferencesDataStore.edit { it[AuthPreferenceKeys.IS_DEVICE_REGISTERED_KEY] = true }
+            every { appInfoProvider.device } returns DEVICE_MODEL
+            coEvery { deviceKeyManager.isMigrationRequired() } returns true
+            coEvery { deviceKeyManager.getMigrationPublicKeyEncoded() } returns Some(MIGRATION_KEY)
+            coEvery { authApi.requestDeviceNonce(any()) } returns ApiResponse.Success(
+                data = NonceApiResponse(cipheredNonce = "abc", expiresAt = "2024-01-01T00:00:00Z"),
+            )
+            coEvery { nonceDecryptor.decryptNonce("abc") } returns "decrypted"
+            coEvery { deviceKeyManager.signDerWithMigrationKey(any()) } returns ByteArray(64) { 7 }
+            coEvery { deviceKeyManager.completeMigration() } returns Unit
+        }
+
+        @Test
+        fun `GIVEN key in StrongBox WHEN migrateDeviceKey THEN moves the device to the new key`() = runTest {
+            // Arrange
+            val request = slot<RegisterApiRequest>()
+            coEvery { authApi.migrateDevice(capture(request)) } returns migratedResponse()
+            val events = captureSentEvents()
+
+            // Act
+            val result = registrar.migrateDeviceKey()
+
+            // Assert
+            assertThat(result).isEqualTo(Unit.right())
+            assertThat(request.captured.payload.devicePublicKey).isEqualTo(MIGRATION_KEY.toBase64())
+            assertThat(request.captured.signature).isEqualTo(ByteArray(64) { 7 }.toBase64())
+            coVerify(exactly = 1) { authApi.requestDeviceNonce(NonceApiRequest(MIGRATION_KEY.toBase64())) }
+            coVerify(exactly = 0) { deviceKeyManager.signDer(any()) }
+            coVerifyOrder {
+                store.save(match { it.accessToken == "migrated-access" })
+                deviceKeyManager.completeMigration()
+            }
+            assertThat(events.map { it.id to it.params }).containsExactly(startedEvent(), succeededEvent()).inOrder()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no migration to run WHEN migrateDeviceKey THEN does nothing`(model: NothingToMigrateModel) =
+            runTest {
+                // Arrange
+                preferencesDataStore.edit { it[AuthPreferenceKeys.IS_DEVICE_REGISTERED_KEY] = model.isRegistered }
+                coEvery { deviceKeyManager.isMigrationRequired() } returns model.isMigrationRequired
+
+                // Act
+                val result = registrar.migrateDeviceKey()
+
+                // Assert
+                assertThat(result).isEqualTo(Unit.right())
+                coVerify(exactly = 0) { authApi.migrateDevice(any()) }
+                coVerify(exactly = 0) { analyticsEventHandler.send(any()) }
+            }
+
+        @Test
+        fun `GIVEN tokens not saved WHEN migrateDeviceKey THEN keeps the old key in use`() = runTest {
+            // Arrange
+            coEvery { authApi.migrateDevice(any()) } returns migratedResponse()
+            coEvery { store.save(any()) } throws IllegalStateException("DataStore I/O")
+            val events = captureSentEvents()
+
+            // Act
+            val result = registrar.migrateDeviceKey()
+
+            // Assert
+            assertThat(result.leftOrNull()).isInstanceOf(DeviceRegistrationError.PersistenceFailed::class.java)
+            coVerify(exactly = 0) { deviceKeyManager.completeMigration() }
+            assertThat(events.map { it.id to it.params })
+                .containsExactly(startedEvent(), failedEvent(errorCode = "Persistence Failed"))
+                .inOrder()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideRefusalModels")
+        fun `GIVEN migration refused WHEN migrateDeviceKey THEN keeps the old key in use`(model: RefusalModel) =
+            runTest {
+                // Arrange
+                coEvery { authApi.migrateDevice(any()) } returns errorResponse(model.code, model.errorBody)
+                val events = captureSentEvents()
+
+                // Act
+                val result = registrar.migrateDeviceKey()
+
+                // Assert
+                val error = result.leftOrNull() as? DeviceRegistrationError.Api
+                assertThat(error?.cause).isInstanceOf(model.expectedCause)
+                coVerify(exactly = 0) { store.save(any()) }
+                coVerify(exactly = 0) { deviceKeyManager.completeMigration() }
+                coVerify(exactly = 0) { sessionTokenRefresher.refresh() }
+                assertThat(events.map { it.id to it.params })
+                    .containsExactly(startedEvent(), failedEvent(errorCode = model.expectedErrorCode))
+                    .inOrder()
+            }
+
+        @ParameterizedTest
+        @MethodSource("provideLostResponseModels")
+        fun `GIVEN earlier migration went through WHEN migrateDeviceKey THEN refreshes the session`(
+            model: LostResponseModel,
+        ) = runTest {
+            // Arrange
+            coEvery { authApi.migrateDevice(any()) } returns errorResponse(model.code, model.errorBody)
+            coEvery { sessionTokenRefresher.refresh() } returns sessionTokens().right()
+            coEvery { deviceKeyManager.hasPendingMigration() } returns model.isPendingAfterRefresh
+
+            // Act
+            val result = registrar.migrateDeviceKey()
+
+            // Assert
+            assertThat(result.isRight()).isEqualTo(!model.isPendingAfterRefresh)
+            coVerify(exactly = 1) { sessionTokenRefresher.refresh() }
+            coVerify(exactly = 0) { store.save(any()) }
+            coVerify(exactly = 0) { deviceKeyManager.completeMigration() }
+        }
+
+        private fun provideTestModels() = listOf(
+            NothingToMigrateModel(name = "device not registered", isRegistered = false, isMigrationRequired = true),
+            NothingToMigrateModel(name = "key outside StrongBox", isRegistered = true, isMigrationRequired = false),
+        )
+
+        private fun provideRefusalModels() = listOf(
+            RefusalModel(
+                name = "device blocked",
+                code = ApiResponseError.HttpException.Code.FORBIDDEN,
+                errorBody = """{"detail":"Device is blocked","status":403,"title":"Forbidden"}""",
+                expectedCause = AuthError.Forbidden::class.java,
+                expectedErrorCode = "403",
+            ),
+            RefusalModel(
+                name = "nonce not found",
+                code = ApiResponseError.HttpException.Code.NOT_FOUND,
+                errorBody = """{"detail":"Nonce not found","status":404,"title":"Not Found"}""",
+                expectedCause = AuthError.NotFound::class.java,
+                expectedErrorCode = "404",
+            ),
+            RefusalModel(
+                name = "rate limited",
+                code = ApiResponseError.HttpException.Code.TOO_MANY_REQUESTS,
+                errorBody = null,
+                expectedCause = AuthError.RateLimited::class.java,
+                expectedErrorCode = "429",
+            ),
+        )
+
+        private fun provideLostResponseModels() = listOf(
+            LostResponseModel(
+                name = "old device gone, switched on refresh",
+                code = ApiResponseError.HttpException.Code.NOT_FOUND,
+                errorBody = """{"detail":"Device not found","status":404,"title":"Not Found"}""",
+                isPendingAfterRefresh = false,
+            ),
+            LostResponseModel(
+                name = "new key taken, switched on refresh",
+                code = ApiResponseError.HttpException.Code.CONFLICT,
+                errorBody = """{"detail":"Device already registered","status":409,"title":"Conflict"}""",
+                isPendingAfterRefresh = false,
+            ),
+            LostResponseModel(
+                name = "new key taken, old device still in use",
+                code = ApiResponseError.HttpException.Code.CONFLICT,
+                errorBody = """{"detail":"Device already registered","status":409,"title":"Conflict"}""",
+                isPendingAfterRefresh = true,
+            ),
+        )
+
+        private fun captureSentEvents(): List<AnalyticsEvent> {
+            val events = mutableListOf<AnalyticsEvent>()
+            every { analyticsEventHandler.send(capture(events)) } just Runs
+            return events
+        }
+
+        private fun startedEvent() =
+            "[Backend Auth] Device Key Migration Started" to mapOf("Device Model" to DEVICE_MODEL)
+
+        private fun succeededEvent() =
+            "[Backend Auth] Device Key Migration Succeeded" to mapOf("Device Model" to DEVICE_MODEL)
+
+        private fun failedEvent(errorCode: String) = "[Backend Auth] Device Key Migration Failed" to mapOf(
+            "Device Model" to DEVICE_MODEL,
+            "Error Code" to errorCode,
+        )
+
+        private fun migratedResponse(): ApiResponse<TokenApiResponse> = ApiResponse.Success(
+            data = TokenApiResponse(
+                accessToken = "migrated-access",
+                accessTokenExpiresAt = "2024-01-01T00:00:00Z",
+                refreshToken = "migrated-rt",
+                refreshTokenExpiresAt = "2024-02-01T00:00:00Z",
+                walletIds = listOf("w1"),
+            ),
+        )
+
+        @Suppress("UNCHECKED_CAST")
+        private fun errorResponse(
+            code: ApiResponseError.HttpException.Code,
+            errorBody: String?,
+        ): ApiResponse<TokenApiResponse> = ApiResponse.Error(
+            cause = ApiResponseError.HttpException(code = code, message = "error", errorBody = errorBody),
+        ) as ApiResponse<TokenApiResponse>
+
+        private fun ByteArray.toBase64(): String = java.util.Base64.getEncoder().encodeToString(this)
+    }
+
+    data class NothingToMigrateModel(val name: String, val isRegistered: Boolean, val isMigrationRequired: Boolean) {
+        override fun toString(): String = name
+    }
+
+    data class RefusalModel(
+        val name: String,
+        val code: ApiResponseError.HttpException.Code,
+        val errorBody: String?,
+        val expectedCause: Class<out AuthError>,
+        val expectedErrorCode: String,
+    ) {
+        override fun toString(): String = name
+    }
+
+    data class LostResponseModel(
+        val name: String,
+        val code: ApiResponseError.HttpException.Code,
+        val errorBody: String?,
+        val isPendingAfterRefresh: Boolean,
+    ) {
+        override fun toString(): String = name
+    }
+
     private fun stubHappyPath() {
         coEvery { deviceKeyManager.getPublicKeyEncoded() } returns Some(ByteArray(65))
         coEvery { authApi.requestDeviceNonce(any()) } returns ApiResponse.Success(
@@ -420,6 +662,11 @@ class DefaultDeviceRegistrarTest {
                 walletIds = listOf("w1"),
             ),
         )
+    }
+
+    private companion object {
+        val MIGRATION_KEY = ByteArray(91) { 3 }
+        const val DEVICE_MODEL = "Pixel 8"
     }
 
     /** Minimal in-memory [DataStore] implementation — only the surface area used by tests. */

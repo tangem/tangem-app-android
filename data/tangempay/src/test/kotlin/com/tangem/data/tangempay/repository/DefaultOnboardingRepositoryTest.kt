@@ -1,16 +1,21 @@
 package com.tangem.data.tangempay.repository
 
+import androidx.datastore.preferences.core.emptyPreferences
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.data.tangempay.analytics.TangemPayKycAnalyticsSender
 import com.tangem.data.tangempay.analytics.TangemPayUserPropertiesSender
 import com.tangem.data.tangempay.store.CashbackSummaryStore
+import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
 import com.tangem.data.tangempay.store.TangemPayStorage
+import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.AccountFee
 import com.tangem.domain.tangempay.model.AccountFeeGroupType
 import com.tangem.domain.tangempay.model.BankCredentials
@@ -20,6 +25,8 @@ import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
+import com.tangem.domain.tangempay.repository.TangemPayKycStore
+import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
 import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.spend.datasource.tangempay.models.request.OrderRequest
 import com.tangem.spend.datasource.tangempay.models.response.BankCredentialsListResponse
@@ -28,13 +35,14 @@ import com.tangem.spend.datasource.tangempay.models.response.CustomerMeResponse
 import com.tangem.spend.datasource.tangempay.models.response.FeesResponse
 import com.tangem.spend.datasource.tangempay.models.response.OrderResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.datastore.MockStateDataStore
+import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import dagger.Lazy
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -44,7 +52,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.MethodSource
+import java.io.IOException
 import java.math.BigDecimal
 
 internal class DefaultOnboardingRepositoryTest {
@@ -56,10 +64,18 @@ internal class DefaultOnboardingRepositoryTest {
     private val userPropertiesSender: TangemPayUserPropertiesSender = mockk(relaxed = true)
     private val orderPoller: OrderPoller = mockk(relaxed = true)
     private val ordersStore: OrdersStore = mockk(relaxed = true)
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
+    private val kycStore = DefaultTangemPayKycStore(
+        prefs = createAppPreferencesStore(
+            dispatchers = TestingCoroutineDispatcherProvider(),
+            preferencesDataStore = MockStateDataStore(default = emptyPreferences()),
+        ),
+        spendPreferencesKeys = SpendPreferencesKeys(),
+    )
 
-    private val repository = DefaultOnboardingRepository(
-        analytics = mockk(relaxed = true),
+    private val repository = createRepository(kycStore = kycStore)
+
+    private fun createRepository(kycStore: TangemPayKycStore) = DefaultOnboardingRepository(
         dispatcherProvider = TestingCoroutineDispatcherProvider(),
         tangemPayApi = tangemPayApi,
         requestHelper = requestHelper,
@@ -75,7 +91,7 @@ internal class DefaultOnboardingRepositoryTest {
         userPropertiesSender = userPropertiesSender,
         orderPoller = Lazy { orderPoller },
         ordersStore = ordersStore,
-        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+        kycAnalyticsSender = TangemPayKycAnalyticsSender(analytics = analytics, kycStore = kycStore),
     )
 
     @BeforeEach
@@ -88,9 +104,8 @@ internal class DefaultOnboardingRepositoryTest {
             userPropertiesSender,
             orderPoller,
             ordersStore,
-            moneyAccountFeatureToggles,
+            analytics,
         )
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
 
         coEvery {
             requestHelper.performRequest<Any>(userWalletId = any(), requestBlock = any())
@@ -149,6 +164,122 @@ internal class DefaultOnboardingRepositoryTest {
             // Assert
             verify(exactly = 0) { userPropertiesSender.onCustomerInfoFetched(any(), any()) }
         }
+    }
+
+    @Nested
+    inner class KycRejectedAnalytics {
+
+        private val kycStoreMock: TangemPayKycStore = mockk()
+
+        @Test
+        fun `GIVEN kyc rejected for the first time WHEN getCustomerInfo THEN kyc rejected sent`() = runTest {
+            // Arrange
+            coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "declined")
+
+            // Act
+            repository.getCustomerInfo(USER_WALLET_ID)
+
+            // Assert
+            verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+        }
+
+        @Test
+        fun `GIVEN kyc rejected already reported WHEN getCustomerInfo returns rejected again THEN not sent again`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "declined")
+
+                // Act
+                repository.getCustomerInfo(USER_WALLET_ID)
+                repository.getCustomerInfo(USER_WALLET_ID)
+
+                // Assert
+                verify(exactly = 1) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN kyc rejected then pending WHEN getCustomerInfo returns rejected again THEN sent twice`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returnsMany listOf(
+                    customerMeResponse(kycStatus = "declined"),
+                    customerMeResponse(kycStatus = "in_progress"),
+                    customerMeResponse(kycStatus = "declined"),
+                )
+
+                // Act
+                repeat(times = 3) { repository.getCustomerInfo(USER_WALLET_ID) }
+
+                // Assert
+                verify(exactly = 2) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN kyc approved WHEN getCustomerInfo twice THEN passed event sent each time`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "approved")
+
+                // Act
+                repeat(times = 2) { repository.getCustomerInfo(USER_WALLET_ID) }
+
+                // Assert
+                verify(exactly = 2) { analytics.send(TangemPayAnalyticsEvents.KycPassedAndOrderCreated()) }
+                verify(exactly = 0) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN kyc store fails WHEN getCustomerInfo returns rejected THEN info returned and not sent`() =
+            runTest {
+                // Arrange
+                coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = "declined")
+                coEvery { kycStoreMock.getAndSetKycStatus(any(), any()) } throws IOException("disk")
+
+                // Act
+                val result = createRepository(kycStore = kycStoreMock).getCustomerInfo(USER_WALLET_ID)
+
+                // Assert
+                assertThat(result.leftOrNull()).isNull()
+                coVerify(exactly = 1) { kycStoreMock.getAndSetKycStatus(USER_WALLET_ID, KycStatus.REJECTED) }
+                verify(exactly = 0) { analytics.send(TangemPayAnalyticsEvents.KycRejected()) }
+            }
+
+        @Test
+        fun `GIVEN unknown kyc status WHEN getCustomerInfo THEN kyc status not remembered`() = runTest {
+            // Arrange
+            coEvery { tangemPayApi.getCustomerMe(any()) } returns customerMeResponse(kycStatus = null)
+
+            // Act
+            val result = createRepository(kycStore = kycStoreMock).getCustomerInfo(USER_WALLET_ID)
+
+            // Assert
+            assertThat(result.leftOrNull()).isNull()
+            coVerify(exactly = 0) { kycStoreMock.getAndSetKycStatus(any(), any()) }
+        }
+
+        private fun customerMeResponse(kycStatus: String?): ApiResponse<CustomerMeResponse> = ApiResponse.Success(
+            CustomerMeResponse(
+                result = CustomerMeResponse.Result(
+                    id = "customer",
+                    state = "ACTIVE",
+                    createdAt = "2026-10-29T10:00:00Z",
+                    paymentAccount = null,
+                    kyc = kycStatus?.let { status ->
+                        CustomerMeResponse.Kyc(
+                            id = "kyc",
+                            provider = "sumsub",
+                            status = status,
+                            risk = "low",
+                            reviewAnswer = "",
+                            createdAt = "2026-10-29T10:00:00Z",
+                        )
+                    },
+                    balance = null,
+                    productInstances = emptyList(),
+                    cards = emptyList(),
+                ),
+            ),
+        )
     }
 
     @Nested
@@ -595,13 +726,9 @@ internal class DefaultOnboardingRepositoryTest {
             }
         }
 
-        @ParameterizedTest
-        @MethodSource("provideFixedPartModels")
-        fun `GIVEN percentage fee with a fixed part WHEN getFees THEN the fixed part is kept only with MXN`(
-            model: FixedPartModel,
-        ) = runTest {
+        @Test
+        fun `GIVEN percentage fee with a fixed part WHEN getFees THEN the fixed part is kept`() = runTest {
             // Arrange
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
             val response = FeesResponse(
                 result = listOf(
                     fee(
@@ -628,15 +755,10 @@ internal class DefaultOnboardingRepositoryTest {
                 calculationType = FeeCalculationType.PERCENTAGE,
                 amount = BigDecimal.ONE,
                 currency = "USD",
-                fixedAmount = model.expectedFixedAmount,
+                fixedAmount = BigDecimal("0.50"),
             )
             assertThat(actual).isEqualTo(listOf(expected).right())
         }
-
-        private fun provideFixedPartModels() = listOf(
-            FixedPartModel(isMxnEnabled = true, expectedFixedAmount = BigDecimal("0.50")),
-            FixedPartModel(isMxnEnabled = false, expectedFixedAmount = null),
-        )
 
         private fun provideTestModels() = listOf(
             FeesAccountTypeModel(product = TangemPayProduct.PAYMENT_ACCOUNT, expectedAccountType = ACCOUNT_TYPE),
@@ -668,13 +790,9 @@ internal class DefaultOnboardingRepositoryTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class GetBankCredentials {
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN deposit fee and legacy fee WHEN getBankCredentials THEN the deposit fee is read only with MXN`(
-            model: DepositFeeModel,
-        ) = runTest {
+        @Test
+        fun `GIVEN deposit fee and legacy fee WHEN getBankCredentials THEN the deposit fee is read`() = runTest {
             // Arrange
-            every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
             coEvery { tangemPayApi.getBankCredentials(AUTH_HEADER, PRODUCT_INSTANCE_ID) } returns
                 ApiResponse.Success(BankCredentialsResponse(result = bankCredentialsResult()))
 
@@ -682,27 +800,14 @@ internal class DefaultOnboardingRepositoryTest {
             val actual = repository.getBankCredentials(USER_WALLET_ID, PRODUCT_INSTANCE_ID)
 
             // Assert
-            assertThat(actual.getOrNull()?.depositFee).isEqualTo(model.expected)
+            val expected = BankCredentials.DepositFee(
+                calculationType = FeeCalculationType.PERCENTAGE,
+                amount = BigDecimal.ONE,
+                fixedAmount = BigDecimal("0.50"),
+                currency = "USD",
+            )
+            assertThat(actual.getOrNull()?.depositFee).isEqualTo(expected)
         }
-
-        private fun provideTestModels() = listOf(
-            DepositFeeModel(
-                isMxnEnabled = true,
-                expected = BankCredentials.DepositFee(
-                    calculationType = FeeCalculationType.PERCENTAGE,
-                    amount = BigDecimal.ONE,
-                    fixedAmount = BigDecimal("0.50"),
-                    currency = "USD",
-                ),
-            ),
-            DepositFeeModel(
-                isMxnEnabled = false,
-                expected = BankCredentials.DepositFee(
-                    calculationType = FeeCalculationType.FIXED,
-                    amount = BigDecimal("1.00"),
-                ),
-            ),
-        )
 
         private fun bankCredentialsResult() = BankCredentialsResponse.Result(
             type = "fiat",
@@ -784,9 +889,69 @@ internal class DefaultOnboardingRepositoryTest {
                 assertThat(actual).isEqualTo(expected.right())
             }
 
+        @Test
+        fun `GIVEN active sepa route WHEN getAllBankCredentials THEN it is converted`() = runTest {
+            // Arrange
+            val response = BankCredentialsListResponse(
+                result = listOf(sepaResult(status = "ACTIVE", iban = "DE89370400440532013000")),
+            )
+            coEvery { tangemPayApi.getAllBankCredentials(AUTH_HEADER, PRODUCT_INSTANCE_ID, "all") } returns
+                ApiResponse.Success(response)
+
+            // Act
+            val actual = repository.getAllBankCredentials(USER_WALLET_ID, PRODUCT_INSTANCE_ID)
+
+            // Assert
+            val expected = MockBankCredentials.bankCredentials(
+                type = "sepa",
+                beneficiaryName = "",
+                beneficiaryAddress = "",
+                beneficiaryBankName = "",
+                beneficiaryBankAddress = "",
+                accountNumber = "",
+                routingNumber = "",
+                rail = "SEPA",
+                iban = "DE89370400440532013000",
+                status = BankCredentials.Status.ACTIVE,
+            )
+            assertThat(actual).isEqualTo(listOf(expected).right())
+        }
+
+        @Test
+        fun `GIVEN deposit and legacy fee WHEN getAllBankCredentials THEN deposit fee read`() = runTest {
+            // Arrange
+            val route = sepaResult(status = "ACTIVE", iban = "DE89370400440532013000").copy(
+                fee = BankCredentialsResponse.LegacyFee(type = "flat", amount = "5.00"),
+                depositFee = FeesResponse.Fee(
+                    type = "SEPA_ONRAMP",
+                    group = "ONRAMP",
+                    name = "SEPA",
+                    paymentMethodId = null,
+                    calculationType = "FIXED",
+                    amount = BigDecimal("1.00"),
+                    fixedAmount = null,
+                    currency = "EUR",
+                    description = null,
+                ),
+            )
+            coEvery { tangemPayApi.getAllBankCredentials(AUTH_HEADER, PRODUCT_INSTANCE_ID, "all") } returns
+                ApiResponse.Success(BankCredentialsListResponse(result = listOf(route)))
+
+            // Act
+            val actual = repository.getAllBankCredentials(USER_WALLET_ID, PRODUCT_INSTANCE_ID)
+
+            // Assert
+            val expected = BankCredentials.DepositFee(
+                calculationType = FeeCalculationType.FIXED,
+                amount = BigDecimal("1.00"),
+                currency = "EUR",
+            )
+            assertThat(actual.getOrNull()?.single()?.depositFee).isEqualTo(expected)
+        }
+
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN no fiat route WHEN getAllBankCredentials THEN error`(response: BankCredentialsListResponse) =
+        fun `GIVEN no route to pay into WHEN getAllBankCredentials THEN error`(response: BankCredentialsListResponse) =
             runTest {
                 // Arrange
                 coEvery { tangemPayApi.getAllBankCredentials(AUTH_HEADER, PRODUCT_INSTANCE_ID, "all") } returns
@@ -821,7 +986,16 @@ internal class DefaultOnboardingRepositoryTest {
             BankCredentialsListResponse(
                 result = listOf(bankCredentialsResult(type = "fiat", rail = "SPEI", accountNumber = null)),
             ),
+            BankCredentialsListResponse(result = listOf(sepaResult(status = "PENDING", iban = null))),
+            BankCredentialsListResponse(result = listOf(sepaResult(status = "CLOSED", iban = null))),
+            BankCredentialsListResponse(
+                result = listOf(sepaResult(status = "CLOSED", iban = "DE89370400440532013000")),
+            ),
+            BankCredentialsListResponse(result = listOf(sepaResult(status = "ACTIVE", iban = null))),
         )
+
+        private fun sepaResult(status: String, iban: String?) =
+            bankCredentialsResult(type = "sepa", rail = "SEPA", accountNumber = null).copy(status = status, iban = iban)
 
         private fun expectedCredentials(type: String, rail: String, accountNumber: String) =
             MockBankCredentials.bankCredentials(
@@ -882,9 +1056,6 @@ internal class DefaultOnboardingRepositoryTest {
 
     internal data class FeesAccountTypeModel(val product: TangemPayProduct, val expectedAccountType: String)
 
-    internal data class FixedPartModel(val isMxnEnabled: Boolean, val expectedFixedAmount: BigDecimal?)
-
-    internal data class DepositFeeModel(val isMxnEnabled: Boolean, val expected: BankCredentials.DepositFee?)
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("011")

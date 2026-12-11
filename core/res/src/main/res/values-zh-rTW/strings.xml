@@ -1601,6 +1601,15 @@
   <string name="money_account_send_send_button">傳送 %s</string>
   <string name="money_account_send_unavailable_description">請於 5 分鐘後再試</string>
   <string name="money_account_send_unavailable_title">操作目前無法使用</string>
+  <string name="native_survey_comment_placeholder">請輸入內容</string>
+  <string name="native_survey_done_description">這能幫助我們把 Tangem 做得更好。</string>
+  <string name="native_survey_done_title">感謝您的回饋</string>
+  <string name="native_survey_invite_description">我們很想聽聽您的想法。</string>
+  <string name="native_survey_invite_title">您覺得 Tangem 用起來怎麼樣？</string>
+  <string name="native_survey_nps_scale_hint">0 表示完全不可能，10 表示非常可能</string>
+  <string name="native_survey_optional">選填</string>
+  <string name="native_survey_send_feedback">傳送回饋</string>
+  <string name="native_survey_share_feedback">分享回饋</string>
   <string name="news_all_news">所有新聞</string>
   <string name="news_like">喜歡</string>
   <string name="news_quick_recap">快速摘要</string>
@@ -1792,7 +1801,11 @@
   <plurals name="onramp_timing_days">
     <item quantity="other">最多 %d 天</item>
   </plurals>
+  <plurals name="onramp_timing_hours">
+    <item quantity="other">最多 %d 小時</item>
+  </plurals>
   <string name="onramp_timing_minutes">%s 分鐘</string>
+  <string name="onramp_timing_minutes_range">%1$d 至 %2$d 分鐘</string>
   <string name="onramp_title_you_get">您將獲得</string>
   <string name="onramp_token_is_not_supported_banner_subtitle">此代幣不受支援。請選擇其他代幣進行購買。</string>
   <string name="onramp_token_is_not_supported_banner_title">不支援 %s</string>
@@ -2561,9 +2574,12 @@
   <string name="survey_demand_current_solution_cash_exchange">現金兌換</string>
   <string name="survey_demand_current_solution_exchange">加密貨幣交易所</string>
   <string name="survey_demand_current_solution_otc_desk">OTC 櫃檯</string>
+  <string name="survey_demand_current_solution_other">其他</string>
   <string name="survey_demand_current_solution_p2p">P2P</string>
   <string name="survey_demand_current_solution_question">您目前在哪裡買賣加密貨幣？</string>
   <string name="survey_demand_footer">無需任何承諾—您的回答僅用於幫助我們規劃上線。</string>
+  <string name="survey_demand_footer_privacy_policy">Tangem 隱私權政策</string>
+  <string name="survey_demand_footer_v2">無需任何承諾。您的回答有助於我們規劃上線，也方便我們在 App 內通知您。</string>
   <string name="survey_demand_frequency_few_times_month">每月數次</string>
   <string name="survey_demand_frequency_few_times_year">每年數次</string>
   <string name="survey_demand_frequency_one_off">僅一次</string>
@@ -2586,6 +2602,7 @@
   <string name="survey_demand_optional">選填</string>
   <string name="survey_demand_subtitle">專屬兌換服務目前尚未在您所在地區上線。回答幾個簡短問題，幫助我們決定下一站在哪裡推出。</string>
   <string name="survey_demand_success_description">專屬兌換服務將逐步在各國推出。待您所在地區上線後，我們會第一時間在 App 內通知您。</string>
+  <string name="survey_demand_success_description_v2">如果專屬兌換服務在您所在地區上線，我們會在 App 內通知您。</string>
   <string name="survey_demand_success_title">登記完成</string>
   <string name="survey_demand_title">立即登記</string>
   <string name="survey_demand_transaction_size_1m_plus">$1M+</string>

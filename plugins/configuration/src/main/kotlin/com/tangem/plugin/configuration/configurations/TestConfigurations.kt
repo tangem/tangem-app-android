@@ -17,8 +17,15 @@ internal fun Project.configureUnitTests() {
     // or an explicit deps.test.junit5 declaration.
     dependencies.add("testRuntimeOnly", findLibrary("test-junit5-engine"))
 
+    val heapSize = unitTestMaxHeapSize()
+    val forkJvmArgs = unitTestJvmArgs()
     tasks.withType(Test::class.java).configureEach {
-        println("Test task scheduled: $path")
+        heapSize?.let { maxHeapSize = it }
+        jvmArgs(forkJvmArgs)
+        // Gradle passes the machine's locale to the test JVM, and en_IL formats "$1" as "US$1".
+        systemProperty("user.language", TEST_LOCALE_LANGUAGE)
+        systemProperty("user.country", TEST_LOCALE_COUNTRY)
+        println("Test task scheduled: $path, max heap ${maxHeapSize ?: "default"}")
         // Run unit tests on the JUnit Platform (JUnit 5 / Jupiter). Without this the default JUnit 4
         // runner is used, which does not discover `org.junit.jupiter.api.Test` tests.
         useJUnitPlatform()
@@ -29,7 +36,31 @@ internal fun Project.configureUnitTests() {
         }
         addTestListener(TestSuiteLogger(path))
     }
+
+    // Test source sets inherit the main kapt processors, but no unit test uses generated code.
+    tasks.named { it.isUnitTestKaptTask() }.configureEach { enabled = false }
 }
+
+private fun String.isUnitTestKaptTask(): Boolean {
+    return startsWith("kapt") && (endsWith("UnitTestKotlin") || this in JVM_TEST_KAPT_TASKS)
+}
+
+private val JVM_TEST_KAPT_TASKS = setOf("kaptGenerateStubsTestKotlin", "kaptTestKotlin")
+
+private fun Project.unitTestMaxHeapSize(): String? {
+    // `:` separates a key from its value in .properties files.
+    val modulePath = path.removePrefix(":").replace(':', '.')
+    return providers.gradleProperty("$MAX_HEAP_SIZE_PROPERTY.$modulePath").orNull?.trim()
+}
+
+private fun Project.unitTestJvmArgs(): List<String> {
+    return providers.gradleProperty(JVM_ARGS_PROPERTY).orNull.orEmpty().split(' ').filter(String::isNotBlank)
+}
+
+private const val MAX_HEAP_SIZE_PROPERTY = "unitTest.maxHeapSize"
+private const val JVM_ARGS_PROPERTY = "unitTest.jvmArgs"
+private const val TEST_LOCALE_LANGUAGE = "en"
+private const val TEST_LOCALE_COUNTRY = "US"
 
 private class TestSuiteLogger(private val taskPath: String) : TestListener, Serializable {
     override fun beforeSuite(suite: TestDescriptor) {}

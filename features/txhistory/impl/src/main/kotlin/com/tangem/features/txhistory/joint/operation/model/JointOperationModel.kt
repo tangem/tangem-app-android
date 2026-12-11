@@ -323,7 +323,7 @@ internal class JointOperationModel @Inject constructor(
     }
 
     fun onCreateContactClick() {
-        currentState?.displayed?.recipient?.let(::createContact)
+        currentState?.recipient?.let(::createContact)
     }
 
     private fun createContact(address: String) {
@@ -339,7 +339,7 @@ internal class JointOperationModel @Inject constructor(
     }
 
     fun onCopyRecipientClick() {
-        val recipient = currentState?.displayed?.recipient ?: return
+        val recipient = currentState?.recipient ?: return
 
         copyAddress(recipient)
     }
@@ -348,7 +348,7 @@ internal class JointOperationModel @Inject constructor(
         clipboardManager.setText(text = address, isSensitive = false)
     }
 
-    private fun finishedMenu(tx: JointOperationTx, recipient: JointOperationRecipient) = menuActions.menu(
+    private fun finishedMenu(tx: JointOperationTx.Transfer, recipient: JointOperationRecipient) = menuActions.menu(
         txInfo = tx,
         currency = params.currency,
         onAddContact = { createContact(tx.transfer.intent.recipient) }.takeIf { recipient.canCreateContact },
@@ -557,7 +557,7 @@ private fun JointOperationSnapshot.isSignable(): Boolean =
     this is JointOperationSnapshot.InFlight && !isHeld && state.canSign
 
 private fun JointOperationSnapshot.recipientAddress(): String? = when (this) {
-    is JointOperationSnapshot.InFlight -> state.displayed.recipient
+    is JointOperationSnapshot.InFlight -> state.recipient
     is JointOperationSnapshot.Finished -> tx.transfer.intent.recipient
     JointOperationSnapshot.NotSynced, JointOperationSnapshot.Unreadable -> null
 }

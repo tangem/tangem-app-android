@@ -2,7 +2,8 @@
 
 package com.tangem.data.txhistory.list.chain
 
-import com.tangem.data.txhistory.list.FinishedJointTransfers
+import com.tangem.data.txhistory.list.EarnVaultTransfers
+import com.tangem.data.txhistory.list.FinishedJointOperations
 import com.tangem.data.txhistory.list.chain.BsdkOnChainHistory.Companion.AUTO_LOAD_MORE_TARGET_COUNT
 import com.tangem.data.txhistory.list.mergeTxHistoryInfos
 import com.tangem.domain.models.network.TxInfo
@@ -32,13 +33,14 @@ import java.math.BigDecimal
 private typealias HistoryTxBatchAction = BatchAction<Int, TxHistoryListConfig, Nothing>
 
 /**
- * On-chain backbone backed by the blockchain SDK history, with the express history and the finished joint transfers
- * windowed to the loaded page.
+ * On-chain backbone backed by the blockchain SDK history, with the express history, the finished joint transfers and
+ * the earn vault operations windowed to the loaded page.
  */
 internal class BsdkOnChainHistory @AssistedInject constructor(
     private val repository: TxHistoryRepositoryV2,
     private val currencyUSDQuote: GetCurrencyUSDQuoteUseCase,
-    private val finishedJointTransfers: FinishedJointTransfers,
+    private val finishedJointOperations: FinishedJointOperations,
+    private val earnVaultTransfers: EarnVaultTransfers,
     private val txHistoryFeatureToggles: TxHistoryFeatureToggles,
     @Assisted private val env: HistoryEnvironment,
 ) : OnChainHistory {
@@ -148,15 +150,26 @@ internal class BsdkOnChainHistory @AssistedInject constructor(
                 currency = currency,
                 fromOnChainTimestampMillis = oldestLoadedTimestamp,
             ),
-            flow2 = finishedJointTransfers.observe(
+            flow2 = finishedJointOperations.observe(
                 userWalletId = userWalletId,
                 currency = currency,
                 fromFinishedAtMillis = oldestLoadedTimestamp,
             ),
-        ) { express, joint ->
+            flow3 = earnVaultTransfers.observe(
+                userWalletId = userWalletId,
+                currency = currency,
+                fromBlockTimeMillis = oldestLoadedTimestamp,
+            ),
+        ) { express, joint, vault ->
             val onChain = batchState.data
                 .flatMap { it.data.items }
-            mergeTxHistoryInfos(onChain = onChain, express = express, currency = currency, joint = joint)
+            mergeTxHistoryInfos(
+                onChain = onChain,
+                express = express,
+                currency = currency,
+                joint = joint,
+                vault = vault,
+            )
         }
 
         return when (batchState.status) {

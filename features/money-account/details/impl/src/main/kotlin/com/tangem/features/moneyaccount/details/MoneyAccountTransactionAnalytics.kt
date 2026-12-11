@@ -2,6 +2,8 @@ package com.tangem.features.moneyaccount.details
 
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.txhistory.model.EarnVaultOperation
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
@@ -21,6 +23,7 @@ private fun TxHistoryInfo.toAccountTransactionType(): String {
         is ExpressTx.Swap -> isOutgoing
         is ExpressTx.Onramp -> false
         is JointOperationTx -> true
+        is EarnVaultTx -> !isIncoming
     }
     return if (isSend) "send" else "deposit"
 }
@@ -39,6 +42,7 @@ private fun TxHistoryInfo.toAnalyticsStatus(): String = when (this) {
     is ExpressTx,
     is JointOperationTx,
     -> onChainLeg()?.status.toAnalyticsStatus()
+    is EarnVaultTx -> operation.status.toAnalyticsStatus()
 }
 
 private fun TxHistoryInfo.onChainLeg(): TxInfo? {
@@ -46,6 +50,7 @@ private fun TxHistoryInfo.onChainLeg(): TxInfo? {
         is OnChainTx -> this
         is ExpressTx -> txInfo
         is JointOperationTx -> txInfo
+        is EarnVaultTx -> mainLeg
     }
     return (leg as? OnChainTx.BSDK)?.txInfo
 }
@@ -55,6 +60,16 @@ private fun TxInfo.TransactionStatus?.toAnalyticsStatus(): String = when (this) 
     TxInfo.TransactionStatus.Unconfirmed -> "pending"
     TxInfo.TransactionStatus.Failed -> "declined"
     null -> "unknown"
+}
+
+private fun EarnVaultOperation.Status.toAnalyticsStatus(): String = when (this) {
+    EarnVaultOperation.Status.SUBMITTED,
+    EarnVaultOperation.Status.WITHDRAWAL_IN_PROGRESS,
+    -> "pending"
+    EarnVaultOperation.Status.COMPLETED -> "completed"
+    EarnVaultOperation.Status.RETURNED,
+    EarnVaultOperation.Status.FAILED,
+    -> "declined"
 }
 
 private fun TangemPayTxHistoryItem.Status?.toAnalyticsStatus(): String = when (this) {

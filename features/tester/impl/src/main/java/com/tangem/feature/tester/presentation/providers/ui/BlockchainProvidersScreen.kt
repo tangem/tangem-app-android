@@ -11,6 +11,7 @@ import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -203,7 +204,9 @@ private fun Providers(state: ProvidersUM, isExpanded: Boolean) {
                     ProviderItem(
                         index = index,
                         state = provider,
+                        canRemove = state.canRemoveProvider,
                         onDrop = { prev, new -> state.onDrop(prev, new) },
+                        onRemoveClick = { state.onRemoveProviderClick(index) },
                     )
                 }
             }
@@ -215,7 +218,13 @@ private fun Providers(state: ProvidersUM, isExpanded: Boolean) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProviderItem(index: Int, state: ProviderUM, onDrop: (Int, Int) -> Unit) {
+private fun ProviderItem(
+    index: Int,
+    state: ProviderUM,
+    canRemove: Boolean,
+    onDrop: (Int, Int) -> Unit,
+    onRemoveClick: () -> Unit,
+) {
     var isActive by remember(index) { mutableStateOf(false) }
     val color by animateColorAsState(
         targetValue = if (isActive) {
@@ -237,34 +246,53 @@ private fun ProviderItem(index: Int, state: ProviderUM, onDrop: (Int, Int) -> Un
     ProviderItemContainer {
         ProviderIndex(index = index)
 
-        Box(
-            modifier = Modifier
-                .background(color = color, shape = RoundedCornerShape(16.dp))
-                .padding(vertical = 4.dp, horizontal = 8.dp)
-                .dragAndDropSource { _ ->
-                    DragAndDropTransferData(
-                        clipData = ClipData.newPlainText("provider index", index.toString()),
-                        flags = View.DRAG_FLAG_GLOBAL,
-                    )
-                }
-                .dragAndDropTarget(
-                    shouldStartDragAndDrop = { event ->
-                        event
-                            .mimeTypes()
-                            .contains(ClipDescription.MIMETYPE_TEXT_PLAIN)
-                    },
-                    target = target,
-                ),
-        ) {
-            Text(
-                text = state.name,
-                color = TangemTheme.colors3.text.primary,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                style = TangemTheme.typography.body2,
-            )
+        Box(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .background(color = color, shape = RoundedCornerShape(16.dp))
+                    .padding(vertical = 4.dp, horizontal = 8.dp)
+                    .dragAndDropSource { _ ->
+                        DragAndDropTransferData(
+                            clipData = ClipData.newPlainText("provider index", index.toString()),
+                            flags = View.DRAG_FLAG_GLOBAL,
+                        )
+                    }
+                    .dragAndDropTarget(
+                        shouldStartDragAndDrop = { event ->
+                            event
+                                .mimeTypes()
+                                .contains(ClipDescription.MIMETYPE_TEXT_PLAIN)
+                        },
+                        target = target,
+                    ),
+            ) {
+                Text(
+                    text = state.name,
+                    color = TangemTheme.colors3.text.primary,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = TangemTheme.typography.body2,
+                )
+            }
+        }
+
+        if (canRemove) {
+            RemoveProviderButton(onClick = onRemoveClick)
         }
     }
+}
+
+@Composable
+private fun RemoveProviderButton(onClick: () -> Unit) {
+    Icon(
+        painter = painterResource(id = R.drawable.ic_trash_24),
+        contentDescription = "Remove provider",
+        tint = TangemTheme.colors3.icon.secondary,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .size(24.dp),
+    )
 }
 
 @Composable
@@ -420,7 +448,9 @@ private fun Preview_BlockchainProvidersScreen() {
                         blockchainName = "Ethereum",
                         blockchainSymbol = "ETH",
                         isExpanded = false,
+                        canRemoveProvider = true,
                         onDrop = { _, _ -> },
+                        onRemoveProviderClick = {},
                         addPublicProviderDialog = BlockchainProvidersUM.AddPublicProviderDialogUM(
                             hasError = false,
                             onValueChange = {},

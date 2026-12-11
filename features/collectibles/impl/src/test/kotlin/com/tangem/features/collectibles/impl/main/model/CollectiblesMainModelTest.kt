@@ -1,12 +1,14 @@
 package com.tangem.features.collectibles.impl.main.model
 
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
@@ -37,6 +39,11 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.addfunds.CollectiblesReceiveConfigFactory
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.PackUnopenedSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ReceiveMethod
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
 import com.tangem.features.collectibles.impl.main.CollectiblesMainBottomSheetConfig
 import com.tangem.features.collectibles.impl.main.CollectiblesMainComponent
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesBalanceConverter
@@ -74,6 +81,8 @@ import org.junit.jupiter.params.provider.MethodSource
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesMainModelTest {
 
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
@@ -104,6 +113,7 @@ internal class CollectiblesMainModelTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(
+            analyticsEventHandler,
             router,
             messageSender,
             userWalletsListRepository,
@@ -222,7 +232,7 @@ internal class CollectiblesMainModelTest {
             val model = createModel(testScope = this)
 
             // Act
-            model.uiState.value.onBackClick()
+            model.onBackClick()
 
             // Assert
             verify(exactly = 1) { router.pop(onComplete = any()) }
@@ -939,12 +949,307 @@ internal class CollectiblesMainModelTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Analytics {
+
+        @Test
+        fun `GIVEN main created under stories WHEN it is first shown THEN account screen opened is sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.AccountScreenOpened })
+            }
+
+            // Act
+            model.onScreenShown()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.AccountScreenOpened(CollectiblesEntrySource.Shtorka),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a restricted region WHEN the screen opens and refreshes THEN region restrictions is sent once`() =
+            runTest {
+                // Arrange
+                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns
+                    CollectiblesRegionStatus.Restricted(countryCode = "US")
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.onRefresh()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                            countryCode = "US",
+                            source = RegionRestrictionSource.Main,
+                        ),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN an allowed region WHEN the screen opens THEN region restrictions is not sent`() = runTest {
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.RegionRestrictionsShown })
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN pending packs WHEN their banners are shown THEN no notice is sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            pendingPacksFlow.tryEmit(listOf(PAYMENT_IN_PROGRESS, READY_TO_OPEN, OPEN_FAILED, REFUNDING))
+
+            // Act
+            model.onScreenResumed()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it !is CollectiblesAnalyticsEvent.AccountScreenOpened })
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a pack ready to open WHEN a pack is clicked THEN pack unopened is sent from the account screen`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            pendingPacksFlow.tryEmit(listOf(READY_TO_OPEN))
+            model.onScreenResumed()
+            advanceUntilIdle()
+
+            // Act
+            model.onPackClick(externalId = "other_machine")
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.PackUnopenedShown(PackUnopenedSource.AccountScreen))
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN only a payment in progress WHEN a pack is clicked THEN only payment in progress is sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            pendingPacksFlow.tryEmit(listOf(PAYMENT_IN_PROGRESS))
+            model.onScreenResumed()
+            advanceUntilIdle()
+
+            // Act
+            model.onPackClick(externalId = "pokemon_50")
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.PaymentInProgressShown()) }
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.PackUnopenedShown })
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a restricted region WHEN add funds clicked THEN region restrictions shown is sent from funding`() =
+            runTest {
+                // Arrange
+                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns
+                    CollectiblesRegionStatus.Restricted(countryCode = "US")
+                val model = createModel(testScope = this)
+                statusFlow.value = PRICED_VAULT
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.actions.first().onClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                            countryCode = "US",
+                            source = RegionRestrictionSource.Funding,
+                        ),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN an allowed region WHEN add funds clicked THEN no region restrictions event is sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            statusFlow.value = PRICED_VAULT
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.actions.first().onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.RegionRestrictionsShown })
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the top up sheet WHEN from tangem wallet clicked THEN add funds is sent with wallet`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            statusFlow.value = PRICED_VAULT
+            advanceUntilIdle()
+
+            // Act
+            model.onFromTangemWalletClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.AddFundsClicked(ReceiveMethod.Wallet))
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the top up sheet WHEN from another wallet clicked THEN add funds is sent with external wallet`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this)
+                statusFlow.value = PRICED_VAULT
+                advanceUntilIdle()
+
+                // Act
+                model.onFromAnotherWalletClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(CollectiblesAnalyticsEvent.AddFundsClicked(ReceiveMethod.ExternalWallet))
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a read vault WHEN withdrawal clicked THEN withdrawal clicked is sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            statusFlow.value = PRICED_VAULT
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.actions.last().onClick()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.WithdrawalClicked()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN relink in progress WHEN relink clicked again THEN relink clicked is sent once`() = runTest {
+            // Arrange
+            statusFlow.value = CollectiblesAccountStatusValue.UpdateRequired(source = StatusSource.ACTUAL)
+            val gate = CompletableDeferred<Unit>()
+            coEvery { createOrReactivateUseCase(coldWallet) } coAnswers {
+                gate.await()
+                Unit.right()
+            }
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.shownRelink()?.onRelinkClick?.invoke()
+            advanceUntilIdle()
+            model.shownRelink()?.onRelinkClick?.invoke()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.RelinkAccountClicked()) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN relink fails WHEN relink clicked THEN only an unexplained failure is reported`(
+            model: RelinkFailureModel,
+        ) = runTest {
+            // Arrange
+            statusFlow.value = CollectiblesAccountStatusValue.UpdateRequired(source = StatusSource.ACTUAL)
+            coEvery { createOrReactivateUseCase(coldWallet) } returns model.failure.left()
+            val mainModel = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            mainModel.shownRelink()?.onRelinkClick?.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = if (model.isReported) 1 else 0) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Relink))
+            }
+            mainModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the wallet is gone WHEN relink clicked THEN the relink failure is sent`() = runTest {
+            // Arrange
+            statusFlow.value = CollectiblesAccountStatusValue.UpdateRequired(source = StatusSource.ACTUAL)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            walletsFlow.value = listOf(selectedWallet)
+
+            // Act
+            model.shownRelink()?.onRelinkClick?.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(CollectiblesAnalyticsEvent.SomethingWentWrong(ErrorSource.Relink))
+            }
+            model.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            RelinkFailureModel(
+                failure = CollectiblesAccountError.SessionKeyCreationFailed(IllegalStateException("keystore")),
+                isReported = true,
+            ),
+            RelinkFailureModel(
+                failure = CollectiblesAccountError.Vault(GachaVaultError.WalletUnavailable),
+                isReported = true,
+            ),
+            RelinkFailureModel(
+                failure = CollectiblesAccountError.CardError(code = 1, message = "refused"),
+                isReported = false,
+            ),
+            RelinkFailureModel(failure = CollectiblesAccountError.Cancelled, isReported = false),
+        )
+    }
+
     private fun CollectiblesMainModel.shownRelink() = uiState.value.relink as? CollectiblesMainUM.RelinkUM.Shown
 
     private fun createModel(testScope: TestScope): CollectiblesMainModel {
         return CollectiblesMainModel(
+            analyticsEventHandler = analyticsEventHandler,
             paramsContainer = MutableParamsContainer(
-                CollectiblesMainComponent.Params(userWalletId = coldWallet.walletId),
+                CollectiblesMainComponent.Params(userWalletId = coldWallet.walletId, entrySource = CollectiblesEntrySource.Shtorka),
             ),
             router = router,
             messageSender = messageSender,
@@ -1007,4 +1312,6 @@ internal class CollectiblesMainModelTest {
     }
 
     data class BannerModel(val status: CollectiblesRegionStatus, val expected: TextReference?)
+
+    data class RelinkFailureModel(val failure: CollectiblesAccountError, val isReported: Boolean)
 }

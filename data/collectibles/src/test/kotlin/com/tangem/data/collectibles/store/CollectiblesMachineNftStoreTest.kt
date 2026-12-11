@@ -8,7 +8,10 @@ import org.junit.jupiter.api.Test
 
 internal class CollectiblesMachineNftStoreTest {
 
-    private val store = CollectiblesMachineNftStore(store = RuntimeSharedStore())
+    private val store = CollectiblesMachineNftStore(
+        prizePoolStore = RuntimeSharedStore(),
+        recentOpeningsStore = RuntimeSharedStore(),
+    )
 
     private val first = MachineFactory.createNft(nftAddress = "mint_1")
     private val second = MachineFactory.createNft(nftAddress = "mint_2")
@@ -25,10 +28,10 @@ internal class CollectiblesMachineNftStoreTest {
     @Test
     fun `GIVEN a first page WHEN the next page stored THEN both are kept`() = runTest {
         // Arrange
-        store.store(externalId = "pokemon_50", nfts = listOf(first), isFirstPage = true)
+        store.storePrizePool(externalId = "pokemon_50", nfts = listOf(first), isFirstPage = true)
 
         // Act
-        store.store(externalId = "pokemon_50", nfts = listOf(second), isFirstPage = false)
+        store.storePrizePool(externalId = "pokemon_50", nfts = listOf(second), isFirstPage = false)
 
         // Assert
         assertThat(store.getSyncOrNull("mint_1")).isEqualTo(first)
@@ -38,11 +41,11 @@ internal class CollectiblesMachineNftStoreTest {
     @Test
     fun `GIVEN a paged machine WHEN its first page stored again THEN cards no longer served drop out`() = runTest {
         // Arrange
-        store.store(externalId = "pokemon_50", nfts = listOf(first), isFirstPage = true)
-        store.store(externalId = "pokemon_50", nfts = listOf(second), isFirstPage = false)
+        store.storePrizePool(externalId = "pokemon_50", nfts = listOf(first), isFirstPage = true)
+        store.storePrizePool(externalId = "pokemon_50", nfts = listOf(second), isFirstPage = false)
 
         // Act
-        store.store(externalId = "pokemon_50", nfts = listOf(second), isFirstPage = true)
+        store.storePrizePool(externalId = "pokemon_50", nfts = listOf(second), isFirstPage = true)
 
         // Assert
         assertThat(store.getSyncOrNull("mint_1")).isNull()
@@ -52,10 +55,36 @@ internal class CollectiblesMachineNftStoreTest {
     @Test
     fun `GIVEN a paged machine WHEN another machine stored THEN only the other one is kept`() = runTest {
         // Arrange
-        store.store(externalId = "pokemon_50", nfts = listOf(first), isFirstPage = true)
+        store.storePrizePool(externalId = "pokemon_50", nfts = listOf(first), isFirstPage = true)
 
         // Act
-        store.store(externalId = "sports_25", nfts = listOf(second), isFirstPage = false)
+        store.storePrizePool(externalId = "sports_25", nfts = listOf(second), isFirstPage = false)
+
+        // Assert
+        assertThat(store.getSyncOrNull("mint_1")).isNull()
+        assertThat(store.getSyncOrNull("mint_2")).isEqualTo(second)
+    }
+
+    @Test
+    fun `GIVEN recent openings stored WHEN the pool first page stored THEN both are served`() = runTest {
+        // Arrange
+        store.storeRecentOpenings(nfts = listOf(first))
+
+        // Act
+        store.storePrizePool(externalId = "pokemon_50", nfts = listOf(second), isFirstPage = true)
+
+        // Assert
+        assertThat(store.getSyncOrNull("mint_1")).isEqualTo(first)
+        assertThat(store.getSyncOrNull("mint_2")).isEqualTo(second)
+    }
+
+    @Test
+    fun `GIVEN recent openings stored WHEN new openings stored THEN the old ones drop out`() = runTest {
+        // Arrange
+        store.storeRecentOpenings(nfts = listOf(first))
+
+        // Act
+        store.storeRecentOpenings(nfts = listOf(second))
 
         // Assert
         assertThat(store.getSyncOrNull("mint_1")).isNull()

@@ -12,9 +12,13 @@ import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeGasToken
+import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeAddressCalculator
 import com.tangem.domain.jointaccount.signing.JointSignatureRecoverer
 import java.math.BigInteger
@@ -24,13 +28,16 @@ import java.math.BigInteger
  *
  * 1. the Safe address resolves from the composition the app knows (CREATE2, the Safe singleton);
  * 2. this wallet's own owner address is among the members;
- * 3. the `SafeTx` decodes to exactly what the UI shows the user — recipient, amount, asset;
+ * 3. the `SafeTx` decodes to exactly what the UI shows the user — recipient, amount, asset, or the Yield Mode
+ * operation with its module, factory and fee;
  * 4. the payload has one of the shapes allowed for the operation's mode and never targets the Safe itself;
  * 5. the refund fields pay what the operation was built to pay, and no one else;
  * 6. every `approve` vote the backend relays, the initiator's own included, recovers to the member it names.
  */
 class JointOperationVerifier(
     private val payloadCodec: JointTransferPayloadCodec,
+    private val batchCodec: JointBatchPayloadCodec,
+    private val yieldCodec: JointYieldPayloadCodec,
     private val safeAddressCalculator: SafeAddressCalculator,
     private val signatureRecoverer: JointSignatureRecoverer,
 ) {
@@ -49,12 +56,29 @@ class JointOperationVerifier(
         val gasToken: SafeGasToken,
     )
 
+    /**
+     * What a Yield Mode operation is allowed to point at. The payload names its own module and factory, so matching
+     * the screen is not enough: both are compared to the ones this Safe must use.
+     *
+     * @param moduleAddress the Yield Module the factory assigns to the Safe
+     * @param factoryAddress the factory that deploys modules in the network
+     * @param maxNetworkFee the highest fee the module may be allowed to charge, in the token's smallest units;
+     * `null` leaves the ceiling unchecked
+     */
+    data class YieldBounds(
+        val moduleAddress: String,
+        val factoryAddress: String,
+        val maxNetworkFee: BigInteger?,
+    )
+
+    /** @param yieldBounds required for a Yield Mode operation, which is refused without them */
     fun verify(
         jointAccount: JointAccount,
         operation: JointOperation,
         displayed: JointOperationIntent,
         ownerAddress: String,
         refundBounds: RefundBounds,
+        yieldBounds: YieldBounds? = null,
     ): Either<JointOperationSignError, Unit> = either {
         // Nothing the mode allows is longer: an oversized payload fails before anything touches it
         ensure(operation.safeTx.data.length <= displayed.maxCalldataLength()) {
@@ -72,11 +96,14 @@ class JointOperationVerifier(
                 displayed = displayed.transfer,
                 safeAddress = safeAddress,
             )
-            is JointOperationIntent.Yield -> raise(
-                VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM),
+            is JointOperationIntent.Yield -> checkYield(
+                safeTx = operation.safeTx,
+                displayed = displayed.yield,
+                safeAddress = safeAddress,
+                bounds = yieldBounds,
             )
         }
-        checkRefund(safeTx = operation.safeTx, bounds = refundBounds)
+        checkRefund(safeTx = operation.safeTx, chainId = operation.chainId, bounds = refundBounds)
         checkVotes(jointAccount = jointAccount, operation = operation, safeAddress = safeAddress)
     }
 
@@ -91,9 +118,82 @@ class JointOperationVerifier(
 
     private fun JointOperationIntent.maxCalldataLength(): Int = when (this) {
         is JointOperationIntent.Transfer -> TRANSFER_CALLDATA_LENGTH
-        // Not signable until its checks exist, whatever the payload is
-        is JointOperationIntent.Yield -> 0
+        is JointOperationIntent.Yield -> YIELD_CALLDATA_LENGTH
     }
+
+    private fun Raise<JointOperationSignError>.checkYield(
+        safeTx: SafeTx,
+        displayed: JointYieldIntent,
+        safeAddress: String,
+        bounds: YieldBounds?,
+    ) {
+        val forbiddenForm = VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM)
+
+        ensureNotNull(bounds) { forbiddenForm }
+        // A withdraw is only the tail of another operation
+        ensure(displayed !is JointYieldIntent.Withdraw) { forbiddenForm }
+        checkYieldBounds(displayed = displayed, safeAddress = safeAddress, bounds = bounds)
+
+        val carriedCalls = ensureNotNull(readCalls(safeTx)) { forbiddenForm }
+        ensure(carriedCalls.none { call -> call.to.equals(safeAddress, ignoreCase = true) }) { forbiddenForm }
+
+        val expected = yieldCodec.encode(displayed)?.let(::pack)
+        val isMatching = expected != null &&
+            safeTx.operation == expected.operation &&
+            safeTx.to.equals(expected.call.to, ignoreCase = true) &&
+            safeTx.value == expected.call.value &&
+            normalized(safeTx.data) == normalized(expected.call.data)
+
+        ensure(isMatching) { VerificationFailed(reason = VerificationFailed.Reason.PAYLOAD_MISMATCH) }
+    }
+
+    /**
+     * Matching the screen proves nothing here: an operation built by another member shows whatever module, factory
+     * and fee it carries. A foreign module would receive the unlimited approval, a foreign factory would deploy a
+     * module no one controls, and the fee is what the module may take from the position on every top-up.
+     */
+    private fun Raise<JointOperationSignError>.checkYieldBounds(
+        displayed: JointYieldIntent,
+        safeAddress: String,
+        bounds: YieldBounds,
+    ) {
+        ensure(displayed.moduleAddress.equals(bounds.moduleAddress, ignoreCase = true)) {
+            VerificationFailed(reason = VerificationFailed.Reason.YIELD_MODULE_MISMATCH)
+        }
+        if (displayed !is JointYieldIntent.Enable) return
+
+        val activation = displayed.activation
+        if (activation is JointYieldIntent.Activation.Deploy) {
+            val isOwnDeployment = activation.factoryAddress.equals(bounds.factoryAddress, ignoreCase = true) &&
+                activation.ownerAddress.equals(safeAddress, ignoreCase = true)
+            ensure(isOwnDeployment) {
+                VerificationFailed(reason = VerificationFailed.Reason.YIELD_DEPLOYMENT_MISMATCH)
+            }
+        }
+
+        val isFeeAllowed = displayed.maxNetworkFee.signum() > 0 &&
+            (bounds.maxNetworkFee == null || displayed.maxNetworkFee <= bounds.maxNetworkFee)
+        ensure(isFeeAllowed) { VerificationFailed(reason = VerificationFailed.Reason.YIELD_FEE_OUT_OF_RANGE) }
+    }
+
+    /** `null` for anything but a plain call or a delegate call of `MultiSendCallOnly` carrying one batch */
+    private fun readCalls(safeTx: SafeTx): List<SafeInnerCall>? = when (safeTx.operation) {
+        SafeTx.OPERATION_CALL -> listOf(SafeInnerCall(to = safeTx.to, value = safeTx.value, data = safeTx.data))
+        SafeTx.OPERATION_DELEGATE_CALL -> batchCodec.decode(safeTx)
+        else -> null
+    }
+
+    /** One call travels as itself, several as one batch — the rule `JointOperationYieldResolver` reads back */
+    private fun pack(calls: List<SafeInnerCall>): PackedCalls? {
+        val singleCall = calls.singleOrNull()
+        if (singleCall != null) return PackedCalls(call = singleCall, operation = SafeTx.OPERATION_CALL)
+
+        return batchCodec.encode(calls)?.let { batch ->
+            PackedCalls(call = batch, operation = SafeTx.OPERATION_DELEGATE_CALL)
+        }
+    }
+
+    private class PackedCalls(val call: SafeInnerCall, val operation: Int)
 
     /**
      * The relayer executes with the very signatures relayed here, so one that does not recover to its member means
@@ -143,7 +243,7 @@ class JointOperationVerifier(
      * and would otherwise pass the ceiling and fail later as a generic signing error instead of a refund
      * mismatch. Zero is left alone deliberately: `execTransaction` pays nothing when `gasPrice` is zero.
      */
-    private fun Raise<JointOperationSignError>.checkRefund(safeTx: SafeTx, bounds: RefundBounds) {
+    private fun Raise<JointOperationSignError>.checkRefund(safeTx: SafeTx, chainId: Long, bounds: RefundBounds) {
         val refundMismatch = VerificationFailed(reason = VerificationFailed.Reason.REFUND_MISMATCH)
 
         // Spelled the same way the digest normalizes them: a receiver without the 0x prefix is still an address
@@ -151,7 +251,7 @@ class JointOperationVerifier(
         ensure(normalized(safeTx.gasToken) == normalized(bounds.gasToken.address)) { refundMismatch }
         ensure(refundReceiver != ZERO_ADDRESS) { refundMismatch }
         ensure(refundReceiver == normalized(bounds.refundReceiver)) { refundMismatch }
-        ensure(safeTx.baseGas in ALLOWED_BASE_GAS) { refundMismatch }
+        ensure(safeTx.baseGas in allowedBaseGas(chainId)) { refundMismatch }
         ensure(safeTx.gasPrice.signum() >= 0) { refundMismatch }
         val networkGasPrice = bounds.networkGasPrice ?: return
         // Scaled before the conversion: rounding a sub-unit token price up first would multiply the rounding too
@@ -217,11 +317,12 @@ class JointOperationVerifier(
         // "0x" + transfer(address,uint256) selector + two 32-byte ABI words — nothing allowed is longer
         const val TRANSFER_CALLDATA_LENGTH = 2 + 8 + 64 + 64
 
-        /** The two values `SafeTxGasBuilder` can put there: with and without the Safe deployment */
-        val ALLOWED_BASE_GAS = setOf(
-            SafeTxGasBuilder.SAFE_BASE_GAS,
-            SafeTxGasBuilder.SAFE_BASE_GAS + SafeTxGasBuilder.DEPLOY_GAS,
-        )
+        /**
+         * The longest Yield Mode payload is the batch of the deployment and the approval: "0x", the `multiSend`
+         * selector, the offset and length words, and the two packed calls (85 bytes of header each, 100 and 68
+         * bytes of calldata) padded to whole words.
+         */
+        const val YIELD_CALLDATA_LENGTH = 2 + 8 + 64 + 64 + 352 * 2
 
         /**
          * Creation prices `gasPrice` at ×2 of the network price. An operation collecting signatures for hours
@@ -232,5 +333,16 @@ class JointOperationVerifier(
 
         /** `refundReceiver` of this value is not a recipient but an instruction to pay `tx.origin` */
         const val ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+
+        /**
+         * The values `SafeTxGasBuilder` can put there: with and without the Safe deployment. The shared value stays
+
+         * only refunds the executor less, which costs the members nothing.
+         */
+        fun allowedBaseGas(chainId: Long): Set<BigInteger> {
+            return setOf(SafeTxGasBuilder.SAFE_BASE_GAS, SafeTxGasBuilder.baseGas(chainId))
+                .flatMap { baseGas -> listOf(baseGas, baseGas + SafeTxGasBuilder.DEPLOY_GAS) }
+                .toSet()
+        }
     }
 }

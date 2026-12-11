@@ -18,6 +18,7 @@ import com.tangem.features.collectibles.impl.activitylog.details.ui.state.Collec
 import com.tangem.features.collectibles.impl.activitylog.details.ui.state.CollectiblesActivityDetailsUM.StatusUM
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.common.formatter.formatUsdc
+import com.tangem.features.collectibles.impl.common.formatter.toBriefAddress
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
@@ -48,10 +49,9 @@ internal class CollectiblesActivityDetailsConverter(
             },
             description = amount?.let { signed(amount = it, value = it.abs().formatUsdc()) },
             status = if (event is CollectibleActivityEvent.PackRefunded) StatusUM.Refunded else StatusUM.Completed,
-            rows = (detailRows(event) + txIdRow(event.txId)).toImmutableList(),
+            rows = (detailRows(event) + txIdRow(event)).toImmutableList(),
             isBalanceHidden = isBalanceHidden,
             onGetAssistanceClick = { onGetAssistanceClick(event) },
-            onExploreClick = { onExploreClick(event) },
         )
     }
 
@@ -90,7 +90,7 @@ internal class CollectiblesActivityDetailsConverter(
 
     private fun addressRow(title: Int, address: String) = RowUM(
         title = resourceReference(title),
-        value = stringReference(address),
+        value = stringReference(address.toBriefAddress()),
         onCopyClick = { onCopyAddress(address) },
     )
 
@@ -104,10 +104,11 @@ internal class CollectiblesActivityDetailsConverter(
         value = stringReference(card.title),
     )
 
-    private fun txIdRow(txId: String) = RowUM(
+    private fun txIdRow(event: CollectibleActivityEvent) = RowUM(
         title = resourceReference(R.string.common_transaction_id),
-        value = stringReference(txId),
-        onCopyClick = { onCopyTxId(txId) },
+        value = stringReference(event.txHash.toBriefAddress()),
+        onCopyClick = { onCopyTxId(event.txHash) },
+        onExploreClick = { onExploreClick(event) },
     )
 }
 

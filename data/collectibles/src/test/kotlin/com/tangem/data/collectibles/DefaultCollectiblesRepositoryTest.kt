@@ -41,6 +41,7 @@ import com.tangem.grow.datasource.collectibles.models.response.GeneratePurchaseT
 import com.tangem.grow.datasource.collectibles.models.response.GeoblockResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineCategoriesResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachinesResponse
+import com.tangem.grow.datasource.collectibles.models.response.RecentWinnersResponse
 import com.tangem.grow.datasource.collectibles.models.response.model.CollectiblesNftDTO
 import com.tangem.grow.datasource.collectibles.models.response.model.MachineDTO
 import com.tangem.pagination.BatchAction
@@ -82,7 +83,10 @@ internal class DefaultCollectiblesRepositoryTest {
         repository = DefaultCollectiblesRepository(
             collectiblesApi = collectiblesApi,
             machineStore = CollectiblesMachineStore(store = RuntimeSharedStore()),
-            machineNftStore = CollectiblesMachineNftStore(store = RuntimeSharedStore()),
+            machineNftStore = CollectiblesMachineNftStore(
+                prizePoolStore = RuntimeSharedStore(),
+                recentOpeningsStore = RuntimeSharedStore(),
+            ),
             regionStore = CollectiblesRegionStore(store = RuntimeSharedStore()),
             errorResolver = CollectiblesErrorResolver(json = NetworkJsonFactory.create()),
             dispatchers = TestingCoroutineDispatcherProvider(),
@@ -231,6 +235,31 @@ internal class DefaultCollectiblesRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetRecentOpenings {
+
+        @Test
+        fun `GIVEN recent openings read WHEN getPrizePoolNft THEN the won card is served from the cache`() = runTest {
+            // Arrange
+            val winner = RecentWinnersResponse.RecentWinnerDTO(
+                winner = "8S97JoMah848AZQxghRs2H7Nb28VuTkD9dBdAmgyTfy1",
+                timestamp = "2026-08-25T08:21:07.518119Z",
+                nft = MachineFactory.createNftDto(),
+            )
+            coEvery { collectiblesApi.getRecentWinners(any()) } returns
+                ApiResponse.Success(RecentWinnersResponse(nfts = listOf(winner)))
+            repository.getRecentOpenings(externalId = "pokemon_50")
+
+            // Act
+            val actual = repository.getPrizePoolNft(MachineFactory.createNftDto().nftAddress)
+
+            // Assert
+            assertThat(actual).isEqualTo(MachineFactory.createNft())
+            coVerify(exactly = 1) { collectiblesApi.getRecentWinners("pokemon_50") }
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class PrizePoolNft {
 
         private val userWalletId = MachineFactory.userWalletId
@@ -249,14 +278,13 @@ internal class DefaultCollectiblesRepositoryTest {
         fun `GIVEN the pool was paged WHEN getPrizePoolNft THEN the card is served from it`() = runTest {
             // Arrange
             coEvery {
-                collectiblesApi.getMachineNfts(userWalletId = any(), externalId = any(), cursor = any(), limit = any())
+                collectiblesApi.getMachineNfts(externalId = any(), cursor = any(), limit = any())
             } returns ApiResponse.Success(MachineFactory.createNftsResponse())
             val actions = MutableSharedFlow<CollectibleGachaMachineNftsBatchAction>(replay = 1)
             val sourceScope = testSourceScope()
             repository.getMachineNftsBatchFlow(
                 context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
                 batchSize = 50,
-                userWalletId = userWalletId,
             )
             actions.emit(BatchAction.Reload(requestParams = MachineFactory.createNftsListConfig()))
             advanceUntilIdle()

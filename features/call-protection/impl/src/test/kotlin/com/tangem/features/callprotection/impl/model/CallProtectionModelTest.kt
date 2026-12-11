@@ -4,7 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.wallet.UserWallet
@@ -12,7 +12,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
-import com.tangem.features.callprotection.impl.CallProtectionFeatureToggles
 import com.tangem.features.callprotection.impl.analytics.CallProtectionAnalyticsEvent
 import com.tangem.features.callprotection.impl.detector.ActiveCallDetector
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -32,7 +31,6 @@ import org.junit.jupiter.api.Test
 internal class CallProtectionModelTest {
 
     private val activeCallDetector: ActiveCallDetector = mockk()
-    private val featureToggles: CallProtectionFeatureToggles = mockk()
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
@@ -49,7 +47,6 @@ internal class CallProtectionModelTest {
     fun resetMocks() {
         clearMocks(
             activeCallDetector,
-            featureToggles,
             getSelectedWalletSyncUseCase,
             getWalletMetaInfoUseCase,
             router,
@@ -57,27 +54,12 @@ internal class CallProtectionModelTest {
         )
         isCallActive.value = false
         every { activeCallDetector.isCallActive } returns isCallActive
-        every { featureToggles.isCallProtectionEnabled } returns true
         every { getSelectedWalletSyncUseCase() } returns userWallet.right()
         coEvery { getWalletMetaInfoUseCase(userWalletId) } returns walletMetaInfo.right()
     }
 
     @Test
-    fun `GIVEN toggle disabled WHEN call is active THEN banner hidden`() = runTest {
-        // Arrange
-        every { featureToggles.isCallProtectionEnabled } returns false
-        isCallActive.value = true
-
-        // Act
-        val model = createSubscribedModel()
-
-        // Assert
-        assertThat(model.state.value.isBannerVisible).isFalse()
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN toggle enabled WHEN call starts and ends THEN banner follows the call`() = runTest {
+    fun `GIVEN no call WHEN call starts and ends THEN banner follows the call`() = runTest {
         // Arrange
         val model = createSubscribedModel()
 
@@ -197,21 +179,7 @@ internal class CallProtectionModelTest {
     }
 
     @Test
-    fun `GIVEN toggle disabled WHEN call is active THEN banner shown event not sent`() = runTest {
-        // Arrange
-        every { featureToggles.isCallProtectionEnabled } returns false
-        isCallActive.value = true
-
-        // Act
-        val model = createSubscribedModel()
-
-        // Assert
-        verify(exactly = 0) { analyticsEventHandler.send(any()) }
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN toggle enabled WHEN call starts twice THEN banner shown event sent per appearance`() = runTest {
+    fun `GIVEN no call WHEN call starts twice THEN banner shown event sent per appearance`() = runTest {
         // Arrange
         val model = createSubscribedModel()
 
@@ -296,7 +264,6 @@ internal class CallProtectionModelTest {
         val model = CallProtectionModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
             activeCallDetector = activeCallDetector,
-            featureToggles = featureToggles,
             getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
             getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
             router = router,

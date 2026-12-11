@@ -1,18 +1,18 @@
 package com.tangem.data.polymarket.error
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PredictionWithdrawErrorResolverTest {
 
-    private val resolver = PredictionWithdrawErrorResolver(ProblemDetailParser(moshi = Moshi.Builder().build()))
+    private val resolver = PredictionWithdrawErrorResolver(ProblemDetailParser(errorBodyDecoder = createNetworkJsonCodec()))
 
     @ParameterizedTest
     @ProvideTestModels
@@ -47,6 +47,42 @@ internal class PredictionWithdrawErrorResolverTest {
                 errorBody = WALLET_NOT_AUTHORIZED,
             ),
             expected = PredictionWithdrawError.Unauthorized,
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"status":403,"detail":"Deposit wallet belongs to another account"}""",
+            ),
+            expected = PredictionWithdrawError.ForeignDepositWallet("Deposit wallet belongs to another account"),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"code":"FOREIGN_DEPOSIT_WALLET"}""",
+            ),
+            expected = PredictionWithdrawError.ForeignDepositWallet(detail = null),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"reason":"FOREIGN_DEPOSIT_WALLET"}""",
+            ),
+            expected = PredictionWithdrawError.ForeignDepositWallet(detail = null),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = """{"status":400,"detail":"forbidden"}""",
+            ),
+            expected = PredictionWithdrawError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = "forbidden"),
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = "", errorBody = "<html>blocked</html>"),
+            expected = PredictionWithdrawError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = null),
         ),
         TestModel(
             error = http(code = Code.FORBIDDEN, detail = "forbidden"),

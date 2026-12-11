@@ -2,15 +2,10 @@ package com.tangem.feature.wallet.presentation.wallet.domain
 
 import com.tangem.common.ui.expressStatus.ExpressStatusBottomSheetConfig
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionStateUM
-import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.analytics.models.ExpressAnalyticsStatus
 import com.tangem.domain.onramp.GetOnrampStatusUseCase
 import com.tangem.domain.onramp.OnrampRemoveTransactionUseCase
 import com.tangem.domain.onramp.OnrampUpdateTransactionStatusUseCase
-import com.tangem.domain.onramp.model.OnrampStatus
-import com.tangem.domain.onramp.model.OnrampStatus.Status.*
-import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletState
@@ -27,7 +22,6 @@ internal class OnrampStatusFactory @Inject constructor(
     private val onrampRemoveTransactionUseCase: OnrampRemoveTransactionUseCase,
     private val getOnrampStatusUseCase: GetOnrampStatusUseCase,
     private val onrampUpdateTransactionStatusUseCase: OnrampUpdateTransactionStatusUseCase,
-    private val analyticsEventHandler: AnalyticsEventHandler,
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
@@ -61,20 +55,9 @@ internal class OnrampStatusFactory @Inject constructor(
                     TangemLogger.e("Couldn't update onramp status. $it")
                 },
                 ifRight = { statusModel ->
-                    val txId = statusModel.txId
-                    val status = toAnalyticStatus(statusModel.status) ?: return
-
                     if (statusModel.status != onrampTx.activeStatus) {
-                        analyticsEventHandler.send(
-                            TokenOnrampAnalyticsEvent.OnrampStatusChanged(
-                                tokenSymbol = onrampTx.info.toAmountSymbol,
-                                status = status.value,
-                                provider = onrampTx.providerName,
-                                fiatCurrency = onrampTx.fromCurrencyCode,
-                            ),
-                        )
                         onrampUpdateTransactionStatusUseCase(
-                            txId = txId,
+                            txId = statusModel.txId,
                             externalTxUrl = statusModel.externalTxUrl.orEmpty(),
                             externalTxId = statusModel.externalTxId.orEmpty(),
                             status = statusModel.status,
@@ -82,26 +65,6 @@ internal class OnrampStatusFactory @Inject constructor(
                     }
                 },
             )
-        }
-    }
-
-    private fun toAnalyticStatus(status: OnrampStatus.Status?): ExpressAnalyticsStatus? {
-        return when (status) {
-            Expired,
-            Paused,
-            -> ExpressAnalyticsStatus.Cancelled
-            Created,
-            WaitingForPayment,
-            PaymentProcessing,
-            Paid,
-            Sending,
-            RefundInProgress,
-            -> ExpressAnalyticsStatus.InProgress
-            Verifying -> ExpressAnalyticsStatus.KYC
-            Failed -> ExpressAnalyticsStatus.Fail
-            Finished -> ExpressAnalyticsStatus.Done
-            Refunded -> ExpressAnalyticsStatus.Refunded
-            null -> null
         }
     }
 }

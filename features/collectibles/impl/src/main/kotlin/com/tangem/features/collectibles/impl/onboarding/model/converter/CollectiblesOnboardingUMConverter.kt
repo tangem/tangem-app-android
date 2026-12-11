@@ -11,7 +11,9 @@ import com.tangem.features.collectibles.impl.onboarding.ui.state.CollectiblesOnb
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.persistentListOf
 
-internal class CollectiblesOnboardingUMConverter :
+internal class CollectiblesOnboardingUMConverter(
+    private val isHotWallet: Boolean,
+) :
     Converter<CollectiblesOnboardingUMConverter.Callbacks, CollectiblesOnboardingUM> {
 
     override fun convert(value: Callbacks): CollectiblesOnboardingUM {
@@ -67,6 +69,7 @@ internal class CollectiblesOnboardingUMConverter :
             privacyTitle = TextReference.Res(R.string.collectibles_welcome_legal_privacy_notice),
             createAccountButtonText = TextReference.Res(R.string.collectibles_welcome_create_account_button),
             isCreatingAccount = false,
+            isHotWallet = isHotWallet,
             onCloseClick = value.onCloseClick,
             onCreateAccountClick = value.onCreateAccountClick,
             onCollectiblesTermsClick = value.onCollectiblesTermsClick,

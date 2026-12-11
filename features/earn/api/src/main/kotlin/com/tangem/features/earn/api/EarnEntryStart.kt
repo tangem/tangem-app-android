@@ -10,4 +10,8 @@ sealed interface EarnEntryStart {
     data class Picker(val preselected: EarnProductId? = null) : EarnEntryStart
 
     data class Info(val productId: EarnProductId) : EarnEntryStart
+
+    data class Flow(val productId: EarnProductId, val actionId: String) : EarnEntryStart
+
+    data class FinishedTx(val transactionId: String) : EarnEntryStart
 }

@@ -4,6 +4,7 @@ import com.tangem.data.collectibles.converter.CollectibleBuybackOfferConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackStatusConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackTxConverter
 import com.tangem.data.collectibles.converter.CollectibleImagesFactory
+import com.tangem.data.collectibles.converter.CollectibleRecentOpeningConverter
 import com.tangem.data.collectibles.converter.CollectiblesNftDtoConverter
 import com.tangem.data.collectibles.converter.MachineCategoriesConverter
 import com.tangem.data.collectibles.converter.MachineConverter
@@ -52,6 +53,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
 ) : CollectiblesRepository {
 
     private val nftConverter = CollectiblesNftDtoConverter(imagesFactory)
+    private val recentOpeningConverter = CollectibleRecentOpeningConverter(nftConverter)
     private val txStateConverter = CollectibleTxStateConverter(OpenedPackConverter(imagesFactory))
 
     private val regionMutex = Mutex()
@@ -78,6 +80,13 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         cached ?: MachineConverter.convert(collectiblesApi.getMachine(externalId).getOrThrow())
             .also { machineStore.store(machines = listOf(it)) }
     }
+
+    override suspend fun getRecentOpenings(externalId: String): List<CollectibleRecentOpening> =
+        withContext(dispatchers.io) {
+            collectiblesApi.getRecentWinners(externalId).getOrThrow().nfts
+                .mapNotNull(recentOpeningConverter::convert)
+                .also { openings -> machineNftStore.storeRecentOpenings(openings.map { it.nft }) }
+        }
 
     override suspend fun getPrizePoolNft(nftAddress: String): CollectibleNft? =
         machineNftStore.getSyncOrNull(nftAddress)
@@ -111,7 +120,6 @@ internal class DefaultCollectiblesRepository @Inject constructor(
     override fun getMachineNftsBatchFlow(
         context: CollectibleGachaMachineNftsBatchingContext,
         batchSize: Int,
-        userWalletId: UserWalletId,
     ): CollectibleGachaMachineNftsBatchFlow {
         return BatchListSource(
             fetchDispatcher = dispatchers.io,
@@ -120,12 +128,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             batchFetcher = CollectibleGachaMachineNftsBatchFetcher(
                 batchSize = batchSize,
                 fetchPage = { config, cursor, limit ->
-                    fetchMachineNftsPage(
-                        config = config,
-                        cursor = cursor,
-                        limit = limit,
-                        userWalletId = userWalletId,
-                    )
+                    fetchMachineNftsPage(config = config, cursor = cursor, limit = limit)
                 },
             ),
         ).toBatchFlow()
@@ -301,17 +304,15 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         config: CollectibleGachaMachineNftsListConfig,
         cursor: String?,
         limit: Int,
-        userWalletId: UserWalletId,
     ): CollectibleGachaMachineNftsPage {
         val response = collectiblesApi.getMachineNfts(
-            userWalletId = userWalletId.stringValue,
             externalId = config.externalId,
             cursor = cursor,
             limit = limit,
         ).getOrThrow()
 
         val nfts = response.nfts.map(nftConverter::convert)
-        machineNftStore.store(externalId = config.externalId, nfts = nfts, isFirstPage = cursor == null)
+        machineNftStore.storePrizePool(externalId = config.externalId, nfts = nfts, isFirstPage = cursor == null)
 
         return CollectibleGachaMachineNftsPage(
             nfts = nfts,

@@ -60,11 +60,16 @@ private class RewardCardPreviewProvider : PreviewParameterProvider<RewardCardPre
                 textRef = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
                 isEnabled = false,
                 isLoading = false,
+                isHotWallet = false,
             ),
         ),
         RewardCardPreviewParams(
             progress = RewardCardProgress.Settled,
             sellBack = PreviewSellBack.copy(isLoading = true),
+        ),
+        RewardCardPreviewParams(
+            progress = RewardCardProgress.Settled,
+            sellBack = PreviewSellBack.copy(isHotWallet = true),
         ),
         RewardCardPreviewParams(
             progress = RewardCardProgress(
@@ -89,6 +94,7 @@ private val PreviewSellBack = SellBackButtonUM(
     textRef = resourceReference(R.string.collectibles_open_pack_sell_back_button, wrappedList("$55.80")),
     isEnabled = true,
     isLoading = false,
+    isHotWallet = false,
 )
 
 private val RewardCardPreviewUM = RewardCardUM(

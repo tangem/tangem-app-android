@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationSto
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
+import com.tangem.domain.polymarket.sessionkey.isAuthorizationInFlight
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -36,6 +37,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private typealias OperationResult = Either<PolymarketSessionKeyOperationFailure, PolymarketSessionKey>
 
+@Suppress("LongParameterList")
 class PolymarketSessionKeyOperationRunner(
     private val manage: ManagePolymarketSessionKeyInteractor,
     private val stateService: PolymarketSessionKeyStateService,
@@ -43,7 +45,7 @@ class PolymarketSessionKeyOperationRunner(
     private val bannerStore: PolymarketFastTradingBannerStore,
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val appScope: AppCoroutineScope,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     private val states = ConcurrentHashMap<UserWalletId, MutableStateFlow<PolymarketSessionKeyOperationState>>()
@@ -53,6 +55,15 @@ class PolymarketSessionKeyOperationRunner(
 
     fun observe(userWalletId: UserWalletId): StateFlow<PolymarketSessionKeyOperationState> =
         stateOf(userWalletId).asStateFlow()
+
+    suspend fun isInFlight(userWalletId: UserWalletId): Boolean {
+        if (isRunning(userWalletId)) return true
+        val isPendingInFlight = pendingAuthorizations.isAuthorizationInFlight(userWalletId, clock)
+        return isPendingInFlight || isRunning(userWalletId)
+    }
+
+    private fun isRunning(userWalletId: UserWalletId): Boolean =
+        stateOf(userWalletId).value.running != null || userWalletId in resuming
 
     fun start(
         userWalletId: UserWalletId,
@@ -132,12 +143,14 @@ class PolymarketSessionKeyOperationRunner(
         return PolymarketSessionKeyOperationStart.Started(operation.id)
     }
 
-    fun acknowledge(userWalletId: UserWalletId, operationId: Long) {
-        val state = states[userWalletId] ?: return
+    fun acknowledge(userWalletId: UserWalletId, operationId: Long): Boolean {
+        val state = states[userWalletId] ?: return false
         val previous = state.getAndUpdate { current ->
             if (current.finished?.id == operationId) current.copy(finished = null) else current
         }
-        if (previous.finished?.id == operationId && resumesAfterAcknowledge.remove(userWalletId)) resume(userWalletId)
+        val isAcknowledged = previous.finished?.id == operationId
+        if (isAcknowledged && resumesAfterAcknowledge.remove(userWalletId)) resume(userWalletId)
+        return isAcknowledged
     }
 
     private suspend fun run(

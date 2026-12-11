@@ -11,7 +11,7 @@ import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ModelsEntryPoint
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
@@ -23,10 +23,12 @@ import com.tangem.domain.polymarket.model.PolymarketEventsUpdateRequest
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCategoriesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
+import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBanner
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainModel
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainParams
@@ -64,6 +66,9 @@ internal class PolymarketMainComponentTest {
     private val getPolymarketCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val refreshRequisites: RefreshPredictionDepositRequisitesInteractor = mockk(relaxed = true)
+    private val checkWithdrawAvailability: CheckPredictionWithdrawAvailabilityUseCase = mockk {
+        coEvery { this@mockk.invoke(any(), any()) } returns true
+    }
     private val checkGeoblock: CheckPolymarketGeoblockUseCase = mockk<CheckPolymarketGeoblockUseCase>().also {
         coEvery { it() } returns PolymarketGeoblock.ALLOWED.right()
     }
@@ -146,7 +151,7 @@ internal class PolymarketMainComponentTest {
             hiltComponentBuilder = hiltComponentBuilder,
             messageSender = messageSender,
             activity = mockk(relaxed = true),
-            replaceRouter = router,
+            router = router,
         )
     }
 
@@ -159,6 +164,7 @@ internal class PolymarketMainComponentTest {
         getPolymarketCategoriesUseCase = getPolymarketCategoriesUseCase,
         predictionAccountStatusSupplier = predictionAccountStatusSupplier,
         refreshPredictionDepositRequisitesInteractor = refreshRequisites,
+        checkPredictionWithdrawAvailabilityUseCase = checkWithdrawAvailability,
         regionAccess = PredictionRegionAccess(
             checkPolymarketGeoblockUseCase = checkGeoblock,
             dispatchers = TestingCoroutineDispatcherProvider(),
@@ -172,9 +178,9 @@ internal class PolymarketMainComponentTest {
             observePolymarketLiveQuotesUseCase = mockk(),
         receiveSheetFactory = mockk(),
         walletLinkGate = mockk { coEvery { ensureLinked(any()) } returns true },
-        fastTradingBannerSource = mockk {
-            every { observe(any(), any(), any()) } returns flowOf(null)
-        },
+        fastTradingBannerFactory = FakeFastTradingBanner().factory(TestingCoroutineDispatcherProvider()),
+        remoteOnboardingStory = mockk { coEvery { load() } returns false },
+        analyticsEventHandler = mockk(relaxed = true),
         polymarketFeatureToggles = mockk {
             every { isPolymarketPhaseTwoEnabled } returns false
             every { isPolymarketSportsEnabled } returns false

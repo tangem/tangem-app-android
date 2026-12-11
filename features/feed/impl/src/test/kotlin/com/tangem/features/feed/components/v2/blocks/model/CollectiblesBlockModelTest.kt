@@ -1,7 +1,8 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
@@ -127,6 +128,7 @@ internal class CollectiblesBlockModelTest {
                 route = CollectiblesFeatureEntry(
                     userWalletId = walletAId,
                     startRoute = CollectiblesStartRoute.Main,
+                    source = CollectiblesEntrySource.Shtorka,
                 ),
                 onComplete = any(),
             )
@@ -153,6 +155,7 @@ internal class CollectiblesBlockModelTest {
                     route = CollectiblesFeatureEntry(
                         userWalletId = walletAId,
                         startRoute = CollectiblesStartRoute.Onboarding,
+                        source = CollectiblesEntrySource.Shtorka,
                     ),
                     onComplete = any(),
                 )
@@ -179,6 +182,7 @@ internal class CollectiblesBlockModelTest {
                 route = CollectiblesFeatureEntry(
                     userWalletId = walletAId,
                     startRoute = CollectiblesStartRoute.Main,
+                    source = CollectiblesEntrySource.Shtorka,
                 ),
                 onComplete = any(),
             )
@@ -265,6 +269,7 @@ internal class CollectiblesBlockModelTest {
                 route = CollectiblesFeatureEntry(
                     userWalletId = walletBId,
                     startRoute = CollectiblesStartRoute.Main,
+                    source = CollectiblesEntrySource.Shtorka,
                 ),
                 onComplete = any(),
             )
@@ -299,6 +304,7 @@ internal class CollectiblesBlockModelTest {
                 route = CollectiblesFeatureEntry(
                     userWalletId = walletBId,
                     startRoute = CollectiblesStartRoute.Onboarding,
+                    source = CollectiblesEntrySource.Shtorka,
                 ),
                 onComplete = any(),
             )

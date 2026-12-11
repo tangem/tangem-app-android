@@ -1,0 +1,45 @@
+package com.tangem.core.remote.json
+
+import com.tangem.utils.logging.TangemLogger
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.jsonArray
+
+/**
+ * Decodes a list without the elements that fail to decode, instead of failing the whole list. Annotate the type,
+ * not the property, since kapt stubs reject a generic serializer class on a property:
+ * `val items: @Serializable(with = SkipMalformedElementsSerializer::class) List<ItemDTO>`.
+ */
+class SkipMalformedElementsSerializer<T>(
+    private val elementSerializer: KSerializer<T>,
+) : KSerializer<List<T>> {
+
+    private val listSerializer = ListSerializer(elementSerializer)
+
+    override val descriptor: SerialDescriptor = listSerializer.descriptor
+
+    override fun serialize(encoder: Encoder, value: List<T>) {
+        listSerializer.serialize(encoder, value)
+    }
+
+    override fun deserialize(decoder: Decoder): List<T> {
+        if (decoder !is JsonDecoder) return listSerializer.deserialize(decoder)
+
+        return decoder.decodeJsonElement().jsonArray.mapIndexedNotNull { index, element ->
+            try {
+                decoder.json.decodeFromJsonElement(elementSerializer, element)
+            } catch (e: SerializationException) {
+                TangemLogger.e(
+                    "Dropped a malformed element at [$index] of ${elementSerializer.descriptor.serialName}",
+                    e,
+                )
+                null
+            }
+        }
+    }
+}

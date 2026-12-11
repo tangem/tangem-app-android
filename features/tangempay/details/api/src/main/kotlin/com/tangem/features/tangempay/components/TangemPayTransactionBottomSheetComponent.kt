@@ -11,7 +11,7 @@ interface TangemPayTransactionBottomSheetComponent : ComposableBottomSheetCompon
         val isBalanceHidden: Boolean,
         val transaction: TangemPayTxHistoryItem,
         val userWalletId: UserWalletId,
-        val customerId: String,
+        val customerId: String?,
         val onDismiss: () -> Unit,
     )
 

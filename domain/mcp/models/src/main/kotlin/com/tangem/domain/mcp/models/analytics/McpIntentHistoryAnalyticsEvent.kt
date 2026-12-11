@@ -34,6 +34,12 @@ sealed class McpIntentHistoryAnalyticsEvent(
         event = "Intent Selected",
         params = mapOf(INTENT_TYPE to IntentType.of(source).value, STATUS to status.analyticsValue()),
     )
+
+    /** Sent from the sheet of a finished intent opened from the history. */
+    class ButtonToTransactions(type: IntentType) : McpIntentHistoryAnalyticsEvent(
+        event = "Button - To Transactions",
+        params = mapOf(INTENT_TYPE to type.value),
+    )
 }
 
 private fun McpIntentStatus.analyticsValue(): String = when (this) {

@@ -81,6 +81,7 @@ dependencies {
 
     /** Core modules */
     api(projects.core.configToggles)
+    implementation(projects.core.analytics)
     implementation(projects.core.local)
     implementation(projects.core.remote)
     implementation(projects.core.decompose)
@@ -96,6 +97,7 @@ dependencies {
     api(projects.features.survey.api)
     api(projects.features.tester.api)
     implementation(projects.features.collectibles.api)
+    implementation(projects.features.commonFeatures.api)
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.earn.impl)
@@ -103,12 +105,12 @@ dependencies {
     implementation(projects.features.hotWallet.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.polymarket.impl)
+    implementation(projects.store.features.adOffer.api)
 
     /* SDK */
     implementation(tangemDeps.blockchain)
 
     /** Other modules */
-    api(projects.common.routing)
     api(projects.libs.blockchainSdk)
     implementation(projects.common)
     implementation(projects.common.ui)

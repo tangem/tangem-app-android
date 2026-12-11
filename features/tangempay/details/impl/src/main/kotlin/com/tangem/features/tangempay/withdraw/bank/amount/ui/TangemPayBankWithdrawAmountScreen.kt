@@ -54,7 +54,6 @@ import com.tangem.core.ui.components.fields.TangemAmountTextFieldColors
 import com.tangem.core.ui.components.fields.visualtransformations.AmountVisualTransformation
 import com.tangem.core.ui.components.isOpened
 import com.tangem.core.ui.components.keyboardAsState
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.row.TangemRow
@@ -66,13 +65,11 @@ import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.core.ui.utils.rememberDecimalFormat
+import com.tangem.features.tangempay.common.TangemPayReloadContent
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteRowUM
@@ -180,28 +177,14 @@ private fun ColumnScope.AmountLoading(state: TangemPayBankWithdrawAmountUM.Loadi
 
 @Composable
 private fun ColumnScope.Unreachable(state: TangemPayBankWithdrawAmountUM.Unreachable) {
-    Column(
+    TangemPayReloadContent(
+        message = resourceReference(R.string.tangempay_withdraw_bank_network_fee_unreachable),
+        onReloadClick = state.onRetryClick,
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
-        TangemButton(
-            variant = TangemButton.Variant.Primary,
-            size = TangemButton.Size.X10,
-            iconStart = TangemIconUM.Icon(imageVector = Icons.ic_arrow_refresh_20),
-            contentDescription = stringResourceSafe(R.string.warning_button_refresh),
-            onClick = state.onRetryClick,
-        )
-        Text(
-            text = stringResourceSafe(R.string.tangempay_withdraw_bank_network_fee_unreachable),
-            style = TangemTheme.typography3.caption.medium,
-            color = TangemTheme.colors3.text.secondary,
-            textAlign = TextAlign.Center,
-        )
-    }
+    )
 }
 
 @Composable

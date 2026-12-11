@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.express.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExpressPagination(
     @Json(name = "endCursor")
@@ -13,6 +15,7 @@ data class ExpressPagination(
     val hasMore: Boolean,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ExpressPaginationDelta(
     @Json(name = "startCursor")

@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -32,9 +33,11 @@ internal class YieldModuleStatusContributionProviderTest {
     private val yieldModuleStatusSupplier: YieldModuleStatusSupplier = mockk()
     private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory = mockk()
 
+    private var isJointAccountYieldModeEnabled = false
     private val provider = YieldModuleStatusContributionProvider(
         yieldModuleStatusSupplier = yieldModuleStatusSupplier,
         wrappedNativeFactory = wrappedNativeFactory,
+        isJointAccountYieldModeEnabled = { isJointAccountYieldModeEnabled },
     )
 
     private val userWalletId = UserWalletId("011")
@@ -42,11 +45,34 @@ internal class YieldModuleStatusContributionProviderTest {
 
     // contract address is mixed-case on purpose: statuses are keyed by the normalized (lowercase) address
     private val token = MockYieldSupply.token(contractAddress = "0xTokenAbC")
+    private val jointToken = MockYieldSupply.token(
+        contractAddress = "0xTokenAbC",
+        network = MockYieldSupply.network(derivationPath = Network.DerivationPath.Joint("m/44'/60'/888888'/0/0")),
+    )
 
     @BeforeEach
     fun setUp() {
         clearMocks(yieldModuleStatusSupplier, wrappedNativeFactory)
         every { wrappedNativeFactory.create(any()) } returns null
+        isJointAccountYieldModeEnabled = false
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a stored status of a joint token WHEN resolve THEN it counts only while joint Yield Mode is on`(
+        isEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        isJointAccountYieldModeEnabled = isEnabled
+        every {
+            yieldModuleStatusSupplier(YieldModuleStatusProducer.Params(userWalletId = userWalletId))
+        } returns flowOf(setOf(status(networkId = jointToken.network.id)))
+
+        // Act
+        val actual = provider.contributions(userWallet).first().resolve(currency = jointToken, networkStatus = null)
+
+        // Assert
+        assertThat(actual != null).isEqualTo(isEnabled)
     }
 
     @ParameterizedTest
@@ -114,24 +140,16 @@ internal class YieldModuleStatusContributionProviderTest {
             expected = BigDecimal("-2"),
         ),
         SpendableModel(
-            name = "network amount already holds the supplied funds",
+            name = "network amount cached as an older position total: the difference up to the position total",
             position = status(effectiveProtocolBalance = BigDecimal("7"), effectiveBalance = BigDecimal("10")),
-            networkStatus = verified(
-                amount = BigDecimal("10"),
-                yieldStatus = YieldSupplyStatus(
-                    isActive = true,
-                    isInitialized = true,
-                    isAllowedToSpend = true,
-                    effectiveProtocolBalance = BigDecimal("7"),
-                ),
-            ),
-            expected = BigDecimal.ZERO,
+            networkStatus = verified(amount = BigDecimal("9")),
+            expected = BigDecimal("1"),
         ),
         SpendableModel(
-            name = "position stored without the paired total: the supplied part",
+            name = "position without the paired total: nothing on top",
             position = status(effectiveProtocolBalance = BigDecimal("7"), effectiveBalance = null),
             networkStatus = verified(amount = BigDecimal("3")),
-            expected = BigDecimal("7"),
+            expected = BigDecimal.ZERO,
         ),
         SpendableModel(
             name = "inactive position",
@@ -255,8 +273,7 @@ internal class YieldModuleStatusContributionProviderTest {
         source = StatusSource.ONLY_CACHE,
     )
 
-    /** Verified network status of [token]; [yieldStatus] non-null is the SDK still reporting the effective balance. */
-    private fun verified(amount: BigDecimal, yieldStatus: YieldSupplyStatus? = null) = NetworkStatus(
+    private fun verified(amount: BigDecimal) = NetworkStatus(
         network = token.network,
         value = NetworkStatus.Verified(
             address = NetworkAddress.Single(
@@ -264,7 +281,6 @@ internal class YieldModuleStatusContributionProviderTest {
             ),
             amounts = mapOf(token.id to NetworkStatus.Amount.Loaded(value = amount)),
             pendingTransactions = emptyMap(),
-            yieldSupplyStatuses = mapOf(token.id to yieldStatus),
             source = StatusSource.ACTUAL,
         ),
     )

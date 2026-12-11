@@ -18,8 +18,12 @@ import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsAction
 import com.tangem.features.polymarket.impl.placeprediction.amount.PlacePredictionAmountComponent
 import com.tangem.features.polymarket.impl.placeprediction.order.PlacePredictionOrderComponent
 import com.tangem.features.polymarket.impl.placeprediction.slippage.PlacePredictionSlippageComponent
@@ -111,10 +115,17 @@ internal class PlacePredictionComponent(
         val marketId: String
         val assetId: String
         val side: PredictionOrderSide
+        val orderOrigin: PredictionsAnalytics.OrderOrigin
 
         /** End of the order's crypto Up/Down window, when the screen that opens the order has read it. */
         val closesAtMillis: Long?
 
+        val outcomePresentation: PolymarketOutcomePresentation?
+
+        val analyticsOrder: PredictionsAnalytics.Order
+            get() = PredictionsAnalytics.Order(action = side.toAnalyticsAction(), origin = orderOrigin)
+
+        /** @property market the market when the opening screen hands it over; the event is then not requested */
         data class Buy(
             override val userWalletId: UserWalletId,
             val eventId: String,
@@ -122,6 +133,10 @@ internal class PlacePredictionComponent(
             override val assetId: String,
             val amount: BigDecimal? = null,
             override val closesAtMillis: Long? = null,
+            val market: PolymarketMarket? = null,
+            override val outcomePresentation: PolymarketOutcomePresentation? = null,
+            override val orderOrigin: PredictionsAnalytics.OrderOrigin =
+                PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
         ) : Params {
 
             override val side: PredictionOrderSide = PredictionOrderSide.BUY
@@ -132,6 +147,9 @@ internal class PlacePredictionComponent(
             val positionId: PolymarketPositionId,
             override val marketId: String,
             override val closesAtMillis: Long? = null,
+            override val outcomePresentation: PolymarketOutcomePresentation? = null,
+            override val orderOrigin: PredictionsAnalytics.OrderOrigin =
+                PredictionsAnalytics.OrderOrigin.PositionDetails,
         ) : Params {
 
             override val assetId: String = positionId.assetId

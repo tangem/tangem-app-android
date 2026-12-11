@@ -3,15 +3,17 @@ package com.tangem.features.feed.components.v2.blocks.model
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.earn.usecase.GetTopEarnTokensUseCase
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.yieldSupplyKey
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnToken
@@ -203,11 +205,16 @@ internal class EarnBlockModelTest {
 
     private fun lendingStatus(token: CryptoCurrency.Token): CryptoCurrencyStatus {
         val value: CryptoCurrencyStatus.Value = mockk<CryptoCurrencyStatus.Loaded>(relaxed = true) {
-            every { yieldSupplyStatus } returns YieldSupplyStatus(
-                isActive = true,
-                isInitialized = true,
-                isAllowedToSpend = true,
-                effectiveProtocolBalance = null,
+            every { contributions } returns listOf(
+                YieldSupplyContribution(
+                    status = YieldSupplyStatus(
+                        isActive = true,
+                        isInitialized = true,
+                        isAllowedToSpend = true,
+                        effectiveProtocolBalance = null,
+                    ),
+                    source = StatusSource.ACTUAL,
+                ),
             )
             every { fiatAmount } returns BigDecimal("100")
         }

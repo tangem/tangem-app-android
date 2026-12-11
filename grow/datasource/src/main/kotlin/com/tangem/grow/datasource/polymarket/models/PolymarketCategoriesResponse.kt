@@ -2,16 +2,19 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Response of `GET /api/predictions/v1/categories` (BFF `CategoriesResponse`).
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketCategoriesResponse(
     @Json(name = "categories") val categories: List<PolymarketCategoryDto>,
 )
 
 /** BFF `Category`. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketCategoryDto(
     @Json(name = "id") val id: Int,

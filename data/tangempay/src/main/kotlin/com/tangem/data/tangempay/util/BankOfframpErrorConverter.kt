@@ -2,7 +2,6 @@ package com.tangem.data.tangempay.util
 
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 
 /**
@@ -15,21 +14,9 @@ internal object BankOfframpErrorConverter : Converter<BankOfframpErrorConverter.
     data class Input(
         val error: TangemPayApiError,
         val operation: String,
-        @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED") val isMxnEnabled: Boolean,
-    )
-
-    @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED")
-    private val MXN_CONTRACT_ERRORS = setOf(
-        TangemPayApiError.BankOfframpQuoteExpired,
-        TangemPayApiError.BankOfframpRegionUnsupported,
-        TangemPayApiError.BankOfframpVerificationIncomplete,
-        TangemPayApiError.BankOfframpConflict,
-        TangemPayApiError.BankOfframpAmountOutOfLimits,
-        TangemPayApiError.BankOfframpRejected,
     )
 
     override fun convert(value: Input): BankOfframpError {
-        if (!value.isMxnEnabled && value.error in MXN_CONTRACT_ERRORS) return unknown(value)
         return when (value.error) {
             TangemPayApiError.BankOfframpUnsupportedConfiguration -> BankOfframpError.UnsupportedConfiguration
             TangemPayApiError.BankOfframpQuoteExpired -> BankOfframpError.QuoteExpired
@@ -43,7 +30,7 @@ internal object BankOfframpErrorConverter : Converter<BankOfframpErrorConverter.
     }
 
     private fun badRequestOrUnknown(value: Input): BankOfframpError =
-        if (value.isMxnEnabled && value.error.errorCode == BankOfframpError.BadRequest.errorCode) {
+        if (value.error.errorCode == BankOfframpError.BadRequest.errorCode) {
             BankOfframpError.BadRequest
         } else {
             unknown(value)

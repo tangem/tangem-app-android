@@ -1,12 +1,17 @@
 package com.tangem.data.tangempay.util
 
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountEur
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.spend.datasource.tangempay.models.response.CustomerSummaryResponse
 import com.tangem.utils.converter.Converter
+import javax.inject.Inject
 
-internal object CustomerSummaryConverter : Converter<CustomerSummaryResponse.Result, CustomerSummary> {
+internal class CustomerSummaryConverter @Inject constructor(
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
+) : Converter<CustomerSummaryResponse.Result, CustomerSummary> {
 
     override fun convert(value: CustomerSummaryResponse.Result): CustomerSummary {
         return CustomerSummary(
@@ -15,7 +20,10 @@ internal object CustomerSummaryConverter : Converter<CustomerSummaryResponse.Res
             isHidden = value.isHidden,
             kycStatus = CustomerSummary.KycStatus.fromString(value.kycStatus),
             paymentAccount = convertPaymentAccount(value.paymentAccount),
-            moneyAccount = convertMoneyAccount(value.bankingAccount),
+            moneyAccountUsd = convertMoneyAccountUsd(value.bankingAccount),
+            moneyAccountEur = value.bankingAccountEur
+                ?.takeIf { moneyAccountFeatureToggles.isEurEnabled }
+                ?.let(::convertMoneyAccountEur),
         )
     }
 
@@ -36,14 +44,27 @@ internal object CustomerSummaryConverter : Converter<CustomerSummaryResponse.Res
         )
     }
 
-    private fun convertMoneyAccount(value: CustomerSummaryResponse.BankingAccount): MoneyAccount {
-        return MoneyAccount(
+    private fun convertMoneyAccountUsd(value: CustomerSummaryResponse.BankingAccountUsd): MoneyAccountUsd {
+        return MoneyAccountUsd(
             id = value.id,
-            activation = MoneyAccount.Activation(
-                status = MoneyAccount.Activation.Status.fromString(value.activation.status),
-                step = value.activation.step?.let(MoneyAccount.Activation.Step::fromString),
+            activation = MoneyAccountUsd.Activation(
+                status = MoneyAccountUsd.Activation.Status.fromString(value.activation.status),
+                step = value.activation.step?.let(MoneyAccountUsd.Activation.Step::fromString),
                 failureReason = value.activation.failureReason
-                    ?.let(MoneyAccount.Activation.FailureReason::fromString),
+                    ?.let(MoneyAccountUsd.Activation.FailureReason::fromString),
+            ),
+        )
+    }
+
+    private fun convertMoneyAccountEur(value: CustomerSummaryResponse.BankingAccountEur): MoneyAccountEur {
+        return MoneyAccountEur(
+            id = value.id,
+            orderId = value.orderId,
+            activation = MoneyAccountEur.Activation(
+                status = MoneyAccountEur.Activation.Status.fromString(value.activation.status),
+                step = value.activation.step?.let(MoneyAccountEur.Activation.Step::fromString),
+                failureReason = value.activation.failureReason
+                    ?.let(MoneyAccountEur.Activation.FailureReason::fromString),
             ),
         )
     }

@@ -67,8 +67,9 @@ internal fun PolymarketChartContent.withLivePoints(
 
 internal fun ImmutableList<Series>.asChartState(
     marker: PolymarketProbabilityChart.LatestMarker,
-): PolymarketProbabilityChart.State = if (any { it.points.size > 1 }) {
-    PolymarketProbabilityChart.State.Content(this, marker)
-} else {
-    PolymarketProbabilityChart.State.NoData
+    isLoading: Boolean = false,
+): PolymarketProbabilityChart.State = when {
+    any { it.points.size > 1 } -> PolymarketProbabilityChart.State.Content(this, marker, isLoading)
+    isLoading -> PolymarketProbabilityChart.State.Loading
+    else -> PolymarketProbabilityChart.State.NoData
 }

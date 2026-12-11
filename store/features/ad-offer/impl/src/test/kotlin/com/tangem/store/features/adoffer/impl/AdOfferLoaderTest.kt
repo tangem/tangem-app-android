@@ -1,32 +1,22 @@
 package com.tangem.store.features.adoffer.impl
 
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
-import coil.request.Disposable
-import coil.request.ErrorResult
-import coil.request.ImageResult
-import coil.request.SuccessResult
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.JsonDataException
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
-import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.datasource.api.tangemTech.models.adoffer.AdOfferResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -39,22 +29,19 @@ import java.util.Locale
 internal class AdOfferLoaderTest {
 
     private val tangemTechApi: TangemTechApi = mockk()
-    private val imagePreloader: ImagePreloader = mockk()
+    private val imageLoader: AdOfferImageLoader = mockk()
     private val image: Bitmap = mockk()
-    private val loadedImage: ImageResult = mockk<SuccessResult> {
-        every { drawable } returns mockk<BitmapDrawable> { every { bitmap } returns image }
-    }
     private val defaultLocale: Locale = Locale.getDefault()
 
     private val loader = AdOfferLoader(
         tangemTechApi = tangemTechApi,
-        imagePreloader = imagePreloader,
-        moshi = Moshi.Builder().build(),
+        imageLoader = imageLoader,
+        errorBodyDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach
     fun setUp() {
-        clearMocks(tangemTechApi, imagePreloader)
+        clearMocks(tangemTechApi, imageLoader)
         mockkObject(TangemLogger)
     }
 
@@ -71,7 +58,7 @@ internal class AdOfferLoaderTest {
     ) = runTest {
         // Arrange
         coEvery { tangemTechApi.getAdOffer(any(), any()) } returns model.response
-        every { imagePreloader.preload(any()) } returns imageLoad(model.image ?: loadedImage)
+        coEvery { imageLoader.load(any()) } returns image.takeIf { model.isImageLoaded }
 
         // Act
         val actual = loader.load(OFFER_KEY)
@@ -89,14 +76,14 @@ internal class AdOfferLoaderTest {
         // Arrange
         Locale.setDefault(Locale.GERMANY)
         coEvery { tangemTechApi.getAdOffer(any(), any()) } returns ApiResponse.Success(response())
-        every { imagePreloader.preload(any()) } returns imageLoad(loadedImage)
+        coEvery { imageLoader.load(any()) } returns image
 
         // Act
         loader.load(OFFER_KEY)
 
         // Assert
         coVerify(exactly = 1) { tangemTechApi.getAdOffer(key = OFFER_KEY.value, language = "de") }
-        verify(exactly = 1) { imagePreloader.preload(IMAGE_URL) }
+        coVerify(exactly = 1) { imageLoader.load(IMAGE_URL) }
     }
 
     @Test
@@ -108,7 +95,7 @@ internal class AdOfferLoaderTest {
         loader.load(OFFER_KEY)
 
         // Assert
-        verify(exactly = 0) { imagePreloader.preload(any()) }
+        coVerify(exactly = 0) { imageLoader.load(any()) }
     }
 
     private fun provideTestModels() = listOf(
@@ -177,16 +164,11 @@ internal class AdOfferLoaderTest {
         LoadModel(name = "429", response = httpError(Code.TOO_MANY_REQUESTS, "")),
         LoadModel(
             name = "body out of contract",
-            response = apiError(ApiResponseError.UnknownException(JsonDataException("Required value 'title' missing"))),
+            response = apiError(ApiResponseError.UnknownException(IllegalArgumentException("Required value 'title' missing"))),
         ),
         LoadModel(name = "no network", response = apiError(ApiResponseError.NetworkException())),
         LoadModel(name = "timeout", response = apiError(ApiResponseError.TimeoutException())),
-        LoadModel(name = "image failed", response = ApiResponse.Success(response()), image = mockk<ErrorResult>()),
-        LoadModel(
-            name = "image that is not a bitmap",
-            response = ApiResponse.Success(response()),
-            image = mockk<SuccessResult> { every { drawable } returns mockk<Drawable>() },
-        ),
+        LoadModel(name = "image failed", response = ApiResponse.Success(response()), isImageLoaded = false),
     )
 
     private fun response(
@@ -204,10 +186,6 @@ internal class AdOfferLoaderTest {
         image = image,
     )
 
-    private fun imageLoad(result: ImageResult): Disposable = mockk {
-        every { job } returns CompletableDeferred(result)
-    }
-
     @Suppress("UNCHECKED_CAST")
     private fun apiError(cause: ApiResponseError) = ApiResponse.Error(cause) as ApiResponse<AdOfferResponse>
 
@@ -217,7 +195,7 @@ internal class AdOfferLoaderTest {
     data class LoadModel(
         val name: String,
         val response: ApiResponse<AdOfferResponse>,
-        val image: ImageResult? = null,
+        val isImageLoaded: Boolean = true,
         val expected: AdOfferLoadResult = AdOfferLoadResult.RetryNextLaunch,
     ) {
         override fun toString(): String = name

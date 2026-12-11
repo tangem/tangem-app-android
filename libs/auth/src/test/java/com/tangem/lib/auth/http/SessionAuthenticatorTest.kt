@@ -70,6 +70,31 @@ class SessionAuthenticatorTest {
     }
 
     @Test
+    fun `GIVEN session auth interface WHEN unannotated method gets 401 THEN refresh and retry`() {
+        // Arrange
+        coEvery { refresher.refresh() } returns refreshedTokens.right()
+        coEvery { proofFactory.create(any(), any(), "new-access") } returns Some("fresh-proof")
+        val method = AuthenticatorProtectedApi::class.java.getMethod("foo")
+        val request = Request.Builder()
+            .url("https://example.com/api/v1/foo")
+            .tag(Invocation::class.java, Invocation.of(method, emptyList<Any>()))
+            .build()
+        val response = Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(401)
+            .message("test")
+            .build()
+
+        // Act
+        val retried = authenticator.authenticate(route = null, response = response)
+
+        // Assert
+        assertThat(retried?.header("Authorization")).isEqualTo("DPoP new-access")
+        assertThat(retried?.header("DPoP")).isEqualTo("fresh-proof")
+    }
+
+    @Test
     fun `401 on @RequiresDpopProof-only method does NOT trigger refresh — prevents recursion`() {
         val retried = authenticator.authenticate(
             route = null,
@@ -168,8 +193,14 @@ class SessionAuthenticatorTest {
         every { method.isAnnotationPresent(RequiresDpopProof::class.java) } returns dpop
         every { method.isAnnotationPresent(RequiresSessionRefresh::class.java) } returns sessionRefresh
         every { method.isAnnotationPresent(RequiresSessionAuth::class.java) } returns sessionAuth
+        every { method.declaringClass } returns Any::class.java
         val invocation = mockk<Invocation>()
         every { invocation.method() } returns method
         return invocation
     }
+}
+
+@RequiresSessionAuth
+private interface AuthenticatorProtectedApi {
+    fun foo()
 }

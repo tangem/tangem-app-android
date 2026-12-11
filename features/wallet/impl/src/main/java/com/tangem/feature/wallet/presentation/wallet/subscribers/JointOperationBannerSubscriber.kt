@@ -2,6 +2,7 @@ package com.tangem.feature.wallet.presentation.wallet.subscribers
 
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.yield.supply.usecase.YieldSupplyApyFlowUseCase
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletClickIntents
 import com.tangem.feature.wallet.presentation.wallet.domain.GetPendingJointOperationsFlowFactory
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
@@ -22,6 +23,7 @@ internal class JointOperationBannerSubscriber @AssistedInject constructor(
     private val stateController: WalletStateController,
     private val getPendingJointOperationsFlowFactory: GetPendingJointOperationsFlowFactory,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
+    private val yieldSupplyApyFlowUseCase: YieldSupplyApyFlowUseCase,
     private val clickIntents: WalletClickIntents,
 ) : WalletSubscriber() {
 
@@ -30,13 +32,16 @@ internal class JointOperationBannerSubscriber @AssistedInject constructor(
         return combine(
             flow = getPendingJointOperationsFlowFactory.create(userWallet),
             flow2 = getBalanceHidingSettingsUseCase().map { it.isBalanceHidden }.distinctUntilChanged(),
-        ) { operations, isBalanceHidden ->
+            // The banner of a request to turn Yield Mode on names the APY; it must not wait for the catalog
+            flow3 = yieldSupplyApyFlowUseCase().onStart { emit(emptyMap()) }.distinctUntilChanged(),
+        ) { operations, isBalanceHidden, yieldSupplyApyMap ->
             val converter = JointOperationBannerConverter(
                 isBalanceHidden = isBalanceHidden,
+                yieldSupplyApyMap = yieldSupplyApyMap,
                 onBannerClick = { operation ->
                     clickIntents.onJointOperationBannerClick(
                         userWalletId = userWallet.walletId,
-                        currency = operation.transfer.currency,
+                        currency = operation.subject.currency,
                         operationId = operation.operationId,
                     )
                 },

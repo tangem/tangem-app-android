@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
-import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.subscribe
@@ -19,9 +18,10 @@ import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
-import com.tangem.core.decompose.navigation.getOrCreateTyped
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.core.navigation.impl.router.RootNavigation
 import com.tangem.core.ui.UiDependencies
+import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
@@ -51,6 +51,7 @@ import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.android.create
 import com.tangem.sdk.api.BackupServiceProvider
+import com.tangem.store.features.adoffer.api.AdOfferService
 import com.tangem.tap.LockUserWalletsTimer
 import com.tangem.tap.common.analytics.appsflyer.AppsFlyerDeeplinkRouter
 import com.tangem.tap.features.hot.TangemHotSDKProxy
@@ -59,10 +60,10 @@ import com.tangem.tap.features.scanfails.ScanFailsRequesterProxy
 import com.tangem.tap.routing.InitialRoute
 import com.tangem.tap.routing.RootContent
 import com.tangem.tap.routing.component.RoutingComponent
-import com.tangem.tap.routing.component.RoutingComponent.Child
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
 import com.tangem.tap.routing.utils.PromoPageRouter
+import com.tangem.tap.routing.utils.recoverStack
 import com.tangem.tap.routing.utils.RootDeepLinkDispatcher
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.wallet.R
@@ -78,6 +79,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted val launchMode: InitScreenLaunchMode,
     private val childFactory: ChildFactory,
+    rootNavigation: RootNavigation,
     private val uiDependencies: UiDependencies,
     private val wcRoutingComponentFactory: WcRoutingComponent.Factory,
     private val campaignsComponentFactory: CampaignsComponent.Factory,
@@ -104,6 +106,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     private val allServicesFeatureToggles: AllServicesFeatureToggles,
+    private val adOfferService: AdOfferService,
 ) : RoutingComponent,
     AppComponentContext by context {
 
@@ -148,9 +151,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val callProtectionComponent: CallProtectionComponent =
         callProtectionComponentFactory.create(child("callProtectionComponent"), Unit)
 
-    private val navigation = navigationProvider.getOrCreateTyped<FeatureEntry>()
+    private val navigation = rootNavigation.stackNavigation
 
-    private val stack: Value<ChildStack<FeatureEntry, Child>> = childStack(
+    private val stack: Value<ChildStack<FeatureEntry, ComposableContentComponent>> = childStack(
         source = navigation,
         initialStack = { listOf(InitialRoute) },
         serializer = null, // never restored: a restored stack would skip unlocking the wallets
@@ -163,21 +166,26 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
                 analyticsExceptionHandler.sendException(
                     ExceptionAnalyticsEvent(exception = e, params = mapOf("Category" to "App Routing")),
                 )
-                Child.DummyComponent
+                EmptyChild
             }
         },
     )
 
     private val currentRoute = MutableStateFlow<FeatureEntry?>(null)
 
+    private var lastShownStack: List<FeatureEntry> = listOf(InitialRoute)
+
     init {
         stack.subscribe(lifecycle) { stack ->
-            // Handle DummyComponent by popping it immediately
-            if (stack.active.instance is Child.DummyComponent) {
-                navigation.pop()
+            val routes = stack.items.map { it.configuration }
+            val failedRoutes = stack.items.filter { it.instance === EmptyChild }.map { it.configuration }.toSet()
+            if (failedRoutes.isNotEmpty()) {
+                recoverStack(routes, failedRoutes, lastShownStack)
+                    ?.let { recoveredStack -> router.navigate(transformer = { recoveredStack }) }
                 return@subscribe
             }
 
+            lastShownStack = routes
             currentRoute.value = stack.active.configuration
             wcRoutingComponent.onRootScreenChange(isWalletConnectRequestAllowed(stack.active.configuration))
         }
@@ -201,6 +209,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     }
 
     private suspend fun resolveAndNavigate() {
+        adOfferService.start()
         appStartupGateComponent.await()
         navigateToStartRoute()
     }
@@ -231,7 +240,11 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     // AppsFlyer deep links (referral, tpay_mobileonboard) are routed reactively by AppsFlyerDeeplinkRouter
     // once we settle on a screen a deep link may leave — not resolved here.
-    private fun navigateForEmptyWallets(): FeatureEntry = IntroductionFeatureEntry(launchMode = launchMode)
+    private suspend fun navigateForEmptyWallets(): FeatureEntry {
+        // A shown startup gate has already taken the splash down, so waiting would leave a blank screen
+        if (launchMode == InitScreenLaunchMode.Standard && !isInitialized.value) adOfferService.awaitStartOffer()
+        return IntroductionFeatureEntry(launchMode = launchMode)
+    }
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -268,6 +281,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             },
         )
     }
+
+    /** Stands in for a screen whose component failed to be created, and is dropped from the stack right away. */
+    private object EmptyChild : ComposableContentComponent by ComposableContentComponent.EMPTY
 
     @AssistedFactory
     interface Factory : RoutingComponent.Factory {

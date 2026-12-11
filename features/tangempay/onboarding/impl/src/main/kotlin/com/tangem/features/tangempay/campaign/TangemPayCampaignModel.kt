@@ -8,7 +8,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.appsflyer.usecase.ClearAppsFlyerDeeplinkUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -102,6 +102,9 @@ internal class TangemPayCampaignModel @Inject constructor(
             )
         }
     }
+
+    // The campaign selector lists no added wallets: it is opened without them
+    override fun onAddedWalletSelected(userWalletId: UserWalletId) = Unit
 
     override fun onWalletSelectorDismiss() {
         bottomSheetNavigation.dismiss()

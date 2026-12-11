@@ -12,7 +12,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.DefaultComponentContext
-import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.create
@@ -22,10 +21,8 @@ import com.arkivanov.essenty.lifecycle.pause
 import com.arkivanov.essenty.lifecycle.resume
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.di.ModelComponent
-import com.tangem.core.decompose.navigation.AppNavigationProvider
-import com.tangem.core.decompose.navigation.DummyRouter
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.DummyRouter
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.DefaultUiMessageSender
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.EventMessageEffect
@@ -122,11 +119,6 @@ private class TesterAppComponentContext(
     override val componentScope: CoroutineScope =
         CoroutineScope(context = dispatchers.mainImmediate + SupervisorJob())
             .also { scope -> componentContext.lifecycle.doOnDestroy(scope::cancel) }
-
-    override val navigationProvider: AppNavigationProvider = object : AppNavigationProvider {
-        private val navigation = StackNavigation<Route>()
-        override fun getOrCreate(): StackNavigation<Route> = navigation
-    }
 
     override val router: Router = DummyRouter()
 

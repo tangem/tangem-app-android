@@ -5,7 +5,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -173,11 +173,7 @@ internal class TangemPayCardActivationModel @Inject constructor(
         }
     }
 
-    private fun idleHint(): TextReference = if (params.isRedesigned) {
-        resourceReference(R.string.tangempay_activate_card_description)
-    } else {
-        resourceReference(R.string.tangempay_card_activation_description)
-    }
+    private fun idleHint(): TextReference = resourceReference(R.string.tangempay_activate_card_description)
 
     private fun setSubmitFinished() {
         uiState.update { current ->

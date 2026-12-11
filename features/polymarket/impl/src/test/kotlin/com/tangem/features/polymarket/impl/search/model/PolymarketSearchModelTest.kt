@@ -2,7 +2,7 @@ package com.tangem.features.polymarket.impl.search.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.ModalMessage
@@ -12,11 +12,13 @@ import com.tangem.domain.polymarket.model.PolymarketSearchBatchFlow
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchingContext
 import com.tangem.domain.polymarket.model.PolymarketSearchConfig
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.search.PolymarketSearchComponent
 import com.tangem.features.polymarket.impl.search.ui.state.PolymarketSearchUM
@@ -273,7 +275,11 @@ internal class PolymarketSearchModelTest {
         // Assert
         verify {
             router.push(
-                PolymarketRoute.EventDetails(eventId = "event-1", userWalletId = userWalletId, isSoccerMatch = false),
+                PolymarketRoute.EventDetails(
+                    eventId = "event-1",
+                    userWalletId = userWalletId,
+                    kind = PolymarketEventKind.Event,
+                ),
                 any(),
             )
         }
@@ -306,6 +312,7 @@ internal class PolymarketSearchModelTest {
                     userWalletId = userWalletId,
                     marketId = "market-1",
                     assetId = "asset-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
                 ),
                 any(),
             )

@@ -3,8 +3,8 @@ package com.tangem.features.polymarket.impl.crypto.model
 import com.tangem.domain.polymarket.model.PolymarketCryptoPricePoint
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
 import com.tangem.domain.polymarket.model.PolymarketCryptoWinner
+import com.tangem.domain.polymarket.model.PolymarketHeldShares
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
-import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.cryptoWinner
 
 /** What the crypto Up/Down screen has to show, before any formatting. */
@@ -25,7 +25,7 @@ internal sealed interface PolymarketCryptoEventState {
      * @property quotes live quotes of the shown market's outcomes by asset id; none once the window has ended
      * @property positions what the user holds in the shown market's outcomes by asset id; none once the window
      *  has ended
-     * @property confirming outcomes of the shown market with an order placed here that [positions] do not show yet
+     * @property confirming outcomes of the shown market with an order that [positions] do not show yet
      */
     data class Content(
         val windows: PolymarketCryptoWindows,
@@ -33,7 +33,7 @@ internal sealed interface PolymarketCryptoEventState {
         val points: List<PolymarketCryptoPricePoint>,
         val isPriceUnavailable: Boolean,
         val quotes: Map<String, PolymarketLiveQuote>,
-        val positions: Map<String, PolymarketPosition.Open> = emptyMap(),
+        val positions: Map<String, PolymarketHeldShares> = emptyMap(),
         val confirming: Set<String> = emptySet(),
     ) : PolymarketCryptoEventState {
 

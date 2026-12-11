@@ -12,4 +12,6 @@ enum class StoryV2Type {
 
     /** Selling story shown before the Hardware wallet screen. Its composition is delivered remotely. */
     HARDWARE_UPGRADE,
+
+    PREDICTIONS_ONBOARDING,
 }

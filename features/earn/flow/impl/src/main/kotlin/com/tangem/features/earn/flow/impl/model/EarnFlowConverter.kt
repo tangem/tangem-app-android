@@ -11,7 +11,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
@@ -34,6 +34,8 @@ import com.tangem.features.earn.flow.impl.ui.state.EarnConfirmUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnIconsUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnResultUM
+import com.tangem.features.earn.product.api.product.EarnHowItWorks
+import com.tangem.features.earn.product.api.product.EarnProvider
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnValue
@@ -75,6 +77,7 @@ internal class EarnFlowConverter @Inject constructor() {
             clickIntents = screens.clickIntents,
             callbacks = screens.amountCallbacks,
             source = state.source,
+            howItWorks = state.howItWorks,
         )
     }
 
@@ -111,7 +114,7 @@ internal class EarnFlowConverter @Inject constructor() {
             status = status,
             explorerUrl = state.explorerUrl,
             subtitle = result.subtitle ?: amountAndDate(state),
-            product = screens.product,
+            provider = screens.product.provider,
             callbacks = screens.resultCallbacks,
         )
     }
@@ -129,6 +132,7 @@ internal class EarnFlowConverter @Inject constructor() {
         clickIntents: AmountScreenClickIntents,
         callbacks: EarnAmountCallbacks,
         source: AccountTitleUM? = null,
+        howItWorks: EarnHowItWorks? = product.howItWorks,
     ): EarnAmountUM = EarnAmountUM(
         title = action.title(product.title),
         amountState = amountState.forEarnCard(
@@ -152,7 +156,7 @@ internal class EarnFlowConverter @Inject constructor() {
             isLoading = isPreparing,
             onClick = callbacks.onSubmit,
         ),
-        onHowItWorksClick = callbacks.onHowItWorksClick.takeIf { product.howItWorks != null },
+        onHowItWorksClick = callbacks.onHowItWorksClick.takeIf { howItWorks != null },
         isFromPosition = action.isFromPosition,
     )
 
@@ -173,7 +177,7 @@ internal class EarnFlowConverter @Inject constructor() {
         isHoldToConfirm: Boolean,
         callbacks: EarnConfirmCallbacks,
     ): EarnConfirmUM = EarnConfirmUM(
-        icons = icons(status, product),
+        icons = icons(status, product.provider),
         amountFiat = appCurrency
             ?.let { getFiatReference(plan?.expectedAmount, status.value.fiatRate, it) }
             ?: TextReference.EMPTY,
@@ -213,10 +217,10 @@ internal class EarnFlowConverter @Inject constructor() {
         status: CryptoCurrencyStatus,
         explorerUrl: String?,
         subtitle: TextReference?,
-        product: EarnFlowProduct,
+        provider: EarnProvider,
         callbacks: EarnResultCallbacks,
     ): EarnResultUM = EarnResultUM(
-        icons = icons(status, product),
+        icons = icons(status, provider),
         asset = result.asset,
         variant = txStatus.toVariant(),
         title = result.title,
@@ -235,9 +239,21 @@ internal class EarnFlowConverter @Inject constructor() {
         onClose = { callbacks.onExit(EarnFlowExit.Done) },
     )
 
+    private fun amountAndDate(state: EarnFlowState): TextReference? = amountAndDate(
+        timestamp = state.resultTimestamp,
+        amount = state.sentAmount,
+        status = state.status,
+        appCurrency = state.appCurrency,
+    )
+
     /** "$2,130.88 · 2 May 2024, 09:41": the default subtitle of a result the product leaves without one. */
-    private fun amountAndDate(state: EarnFlowState): TextReference? {
-        val timestamp = state.resultTimestamp ?: return null
+    fun amountAndDate(
+        timestamp: Long?,
+        amount: BigDecimal?,
+        status: CryptoCurrencyStatus?,
+        appCurrency: AppCurrency?,
+    ): TextReference? {
+        timestamp ?: return null
         val date = resourceReference(
             id = R.string.send_date_format,
             formatArgs = wrappedList(
@@ -245,9 +261,9 @@ internal class EarnFlowConverter @Inject constructor() {
                 timestamp.toTimeFormat(),
             ),
         )
-        val appCurrency = state.appCurrency ?: return date
-        val amount = state.sentAmount ?: return date
-        val fiat = getFiatReference(amount, state.status?.value?.fiatRate, appCurrency) ?: return date
+        appCurrency ?: return date
+        amount ?: return date
+        val fiat = getFiatReference(amount, status?.value?.fiatRate, appCurrency) ?: return date
         return combinedReference(fiat, stringReference(SUBTITLE_SEPARATOR), date)
     }
 
@@ -290,9 +306,9 @@ internal class EarnFlowConverter @Inject constructor() {
             )
         }.toImmutableList()
 
-    private fun icons(status: CryptoCurrencyStatus, product: EarnFlowProduct) = EarnIconsUM(
+    private fun icons(status: CryptoCurrencyStatus, provider: EarnProvider) = EarnIconsUM(
         currency = iconStateConverter.convert(status.currency),
-        provider = product.provider.icon,
+        provider = provider.icon,
     )
 
     /**

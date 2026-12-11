@@ -8,7 +8,6 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
@@ -63,8 +62,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     private val getBankAccountsUseCase: GetBankAccountsUseCase = mockk()
     private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase = mockk()
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase = mockk()
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
-    private val speiAvailability = BankWithdrawSpeiAvailability(moneyAccountFeatureToggles)
     private val onWithdrawSent: () -> Unit = mockk(relaxed = true)
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
@@ -80,7 +77,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         coEvery { getBankAccountsUseCase(userWalletId, any()) } returns emptyList<BankAccount>().right()
         coEvery { getTangemPayCountriesUseCase() } returns emptyList<TangemPayCountry>().right()
         coEvery { getTangemPayRegionsUseCase(any()) } returns emptyList<TangemPayRegion>().right()
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns false
     }
 
     @Test
@@ -102,6 +98,21 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
         // Assert
         verify(exactly = 1) { onWithdrawSent() }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN success screen not shown yet WHEN it is shown THEN the model reports it as shown`() {
+        // Arrange
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal)
+        val wasShown = model.isSuccessShown.value
+
+        // Act
+        model.onSuccessShown()
+
+        // Assert
+        assertThat(wasShown).isFalse()
+        assertThat(model.isSuccessShown.value).isTrue()
         model.onDestroy()
     }
 
@@ -338,12 +349,9 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
     @ParameterizedTest
     @MethodSource("provideSpeiRecipientsModels")
-    fun `GIVEN source account and MXN toggle WHEN model created THEN CLABE recipients loaded only with SPEI`(
+    fun `GIVEN source account WHEN model created THEN CLABE recipients loaded only for the Money account`(
         model: SpeiRecipientsModel,
     ) {
-        // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
-
         // Act
         val wizard = createModel(BankWithdrawEntry.NewPersonal, sourceAccount = model.sourceAccount)
 
@@ -641,31 +649,16 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     private fun provideSpeiRecipientsModels() = listOf(
         SpeiRecipientsModel(
             sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
-            isMxnEnabled = true,
             expectedIncludeSpei = true,
         ),
-        SpeiRecipientsModel(
-            sourceAccount = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
-            isMxnEnabled = false,
-            expectedIncludeSpei = false,
-        ),
-        SpeiRecipientsModel(
-            sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
-            isMxnEnabled = true,
-            expectedIncludeSpei = false,
-        ),
+        SpeiRecipientsModel(sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId), expectedIncludeSpei = false),
     )
 
-    data class SpeiRecipientsModel(
-        val sourceAccount: BankWithdrawSourceAccount,
-        val isMxnEnabled: Boolean,
-        val expectedIncludeSpei: Boolean,
-    )
+    data class SpeiRecipientsModel(val sourceAccount: BankWithdrawSourceAccount, val expectedIncludeSpei: Boolean)
 
     @Test
     fun `GIVEN money account SPEI send WHEN order signed THEN send succesfull carries the SPEI method`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
         model.onAmountConfirmed(speiAmount(BigDecimal("500")))
 
@@ -686,7 +679,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     @Test
     fun `GIVEN money account saved entry WHEN its recipient loads THEN recipient selected sent with its rail`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         coEvery { getBankAccountsUseCase(userWalletId, any()) } returns
             listOf(bankAccount(id = "acc-1", rail = BankRail.WIRE)).right()
 
@@ -703,7 +695,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     @Test
     fun `GIVEN money account form WHEN a suggested recipient is picked THEN recipient selected sent with its rail`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
 
         // Act
@@ -717,24 +708,8 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     }
 
     @Test
-    fun `GIVEN MXN toggle off WHEN a saved recipient is picked outside the list THEN recipient selected not sent`() {
-        // Arrange
-        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns
-            listOf(bankAccount(id = "acc-1", rail = BankRail.WIRE)).right()
-
-        // Act
-        val model = createModel(entry = BankWithdrawEntry.Saved("acc-1"), sourceAccount = MONEY_ACCOUNT)
-        model.onSavedRecipientSelected(bankAccount(id = "acc-2", rail = BankRail.ACH))
-
-        // Assert
-        verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.OfframpRecipientSelected>()) }
-        model.onDestroy()
-    }
-
-    @Test
     fun `GIVEN recipient form opened twice WHEN reported THEN form opened sent once with the rail and type`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
         model.onAmountConfirmed(speiAmount(BigDecimal("500")))
 
@@ -758,7 +733,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     @Test
     fun `GIVEN no rail picked yet WHEN recipient form reported THEN nothing sent until a rail exists`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
         model.onRecipientFormOpened()
 
@@ -774,7 +748,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     @Test
     fun `GIVEN quotes for one amount and then another WHEN shown THEN quote shown sent once per amount`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
         model.onAmountConfirmed(speiAmount(BigDecimal("500")))
 
@@ -798,7 +771,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     @Test
     fun `GIVEN new recipient accepted twice and another once WHEN reported THEN recipient saved sent per recipient`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
         val recipient = bankAccount(id = "acc-1").details
         val other = bankAccount(id = "acc-2", accountNumber = "1111111111").details
@@ -823,7 +795,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     @Test
     fun `GIVEN new recipient refused twice WHEN reported THEN recipient save failed sent each time`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
         val recipient = bankAccount().details.copy(rail = BankRail.SPEI)
 
@@ -849,7 +820,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         testModel: SendAttemptModel,
     ) {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val sentEvents = mutableListOf<AnalyticsEvent>()
         every { analytics.send(capture(sentEvents)) } returns Unit
         val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
@@ -911,7 +881,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     @Test
     fun `GIVEN payment account WHEN quote, recipient and send results reported THEN no money account event sent`() {
         // Arrange
-        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal)
         model.onAmountConfirmed(speiAmount(BigDecimal("500")))
 
@@ -954,9 +923,7 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         getBankAccountsUseCase = getBankAccountsUseCase,
         getTangemPayCountriesUseCase = getTangemPayCountriesUseCase,
         getTangemPayRegionsUseCase = getTangemPayRegionsUseCase,
-        speiAvailability = speiAvailability,
-        withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
-        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+        withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
     )
 
     private companion object {

@@ -10,12 +10,11 @@ import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.media.VideoFrameSize
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.dialog.Dialogs.hotWalletCreationNotSupportedDialog
@@ -26,7 +25,7 @@ import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.cloudbackup.usecase.ResolveCloudRestoreBackupsUseCase
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.IntroductionComponent
 import com.tangem.features.introduction.impl.R
@@ -38,11 +37,16 @@ import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.storiesv2.StoriesV2PendingAction
 import com.tangem.features.storiesv2.StoriesV2Result
+import com.tangem.store.features.adoffer.api.AdOfferService
+import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -59,7 +63,6 @@ internal class IntroductionModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     paramsContainer: ParamsContainer,
     videoFactory: LoopingVideoController.Factory,
-    private val urlOpener: UrlOpener,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val entryReasonTracker: IntroductionEntryReasonTracker,
     private val router: Router,
@@ -72,8 +75,9 @@ internal class IntroductionModel @Inject constructor(
     private val mobileWalletCreator: IntroductionMobileWalletCreator,
     private val referral: IntroductionReferral,
     private val legalLinks: IntroductionLegalLinks,
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
+    private val tangemShopOpener: TangemShopOpener,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
+    adOfferService: AdOfferService,
 ) : Model(), HaveWalletSheetController.Host, IntroductionStories.Host {
 
     private val params = paramsContainer.require<IntroductionComponent.Params>()
@@ -83,6 +87,21 @@ internal class IntroductionModel @Inject constructor(
     private var isCreatingMobileWallet = false
     private var isScanningCard = false
     private var isSigningInSocially = false
+
+    /** Not cancellable: an NFC launch can open the wallet before the reason resolves, and the opening still counts. */
+    private val screenOpenedReport: Job = modelScope.launch {
+        withContext(NonCancellable) { entryReasonTracker.reportOpening(params.entryReason) }
+    }
+
+    private val adOffer = IntroductionAdOffer(
+        params = params,
+        adOfferService = adOfferService,
+        analyticsEventHandler = analyticsEventHandler,
+        awaitScreenOpenedReport = { screenOpenedReport.join() },
+    )
+
+    /** Fires whenever something may have stopped covering the screen; the offer re-checks [isScreenFree] on each. */
+    private val screenCoverChanges = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val video = videoFactory.create(
         scope = modelScope,
@@ -111,15 +130,13 @@ internal class IntroductionModel @Inject constructor(
         host = this,
         scope = modelScope,
         analyticsEventHandler = analyticsEventHandler,
-        urlOpener = urlOpener,
-        generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
+        tangemShopOpener = tangemShopOpener,
     )
 
     private val store = IntroductionStore(
         scope = modelScope,
         analyticsEventHandler = analyticsEventHandler,
-        urlOpener = urlOpener,
-        generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
+        tangemShopOpener = tangemShopOpener,
     )
 
     val storiesNavigation: SlotNavigation<Unit> get() = stories.navigation
@@ -130,6 +147,7 @@ internal class IntroductionModel @Inject constructor(
         field = MutableStateFlow(
             IntroductionUM(
                 scenes = welcomeScenes,
+                adOffer = adOffer.offer.value,
                 bottomSheetConfig = null,
                 haveWalletBottomSheetConfig = null,
                 socialLoginProgress = null,
@@ -146,8 +164,6 @@ internal class IntroductionModel @Inject constructor(
     override val haveWalletSheetConfig: TangemBottomSheetConfig? get() = uiState.value.haveWalletBottomSheetConfig
 
     init {
-        reportScreenOpened()
-
         // A sheet opened before availability resolves captured no social row, so refresh brings it in.
         modelScope.launch {
             socialLoginHandler.resolveProvider()
@@ -157,6 +173,12 @@ internal class IntroductionModel @Inject constructor(
         if (params.launchMode == InitScreenLaunchMode.WithCardScan) {
             launchCardScan(onNavigatedAway = ::onTerminalFlowEntered, onFailed = {})
         }
+
+        modelScope.launch { adOffer.offer.drop(1).collect(::onAdOfferChanged) }
+        // Not immediate: a tap that closes one thing and opens the next settles before the screen counts as free
+        modelScope.launch(dispatchers.main) {
+            adOffer.showWhenScreenFree(screenChanges = screenCoverChanges, isScreenFree = ::isScreenFree)
+        }
     }
 
     override fun onDestroy() {
@@ -164,12 +186,8 @@ internal class IntroductionModel @Inject constructor(
         super.onDestroy()
     }
 
-    /** Not cancellable: an NFC launch can open the wallet before the reason resolves, and the opening still counts. */
-    private fun reportScreenOpened() {
-        modelScope.launch { withContext(NonCancellable) { entryReasonTracker.reportOpening(params.entryReason) } }
-    }
-
     private fun reportVideoFailed(hasRenderedFrame: Boolean) {
+        if (adOffer.offer.value != null) return
         val stage = if (hasRenderedFrame) {
             IntroductionProcess.WelcomeMediaError.Stage.Playback
         } else {
@@ -191,16 +209,37 @@ internal class IntroductionModel @Inject constructor(
             video.restart()
         }
         applyVideoRunning()
+        onScreenCoverChanged()
     }
 
-    override fun onStoryVisibilityChanged() = applyVideoRunning()
+    override fun onStoryVisibilityChanged() {
+        applyVideoRunning()
+        onScreenCoverChanged()
+    }
 
     /**
      * A slot child leaves its host resumed, so returning from background while the story plays would otherwise
      * restart the video behind it.
      */
     private fun applyVideoRunning() {
-        video.setRunning(isRunning = isScreenResumed && !stories.isShown)
+        video.setRunning(isRunning = isScreenResumed && !stories.isShown && adOffer.offer.value == null)
+    }
+
+    /** A swapped offer stays for the rest of the screen: the video stops under the fade and lets its player go. */
+    private fun onAdOfferChanged(offer: AdOfferUM?) {
+        if (offer != null) {
+            video.setRunning(isRunning = false)
+            video.release()
+        }
+        uiState.update { it.copy(adOffer = offer) }
+        applyVideoRunning()
+    }
+
+    private fun isScreenFree(): Boolean =
+        isScreenResumed && !isAnySheetShown() && !isStoryOnScreen() && !isWalletFlowRunning()
+
+    private fun onScreenCoverChanged() {
+        screenCoverChanges.tryEmit(Unit)
     }
 
     private fun onCreateWalletClick() {
@@ -270,6 +309,7 @@ internal class IntroductionModel @Inject constructor(
     /** Keeps the content so the sheet can play its exit animation instead of vanishing. */
     private fun onBottomSheetDismissed() {
         uiState.update { it.copy(bottomSheetConfig = it.bottomSheetConfig?.copy(isShown = false)) }
+        onScreenCoverChanged()
     }
 
     private fun onCreateWalletSheetCollapsed() {
@@ -307,6 +347,7 @@ internal class IntroductionModel @Inject constructor(
     private fun setSigningInSocially(isSigningIn: Boolean) {
         isSigningInSocially = isSigningIn
         refreshOpenSheets()
+        onScreenCoverChanged()
     }
 
     private fun refreshOpenSheets() {
@@ -373,6 +414,7 @@ internal class IntroductionModel @Inject constructor(
                 )
             } finally {
                 isScanningCard = false
+                onScreenCoverChanged()
             }
         }
     }
@@ -415,6 +457,7 @@ internal class IntroductionModel @Inject constructor(
             val config = state.bottomSheetConfig?.let { createWalletBottomSheetConfig().copy(isShown = it.isShown) }
             state.copy(bottomSheetConfig = config)
         }
+        onScreenCoverChanged()
     }
 
     private fun onIHaveWalletClick() {
@@ -444,6 +487,7 @@ internal class IntroductionModel @Inject constructor(
 
     override fun updateHaveWalletSheetConfig(transform: (TangemBottomSheetConfig?) -> TangemBottomSheetConfig?) {
         uiState.update { it.copy(haveWalletBottomSheetConfig = transform(it.haveWalletBottomSheetConfig)) }
+        onScreenCoverChanged()
     }
 
     /** The sheet row reports itself as `Button - Sign In With Card`; `Button - Scan Card` belongs to the story. */

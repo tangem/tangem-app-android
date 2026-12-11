@@ -2,8 +2,8 @@ package com.tangem.features.tangempay.di
 
 import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
-import com.tangem.features.tangempay.component.kyc.KycRejectedModel
 import com.tangem.features.tangempay.model.TangemPayAccountsBlockModel
+import com.tangem.features.tangempay.model.TangemPayKycStatusModel
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -21,6 +21,6 @@ internal interface TangemPayMainModelModule {
 
     @Binds
     @IntoMap
-    @ClassKey(KycRejectedModel::class)
-    fun bindKycRejectedModel(model: KycRejectedModel): Model
+    @ClassKey(TangemPayKycStatusModel::class)
+    fun bindTangemPayKycStatusModel(model: TangemPayKycStatusModel): Model
 }

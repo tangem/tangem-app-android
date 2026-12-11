@@ -65,6 +65,6 @@ internal class PlacePredictionOrderTotalTest {
         expected = total.add(feeTotal),
         feeTotal = feeTotal,
         total = total,
-        signable = SignableQuoteUM(quote = mockk(), receivedAtMillis = 0L, assetId = "asset"),
+        signable = SignableQuoteUM(quote = mockk(), request = mockk(), receivedAtMillis = 0L),
     )
 }

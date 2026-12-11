@@ -34,11 +34,11 @@ import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerW4
 import com.tangem.core.ui.components.marketprice.PriceChangeInPercent
 import com.tangem.core.ui.components.marketprice.PriceChangeType
-import com.tangem.core.ui.ds.badge.*
-import com.tangem.core.ui.ds.image.TangemIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.image.TangemIcon
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.LocalIsInDarkTheme
@@ -223,10 +223,9 @@ private fun RowScope.StakingRate(stakingRate: TextReference, modifier: Modifier 
     TangemBadge(
         modifier = modifier.alignByBaseline(),
         text = stakingRate,
-        shape = TangemBadgeShape.Rounded,
-        size = TangemBadgeSize.X4,
-        type = TangemBadgeType.Tinted,
-        color = TangemBadgeColor.Gray,
+        size = TangemBadge.Size.X4,
+        variant = TangemBadge.Variant.Tinted,
+        status = TangemBadge.Status.Neutral,
     )
 }
 

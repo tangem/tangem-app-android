@@ -8,6 +8,7 @@ import com.tangem.common.extensions.toHexString
 import com.tangem.data.polymarket.signing.PolymarketDigestFactory
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketRepository
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
@@ -27,6 +28,7 @@ internal class DefaultPolymarketSessionCredentialsProvider @Inject constructor(
     private val sessionKeyStore: PolymarketSessionKeyStore,
     private val polymarketRepository: PolymarketRepository,
     private val digestFactory: PolymarketDigestFactory,
+    private val serverClock: PolymarketServerClock,
 ) : PolymarketSessionCredentialsProvider {
 
     private val identities = ConcurrentHashMap<UserWalletId, PolymarketClobIdentity.Session>()
@@ -63,7 +65,7 @@ internal class DefaultPolymarketSessionCredentialsProvider @Inject constructor(
         userWalletId: UserWalletId,
         address: String,
     ): Either<PolymarketSessionKeyError, PolymarketL1Headers> {
-        val clobAuth = PolymarketClobAuthData(timestamp = (System.currentTimeMillis() / MILLIS_IN_SECOND).toString())
+        val clobAuth = PolymarketClobAuthData(timestamp = (serverClock.nowMillis() / MILLIS_IN_SECOND).toString())
         val digest = digestFactory.clobAuth(ownerAddress = address, data = clobAuth)
 
         return sessionKeyStore.sign(userWalletId = userWalletId, address = address, digest = digest).map { signature ->

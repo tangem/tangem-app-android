@@ -8,6 +8,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.utils.annotations.RemoveWithToggle
 
 internal class MoneyAccountAddFundsOptionsComponent(
     appComponentContext: AppComponentContext,
@@ -36,7 +37,13 @@ internal class MoneyAccountAddFundsOptionsComponent(
 internal interface MoneyAccountAddFundsOptionsListener {
     fun onSwapClick()
     fun onReceiveClick(depositAddress: String)
+    fun onBankDetailsClick()
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onBankDetailsLoaded(bankCredentials: List<BankCredentials>)
+
+    @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
     fun onBankingDetailsLoadFailed()
+
     fun onDismissAddFunds()
 }

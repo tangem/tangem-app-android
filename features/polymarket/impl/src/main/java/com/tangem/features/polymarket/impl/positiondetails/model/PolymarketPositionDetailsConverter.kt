@@ -9,18 +9,22 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
+import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.common.formatSlippagePercent
 import com.tangem.features.polymarket.impl.common.outcomeAccent
+import com.tangem.features.polymarket.impl.common.resolvePositionOutcomePresentation
 import com.tangem.features.polymarket.impl.common.toBubbleVariant
 import com.tangem.features.polymarket.impl.common.toPolymarketPnl
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Content
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Notice
+import com.tangem.features.polymarket.impl.soccer.model.displayIconUrl
 import com.tangem.utils.StringsSigns.PLUS
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
@@ -33,14 +37,18 @@ internal class PolymarketPositionDetailsConverter :
 
     override fun convert(value: Input): Content.Data {
         val position = value.position
+        val matchingEvent = value.event?.takeIf { it.id == position.eventId }
+        val matchingMatch = value.match?.takeIf { position.parentEventId != null }
         val isResolved = position.resolutionStatus == PolymarketResolutionStatus.RESOLVED
         val entryPrice = position.avgPrice.formatPolymarketPrice(isResolved = isResolved)
         val currentPrice = position.curPrice.formatPolymarketPrice(isResolved = isResolved)
+        val positionIconUrl = position.iconUrl?.takeIf(String::isNotBlank)
+        val outcomePresentation = resolveOutcomePresentation(position, matchingEvent, matchingMatch)
 
         return Content.Data(
             summary = PolymarketPositionDetailsUM.Summary(
                 title = stringReference(position.title),
-                iconUrl = position.iconUrl,
+                iconUrl = positionIconUrl ?: matchingMatch?.displayIconUrl ?: matchingEvent?.displayIconUrl,
                 pnl = TangemPriceChange.State(
                     value = resourceReference(
                         R.string.common_crypto_fiat_format,
@@ -56,12 +64,12 @@ internal class PolymarketPositionDetailsConverter :
                     },
                 ),
                 currentValue = stringReference(position.currentValue.formatPolymarketMoney()),
-                outcomeLabel = stringReference(position.outcome),
-                outcomeVariant = position.outcomeAccent.toBubbleVariant(),
+                outcomeLabel = stringReference(outcomePresentation?.title ?: position.outcome),
+                outcomeVariant = (outcomePresentation?.accent ?: position.outcomeAccent).toBubbleVariant(),
                 payout = position.size.takeIf { position.hasPayoutEstimate }
                     ?.let { stringReference(it.formatPolymarketMoney()) },
             ),
-            event = event(position, value.event),
+            event = event(position = position, event = matchingEvent, match = matchingMatch),
             metrics = PolymarketPositionDetailsUM.Metrics(
                 quantity = stringReference(position.size.formatPolymarketShares()),
                 priceChanges = stringReference("$entryPrice → $currentPrice"),
@@ -84,6 +92,13 @@ internal class PolymarketPositionDetailsConverter :
         )
     }
 
+    private fun resolveOutcomePresentation(
+        position: PolymarketPosition.Open,
+        event: PolymarketEvent?,
+        match: PolymarketSoccerEvent?,
+    ): PolymarketOutcomePresentation? = match?.resolvePositionOutcomePresentation(position)
+        ?: event?.resolvePositionOutcomePresentation(position)
+
     private fun statusLabel(position: PolymarketPosition.Open): Int = when (position.resolutionStatus) {
         PolymarketResolutionStatus.OPEN -> R.string.prediction_positions_open
         PolymarketResolutionStatus.PENDING_RESOLUTION,
@@ -101,14 +116,31 @@ internal class PolymarketPositionDetailsConverter :
         PolymarketPositionResult.UNKNOWN, null -> R.string.prediction_positions_unknown
     }
 
-    private fun event(position: PolymarketPosition.Open, event: PolymarketEvent?): PolymarketPositionDetailsUM.Event? {
-        val matching = event?.takeIf { it.id == position.eventId }
-        val title = matching?.title ?: position.eventTitle ?: return null
-        return PolymarketPositionDetailsUM.Event(
-            title = stringReference(title),
-            iconUrl = matching?.iconUrl ?: matching?.imageUrl,
-            volume = matching?.volume?.let { stringReference(it.formatPolymarketVolume()) },
-        )
+    private fun event(
+        position: PolymarketPosition.Open,
+        event: PolymarketEvent?,
+        match: PolymarketSoccerEvent?,
+    ): PolymarketPositionDetailsUM.Event? {
+        val fallbackIcon = position.iconUrl?.takeIf(String::isNotBlank)
+        return when {
+            event != null -> PolymarketPositionDetailsUM.Event(
+                title = stringReference(event.title),
+                iconUrl = event.displayIconUrl ?: fallbackIcon,
+                volume = event.volume?.let { stringReference(it.formatPolymarketVolume()) },
+            )
+            match != null -> PolymarketPositionDetailsUM.Event(
+                title = stringReference(match.title),
+                iconUrl = match.displayIconUrl ?: fallbackIcon,
+                volume = match.volume?.let { stringReference(it.formatPolymarketVolume()) },
+            )
+            else -> position.eventTitle?.let { title ->
+                PolymarketPositionDetailsUM.Event(
+                    title = stringReference(title),
+                    iconUrl = fallbackIcon,
+                    volume = null,
+                )
+            }
+        }
     }
 
     private fun BigDecimal.signedMoney(): String {
@@ -119,8 +151,12 @@ internal class PolymarketPositionDetailsConverter :
     data class Input(
         val position: PolymarketPosition.Open,
         val event: PolymarketEvent? = null,
+        val match: PolymarketSoccerEvent? = null,
     )
 }
+
+private val PolymarketEvent.displayIconUrl: String?
+    get() = iconUrl?.takeIf(String::isNotBlank) ?: imageUrl?.takeIf(String::isNotBlank)
 
 private val PolymarketPosition.Open.hasPayoutEstimate: Boolean
     get() = resolutionStatus != PolymarketResolutionStatus.RESOLVED && result == null && !isRedeemable

@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.presentation.wallet.analytics.utils
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
@@ -98,7 +97,7 @@ internal class WalletWarningsAnalyticsSenderTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(any<MainScreenAnalyticsEvent.NoticeSoftUpdate>())
+            analyticsEventHandler.send(any<WalletScreenAnalyticsEvent.MainScreen.NoticeSoftUpdate>())
         }
     }
 

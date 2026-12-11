@@ -1,7 +1,7 @@
 package com.tangem.features.earn.impl
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest

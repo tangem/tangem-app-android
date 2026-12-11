@@ -47,16 +47,16 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.tangempay.WithdrawalResult
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
+import com.tangem.domain.polymarket.interactor.PredictionWithdrawalOutcome
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
-import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
-import com.tangem.domain.polymarket.model.PreparedPredictionWithdrawal
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.IsFeeApproximateUseCase
@@ -1324,7 +1324,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { predictionFundingWindow.open(userWalletId) }
+        verify(exactly = 1) { predictionFundingWindow.openForDeposit(userWalletId) }
         verify { router.replaceAll(SwapRoute.Success) }
         model.onDestroy()
     }
@@ -1339,7 +1339,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { predictionFundingWindow.open(userWalletId) }
+        verify(exactly = 1) { predictionFundingWindow.openForDeposit(userWalletId) }
         verify { router.replaceAll(SwapRoute.Success) }
         model.onDestroy()
     }
@@ -1523,6 +1523,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         advanceUntilIdle()
 
         // Assert
+        verify(exactly = 0) { predictionFundingWindow.openForDeposit(any()) }
         verify(exactly = 0) { predictionFundingWindow.open(any()) }
         verify { router.replaceAll(SwapRoute.Success) }
         model.onDestroy()
@@ -1727,7 +1728,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         }
 
     @Test
-    fun `GIVEN a prediction withdraw WHEN confirmed THEN it is signed at once, tracked and the transfer success screen opens`() =
+    fun `GIVEN a prediction withdraw WHEN it is sent THEN it is tracked and the transfer success screen opens`() =
         runTest {
             // Arrange
             stubResolvedPredictionPair(destination = polygonUsdcDestination())
@@ -1735,10 +1736,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             stubTransferStateBuilderPassthrough()
             stubStoredPolymarketAddresses()
             every { swapTransferStateBuilder.createPredictionWithdrawalSentState(any(), any()) } answers { firstArg() }
-            val prepared = preparedWithdrawal()
-            val receipt: PredictionWithdrawalReceipt = mockk()
-            coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns prepared.right()
-            coEvery { submitPredictionWithdrawalInteractor.confirm(prepared) } returns receipt.right()
+            coEvery { submitPredictionWithdrawalInteractor.withdraw(any()) } returns
+                PredictionWithdrawalOutcome.SENT.right()
             val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
             val bottomSheetSlot = SlotTracker(model.flatSheetSlotNavigation)
             advanceUntilIdle()
@@ -1751,8 +1750,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
             // Assert
             coVerifyOrder {
-                submitPredictionWithdrawalInteractor.prepare(any())
-                submitPredictionWithdrawalInteractor.confirm(prepared)
+                submitPredictionWithdrawalInteractor.withdraw(any())
                 predictionWithdrawalTracker.track(userWalletId)
             }
             verify { swapTransferStateBuilder.createPredictionWithdrawalSentState(any(), any()) }
@@ -1782,7 +1780,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             stubTransferStateBuilderPassthrough()
             stubStoredPolymarketAddresses()
             val params = slot<SubmitPredictionWithdrawalInteractor.Params>()
-            coEvery { submitPredictionWithdrawalInteractor.prepare(capture(params)) } returns
+            coEvery { submitPredictionWithdrawalInteractor.withdraw(capture(params)) } returns
                 PredictionWithdrawalFailure.NothingToResend.left()
             val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
             advanceUntilIdle()
@@ -1809,10 +1807,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             stubTransferStateBuilderPassthrough()
             stubStoredPolymarketAddresses()
             val params = slot<SubmitPredictionWithdrawalInteractor.Params>()
-            coEvery { submitPredictionWithdrawalInteractor.prepare(capture(params)) } returns
-                mockk<PreparedPredictionWithdrawal>().right()
-            coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
-                mockk<PredictionWithdrawalReceipt>().right()
+            coEvery { submitPredictionWithdrawalInteractor.withdraw(capture(params)) } returns
+                PredictionWithdrawalOutcome.SENT.right()
             val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
             advanceUntilIdle()
             model.enterAmount("5")
@@ -1855,10 +1851,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             stubTransferStateBuilderPassthrough()
             stubStoredPolymarketAddresses()
             val params = slot<SubmitPredictionWithdrawalInteractor.Params>()
-            coEvery { submitPredictionWithdrawalInteractor.prepare(capture(params)) } returns
-                mockk<PreparedPredictionWithdrawal>().right()
-            coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
-                mockk<PredictionWithdrawalReceipt>().right()
+            coEvery { submitPredictionWithdrawalInteractor.withdraw(capture(params)) } returns
+                PredictionWithdrawalOutcome.SENT.right()
             val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
             advanceUntilIdle()
             model.enterAmount("5")
@@ -1882,7 +1876,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             stubTransferState(sendingAmount = BigDecimal("5"))
             stubTransferStateBuilderPassthrough()
             stubStoredPolymarketAddresses()
-            coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns
+            coEvery { submitPredictionWithdrawalInteractor.withdraw(any()) } returns
                 PredictionWithdrawalFailure.AddressUnavailable.left()
             val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
             advanceUntilIdle()
@@ -1894,7 +1888,6 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.confirm(any()) }
             verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
             verify(exactly = 1) { messageSender.send(any()) }
             verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
@@ -1902,19 +1895,11 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         }
 
     @Test
-    fun `GIVEN a withdrawal already in flight WHEN confirmed THEN it is tracked, an alert is shown and the screen stays`() =
+    fun `GIVEN the withdrawal stays in flight WHEN confirmed THEN it is tracked, an alert is shown and the screen stays`() =
         runTest {
             // Arrange
-            stubResolvedPredictionPair(destination = polygonUsdcDestination())
-            stubTransferState(sendingAmount = BigDecimal("5"))
-            stubTransferStateBuilderPassthrough()
-            stubStoredPolymarketAddresses()
-            coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns
-                PredictionWithdrawalFailure.AlreadyInFlight.left()
-            val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
-            advanceUntilIdle()
-            model.enterAmount("5")
-            advanceUntilIdle()
+            stubPredictionWithdrawal(result = PredictionWithdrawalOutcome.IN_FLIGHT.right())
+            val model = createPredictionWithdrawModel()
 
             // Act
             model.uiState.swapButton.onClick()
@@ -1922,13 +1907,52 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
             // Assert
             verify(exactly = 1) { predictionWithdrawalTracker.track(userWalletId) }
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.confirm(any()) }
-            val alert = slot<DialogMessage>()
-            verify(exactly = 1) { messageSender.send(capture(alert)) }
-            assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            assertInProgressAlertShown()
             verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN another withdrawal holds the nonce WHEN confirmed THEN the in progress alert is shown and nothing is tracked`() =
+        runTest {
+            // Arrange
+            stubPredictionWithdrawal(
+                result = PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NonceTaken(detail = null)).left(),
+            )
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertInProgressAlertShown()
+            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
+            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+            model.onDestroy()
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideWithdrawalRefusals")
+    fun `GIVEN the withdrawal is refused WHEN confirmed THEN the refusal alert is shown and nothing is tracked`(
+        refusal: WithdrawalRefusal,
+    ) = runTest {
+        // Arrange
+        stubPredictionWithdrawal(result = PredictionWithdrawalFailure.Rejected(refusal.error).left())
+        val model = createPredictionWithdrawModel()
+
+        // Act
+        model.uiState.swapButton.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        val alert = slot<DialogMessage>()
+        verify(exactly = 1) { messageSender.send(capture(alert)) }
+        assertThat(alert.captured.message).isEqualTo(resourceReference(refusal.expectedMessage))
+        verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
+        verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN a session key operation holds the wallet WHEN confirmed THEN the wallet busy alert is shown`() = runTest {
@@ -1937,10 +1961,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         stubTransferState(sendingAmount = BigDecimal("5"))
         stubTransferStateBuilderPassthrough()
         stubStoredPolymarketAddresses()
-        coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns
-            mockk<PreparedPredictionWithdrawal>().right()
-        coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
-            PredictionWithdrawalFailure.WalletBusy.left()
+        coEvery { submitPredictionWithdrawalInteractor.withdraw(any()) } returns
+            PredictionWithdrawalFailure.WalletBusy(PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE).left()
         val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
         advanceUntilIdle()
         model.enterAmount("5")
@@ -1960,15 +1982,40 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
     }
 
     @Test
+    fun `GIVEN another operation holds the wallet WHEN confirmed THEN the busy alert is shown`() = runTest {
+        // Arrange
+        stubResolvedPredictionPair(destination = polygonUsdcDestination())
+        stubTransferState(sendingAmount = BigDecimal("5"))
+        stubTransferStateBuilderPassthrough()
+        stubStoredPolymarketAddresses()
+        coEvery { submitPredictionWithdrawalInteractor.withdraw(any()) } returns
+            PredictionWithdrawalFailure.WalletBusy(PolymarketDepositWalletLock.Busy.CLAIM).left()
+        val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
+        advanceUntilIdle()
+        model.enterAmount("5")
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.swapButton.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        val alert = slot<DialogMessage>()
+        verify(exactly = 1) { messageSender.send(capture(alert)) }
+        assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_session_key_toast_busy))
+        verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
+        verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN the card tap is cancelled WHEN confirmed THEN no alert is shown`() = runTest {
         // Arrange
         stubResolvedPredictionPair(destination = polygonUsdcDestination())
         stubTransferState(sendingAmount = BigDecimal("5"))
         stubTransferStateBuilderPassthrough()
         stubStoredPolymarketAddresses()
-        coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns
-            mockk<PreparedPredictionWithdrawal>().right()
-        coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
+        coEvery { submitPredictionWithdrawalInteractor.withdraw(any()) } returns
             PredictionWithdrawalFailure.SigningFailed(PolymarketSigningError.UserCancelled).left()
         val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
         advanceUntilIdle()
@@ -1992,9 +2039,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         stubTransferState(sendingAmount = BigDecimal("5"))
         stubTransferStateBuilderPassthrough()
         stubStoredPolymarketAddresses()
-        coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns
-            mockk<PreparedPredictionWithdrawal>().right()
-        coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
+        coEvery { submitPredictionWithdrawalInteractor.withdraw(any()) } returns
             PredictionWithdrawalFailure.SigningFailed(PolymarketSigningError.CardError).left()
         val model = createModel(accountFlow = AccountFlow.PredictionWithdraw, dispatchers = deferredDispatchers())
         advanceUntilIdle()
@@ -2098,192 +2143,18 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         )
     }
 
-    @Test
-    fun `GIVEN the signed withdrawal is refused as unlinked WHEN the wallet gets linked THEN the signed batch is resent and its receipt used`() =
-        runTest {
-            // Arrange
-            val prepared = stubUnlinkedWithdrawal()
-            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
-                mockk<PredictionWithdrawalReceipt>().right()
-            every { swapTransferStateBuilder.createPredictionWithdrawalSentState(any(), any()) } answers { firstArg() }
-            val model = createPredictionWithdrawModel()
-
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            coVerifyOrder {
-                submitPredictionWithdrawalInteractor.confirm(prepared)
-                polymarketWalletRelinker.relink(userWalletId)
-                submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue)
-                predictionWithdrawalTracker.track(userWalletId)
-            }
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.confirm(any()) }
-            verify(exactly = 0) { polymarketWalletRelinker.stopAsking(any()) }
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
-            verify(exactly = 0) { messageSender.send(any()) }
-            verify { router.replaceAll(SwapRoute.Success) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN the signed withdrawal is refused as unlinked WHEN linking is dismissed THEN it is discarded unsent and an alert is shown`() =
-        runTest {
-            // Arrange
-            stubUnlinkedWithdrawal()
-            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns false
-            val model = createPredictionWithdrawModel()
-
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.confirm(any()) }
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
-            verify(exactly = 1) { messageSender.send(any()) }
-            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
-            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN the resent withdrawal is refused as unlinked again WHEN confirmed THEN it is discarded unsent and linking is not asked again`() =
-        runTest {
-            // Arrange
-            stubUnlinkedWithdrawal()
-            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
-                PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left()
-            val model = createPredictionWithdrawModel()
-
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
-            verify(exactly = 1) { polymarketWalletRelinker.stopAsking(userWalletId) }
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
-            verify(exactly = 1) { messageSender.send(any()) }
-            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN the signed withdrawal is rejected for another reason WHEN confirmed THEN linking is not asked and an alert is shown`() =
-        runTest {
-            // Arrange
-            stubPredictionWithdrawal()
-            coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
-                PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.RelayerUnavailable).left()
-            val model = createPredictionWithdrawModel()
-
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
-            verify(exactly = 1) { messageSender.send(any()) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN another withdrawal holds the nonce WHEN confirmed THEN the in progress alert is shown and nothing is tracked`() =
-        runTest {
-            // Arrange
-            stubPredictionWithdrawal()
-            coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
-                PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9")).left()
-            val model = createPredictionWithdrawModel()
-
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            val alert = slot<DialogMessage>()
-            verify(exactly = 1) { messageSender.send(capture(alert)) }
-            assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
-            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
-            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN the resent withdrawal finds another withdrawal on the nonce WHEN confirmed THEN the in progress alert is shown`() =
-        runTest {
-            // Arrange
-            stubUnlinkedWithdrawal()
-            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
-                PredictionWithdrawalFailure.Rejected(
-                    PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9"),
-                ).left()
-            val model = createPredictionWithdrawModel()
-
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            val alert = slot<DialogMessage>()
-            verify(exactly = 1) { messageSender.send(capture(alert)) }
-            assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) }
-            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
-            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN the resent withdrawal gets another conflict WHEN confirmed THEN the generic alert is shown`() =
-        runTest {
-            // Arrange
-            stubUnlinkedWithdrawal()
-            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
-                PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.Conflict(detail = "not deployed")).left()
-            val model = createPredictionWithdrawModel()
-
-            // Act
-            model.uiState.swapButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            val alert = slot<DialogMessage>()
-            verify(exactly = 1) { messageSender.send(capture(alert)) }
-            assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.common_unknown_error))
-            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
-            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
-            model.onDestroy()
-        }
-
-    private fun stubPredictionWithdrawal(): PreparedPredictionWithdrawal {
+    private fun stubPredictionWithdrawal(result: Either<PredictionWithdrawalFailure, PredictionWithdrawalOutcome>) {
         stubResolvedPredictionPair(destination = polygonUsdcDestination())
         stubTransferState(sendingAmount = BigDecimal("5"))
         stubTransferStateBuilderPassthrough()
         stubStoredPolymarketAddresses()
-        val prepared: PreparedPredictionWithdrawal = mockk {
-            every { this@mockk.userWalletId } returns this@SwapModelAccountFlowTest.userWalletId
-            every { walletId } returns this@SwapModelAccountFlowTest.userWalletId.stringValue
-        }
-        coEvery { submitPredictionWithdrawalInteractor.prepare(any()) } returns prepared.right()
-        return prepared
+        coEvery { submitPredictionWithdrawalInteractor.withdraw(any()) } returns result
     }
 
-    private fun stubUnlinkedWithdrawal(): PreparedPredictionWithdrawal {
-        val prepared = stubPredictionWithdrawal()
-        coEvery { submitPredictionWithdrawalInteractor.confirm(prepared) } returns
-            PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left()
-        coEvery { submitPredictionWithdrawalInteractor.discardUnsent(any()) } returns Unit.right()
-        return prepared
+    private fun assertInProgressAlertShown() {
+        val alert = slot<DialogMessage>()
+        verify(exactly = 1) { messageSender.send(capture(alert)) }
+        assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
     }
 
     private fun TestScope.createPredictionWithdrawModel(): SwapModel {
@@ -2336,8 +2207,6 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         every { swapTransferStateBuilder.updateTransferTitle(any()) } answers { firstArg() }
         every { swapTransferStateBuilder.createTransferInProgressState(any()) } answers { firstArg() }
     }
-
-    private fun preparedWithdrawal(): PreparedPredictionWithdrawal = mockk()
 
     private fun stubStoredPolymarketAddresses() {
         val addresses: PolymarketAddresses = mockk {
@@ -2628,7 +2497,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         coEvery { swapInteractor.getUnfulfilledReceiveRequirement(any()) } returns null
         coEvery {
             swapInteractor.onSwap(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } returns SwapTransactionState.TxSent(txHash = TRANSFER_TX_HASH, timestamp = 0L)
+        } returns SwapTransactionState.TxSent(txHash = TRANSFER_TX_HASH, txId = "tx-id", timestamp = 0L)
         every { getExplorerTransactionUrlUseCase(txHash = any(), currency = any()) } returns EXPLORER_URL.right()
 
         val model = createModel(accountFlow = accountFlow, dispatchers = deferredDispatchers())
@@ -3126,6 +2995,10 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         return method.invoke(model, pairs, fromSwapCurrencyStatus, toSwapCurrencyStatus) as List<SwapPairLeast>
     }
 
+    class WithdrawalRefusal(val error: PredictionWithdrawError, val expectedMessage: Int) {
+        override fun toString(): String = error.toString()
+    }
+
     class ProviderFilter(
         val accountFlow: AccountFlow,
         val source: String,
@@ -3146,6 +3019,26 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
         @JvmStatic
         fun provideWithdrawFlows() = listOf(AccountFlow.Withdraw, AccountFlow.MoneyWithdraw)
+
+        @JvmStatic
+        fun provideWithdrawalRefusals() = listOf(
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.RelayerRejected(detail = null),
+                expectedMessage = R.string.prediction_withdraw_error_rejected,
+            ),
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.ForeignDepositWallet(detail = null),
+                expectedMessage = R.string.prediction_withdraw_error_foreign_account,
+            ),
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.RelayerUnavailable,
+                expectedMessage = R.string.prediction_claim_error_unavailable,
+            ),
+            WithdrawalRefusal(
+                error = PredictionWithdrawError.WalletNotAuthorized,
+                expectedMessage = R.string.prediction_withdraw_error_generic,
+            ),
+        )
 
         @JvmStatic
         fun provideProviderFilters() = listOf(

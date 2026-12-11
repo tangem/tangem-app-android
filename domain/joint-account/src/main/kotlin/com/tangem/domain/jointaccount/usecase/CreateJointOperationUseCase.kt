@@ -17,6 +17,7 @@ import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSigningError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.model.SafeInnerCall
@@ -26,6 +27,7 @@ import com.tangem.domain.jointaccount.repository.JointAccountRepository
 import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
@@ -36,7 +38,7 @@ import java.math.BigInteger
 
 /**
  * Creates an operation of a joint account — a transfer in [prepare], several calls in one `SafeTx` in
- * [prepareBatch]: the slot gate on a fresh account read, the on-chain composition check, the payload-form check,
+ * [prepareBatch], a Yield Mode operation in [prepareYield]: the slot gate on a fresh account read, the on-chain composition check, the payload-form check,
  * then build → Blockaid, and sign → create in [submit].
  */
 @Suppress("LongParameterList")
@@ -50,6 +52,7 @@ class CreateJointOperationUseCase(
     private val networkReader: JointNetworkReader,
     private val payloadCodec: JointTransferPayloadCodec,
     private val batchCodec: JointBatchPayloadCodec,
+    private val yieldCodec: JointYieldPayloadCodec,
     private val blockaidGate: JointOperationBlockaidGate,
     private val ownerAddressResolver: JointOwnerAddressResolver,
     private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
@@ -76,6 +79,16 @@ class CreateJointOperationUseCase(
             createBatchCall(calls = calls, safeAddress = safeAddress).map { call ->
                 Payload(call = call, innerCalls = calls)
             }
+        }
+
+    suspend fun prepareYield(
+        account: Account.Joint,
+        network: Network,
+        intent: JointYieldIntent,
+        gasToken: SafeGasToken,
+    ): Either<JointOperationCreateError, PreparedJointOperation.Creation> =
+        prepare(account = account, network = network, gasToken = gasToken) { safeAddress ->
+            createYieldPayload(intent = intent, safeAddress = safeAddress)
         }
 
     private suspend fun prepare(
@@ -332,6 +345,32 @@ class CreateJointOperationUseCase(
         }
 
         return batchCodec.encode(calls)?.right() ?: JointOperationCreateError.InvalidPayload.left()
+    }
+
+    /** One call travels as it is, several as a `multiSend`: neither the verifier nor the backend takes a batch of one */
+    private fun createYieldPayload(
+        intent: JointYieldIntent,
+        safeAddress: String,
+    ): Either<JointOperationCreateError, Payload> {
+        // A withdraw is only the tail of another operation
+        if (intent is JointYieldIntent.Withdraw) return JointOperationCreateError.InvalidPayload.left()
+
+        val deployment = (intent as? JointYieldIntent.Enable)?.activation as? JointYieldIntent.Activation.Deploy
+        if (deployment != null && !deployment.ownerAddress.equals(safeAddress, ignoreCase = true)) {
+            return JointOperationCreateError.InvalidPayload.left()
+        }
+
+        val calls = yieldCodec.encode(intent) ?: return JointOperationCreateError.InvalidPayload.left()
+        val singleCall = calls.singleOrNull()
+            ?: return createBatchCall(calls = calls, safeAddress = safeAddress).map { call ->
+                Payload(call = call, innerCalls = calls)
+            }
+
+        return if (singleCall.to.equals(safeAddress, ignoreCase = true)) {
+            JointOperationCreateError.InvalidPayload.left()
+        } else {
+            Payload(call = singleCall).right()
+        }
     }
 
     private fun toCreateError(error: JointOperationSigningError): JointOperationCreateError = when (error) {

@@ -10,6 +10,7 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
@@ -23,10 +24,16 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PaymentAccountStatusesStoreTest {
@@ -168,6 +175,121 @@ internal class PaymentAccountStatusesStoreTest {
             assertThat(actualB).isEqualTo(cachedEmptyStatus(WALLET_B))
             assertThat(persistenceDataStore.data.first()).isEqualTo(persistedStatuses)
         }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetPersistedCustomerId {
+
+        @ParameterizedTest
+        @MethodSource("providePersistedStatuses")
+        fun `GIVEN persisted status WHEN getPersistedCustomerId THEN returns its customer id`(
+            model: PersistedCustomerIdModel,
+        ) = runTest {
+            // Arrange
+            val persisted = model.status?.let { mapOf(WALLET_A.stringValue to it) }.orEmpty()
+            val store = createStore(MockStateDataStore<WalletIdWithPaymentStatusDM>(default = persisted))
+
+            // Act
+            val actual = store.getPersistedCustomerId(WALLET_A)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        @Test
+        fun `GIVEN persisted active account WHEN transient NotSynced stored THEN persisted customer id kept`() =
+            runTest {
+                // Arrange
+                val persistenceDataStore = MockStateDataStore<WalletIdWithPaymentStatusDM>(
+                    default = mapOf(WALLET_A.stringValue to activeAccount(customerId = "a")),
+                )
+                val store = createStore(persistenceDataStore)
+                advanceUntilIdle()
+
+                // Act
+                store.store(
+                    userWalletId = WALLET_A,
+                    status = AccountStatus.Payment(
+                        account = Account.Payment(WALLET_A),
+                        value = PaymentAccountStatusValue.Error.NotSynced,
+                    ),
+                )
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(store.getPersistedCustomerId(WALLET_A)).isEqualTo("a")
+            }
+
+        @Test
+        fun `GIVEN persistence read fails WHEN getPersistedCustomerId THEN returns null`() = runTest {
+            // Arrange
+            val failingDataStore = object : DataStore<WalletIdWithPaymentStatusDM> {
+                override val data = flow<WalletIdWithPaymentStatusDM> { throw IOException("disk failure") }
+                override suspend fun updateData(
+                    transform: suspend (t: WalletIdWithPaymentStatusDM) -> WalletIdWithPaymentStatusDM,
+                ): WalletIdWithPaymentStatusDM = emptyMap()
+            }
+            val store = createStore(failingDataStore)
+            advanceUntilIdle()
+
+            // Act
+            val actual = store.getPersistedCustomerId(WALLET_A)
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        private fun providePersistedStatuses() = listOf(
+            PersistedCustomerIdModel(name = "active account", status = activeAccount("a"), expected = "a"),
+            PersistedCustomerIdModel(
+                name = "deactivated account",
+                status = PaymentAccountStatusValueDM.DeactivatedAccount(
+                    customerId = "d",
+                    fiatRate = null,
+                    fiatBalance = null,
+                ),
+                expected = "d",
+            ),
+            PersistedCustomerIdModel(
+                name = "card issue failed",
+                status = PaymentAccountStatusValueDM.CardIssueFailed(customerId = "c"),
+                expected = "c",
+            ),
+            PersistedCustomerIdModel(
+                name = "under review",
+                status = PaymentAccountStatusValueDM.UnderReview(kycStatus = KycStatus.REQUIRED, customerId = "u"),
+                expected = "u",
+            ),
+            PersistedCustomerIdModel(
+                name = "kyc required without id",
+                status = PaymentAccountStatusValueDM.KycRequired(customerId = null),
+                expected = null,
+            ),
+            PersistedCustomerIdModel(
+                name = "not created",
+                status = PaymentAccountStatusValueDM.NotCreated,
+                expected = null,
+            ),
+            PersistedCustomerIdModel(name = "nothing persisted", status = null, expected = null),
+        )
+    }
+
+    internal data class PersistedCustomerIdModel(
+        val name: String,
+        val status: PaymentAccountStatusValueDM?,
+        val expected: String?,
+    ) {
+        override fun toString(): String = name
+    }
+
+    private fun activeAccount(customerId: String) = PaymentAccountStatusValueDM.ActiveAccount(
+        customerId = customerId,
+        currencyCode = null,
+        paymentAccountAddress = null,
+        fiatBalance = null,
+        fiatRate = null,
+        cards = emptyList(),
+    )
 
     private fun TestScope.createStore(
         persistenceDataStore: DataStore<WalletIdWithPaymentStatusDM>,

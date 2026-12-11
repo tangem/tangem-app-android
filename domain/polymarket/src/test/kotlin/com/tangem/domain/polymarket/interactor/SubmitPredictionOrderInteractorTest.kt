@@ -13,6 +13,7 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderDraftError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SubmitPredictionOrderInteractorTest {
@@ -59,8 +61,13 @@ internal class SubmitPredictionOrderInteractorTest {
     private val request = PredictionSignRequest(
         addresses = ADDRESSES,
         quote = quote,
-        assetId = "1",
-        side = PredictionOrderSide.BUY,
+        quoteRequest = PredictionOrderQuoteRequest(
+            marketId = "market",
+            assetId = "1",
+            side = PredictionOrderSide.BUY,
+            amount = BigDecimal.TEN,
+            slippagePercent = BigDecimal("3"),
+        ),
         isNegRisk = false,
     )
     private val ownerRequest = request.copy(route = PredictionOrderSigningRoute.Owner)
@@ -74,6 +81,7 @@ internal class SubmitPredictionOrderInteractorTest {
         nowMillis = 0L
 
         every { quote.version } returns PolymarketMarketVersion.V1
+        coEvery { router.isOperationInFlight(ADDRESSES.userWalletId) } returns false
         coEvery { signOrder(ownerRequest) } returns ownerOrder.right()
         coEvery { signOrder(sessionRequest) } returns sessionOrder.right()
         coEvery { placeOrder(ADDRESSES, ownerOrder, PolymarketMarketVersion.V1, PredictionOrderSigningRoute.Owner) } returns
@@ -115,6 +123,25 @@ internal class SubmitPredictionOrderInteractorTest {
             coVerify(exactly = 0) { signOrder(ownerRequest) }
             coVerify(exactly = 0) { router.reportRefused(any(), any(), any()) }
         }
+
+    @Test
+    fun `GIVEN an own operation starts while the session key signs WHEN invoke THEN nothing is placed`() = runTest {
+        // Arrange
+        coEvery { router.route(ADDRESSES) } returns SESSION_ROUTE
+        coEvery { router.isOperationInFlight(ADDRESSES.userWalletId) } returns true
+
+        // Act
+        val actual = interactor(request = request, preference = PredictionOrderSigningPreference.SESSION_KEY_ONLY)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionSubmitOrderError.SessionKeyUnavailable.left())
+        coVerifyOrder {
+            signOrder(sessionRequest)
+            router.isOperationInFlight(ADDRESSES.userWalletId)
+        }
+        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { router.reportRefused(any(), any(), any()) }
+    }
 
     @Test
     fun `GIVEN the router chooses the owner key WHEN invoke THEN nothing is signed`() = runTest {

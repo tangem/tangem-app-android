@@ -4,8 +4,8 @@ Gacha packs from Collector Crypt. Users land on an onboarding screen, optionally
 explainer, then browse a paginated catalogue of packs ("gacha machines") filtered by category and
 search, open a pack's details — its odds, its metadata and the collectibles in its prize pool — and buy
 and open a pack: confirm order → pack throw → reveal video → reward card, then keep the card or sell it
-back. The collection screen, the activity log and withdrawal are not built yet; the main screen's
-balance is live, its collection widget is a stub.
+back. The inventory (opened from main's collection widget), the activity log and withdrawal (a swap with
+`AccountFlow.CollectiblesWithdraw`) are built; physical delivery is not.
 
 > This is **not** `features/nft` / `domain/nft`, which is the unrelated NFT-collection feature.
 > Collectibles owns its own vertical slice: `domain/collectibles`, `data/collectibles`, and the
@@ -40,7 +40,8 @@ features/collectibles/
     inventory/      — The user's cards, Buyback / Collection tabs and search over both (see "Inventory")
     nftdetails/     — One inventory or prize pool card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows,
                       the buyback footer (see "Card details buyback"). Read by NFT address from the inventory cache (Owned),
-                      else from the prize pool cache or the backend's metadata; physical delivery is not built
+                      else from the prize pool cache or the backend's metadata; an owned card's "Get physical delivery" only opens a
+                      "coming soon" sheet linking to Collector Crypt
 ```
 
 `packopening/` in detail:
@@ -412,7 +413,7 @@ anywhere, so that annotation is the whole wiring. A use case without it cannot b
 into its header map. The id is one UUID per process (`DefaultCollectiblesAuthProvider` is provided
 `@Singleton` in `GrowDatasourceModule`). Every endpoint is also annotated `@RequiresSessionAuth`
 (`libs/auth`). `user-id` is a per-method Retrofit `@Header` carrying `UserWalletId.stringValue` on
-`getMachineNfts`, `generatePurchaseTx`, `purchaseTxSent`, `getTxStatus`, `openPack`, the four
+`generatePurchaseTx`, `purchaseTxSent`, `getTxStatus`, `openPack`, the four
 `buyback/*` endpoints and `getGeoblock`. Adding a header to
 the config requires updating `CollectiblesConfigTest`, which asserts the exact header set per environment.
 
@@ -451,9 +452,10 @@ for the all-arguments-defaulted fixtures (machines, categories, NFTs, `createOpe
 
 ## Gotchas
 
-**The main screen's balance is real, the collection size is not.** The balance comes from
+**The main screen's balance is real; the collection widget shows no count.** The balance comes from
 `CollectiblesAccountStatusSupplier` + `GetSelectedAppCurrencyUseCase`, mapped by `CollectiblesBalanceConverter`;
-an unread vault shows a dash rather than a zero. The collection widget shows `STUB_CARDS_COUNT`.
+an unread vault shows a dash rather than a zero. The collection widget has fixed copy and opens the inventory: counting
+the cards would cost a request on every open of the account.
 The amount is the vault's USDC, read by listing the token accounts the vault PDA owns and picking the mint the
 program config names; the SOL on the vault owner key is not part of it.
 
@@ -474,7 +476,7 @@ moved between two page requests arrives in two batches. Duplicate lazy-list keys
 emptying the list, because Compose discards a `LazyListState`'s scroll position outright once the first
 visible index no longer exists.
 
-**Search activation swaps to a second `LazyListState`.** `createSearchEntry` seeds a fresh list state from
+**Search activation swaps to a second `LazyListState`.** `rememberSearchEntry` seeds a saveable list state from
 the main one's `firstVisibleItemIndex/Offset`; the hidden leading blocks are still emitted at zero height
 so indices keep their meaning. Changing what the header emits means revisiting that arithmetic.
 

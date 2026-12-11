@@ -40,14 +40,15 @@ import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
 import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
+import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepository
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
 import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
+import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
 import com.tangem.domain.moneyaccount.usecase.GetTangemPayProductsAvailabilityUseCase
 import com.tangem.domain.moneyaccount.usecase.IsMoneyAccountPathOccupiedUseCase
 import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
@@ -140,7 +141,7 @@ internal interface MoneyAccountDataModule {
         ): MoneyAccountStatusSupplier {
             return object : MoneyAccountStatusSupplier(
                 factory = factory,
-                keyCreator = { "money_account_status_${it.userWalletId.stringValue}" },
+                keyCreator = { "money_account_status_${it.userWalletId.stringValue}_${it.currency}" },
             ) {}
         }
 
@@ -275,10 +276,14 @@ internal interface MoneyAccountDataModule {
         }
 
         @Provides
-        fun provideGetMoneyAccountBankCredentialsUseCase(
+        fun provideGetBankDetailsUseCase(
             onboardingRepository: OnboardingRepository,
-        ): GetMoneyAccountBankCredentialsUseCase {
-            return GetMoneyAccountBankCredentialsUseCase(onboardingRepository = onboardingRepository)
+            getOnrampFeesUseCase: GetOnrampFeesUseCase,
+        ): GetBankDetailsUseCase {
+            return GetBankDetailsUseCase(
+                onboardingRepository = onboardingRepository,
+                getOnrampFeesUseCase = getOnrampFeesUseCase,
+            )
         }
 
         @Provides

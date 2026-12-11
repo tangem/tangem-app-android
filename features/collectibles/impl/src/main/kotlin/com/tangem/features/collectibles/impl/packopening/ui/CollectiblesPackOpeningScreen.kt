@@ -46,6 +46,7 @@ internal fun CollectiblesPackOpeningScreen(state: CollectiblesPackOpeningUM, mod
                 cardAspect = cardAspect,
                 onKeepCardClick = content.reveal.onKeepCardClick,
                 onSellBackClick = content.reveal.onSellBackClick,
+                onCardTap = content.reveal.onCardTap,
                 modifier = Modifier.fillMaxSize(),
             )
         }

@@ -1,12 +1,13 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBanner
-import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
+import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBanner
+import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBanner
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
@@ -19,10 +20,11 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.core.error.DataError
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
@@ -59,7 +61,9 @@ import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFo
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedScrollPosition
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action as ActivationAction
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchFetchResult
@@ -115,13 +119,18 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import org.junit.jupiter.api.BeforeEach
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedContentUM
 import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
@@ -133,10 +142,12 @@ internal class PolymarketMainModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val getCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val getEventsBatchFlowUseCase: GetPolymarketEventsBatchFlowUseCase = mockk()
     private val refreshRequisites: RefreshPredictionDepositRequisitesInteractor = mockk()
+    private val checkWithdrawAvailability: CheckPredictionWithdrawAvailabilityUseCase = mockk()
     private val checkGeoblock: CheckPolymarketGeoblockUseCase = mockk()
     private val accountStatusFetcher: PredictionAccountStatusFetcher = mockk(relaxed = true)
     private val balancePoller: PredictionBalancePoller = mockk()
@@ -157,13 +168,11 @@ internal class PolymarketMainModelTest {
     }
 
 
-    private val fastTradingBanner = MutableStateFlow<PolymarketFastTradingBanner?>(value = null)
-    private val fastTradingRechecks = slot<Flow<Unit>>()
-    private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
-        every { observe(any(), capture(fastTradingRechecks), any()) } returns fastTradingBanner
-        coEvery { refresh(any()) } just Runs
-        coEvery { dismiss(any(), any()) } just Runs
-    }
+    private val fakeFastTradingBanner = FakeFastTradingBanner()
+    private val fastTradingBanner = fakeFastTradingBanner.banner
+    private val fastTradingRechecks = fakeFastTradingBanner.rechecks
+
+    private val remoteOnboardingStory: PolymarketRemoteOnboardingStory = mockk()
 
     private val statusFlow = MutableStateFlow<PredictionAccountStatusValue>(
         value = activeStatus(depositAddress = DEPOSIT_ADDRESS),
@@ -196,12 +205,17 @@ internal class PolymarketMainModelTest {
         every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
         clearMocks(walletLinkGate)
         coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns true
+        clearMocks(analyticsEventHandler)
         fastTradingBanner.value = null
+        clearMocks(remoteOnboardingStory)
+        coEvery { remoteOnboardingStory.load() } returns false
+        coEvery { remoteOnboardingStory.markLegacyStoryShown() } just Runs
     }
 
     init {
         coEvery { getCategoriesUseCase(any()) } returns categories().right()
         coEvery { refreshRequisites(any()) } returns REQUISITES.right()
+        coEvery { checkWithdrawAvailability(any(), any()) } returns true
     }
 
     @AfterEach
@@ -414,7 +428,7 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN categories failed WHEN reload tapped THEN they are requested again and the first one's feed`() = runTest {
+    fun `GIVEN categories failed WHEN reload tapped THEN they are refetched and the first feed reloads`() = runTest {
         // Arrange
         coEvery { getCategoriesUseCase(any()) } returnsMany listOf(
             DataError.NetworkError.NoInternetConnection().left(),
@@ -682,7 +696,8 @@ internal class PolymarketMainModelTest {
                     eventId = "event-1",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "Trending",
-                    isSoccerMatch = true,
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
                 any(),
             )
@@ -716,11 +731,59 @@ internal class PolymarketMainModelTest {
                     userWalletId = USER_WALLET_ID,
                     marketId = "market-1",
                     assetId = "asset-1",
+                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
                 ),
                 any(),
             )
         }
     }
+
+    @Test
+    fun `GIVEN category with icon WHEN event and outcome clicked THEN routes carry English analytics category`() =
+        runTest {
+            // Arrange
+            coEvery { getCategoriesUseCase(any()) } returns listOf(
+                PolymarketCategory(id = 1, label = "Крипто", icon = PolymarketCategoryIcon.CRYPTO),
+            ).right()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            batchState.value = BatchListState(
+                data = listOf(Batch(key = 0, data = batchOf(createEvent()))),
+                status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
+            )
+            advanceUntilIdle()
+            val card = (model.uiState.value.content as PolymarketFeedContentUM.Content).events.single()
+
+            // Act
+            card.onClick()
+            card.rows.single().outcomes.single().onClick()
+
+            // Assert
+            val expectedCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+            verify {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "event-1",
+                        userWalletId = USER_WALLET_ID,
+                        categoryLabel = "Крипто",
+                        analyticsCategory = expectedCategory,
+                        kind = PolymarketEventKind.Event,
+                    ),
+                    any(),
+                )
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = USER_WALLET_ID,
+                        eventId = "event-1",
+                        marketId = "market-1",
+                        assetId = "asset-1",
+                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(expectedCategory),
+                    ),
+                    any(),
+                )
+            }
+            model.onDestroy()
+        }
 
     @Test
     fun `WHEN back clicked THEN router pops`() = runTest {
@@ -773,6 +836,42 @@ internal class PolymarketMainModelTest {
         verify(exactly = 0) { router.push(any<UsedeskFeatureEntry>(), any()) }
         model.onDestroy()
     }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the remote onboarding story load WHEN the screen opens THEN how it works follows it`(isLoaded: Boolean) =
+        runTest {
+            // Arrange
+            coEvery { remoteOnboardingStory.load() } returns isLoaded
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.isHowItWorksAvailable).isEqualTo(isLoaded)
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN how it works is available WHEN clicked THEN the legacy story is marked shown before the story opens`() =
+        runTest {
+            // Arrange
+            coEvery { remoteOnboardingStory.load() } returns true
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onHowItWorksClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                remoteOnboardingStory.markLegacyStoryShown()
+                router.push(PolymarketRoute.OnboardingStory, any())
+            }
+            model.onDestroy()
+        }
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
@@ -868,7 +967,7 @@ internal class PolymarketMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { fastTradingBannerSource.dismiss(USER_WALLET_ID, banner) }
+            coVerify(exactly = 1) { fakeFastTradingBanner.dismiss(USER_WALLET_ID, banner) }
             model.onDestroy()
         }
 
@@ -884,6 +983,26 @@ internal class PolymarketMainModelTest {
         // Assert
         assertThat((model.uiState.value.fastTradingBanner as PolymarketFastTradingBannerUM.Extend).daysLeft)
             .isEqualTo(7)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a hot wallet WHEN activate and extend banners are shown THEN they carry the hot wallet`() = runTest {
+        // Arrange
+        every { fakeFastTradingBanner.getUserWallet(USER_WALLET_ID) } returns mockk<UserWallet.Hot>().right()
+        val model = createModel(testScope = this)
+
+        // Act
+        fastTradingBanner.value = PolymarketFastTradingBanner.Activate
+        advanceUntilIdle()
+        val activate = model.uiState.value.fastTradingBanner
+        fastTradingBanner.value = PolymarketFastTradingBanner.Extend(daysLeft = 7)
+        advanceUntilIdle()
+        val extend = model.uiState.value.fastTradingBanner
+
+        // Assert
+        assertThat((activate as PolymarketFastTradingBannerUM.Activate).isHotWallet).isTrue()
+        assertThat((extend as PolymarketFastTradingBannerUM.Extend).isHotWallet).isTrue()
         model.onDestroy()
     }
 
@@ -948,7 +1067,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(USER_WALLET_ID) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(USER_WALLET_ID) }
         model.onDestroy()
     }
 
@@ -963,7 +1082,7 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { fastTradingBannerSource.refresh(USER_WALLET_ID) }
+        coVerify(exactly = 1) { fakeFastTradingBanner.refresh(USER_WALLET_ID) }
         model.onDestroy()
     }
 
@@ -980,8 +1099,8 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        verify(exactly = 0) { fastTradingBannerSource.observe(any(), any(), any()) }
-        coVerify(exactly = 0) { fastTradingBannerSource.refresh(any()) }
+        verify(exactly = 0) { fakeFastTradingBanner.observe(any(), any(), any()) }
+        coVerify(exactly = 0) { fakeFastTradingBanner.refresh(any()) }
         linkCheck.complete(true)
         model.onDestroy()
     }
@@ -999,7 +1118,7 @@ internal class PolymarketMainModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 0) { fastTradingBannerSource.refresh(any()) }
+        coVerify(exactly = 0) { fakeFastTradingBanner.refresh(any()) }
         linkCheck.complete(true)
         model.onDestroy()
     }
@@ -1049,7 +1168,7 @@ internal class PolymarketMainModelTest {
         // Assert
         coVerifyOrder {
             walletLinkGate.ensureLinked(USER_WALLET_ID)
-            fastTradingBannerSource.observe(USER_WALLET_ID, any(), includesUnknownSigners = true)
+            fakeFastTradingBanner.observe(USER_WALLET_ID, any(), includesUnknownSigners = true)
         }
         model.onDestroy()
     }
@@ -1065,7 +1184,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { fastTradingBannerSource.observe(any(), any(), any()) }
+        verify(exactly = 0) { fakeFastTradingBanner.observe(any(), any(), any()) }
     }
 
     @Test
@@ -1282,6 +1401,125 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
+    fun `GIVEN a loaded feed WHEN pulled to refresh THEN the feed is requested again and the indicator waits for it`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            batchState.value = loadedState(eventId = "stale-event")
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(actionsPerFeed).hasSize(2)
+            assertThat(actionsPerFeed[1]).containsExactly(
+                BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 1)),
+            )
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isTrue()
+
+            // Act
+            statePerFeed[1].value = loadedState(eventId = "fresh-event")
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+            assertThat(shownEventIds(model)).containsExactly("fresh-event")
+        }
+
+    @Test
+    fun `GIVEN a refresh in flight WHEN another category tapped THEN the indicator stops and the new category stays`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            batchState.value = loadedState(eventId = "first-category-event")
+            advanceUntilIdle()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.categories.single { it.id == 2 }.onClick()
+            advanceUntilIdle()
+            statePerFeed[1].value = loadedState(eventId = "refreshed-first-category-event")
+            statePerFeed[2].value = loadedState(eventId = "second-category-event")
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 2))
+            assertThat(shownEventIds(model)).containsExactly("second-category-event")
+        }
+
+    @Test
+    fun `GIVEN the first page in flight WHEN pulled to refresh THEN the feed is not requested again`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(actionsPerFeed).hasSize(1)
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+    }
+
+    @Test
+    fun `GIVEN the first page failed WHEN pulled to refresh THEN the feed is requested again and shown`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        batchState.value = BatchListState(
+            data = emptyList(),
+            status = PaginationStatus.InitialLoadingError(throwable = IllegalStateException("boom")),
+        )
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        advanceUntilIdle()
+        statePerFeed[1].value = loadedState(eventId = "fresh-event")
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(actionsPerFeed[1]).containsExactly(
+            BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 1)),
+        )
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        assertThat(shownEventIds(model)).containsExactly("fresh-event")
+    }
+
+    @Test
+    fun `GIVEN categories failed WHEN pulled to refresh THEN they are refetched and the first feed reloads`() =
+        runTest {
+            // Arrange
+            coEvery { getCategoriesUseCase(any()) } returnsMany listOf(
+                DataError.NetworkError.NoInternetConnection().left(),
+                categories().right(),
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { getCategoriesUseCase(USER_WALLET_ID) }
+            assertThat(model.uiState.value.categories.map { it.id to it.isSelected })
+                .containsExactly(1 to true, 2 to false)
+                .inOrder()
+            assertThat(dispatchedActions).containsExactly(
+                BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 1)),
+            )
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
     fun `GIVEN an account with a confirmed address WHEN add funds tapped THEN the sheet opens`() =
         runTest {
             // Arrange
@@ -1358,26 +1596,10 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
-    fun `GIVEN the address cannot be confirmed WHEN withdraw is clicked THEN nothing opens and it is reported`() =
-        runTest {
-            // Arrange
-            statusFlow.value = activeStatus(depositAddress = null)
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-
-            // Act
-            model.uiState.value.balance.withdraw.onClick()
-
-            // Assert
-            verify(exactly = 0) { router.push(any(), any()) }
-            verify { messageSender.send(SnackbarMessage(resourceReference(R.string.common_unknown_error))) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN a failed prefetch WHEN withdraw is clicked THEN nothing opens and the error alert is shown`() = runTest {
+    fun `GIVEN no supported assets WHEN withdraw is clicked THEN nothing opens and the error alert is shown`() = runTest {
         // Arrange
         coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        coEvery { checkWithdrawAvailability(any(), any()) } returns false
         val model = createModel(testScope = this)
         advanceUntilIdle()
         val message = slot<EventMessage>()
@@ -1394,7 +1616,26 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN the default target has no minimum WHEN withdraw is clicked THEN nothing opens`() = runTest {
+    fun `GIVEN the deposit address request failed WHEN withdraw is clicked THEN the swap opens`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val route = slot<SwapFeatureEntry>()
+        every { router.push(capture(route), any()) } returns Unit
+
+        // Act
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        assertThat(route.captured.accountFlow).isEqualTo(SwapFeatureEntry.AccountFlow.PredictionWithdraw)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the default target has no minimum WHEN withdraw is clicked THEN the swap opens`() = runTest {
         // Arrange
         coEvery { refreshRequisites(USER_WALLET_ID) } returns REQUISITES_WITHOUT_MINIMUM.right()
         val model = createModel(testScope = this)
@@ -1404,10 +1645,163 @@ internal class PolymarketMainModelTest {
         model.uiState.value.balance.withdraw.onClick()
 
         // Assert
-        assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
-        verify(exactly = 0) { router.push(any(), any()) }
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), any()) }
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN the deposit address request failed and withdraw unavailable WHEN loaded THEN withdraw is dimmed`() =
+        runTest {
+            // Arrange
+            coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN supported assets failed WHEN the withdraw error is dismissed THEN they are requested again`() =
+        runTest {
+            // Arrange
+            coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val message = slot<EventMessage>()
+            every { messageSender.send(capture(message)) } returns Unit
+            model.uiState.value.balance.withdraw.onClick()
+            coEvery { checkWithdrawAvailability(any(), any()) } returns true
+
+            // Act
+            (message.captured as DialogMessage).onDismissRequest()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { checkWithdrawAvailability(any(), any()) }
+            coVerify(exactly = 2) { refreshRequisites(USER_WALLET_ID) }
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN the deposit address request failed and no stored deposit address WHEN withdraw is clicked THEN the swap opens`() =
+        runTest {
+            // Arrange
+            coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+            statusFlow.value = activeStatus(depositAddress = null)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val route = slot<SwapFeatureEntry>()
+            every { router.push(capture(route), any()) } returns Unit
+
+            // Act
+            model.uiState.value.balance.withdraw.onClick()
+
+            // Assert
+            coVerify(exactly = 1) { checkWithdrawAvailability(USER_WALLET_ID, activeStatus(depositAddress = null)) }
+            assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+            assertThat(route.captured.fromCryptoCurrency).isEqualTo(COLLATERAL)
+            assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapFeatureEntry.CurrencyPosition.FROM)
+            assertThat(route.captured.accountFlow).isEqualTo(SwapFeatureEntry.AccountFlow.PredictionWithdraw)
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN withdraw unavailable WHEN a pull refresh fails the requisites again THEN withdraw is checked again`() =
+        runTest {
+            // Arrange
+            coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+            coEvery { checkWithdrawAvailability(any(), any()) } returnsMany listOf(false, true)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { checkWithdrawAvailability(any(), any()) }
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN requisites ready and the bridge refuses withdraw WHEN loaded THEN withdraw is dimmed`() = runTest {
+        // Arrange
+        coEvery { checkWithdrawAvailability(any(), any()) } returns false
+        val model = createModel(testScope = this)
+
+        // Act
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { checkWithdrawAvailability(any(), any()) }
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the deposit address request hangs WHEN loaded THEN withdraw opens`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } coAnswers { awaitCancellation() }
+        statusFlow.value = activeStatus(depositAddress = null)
+        val model = createModel(testScope = this)
+        runCurrent()
+
+        // Act
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN requisites ready WHEN a pull refresh finds the bridge refusing withdraw THEN withdraw is dimmed`() =
+        runTest {
+            // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returnsMany listOf(true, false)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { checkWithdrawAvailability(any(), any()) }
+            assertThat(model.uiState.value.balance.addFunds.isDimmed).isFalse()
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN requisites ready WHEN the screen resumes and the bridge refuses withdraw THEN withdraw is dimmed`() =
+        runTest {
+            // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returnsMany listOf(true, false)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkWithdrawAvailability(any(), any()) }
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN funding window opens WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
@@ -1599,6 +1993,7 @@ internal class PolymarketMainModelTest {
     fun `GIVEN a failed prefetch WHEN the withdraw error is dismissed THEN requisites are requested again`() =
         runTest {
             // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
             coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -1657,6 +2052,7 @@ internal class PolymarketMainModelTest {
     @Test
     fun `GIVEN a successful prefetch WHEN a pull refresh fails THEN add funds and withdraw are dimmed`() = runTest {
         // Arrange
+        coEvery { checkWithdrawAvailability(any(), any()) } returns false
         coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
             REQUISITES.right(),
             PolymarketBridgeError.Network.left(),
@@ -1682,6 +2078,7 @@ internal class PolymarketMainModelTest {
     fun `GIVEN a successful prefetch WHEN a pull refresh fails and withdraw is clicked THEN nothing opens and the error alert is shown`() =
         runTest {
             // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
             coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
                 REQUISITES.right(),
                 PolymarketBridgeError.Network.left(),
@@ -1707,6 +2104,7 @@ internal class PolymarketMainModelTest {
     fun `GIVEN a pull refresh failed after a successful prefetch WHEN the error is dismissed and the bridge recovers THEN withdraw is ready again`() =
         runTest {
             // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
             coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
                 REQUISITES.right(),
                 PolymarketBridgeError.Network.left(),
@@ -1719,6 +2117,7 @@ internal class PolymarketMainModelTest {
             val message = slot<EventMessage>()
             every { messageSender.send(capture(message)) } returns Unit
             model.uiState.value.balance.withdraw.onClick()
+            coEvery { checkWithdrawAvailability(any(), any()) } returns true
 
             // Act
             (message.captured as DialogMessage).onDismissRequest()
@@ -1847,6 +2246,63 @@ internal class PolymarketMainModelTest {
 
         // Assert
         coVerify(exactly = 2) { refreshRequisites(USER_WALLET_ID) }
+    }
+
+    @Test
+    fun `GIVEN withdraw unavailable WHEN the screen resumes THEN withdraw is checked again`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        coEvery { checkWithdrawAvailability(any(), any()) } returnsMany listOf(false, true)
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 2) { checkWithdrawAvailability(any(), any()) }
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN withdraw available WHEN a resume recheck is in flight THEN withdraw stays enabled and opens`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        coEvery { checkWithdrawAvailability(any(), any()) } coAnswers { CompletableDeferred<Boolean>().await() }
+
+        // Act
+        model.onResume()
+        runCurrent()
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a successful prefetch WHEN a pull refresh fails THEN withdraw is checked again once`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
+            REQUISITES.right(),
+            PolymarketBridgeError.Network.left(),
+        )
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 2) { checkWithdrawAvailability(any(), any()) }
+        model.onDestroy()
     }
 
     @Test
@@ -2284,8 +2740,11 @@ internal class PolymarketMainModelTest {
         verify {
             router.push(
                 PolymarketRoute.EventDetails(
-                    eventId = "question-event", userWalletId = USER_WALLET_ID, categoryLabel = "Sports",
-                    isSoccerMatch = false,
+                    eventId = "question-event",
+                    userWalletId = USER_WALLET_ID,
+                    categoryLabel = "Sports",
+                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    kind = PolymarketEventKind.Event,
                 ),
             )
         }
@@ -2594,6 +3053,7 @@ internal class PolymarketMainModelTest {
         isSportsEnabled: Boolean = isPhaseTwoEnabled,
         isFastOrdersEnabled: Boolean = false,
         isCryptoUpDownEnabled: Boolean = false,
+        entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
     ): PolymarketMainModel {
         val featureToggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
@@ -2645,6 +3105,7 @@ internal class PolymarketMainModelTest {
             paramsContainer = MutableParamsContainer(
                 value = PolymarketMainParams(
                     userWalletId = USER_WALLET_ID,
+                    entrySourceConsumer = entrySourceConsumer,
                 ),
             ),
             router = router,
@@ -2654,6 +3115,7 @@ internal class PolymarketMainModelTest {
             getPolymarketCategoriesUseCase = getCategoriesUseCase,
             predictionAccountStatusSupplier = predictionAccountStatusSupplier,
             refreshPredictionDepositRequisitesInteractor = refreshRequisites,
+            checkPredictionWithdrawAvailabilityUseCase = checkWithdrawAvailability,
             regionAccess = PredictionRegionAccess(
                 checkPolymarketGeoblockUseCase = checkGeoblock,
                 dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
@@ -2669,7 +3131,9 @@ internal class PolymarketMainModelTest {
                 featureToggles = featureToggles,
                 collateralCurrencyFactory = mockk(relaxed = true),
             ),
-            fastTradingBannerSource = fastTradingBannerSource,
+            fastTradingBannerFactory = fakeFastTradingBanner.factory(testScope.createTestingCoroutineDispatcherProvider()),
+            remoteOnboardingStory = remoteOnboardingStory,
+            analyticsEventHandler = analyticsEventHandler,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
@@ -2799,6 +3263,161 @@ internal class PolymarketMainModelTest {
         // Assert
         verify(exactly = 1) { router.replaceAll(PolymarketRoute.Onboarding(userWalletId = USER_WALLET_ID)) }
     }
+
+    @Test
+    fun `GIVEN normal entry WHEN main model created and resumed and refreshed THEN sends MainScreenOpened once without Source`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onResume()
+            runCurrent()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.MainScreenOpened(source = null))
+            }
+            verify(exactly = 1) {
+                analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN deeplink entry WHEN main model created THEN sends MainScreenOpened with Deeplink Source`() = runTest {
+        // Arrange
+        val consumer = object : PredictionsEntrySourceConsumer {
+            private var pending: PredictionsAnalytics.EntrySource? = PredictionsAnalytics.EntrySource.Deeplink
+            override fun consume(): PredictionsAnalytics.EntrySource? = pending.also { pending = null }
+        }
+
+        // Act
+        val model = createModel(testScope = this, entrySourceConsumer = consumer)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Deeplink),
+            )
+        }
+        assertThat(consumer.consume()).isNull()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN unlinked wallet WHEN main model created THEN does not send MainScreenOpened`() = runTest {
+        // Arrange
+        coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns false
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN main screen WHEN add funds clicked THEN sends ButtonAddFunds`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.balance.addFunds.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN restricted region WHEN add funds clicked THEN sends ButtonAddFunds`() = runTest {
+        // Arrange
+        coEvery { checkGeoblock() } returns PolymarketGeoblock.BLOCKED.right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.balance.addFunds.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN withdraw availability loading WHEN withdraw clicked THEN does not send ButtonWithdraw`() = runTest {
+        // Arrange
+        coEvery { checkWithdrawAvailability(any(), any()) } coAnswers { awaitCancellation() }
+        statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, balance = "10")
+        val model = createModel(testScope = this)
+        runCurrent()
+
+        // Act
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.ButtonWithdraw::class))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN active balance and ready requisites WHEN withdraw clicked THEN sends ButtonWithdraw Available`() =
+        runTest {
+            // Arrange
+            statusFlow.value = activeStatus(
+                depositAddress = DEPOSIT_ADDRESS,
+                balance = "10",
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.balance.withdraw.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.ButtonWithdraw(state = PredictionsAnalytics.WithdrawState.Available),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN unavailable withdraw WHEN withdraw clicked THEN sends ButtonWithdraw Unavailable AccountUnavailable`() =
+        runTest {
+            // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
+            statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, balance = "10")
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.balance.withdraw.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.ButtonWithdraw(
+                        state = PredictionsAnalytics.WithdrawState.Unavailable,
+                        reason = PredictionsAnalytics.WithdrawReason.AccountUnavailable,
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
 
     private companion object {
 

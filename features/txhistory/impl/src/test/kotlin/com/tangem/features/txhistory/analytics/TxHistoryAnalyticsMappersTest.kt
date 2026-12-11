@@ -6,9 +6,14 @@ import com.tangem.domain.express.models.ExpressOnrampStatus
 import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo.TransactionStatus
 import com.tangem.domain.models.network.TxInfo.TransactionType
+import com.tangem.domain.txhistory.model.EarnVaultOperation
+import com.tangem.domain.txhistory.model.EarnVaultTx
+import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.features.txhistory.converter.TxDetailsConverterTestBase
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.mock.earn.MockEarnVault
+import io.mockk.mockk
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -61,6 +66,14 @@ internal class TxHistoryAnalyticsMappersTest : TxDetailsConverterTestBase() {
             TypeModel(onChain(TransactionType.UnknownOperation), expected = "Unknown"),
             TypeModel(expressSwap(status = ExpressExchangeStatus.Finished), expected = "Swap"),
             TypeModel(expressOnramp(status = ExpressOnrampStatus.Finished), expected = "Onramp"),
+            TypeModel(vaultTx(EarnVaultOperation.Type.DEPOSIT), expected = "Deposit"),
+            TypeModel(vaultTx(EarnVaultOperation.Type.WITHDRAW), expected = "Withdraw"),
+            TypeModel(vaultTx(EarnVaultOperation.Type.UNWRAP), expected = "Unwrap"),
+            TypeModel(
+                JointOperationTx.Transfer(operation = mockk(), transfer = mockk(), txInfo = null),
+                expected = "Send",
+            ),
+            TypeModel(JointOperationTx.Yield(operation = mockk(), yield = mockk(), txInfo = null), expected = "Yield Supply"),
         )
     }
 
@@ -89,6 +102,20 @@ internal class TxHistoryAnalyticsMappersTest : TxDetailsConverterTestBase() {
             StatusModel(expressOnramp(status = ExpressOnrampStatus.Finished), expected = "Confirmed"),
             StatusModel(expressOnramp(status = ExpressOnrampStatus.WaitingForPayment), expected = "Pending"),
             StatusModel(expressOnramp(status = ExpressOnrampStatus.Failed), expected = "Failed"),
+            StatusModel(vaultTx(status = EarnVaultOperation.Status.SUBMITTED), expected = "Pending"),
+            StatusModel(vaultTx(status = EarnVaultOperation.Status.WITHDRAWAL_IN_PROGRESS), expected = "Pending"),
+            StatusModel(vaultTx(status = EarnVaultOperation.Status.COMPLETED), expected = "Confirmed"),
+            StatusModel(vaultTx(status = EarnVaultOperation.Status.RETURNED), expected = "Failed"),
+            StatusModel(vaultTx(status = EarnVaultOperation.Status.FAILED), expected = "Failed"),
         )
     }
+
+    private fun vaultTx(
+        type: EarnVaultOperation.Type = EarnVaultOperation.Type.WITHDRAW,
+        status: EarnVaultOperation.Status = EarnVaultOperation.Status.COMPLETED,
+    ) = EarnVaultTx(
+        operation = MockEarnVault.createEarnVaultOperation(type = type, status = status),
+        isIncoming = type != EarnVaultOperation.Type.DEPOSIT,
+        legs = emptyList(),
+    )
 }

@@ -14,10 +14,12 @@ dependencies {
     /** Project - API */
     implementation(projects.features.hotWallet.api)
     implementation(projects.features.introduction.api)
+    implementation(projects.features.onboardingV2.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.storiesV2.api)
     implementation(projects.features.usedesk.api)
     implementation(projects.features.wallet.api)
+    implementation(projects.store.features.adOffer.api)
 
     /** Core */
     implementation(projects.core.analytics)

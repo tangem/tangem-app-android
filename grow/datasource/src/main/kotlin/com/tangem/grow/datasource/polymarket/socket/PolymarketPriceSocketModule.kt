@@ -21,6 +21,6 @@ internal object PolymarketPriceSocketModule {
     ): PolymarketPriceSubscriptions = PolymarketPriceSubscriptions.create(
         factory = factory,
         scope = appScope,
-        credentials = credentialsSource.credentials,
+        authorization = credentialsSource.authorization,
     )
 }

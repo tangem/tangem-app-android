@@ -3,7 +3,7 @@ package com.tangem.tap.routing.utils
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.uri.PromoPageUrlValidator
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.marketing.PromoPageRepository

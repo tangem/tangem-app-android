@@ -13,6 +13,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesRegionRestrictionsSheetComponent
 import com.tangem.features.collectibles.impl.onboarding.model.CollectiblesOnboardingModel
 import com.tangem.features.collectibles.impl.onboarding.ui.CollectiblesOnboardingScreen
@@ -57,7 +58,7 @@ internal class CollectiblesOnboardingComponent @AssistedInject constructor(
         )
     }
 
-    data class Params(val userWalletId: UserWalletId)
+    data class Params(val userWalletId: UserWalletId, val entrySource: CollectiblesEntrySource)
 
     @AssistedFactory
     interface Factory {

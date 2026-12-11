@@ -8,7 +8,13 @@ import arrow.core.right
 import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker.Endpoint
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker.ExpressCall
+import com.tangem.data.express.analytics.ExpressCallAnalyticsTracker.Flow
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.grow.datasource.express.models.response.TxDetails
 import com.tangem.grow.datasource.crypto.DataSignatureVerifier
@@ -45,6 +51,7 @@ import com.tangem.grow.datasource.express.models.request.LeastTokenInfo as Netwo
 @Suppress("LongParameterList", "LargeClass")
 internal class DefaultSwapRepository(
     private val tangemExpressApi: TangemExpressApi,
+    private val expressCallAnalyticsTracker: ExpressCallAnalyticsTracker,
     private val coroutineDispatcher: CoroutineDispatcherProvider,
     private val errorsDataConverter: ErrorsDataConverter,
     private val dataSignatureVerifier: DataSignatureVerifier,
@@ -54,13 +61,13 @@ internal class DefaultSwapRepository(
     private val expressHistoryRepository: ExpressHistoryRepository,
     private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     moshi: Moshi,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : SwapRepository {
 
     private val expressDataConverter = ExpressDataConverter()
     private val leastTokenInfoConverter = LeastTokenInfoConverter()
     private val swapPairInfoConverter = SwapPairInfoConverter()
     private val exchangeStatusConverter = ExchangeStatusConverter(moshi)
-    private val txDetailsMoshiAdapter = moshi.adapter(TxDetails::class.java)
 
     override suspend fun getPairs(
         userWallet: UserWallet,
@@ -179,21 +186,31 @@ internal class DefaultSwapRepository(
     ): Either<ExpressDataError, QuoteModel> {
         return withContext(coroutineDispatcher.io) {
             try {
-                val response = tangemExpressApi.getExchangeQuote(
-                    fromContractAddress = fromContractAddress,
-                    fromNetwork = fromNetwork,
-                    toContractAddress = toContractAddress,
-                    toNetwork = toNetwork,
-                    fromAmount = fromAmount,
-                    fromDecimals = fromDecimals,
-                    toDecimals = toDecimals,
-                    providerId = providerId,
-                    rateType = rateType.name.lowercase(),
-                    userWalletId = userWallet.walletId.stringValue,
-                    refCode = expressUtils.getRefCode(userWallet = userWallet),
-                    batchId = expressUtils.getBatchId(userWallet = userWallet),
-                    slippage = ExpressSlippageConverter.toApi(customSlippage),
-                ).getOrThrow()
+                val response = expressCallAnalyticsTracker.track(
+                    call = ExpressCall(
+                        flow = Flow.SWAP,
+                        endpoint = Endpoint.QUOTE,
+                        providerId = providerId,
+                        fromNetwork = fromNetwork,
+                        toNetwork = toNetwork,
+                    ),
+                ) {
+                    tangemExpressApi.getExchangeQuote(
+                        fromContractAddress = fromContractAddress,
+                        fromNetwork = fromNetwork,
+                        toContractAddress = toContractAddress,
+                        toNetwork = toNetwork,
+                        fromAmount = fromAmount,
+                        fromDecimals = fromDecimals,
+                        toDecimals = toDecimals,
+                        providerId = providerId,
+                        rateType = rateType.name.lowercase(),
+                        userWalletId = userWallet.walletId.stringValue,
+                        refCode = expressUtils.getRefCode(userWallet = userWallet),
+                        batchId = expressUtils.getBatchId(userWallet = userWallet),
+                        slippage = ExpressSlippageConverter.toApi(customSlippage),
+                    )
+                }.getOrThrow()
 
                 QuoteModel(
                     toTokenAmount = createFromAmountWithOffset(response.toAmount, response.toDecimals),
@@ -231,30 +248,40 @@ internal class DefaultSwapRepository(
         return withContext(coroutineDispatcher.io) {
             try {
                 val requestId = UUID.randomUUID().toString()
-                val response = tangemExpressApi.getExchangeData(
-                    fromContractAddress = fromContractAddress,
-                    fromNetwork = fromNetwork,
-                    toContractAddress = toContractAddress,
-                    fromAddress = fromAddress,
-                    toNetwork = toNetwork,
-                    fromAmount = fromAmount,
-                    fromDecimals = fromDecimals,
-                    toDecimals = toDecimals,
-                    providerId = providerId,
-                    rateType = rateType.name.lowercase(),
-                    toAddress = toAddress,
-                    requestId = requestId,
-                    refundAddress = refundAddress,
-                    refundExtraId = refundExtraId,
-                    partnerOperationType = expressOperationType.value,
-                    userWalletId = userWallet.walletId.stringValue,
-                    refCode = expressUtils.getRefCode(userWallet = userWallet),
-                    batchId = expressUtils.getBatchId(userWallet = userWallet),
-                    toExtraId = toExtraId?.ifEmpty { null },
-                    quoteId = null, // TODO add when implementing fixed rate in swap
-                    slippage = ExpressSlippageConverter.toApi(customSlippage),
-                    intentId = intentId,
-                ).getOrThrow()
+                val response = expressCallAnalyticsTracker.track(
+                    call = ExpressCall(
+                        flow = Flow.SWAP,
+                        endpoint = Endpoint.DATA,
+                        providerId = providerId,
+                        fromNetwork = fromNetwork,
+                        toNetwork = toNetwork,
+                    ),
+                ) {
+                    tangemExpressApi.getExchangeData(
+                        fromContractAddress = fromContractAddress,
+                        fromNetwork = fromNetwork,
+                        toContractAddress = toContractAddress,
+                        fromAddress = fromAddress,
+                        toNetwork = toNetwork,
+                        fromAmount = fromAmount,
+                        fromDecimals = fromDecimals,
+                        toDecimals = toDecimals,
+                        providerId = providerId,
+                        rateType = rateType.name.lowercase(),
+                        toAddress = toAddress,
+                        requestId = requestId,
+                        refundAddress = refundAddress,
+                        refundExtraId = refundExtraId,
+                        partnerOperationType = expressOperationType.value,
+                        userWalletId = userWallet.walletId.stringValue,
+                        refCode = expressUtils.getRefCode(userWallet = userWallet),
+                        batchId = expressUtils.getBatchId(userWallet = userWallet),
+                        toExtraId = toExtraId?.ifEmpty { null },
+                        quoteId = null, // TODO add when implementing fixed rate in swap
+                        slippage = ExpressSlippageConverter.toApi(customSlippage),
+                        intentId = intentId,
+                    )
+                }.getOrThrow()
                 if (dataSignatureVerifier.verifySignature(response.signature, response.txDetailsJson)) {
                     val txDetails = parseTxDetails(response.txDetailsJson)
                         ?: return@withContext ExpressDataError.UnknownError().left()
@@ -306,7 +333,7 @@ internal class DefaultSwapRepository(
 
     private fun parseTxDetails(txDetailsJson: String): TxDetails? {
         return try {
-            txDetailsMoshiAdapter.fromJson(txDetailsJson)
+            jsonDecoder.decodeOrThrow<TxDetails>(txDetailsJson)
         } catch (e: IOException) {
             TangemLogger.e("error parsing txDetailsJson", e)
             null

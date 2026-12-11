@@ -1,6 +1,6 @@
 package com.tangem.features.earn.product.api.navigation
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 
@@ -18,5 +18,7 @@ data class EarnFlowRoute(
     val action: EarnFlowAction,
     val opener: EarnFlowOpener? = null,
 ) : EarnRoute
+
+data class EarnFinishedTxRoute(val transactionId: String) : EarnRoute
 
 enum class EarnFlowOpener { YieldPicker, InfoScreen }

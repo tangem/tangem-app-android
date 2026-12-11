@@ -1,8 +1,9 @@
 package com.tangem.features.collectibles.impl.deeplink
 
+import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
@@ -208,7 +209,11 @@ internal class CollectiblesDeepLinkHandlerTest {
     private fun wallet(walletId: UserWalletId): UserWallet = mockk { every { this@mockk.walletId } returns walletId }
 
     private fun collectibles(walletId: UserWalletId, startRoute: CollectiblesStartRoute) =
-        CollectiblesFeatureEntry(userWalletId = walletId, startRoute = startRoute)
+        CollectiblesFeatureEntry(
+            userWalletId = walletId,
+            startRoute = startRoute,
+            source = CollectiblesEntrySource.Deeplink,
+        )
 
     private fun handle(scope: CoroutineScope, queryParams: Map<String, String> = emptyMap()) = handler.handle(
         DeepLinkRequest(

@@ -11,6 +11,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoEventModel
 import com.tangem.features.polymarket.impl.crypto.ui.PolymarketCryptoEventScreen
 import com.tangem.features.polymarket.impl.quickorder.polymarketQuickOrderSlot
@@ -26,7 +27,6 @@ internal class PolymarketCryptoEventComponent(
         navigation = model.quickOrderNavigation,
         hasLiveMarket = model::hasLiveMarket,
         onLiveMarketClick = model::onGoToLiveClick,
-        onPlaced = model::onQuickOrderPlaced,
     )
 
     init {
@@ -56,5 +56,11 @@ internal class PolymarketCryptoEventComponent(
         quickOrder.child?.instance?.BottomSheet()
     }
 
-    data class Params(val eventId: String, val userWalletId: UserWalletId, val categoryLabel: String?)
+    data class Params(
+        val eventId: String,
+        val userWalletId: UserWalletId,
+        val categoryLabel: String?,
+        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val isAnalyticsOpenedReported: Boolean = false,
+    )
 }

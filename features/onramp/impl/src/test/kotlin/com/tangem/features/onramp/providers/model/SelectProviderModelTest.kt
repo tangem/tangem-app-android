@@ -1,5 +1,7 @@
 package com.tangem.features.onramp.providers.model
 
+import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -10,10 +12,12 @@ import com.tangem.domain.onramp.GetOnrampPaymentMethodsUseCase
 import com.tangem.domain.onramp.GetOnrampProviderWithQuoteUseCase
 import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
 import com.tangem.domain.onramp.model.*
+import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.domain.settings.usercountry.GetUserCountryUseCase
 import com.tangem.domain.settings.usercountry.models.UserCountry
 import com.tangem.features.onramp.OnrampModelTestBase
 import com.tangem.features.onramp.providers.SelectProviderComponent
+import com.tangem.features.onramp.providers.entity.ProviderListBottomSheetConfig
 import com.tangem.features.onramp.providers.entity.ProviderListItemUM
 import com.tangem.features.onramp.providers.entity.SelectProviderResult
 import io.mockk.*
@@ -98,12 +102,18 @@ internal class SelectProviderModelTest : OnrampModelTestBase() {
         model.onDestroy()
     }
 
-    private fun kotlinx.coroutines.test.TestScope.createModel(data: List<OnrampProviderWithQuote>) = SelectProviderModel(
+    private fun kotlinx.coroutines.test.TestScope.createModel(data: List<OnrampProviderWithQuote>) =
+        createModel(methods = setOf(paymentMethod).right(), providers = data.right())
+
+    private fun kotlinx.coroutines.test.TestScope.createModel(
+        methods: Either<OnrampError, Set<OnrampPaymentMethod>>,
+        providers: Either<OnrampError, List<OnrampProviderWithQuote>>,
+    ) = SelectProviderModel(
         testDispatchers(),
         analyticsEventHandler,
-        mockk<GetOnrampPaymentMethodsUseCase> { coEvery { this@mockk.invoke() } returns setOf(paymentMethod).right() },
+        mockk<GetOnrampPaymentMethodsUseCase> { coEvery { this@mockk.invoke() } returns methods },
         mockk<GetOnrampProviderWithQuoteUseCase> {
-            coEvery { this@mockk.invoke(paymentMethod) } returns data.right()
+            coEvery { this@mockk.invoke(paymentMethod) } returns providers
         },
         mockk<GetUserCountryUseCase> { every { invokeSync() } returns UserCountry.Other("us").right() },
         MutableParamsContainer(
@@ -143,6 +153,108 @@ internal class SelectProviderModelTest : OnrampModelTestBase() {
         assertThat(model.state.value.isPaymentMethodClickEnabled).isFalse()
         assertThat(model.state.value.selectedPaymentMethod.providers.single())
             .isInstanceOf(ProviderListItemUM.Unavailable::class.java)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN provider sheet WHEN model created THEN providers screen opened sent`() = runTest {
+        // Act
+        val model = createModel(listOf(quote()))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.ProvidersScreenOpened()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN loaded payment methods WHEN payment method button clicked THEN payment methods screen opened sent`() =
+        runTest {
+            // Arrange
+            val model = createModel(listOf(quote()))
+            advanceUntilIdle()
+
+            // Act
+            model.state.value.onPaymentMethodClick()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.PaymentMethodsScreenOpened()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN payment methods sheet WHEN method selected THEN method chosen sent`() = runTest {
+        // Arrange
+        val model = createModel(listOf(quote()))
+        val sheets = mutableListOf<ProviderListBottomSheetConfig>()
+        model.bottomSheetNavigation.subscribe { event -> event.transformer(null)?.let(sheets::add) }
+        advanceUntilIdle()
+        model.state.value.onPaymentMethodClick()
+        val paymentMethods = sheets.filterIsInstance<ProviderListBottomSheetConfig.PaymentMethods>().single()
+
+        // Act
+        paymentMethods.paymentMethodsUM.single().onSelect()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.OnPaymentMethodChosen("Card")) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN payment methods fail to load WHEN model created THEN errors event sent`() = runTest {
+        // Arrange
+        every { cryptoCurrency.symbol } returns "BTC"
+
+        // Act
+        val model = createModel(
+            methods = OnrampError.DataError(code = "500", description = "boom").left(),
+            providers = listOf(quote()).right(),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                OnrampAnalyticsEvent.Errors(
+                    tokenSymbol = "BTC",
+                    errorCode = "500",
+                    providerName = null,
+                    paymentMethod = "Card",
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN providers fail to load WHEN model created THEN app errors event sent once`() = runTest {
+        // Arrange
+        every { cryptoCurrency.symbol } returns "BTC"
+
+        // Act
+        val model = createModel(
+            methods = setOf(paymentMethod).right(),
+            providers = OnrampError.DomainError("offline").left(),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(OnrampAnalyticsEvent.AppErrors(tokenSymbol = "BTC", errorDescription = "offline"))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN methods and providers loaded WHEN model created THEN no error event sent`() = runTest {
+        // Act
+        val model = createModel(listOf(quote()))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.Errors>()) }
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.AppErrors>()) }
         model.onDestroy()
     }
 }

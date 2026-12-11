@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.components
 
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.wallet.UserWalletId
 
 sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
@@ -12,15 +13,23 @@ sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
             data class Deeplink(
                 val deeplink: String,
             ) : Mode()
+            data class FromUsdAccountSell(
+                val userWalletId: UserWalletId,
+                val isResidencyApproved: Boolean = false,
+            ) : Mode()
+
             data class ContinueOnboarding(
                 val userWalletId: UserWalletId,
+                val kycOrigin: KycOrigin,
             ) : Mode()
             data class FirstSetup(
                 val userWalletId: UserWalletId,
             ) : Mode()
             data object FromBannerOnMain : Mode()
             data object FromBannerInSettings : Mode()
-            data object FromAllServices : Mode()
+            data class FromAllServices(
+                val item: TangemPayAllServicesItem,
+            ) : Mode()
             data object MobileOnboardingDeeplink : Mode()
         }
     }

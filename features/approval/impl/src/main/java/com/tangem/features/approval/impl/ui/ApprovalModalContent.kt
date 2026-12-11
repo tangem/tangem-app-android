@@ -29,8 +29,8 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.components.HoldToConfirmButton
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenuCheckboxItem
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
