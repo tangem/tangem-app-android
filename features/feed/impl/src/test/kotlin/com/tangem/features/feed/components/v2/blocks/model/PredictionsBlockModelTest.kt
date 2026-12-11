@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.navigation.Router
 import com.tangem.domain.polymarket.usecase.ObservePredictionsFeedAvailabilityUseCase
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
@@ -145,7 +146,12 @@ internal class PredictionsBlockModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(route = PolymarketFeatureEntry(), onComplete = any()) }
+        verify(exactly = 1) {
+            router.push(
+                route = PolymarketFeatureEntry(entrySource = PolymarketEntrySource.TANGEM_FEED),
+                onComplete = any(),
+            )
+        }
         blockModel.onDestroy()
     }
 

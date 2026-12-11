@@ -29,10 +29,25 @@ internal class PredictionsAnalyticsEventTest {
         }
 
         private fun provideTestModels() = listOf(
-            ScreenOpenedModel(source = null, expectedParams = emptyMap()),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.TangemFeed,
+                expectedParams = mapOf("Source" to "Tangem Feed"),
+            ),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.AllServices,
+                expectedParams = mapOf("Source" to "All Services"),
+            ),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.AccountRow,
+                expectedParams = mapOf("Source" to "Account Row"),
+            ),
             ScreenOpenedModel(
                 source = PredictionsAnalytics.EntrySource.Deeplink,
                 expectedParams = mapOf("Source" to "Deeplink"),
+            ),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.Other,
+                expectedParams = mapOf("Source" to "Other"),
             ),
         )
     }
@@ -86,10 +101,29 @@ internal class PredictionsAnalyticsEventTest {
         }
 
         private fun provideTestModels() = listOf(
-            ScreenOpenedModel(source = null, expectedParams = emptyMap()),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.TangemFeed,
+                expectedParams = mapOf("Source" to "Tangem Feed"),
+            ),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.AllServices,
+                expectedParams = mapOf("Source" to "All Services"),
+            ),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.AccountRow,
+                expectedParams = mapOf("Source" to "Account Row"),
+            ),
             ScreenOpenedModel(
                 source = PredictionsAnalytics.EntrySource.Deeplink,
                 expectedParams = mapOf("Source" to "Deeplink"),
+            ),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.Onboarding,
+                expectedParams = mapOf("Source" to "Onboarding"),
+            ),
+            ScreenOpenedModel(
+                source = PredictionsAnalytics.EntrySource.Other,
+                expectedParams = mapOf("Source" to "Other"),
             ),
         )
     }
@@ -432,7 +466,7 @@ internal class PredictionsAnalyticsEventTest {
     }
 
     internal data class ScreenOpenedModel(
-        val source: PredictionsAnalytics.EntrySource?,
+        val source: PredictionsAnalytics.EntrySource,
         val expectedParams: Map<String, String>,
     )
 

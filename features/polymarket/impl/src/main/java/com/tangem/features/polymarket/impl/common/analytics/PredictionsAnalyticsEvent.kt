@@ -11,12 +11,10 @@ internal sealed class PredictionsAnalyticsEvent(
 ) : AnalyticsEvent(category = CATEGORY, event = event, params = params) {
 
     class WelcomeScreenOpened(
-        source: PredictionsAnalytics.EntrySource? = null,
+        source: PredictionsAnalytics.EntrySource,
     ) : PredictionsAnalyticsEvent(
         event = "Welcome Screen Opened",
-        params = buildMap {
-            source?.let { put(AnalyticsParam.SOURCE, it.value) }
-        },
+        params = mapOf(AnalyticsParam.SOURCE to source.value),
     )
 
     /** Welcome shown before a wallet is chosen, which [WelcomeScreenOpened] stands for once a wallet is known. */
@@ -43,12 +41,10 @@ internal sealed class PredictionsAnalyticsEvent(
     )
 
     class MainScreenOpened(
-        source: PredictionsAnalytics.EntrySource? = null,
+        source: PredictionsAnalytics.EntrySource,
     ) : PredictionsAnalyticsEvent(
         event = "Main Screen Opened",
-        params = buildMap {
-            source?.let { put(AnalyticsParam.SOURCE, it.value) }
-        },
+        params = mapOf(AnalyticsParam.SOURCE to source.value),
     )
 
     class EventScreenOpened(
@@ -101,7 +97,12 @@ internal sealed class PredictionsAnalyticsEvent(
 internal object PredictionsAnalytics {
 
     enum class EntrySource(val value: String) {
+        TangemFeed("Tangem Feed"),
+        AllServices("All Services"),
+        AccountRow("Account Row"),
         Deeplink("Deeplink"),
+        Onboarding("Onboarding"),
+        Other("Other"),
     }
 
     enum class AccountSetupResult(val value: String) {

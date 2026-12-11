@@ -1643,19 +1643,22 @@ internal class PolymarketOnboardingModelTest {
     inner class Analytics {
 
         @Test
-        fun `GIVEN normal entry on welcome WHEN resolved THEN sends WelcomeScreenOpened without Source`() = runTest {
-            // Arrange
-            owesOnboarding()
+        fun `GIVEN default entry on welcome WHEN resolved THEN sends WelcomeScreenOpened with Other Source`() =
+            runTest {
+                // Arrange
+                owesOnboarding()
 
-            // Act
-            createModel(testScope = this)
-            advanceUntilIdle()
+                // Act
+                createModel(testScope = this)
+                advanceUntilIdle()
 
-            // Assert
-            verify(exactly = 1) {
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.WelcomeScreenOpened(source = PredictionsAnalytics.EntrySource.Other),
+                    )
+                }
             }
-        }
 
         @Test
         fun `GIVEN deeplink entry on welcome WHEN resolved THEN sends WelcomeScreenOpened with Deeplink Source`() =
@@ -1700,7 +1703,7 @@ internal class PolymarketOnboardingModelTest {
             }
 
         @Test
-        fun `GIVEN deeplink entry on welcome WHEN onboarding succeeds THEN source is already consumed before Main`() =
+        fun `GIVEN deeplink entry on welcome WHEN onboarding succeeds THEN Main opens and next source is Onboarding`() =
             runTest {
                 // Arrange
                 owesOnboarding()
@@ -1729,11 +1732,12 @@ internal class PolymarketOnboardingModelTest {
                 verify(exactly = 1) {
                     router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), onComplete = any())
                 }
-                assertThat(consumer.consume()).isNull()
+                assertThat(consumer.consume()).isEqualTo(PredictionsAnalytics.EntrySource.Onboarding)
+                assertThat(consumer.consume()).isEqualTo(PredictionsAnalytics.EntrySource.Other)
             }
 
         @Test
-        fun `GIVEN reconnect entry WHEN resolved THEN sends WelcomeScreenOpened`() = runTest {
+        fun `GIVEN reconnect entry WHEN resolved THEN sends WelcomeScreenOpened with Other Source`() = runTest {
             // Arrange
             gateResolves(PolymarketEntry.Reconnect)
 
@@ -1743,12 +1747,14 @@ internal class PolymarketOnboardingModelTest {
 
             // Assert
             verify(exactly = 1) {
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = PredictionsAnalytics.EntrySource.Other),
+                )
             }
         }
 
         @Test
-        fun `GIVEN undetermined entry WHEN resolved THEN sends WelcomeScreenOpened`() = runTest {
+        fun `GIVEN undetermined entry WHEN resolved THEN sends WelcomeScreenOpened with Other Source`() = runTest {
             // Arrange
             gateResolves(PolymarketEntry.Undetermined)
 
@@ -1758,12 +1764,14 @@ internal class PolymarketOnboardingModelTest {
 
             // Assert
             verify(exactly = 1) {
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = PredictionsAnalytics.EntrySource.Other),
+                )
             }
         }
 
         @Test
-        fun `GIVEN resolve entry fails WHEN resolved THEN sends WelcomeScreenOpened`() = runTest {
+        fun `GIVEN resolve entry fails WHEN resolved THEN sends WelcomeScreenOpened with Other Source`() = runTest {
             // Arrange
             coEvery { resolvePolymarketEntryInteractor.withoutPrompting(userWalletId) } returns
                 PolymarketOnboardingError.Network.left()
@@ -1774,7 +1782,9 @@ internal class PolymarketOnboardingModelTest {
 
             // Assert
             verify(exactly = 1) {
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = PredictionsAnalytics.EntrySource.Other),
+                )
             }
         }
 
@@ -2282,7 +2292,13 @@ internal class PolymarketOnboardingModelTest {
     private fun oneShotConsumer(source: PredictionsAnalytics.EntrySource?): PredictionsEntrySourceConsumer =
         object : PredictionsEntrySourceConsumer {
             private var pending = source
-            override fun consume(): PredictionsAnalytics.EntrySource? = pending.also { pending = null }
+
+            override fun consume(): PredictionsAnalytics.EntrySource =
+                (pending ?: PredictionsAnalytics.EntrySource.Other).also { pending = null }
+
+            override fun setNext(source: PredictionsAnalytics.EntrySource) {
+                pending = source
+            }
         }
 
     private fun createModel(

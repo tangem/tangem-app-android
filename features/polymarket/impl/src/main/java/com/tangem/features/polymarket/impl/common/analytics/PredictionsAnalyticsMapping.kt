@@ -12,9 +12,18 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import java.math.BigDecimal
+
+internal fun PolymarketEntrySource.toAnalyticsEntrySource(): PredictionsAnalytics.EntrySource = when (this) {
+    PolymarketEntrySource.TANGEM_FEED -> PredictionsAnalytics.EntrySource.TangemFeed
+    PolymarketEntrySource.ALL_SERVICES -> PredictionsAnalytics.EntrySource.AllServices
+    PolymarketEntrySource.ACCOUNT_ROW -> PredictionsAnalytics.EntrySource.AccountRow
+    PolymarketEntrySource.DEEPLINK -> PredictionsAnalytics.EntrySource.Deeplink
+    PolymarketEntrySource.OTHER -> PredictionsAnalytics.EntrySource.Other
+}
 
 internal fun PolymarketCategory?.toAnalyticsCategory(): PredictionsAnalytics.Category =
     PredictionsAnalytics.Category.from(this)

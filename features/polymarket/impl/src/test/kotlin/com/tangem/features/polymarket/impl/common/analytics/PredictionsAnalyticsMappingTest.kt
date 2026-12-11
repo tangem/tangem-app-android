@@ -22,6 +22,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.test.core.ProvideTestModels
@@ -33,6 +34,43 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 internal class PredictionsAnalyticsMappingTest {
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EntrySourceMapping {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN entry source WHEN toAnalyticsEntrySource THEN maps to analytics source`(model: EntrySourceModel) {
+            // Act
+            val actual = model.input.toAnalyticsEntrySource()
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        @Test
+        fun `GIVEN all entry sources WHEN tested THEN every PolymarketEntrySource entry is covered`() {
+            // Arrange
+            val covered = provideTestModels().map(EntrySourceModel::input)
+
+            // Assert
+            assertThat(covered).containsExactlyElementsIn(PolymarketEntrySource.entries)
+        }
+
+        private fun provideTestModels() = listOf(
+            EntrySourceModel(PolymarketEntrySource.TANGEM_FEED, PredictionsAnalytics.EntrySource.TangemFeed),
+            EntrySourceModel(PolymarketEntrySource.ALL_SERVICES, PredictionsAnalytics.EntrySource.AllServices),
+            EntrySourceModel(PolymarketEntrySource.ACCOUNT_ROW, PredictionsAnalytics.EntrySource.AccountRow),
+            EntrySourceModel(PolymarketEntrySource.DEEPLINK, PredictionsAnalytics.EntrySource.Deeplink),
+            EntrySourceModel(PolymarketEntrySource.OTHER, PredictionsAnalytics.EntrySource.Other),
+        )
+    }
+
+    internal data class EntrySourceModel(
+        val input: PolymarketEntrySource,
+        val expected: PredictionsAnalytics.EntrySource,
+    )
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)

@@ -10,6 +10,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
@@ -108,7 +109,7 @@ internal class PredictionsDeepLinkHandlerTest {
 
             // Assert
             assertThat(stack)
-                .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(isFromDeeplink = true))
+                .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(entrySource = PolymarketEntrySource.DEEPLINK))
                 .inOrder()
             coVerify(exactly = 0) { predictionsAvailability.isAvailableForSelectedWallet() }
         }
@@ -124,7 +125,7 @@ internal class PredictionsDeepLinkHandlerTest {
 
         // Assert
         assertThat(stack)
-            .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(isFromDeeplink = true))
+            .containsExactly(WalletFeatureEntry, PolymarketFeatureEntry(entrySource = PolymarketEntrySource.DEEPLINK))
             .inOrder()
     }
 
@@ -151,7 +152,7 @@ internal class PredictionsDeepLinkHandlerTest {
 
         // Assert
         assertThat(stack)
-            .containsExactly(WalletFeatureEntry, OtherScreen, PolymarketFeatureEntry(isFromDeeplink = true))
+            .containsExactly(WalletFeatureEntry, OtherScreen, PolymarketFeatureEntry(entrySource = PolymarketEntrySource.DEEPLINK))
             .inOrder()
     }
 

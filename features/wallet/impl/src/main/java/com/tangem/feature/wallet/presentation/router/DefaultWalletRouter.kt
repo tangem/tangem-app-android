@@ -35,6 +35,7 @@ import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.nft.component.NFTFeatureEntry
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
@@ -163,7 +164,12 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openPolymarket(userWalletId: UserWalletId) {
-        router.push(PolymarketFeatureEntry(userWalletId = userWalletId))
+        router.push(
+            PolymarketFeatureEntry(
+                userWalletId = userWalletId,
+                entrySource = PolymarketEntrySource.ACCOUNT_ROW,
+            ),
+        )
     }
 
     override fun openCollectibles(userWalletId: UserWalletId) {
