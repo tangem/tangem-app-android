@@ -3,6 +3,7 @@ package com.tangem.blockchainsdk
 import com.tangem.blockchain.common.AccountCreator
 import com.tangem.blockchain.common.BlockchainFeatureToggles
 import com.tangem.blockchain.common.BlockchainSdkConfig
+import com.tangem.blockchain.common.ContractsConfig
 import com.tangem.blockchain.common.WalletManagerFactory
 import com.tangem.blockchain.common.datastorage.BlockchainDataStorage
 import com.tangem.blockchain.common.logging.BlockchainSDKLogger
@@ -28,11 +29,16 @@ internal class WalletManagerFactoryCreator @Inject constructor(
     private val featureToggleValues: FeatureToggleValues,
 ) {
 
-    fun create(config: BlockchainSdkConfig, blockchainProviderTypes: BlockchainProviderTypes): WalletManagerFactory {
+    fun create(
+        config: BlockchainSdkConfig,
+        blockchainProviderTypes: BlockchainProviderTypes,
+        contractsConfig: ContractsConfig,
+    ): WalletManagerFactory {
         TangemLogger.i("Create WalletManagerFactory")
 
         return WalletManagerFactory(
             config = config,
+            contractsConfig = contractsConfig,
             blockchainProviderTypes = blockchainProviderTypes,
             accountCreator = accountCreator,
             featureToggles = BlockchainFeatureToggles(

@@ -2,6 +2,7 @@ package com.tangem.blockchainsdk
 
 import com.tangem.blockchain.assetsdiscovery.AssetsDiscoveryServiceFactory
 import com.tangem.blockchain.common.BlockchainSdkConfig
+import com.tangem.blockchain.common.ContractsConfig
 import com.tangem.blockchain.common.ExceptionHandler
 import com.tangem.blockchain.common.WalletManagerFactory
 import com.tangem.blockchain.common.memo.MemoValidatorFactory
@@ -22,6 +23,7 @@ internal typealias BlockchainProvidersResponse = Map<String, List<ProviderModel>
  * @property blockchainSdkConfig             blockchain SDK config
  * @property blockchainProvidersTypesManager blockchain providers types manager
  * @property walletManagerFactoryCreator     wallet manager factory creator
+ * @param gachaVaultProgramIdProvider     gacha program picked in the tester menu; read once, applies after a restart
  * @param blockchainExceptionHandler      reports node host switches, registered with the SDK before any of
 
  * @param dispatchers                     coroutine dispatchers provider
@@ -32,6 +34,7 @@ internal class DefaultBlockchainSDKFactory(
     private val blockchainSdkConfig: BlockchainSdkConfig,
     private val blockchainProvidersTypesManager: BlockchainProvidersTypesManager,
     private val walletManagerFactoryCreator: WalletManagerFactoryCreator,
+    private val gachaVaultProgramIdProvider: GachaVaultProgramIdProvider,
     blockchainExceptionHandler: BlockchainExceptionHandler,
     dispatchers: CoroutineDispatcherProvider,
 ) : BlockchainSDKFactory {
@@ -41,6 +44,10 @@ internal class DefaultBlockchainSDKFactory(
     }
 
     private val mainScope = CoroutineScope(dispatchers.main)
+
+    private val contractsConfig: Flow<ContractsConfig> = flow {
+        emit(ContractsConfig(gachaVaultProgramId = gachaVaultProgramIdProvider.get()))
+    }
 
     private val walletManagerFactory: Flow<WalletManagerFactory?> = createWalletManagerFactory()
     private val memoValidatorFactory: Flow<MemoValidatorFactory?> = createMemoValidatorFactory()
@@ -64,6 +71,7 @@ internal class DefaultBlockchainSDKFactory(
         return combine(
             flow = flowOf(blockchainSdkConfig),
             flow2 = blockchainProvidersTypesManager.get(),
+            flow3 = contractsConfig,
             transform = walletManagerFactoryCreator::create,
         )
             // don't use Lazily because some features (WC) require initialized factory on app started
