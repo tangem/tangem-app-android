@@ -3979,6 +3979,8 @@
   <string name="tangempay_issue_card">Issue card</string>
   <string name="tangempay_issue_card_notification_description">It usually takes up to 15 minutes</string>
   <string name="tangempay_issue_card_notification_title">Setting up your Tangem Card</string>
+  <string name="tangempay_issue_virtual_card_confirm_description">The fee will be taken from your balance</string>
+  <string name="tangempay_issue_virtual_card_confirm_title">Issue a virtual card for %s?</string>
   <string name="tangempay_issuing_new_digital_card_title">Issuing a new digital card</string>
   <string name="tangempay_issuing_your_card">Issuing your card</string>
   <string name="tangempay_issuing_your_card_description">The card is usually issued automatically within 5 minutes. In rare cases, if manual review is required, it may take up to 48 hours.</string>
@@ -4053,11 +4055,19 @@
   <string name="tangempay_order_card_error_invalid_emboss_name">Check the name on the card and try again</string>
   <string name="tangempay_order_card_error_invalid_source_card">This card can\'t be replaced</string>
   <string name="tangempay_order_card_error_offer_unavailable">This card is no longer available</string>
+  <string name="tangempay_order_card_error_retry_description">Try again. If it still doesn\'t work, contact support.</string>
+  <string name="tangempay_order_card_insufficient_funds_delivery_fee">Your balance is lower than the %s delivery fee</string>
+  <string name="tangempay_order_card_insufficient_funds_issue_fee">Your balance is lower than the %s issue fee</string>
+  <string name="tangempay_order_card_insufficient_funds_title">Not enough funds to issue a card</string>
   <string name="tangempay_order_data_address_line1">Address line 1</string>
   <string name="tangempay_order_data_address_line2">Address line 2</string>
   <string name="tangempay_order_data_city">City</string>
   <string name="tangempay_order_data_clear_field">Clear field</string>
   <string name="tangempay_order_data_country">Country</string>
+  <string name="tangempay_order_data_discard_confirm">Discard</string>
+  <string name="tangempay_order_data_discard_description">The details you entered won\'t be saved</string>
+  <string name="tangempay_order_data_discard_keep_editing">Keep editing</string>
+  <string name="tangempay_order_data_discard_title">Discard order?</string>
   <string name="tangempay_order_data_email">Email</string>
   <string name="tangempay_order_data_field_invalid">Invalid text</string>
   <string name="tangempay_order_data_field_latin_only">Use Latin characters only</string>
@@ -4089,6 +4099,7 @@
   <string name="tangempay_order_type_delivery_time">Delivery time</string>
   <string name="tangempay_order_type_delivery_time_instant">Instant</string>
   <string name="tangempay_order_type_delivery_to">Deliver to</string>
+  <string name="tangempay_order_type_delivery_unavailable_title">We can\'t calculate delivery right now</string>
   <string name="tangempay_order_type_first_delivery_free">First delivery for free</string>
   <string name="tangempay_order_type_issue_fee">Issue fee</string>
   <string name="tangempay_order_type_not_enough_money">Not enough money</string>
@@ -4771,6 +4782,7 @@
   <string name="warning_express_providers_fca_warning_title">FCA Warning List</string>
   <string name="warning_express_refresh_required_title">Service temporarily unavailable</string>
   <string name="warning_express_too_maximum_amount_title">The amount of tokens to be swapped must not exceed %s</string>
+  <string name="warning_express_too_minimal_amount_after_fee_description">Your balance after the network fee is below this provider’s minimum. Try another provider.</string>
   <string name="warning_express_too_minimal_amount_title">The amount to swap must be at least %s</string>
   <string name="warning_express_unsupported_pair_description">Swapping isn\'t available for this pair. Please select a different token and try again.</string>
   <string name="warning_express_unsupported_pair_title">Unsupported swap pair</string>

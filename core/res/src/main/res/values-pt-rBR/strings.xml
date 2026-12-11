@@ -4157,7 +4157,7 @@
     <item quantity="other">%d principais ativos</item>
   </plurals>
   <string name="transaction_history_account_activated">Conta ativada</string>
-  <string name="transaction_history_account_activated_subtitle">para reserva da rede</string>
+  <string name="transaction_history_account_activated_subtitle">para a reserva da rede</string>
   <string name="transaction_history_account_activation_explanation_description">Sua conta de %1$s está ativa. %2$s é mantido como reserva obrigatória da rede.</string>
   <string name="transaction_history_account_activation_explanation_title">O que isso significa?</string>
   <string name="transaction_history_approve_high_risk_subtitle">Você está conectado. Seus fundos podem estar em risco. Considere revogar o acesso.</string>

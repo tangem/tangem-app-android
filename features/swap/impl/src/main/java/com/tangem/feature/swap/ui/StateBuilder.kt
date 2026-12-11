@@ -35,6 +35,7 @@ import com.tangem.domain.transaction.models.AssetRequirementsCondition
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
 import com.tangem.feature.swap.converters.SwapProviderResolver
 import com.tangem.feature.swap.converters.SwapProviderStateBuilder
+import com.tangem.feature.swap.domain.ResolvedFlow
 import com.tangem.feature.swap.domain.models.ExpressDataError
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.*
@@ -826,6 +827,9 @@ internal class StateBuilder(
         expressDataError: ExpressDataError,
         additionalBadge: ProviderState.AdditionalBadge,
         swapFee: SwapFee?,
+        enteredAmount: BigDecimal?,
+        feeAdjustedFlow: ResolvedFlow?,
+        isMinimumMissedByFee: Boolean,
     ): SwapStateHolder {
         if (uiStateHolder.sendCardData !is SwapCardState.SwapCardData) return uiStateHolder
         if (uiStateHolder.receiveCardData !is SwapCardState.SwapCardData) return uiStateHolder
@@ -833,9 +837,12 @@ internal class StateBuilder(
 
         val notifications = notificationsFactory.getQuotesErrorStateNotifications(
             expressDataError = expressDataError,
-            fromToken = fromSwapCurrencyStatus.currency,
+            fromStatus = fromSwapCurrencyStatus.status,
             balanceStatus = balanceStatus,
             swapFee = swapFee,
+            enteredAmount = enteredAmount,
+            quoteFlow = feeAdjustedFlow,
+            isMinimumMissedByFee = isMinimumMissedByFee,
         )
 
         val providerState = getProviderStateForError(

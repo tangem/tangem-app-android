@@ -101,14 +101,20 @@ internal object SwapNotificationUM {
             },
         )
 
+        /** [isMissedByFee]: the entered amount meets the minimum, the amount left after the network fee doesn't. */
         data class MinimalAmountError(
             val amount: String,
+            val isMissedByFee: Boolean = false,
         ) : Error(
             title = resourceReference(
                 id = R.string.warning_express_too_minimal_amount_title,
                 formatArgs = wrappedList(amount),
             ),
-            subtitle = resourceReference(R.string.warning_express_wrong_amount_description),
+            subtitle = if (isMissedByFee) {
+                resourceReference(R.string.warning_express_too_minimal_amount_after_fee_description)
+            } else {
+                resourceReference(R.string.warning_express_wrong_amount_description)
+            },
         )
 
         data class MaximumAmountError(
@@ -149,28 +155,28 @@ internal object SwapNotificationUM {
         onCloseClick = onCloseClick,
     ) {
         data class NoAvailableTokensToSwap(
-            val tokenName: String,
+            private val tokenName: String,
         ) : Warning(
             title = resourceReference(
-                com.tangem.core.res.R.string.warning_express_no_exchangeable_coins_title,
+                R.string.warning_express_no_exchangeable_coins_title,
             ),
             subtitle = resourceReference(
-                id = com.tangem.core.res.R.string.warning_express_no_exchangeable_coins_description,
+                id = R.string.warning_express_no_exchangeable_coins_description,
                 formatArgs = wrappedList(tokenName),
             ),
         )
 
         data object SwapNotSupported : Warning(
             title = resourceReference(
-                id = com.tangem.core.res.R.string.warning_express_unsupported_pair_title,
+                id = R.string.warning_express_unsupported_pair_title,
             ),
             subtitle = resourceReference(
-                com.tangem.core.res.R.string.warning_express_unsupported_pair_description,
+                R.string.warning_express_unsupported_pair_description,
             ),
         )
 
         data class TokenAssociationRequired(
-            val onAssociateClick: () -> Unit,
+            private val onAssociateClick: () -> Unit,
         ) : Warning(
             title = resourceReference(R.string.warning_hedera_missing_token_association_title),
             subtitle = resourceReference(R.string.warning_receive_blocked_hedera_token_association_required_message),
@@ -181,7 +187,7 @@ internal object SwapNotificationUM {
         )
 
         data class TokenTrustlineRequired(
-            val onAssociateClick: () -> Unit,
+            private val onAssociateClick: () -> Unit,
         ) : Warning(
             title = resourceReference(R.string.warning_token_trustline_title),
             subtitle = resourceReference(R.string.warning_receive_blocked_token_trustline_required_message),
