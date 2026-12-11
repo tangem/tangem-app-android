@@ -26,7 +26,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPredic
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.BuyAmountPresets
-import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionButtonStyle
+import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSigning
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionFeeSheet
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionOrderSubmitter
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionQuoteEngine
@@ -66,7 +66,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     private val clock: PolymarketServerClock,
     quoteEngineFactory: PlacePredictionQuoteEngine.Factory,
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
-    buttonStyleFactory: PlacePredictionButtonStyle.Factory,
+    signingFactory: PlacePredictionSigning.Factory,
     private val liveBuyPricing: PolymarketQuickBuyPricing,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -106,7 +106,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         closeOrder = ::onCloseClick,
     )
 
-    private val buttonStyle = buttonStyleFactory.create(
+    private val signing = signingFactory.create(
         userWalletId = order.userWalletId,
         uiState = orderState,
         scope = modelScope,
@@ -134,13 +134,13 @@ internal class PolymarketQuickOrderModel @Inject constructor(
 
         modelScope.launch { clock.secondTicks().collect { nowMillis.value = it } }.saveIn(tickJob)
         quoteEngine.onResume(liveBuyPricing.takeIf { order is PlacePredictionComponent.Params.Buy })
-        buttonStyle.checkSessionKey()
+        signing.start()
     }
 
     fun onPause() {
         tickJob.cancel()
         quoteEngine.onPause()
-        buttonStyle.stopSessionKeyChecks()
+        signing.stop()
     }
 
     fun isSubmitting(): Boolean = orderSubmitter.isSubmitting()
@@ -208,11 +208,11 @@ internal class PolymarketQuickOrderModel @Inject constructor(
                 val result = orderSubmitter.place(
                     prepared = prepared,
                     confirmedWith = confirmedWith,
-                    sessionKeySigning = buttonStyle.sessionKeySigning,
-                    onKeyLost = buttonStyle::onSessionKeyLost,
+                    sessionKeySigning = signing.sessionKeySigning,
+                    onKeyLost = signing::onSessionKeyLost,
                 )
                 if (result == null) {
-                    buttonStyle.onPlacementFailed()
+                    signing.recheck()
                     settleButtonIfIdle()
                 } else {
                     finish(result)
@@ -243,7 +243,6 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         if (orderState.value.submit !is SubmitUM.Idle) return
 
         orderState.update { it.copy(holdResetKey = it.holdResetKey + 1) }
-        buttonStyle.applyIfIdle()
     }
 
     override fun onLiveMarketClick() {

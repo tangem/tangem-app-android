@@ -1,6 +1,5 @@
 package com.tangem.domain.polymarket.model
 
-import java.time.Duration
 import java.time.Instant
 
 data class PreparedSessionKeySigning(
@@ -9,6 +8,6 @@ data class PreparedSessionKeySigning(
 )
 
 data class PredictionOrderSessionKeyWindow(
-    val window: Duration,
     val prepared: PreparedSessionKeySigning?,
+    val closesAt: Instant,
 )
