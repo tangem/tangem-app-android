@@ -1,7 +1,7 @@
 package com.tangem.feature.wallet.presentation.wallet.state.transformers.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.fiat
@@ -184,6 +184,10 @@ internal class MoneyAccountMainBlockConverterTest {
     )
 
     private fun provideTestModels() = listOf(
+        ActivatingModel(
+            step = MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION,
+            expectedSubtitleRes = R.string.money_account_main_status_verification,
+        ),
         ActivatingModel(
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
             expectedSubtitleRes = R.string.money_account_main_status_activating,

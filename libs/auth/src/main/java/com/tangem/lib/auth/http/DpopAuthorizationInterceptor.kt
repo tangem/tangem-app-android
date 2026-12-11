@@ -30,8 +30,8 @@ import okhttp3.Response
 class DpopAuthorizationInterceptor internal constructor(
     private val store: SessionTokensStore,
     private val proofFactory: DpopProofFactory,
-    // Lazy to break the interceptor → refresher → AuthApi → OkHttp cycle (the client already
-    // resolves this interceptor through a Provider, so this only ever runs at request time).
+    // Lazy to break the interceptor → refresher → AuthApi → OkHttp cycle (the session auth
+    // installer already resolves this interceptor at request time).
     private val refresher: Lazy<SessionTokenRefresher>,
     private val staleWalletLinkCleaner: StaleWalletLinkCleaner,
 ) : Interceptor {

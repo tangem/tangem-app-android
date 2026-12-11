@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.account
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
@@ -8,7 +9,6 @@ import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.features.tangempay.awaitingDepositOrder
 import com.tangem.features.tangempay.customerTariffPlan
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tariffPlan
 import com.tangem.features.tangempay.tariffPlanState
 import com.tangem.test.core.ProvideTestModels
@@ -61,7 +61,7 @@ internal class TangemPayDetailsNotificationFactoryTest {
         val config = factory.createErrorConfig(PaymentAccountStatusValue.Error.NotSynced)
 
         // Assert
-        val icon = requireNotNull(config?.secondaryButton).iconEnd
+        val icon = requireNotNull(config?.primaryButton).iconEnd
         if (isColdWallet) {
             assertThat(icon).isInstanceOf(TangemIconUM.Icon::class.java)
         } else {

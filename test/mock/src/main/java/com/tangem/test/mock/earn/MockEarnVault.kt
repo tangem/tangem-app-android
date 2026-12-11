@@ -3,7 +3,7 @@ package com.tangem.test.mock.earn
 import com.tangem.domain.earn.vault.models.EarnVaultCurator
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
-import com.tangem.domain.earn.vault.models.EarnVaultRisk
+import com.tangem.domain.models.earn.EarnVaultRisk
 import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.domain.txhistory.model.EarnVaultOperation
 import kotlinx.datetime.Instant

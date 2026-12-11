@@ -17,6 +17,7 @@ import com.tangem.features.storiesv2.impl.content.StoryV2MediaRef
 import com.tangem.features.storiesv2.impl.content.StoryV2Origin
 import com.tangem.features.storiesv2.impl.content.StoryV2Slide
 import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Compositions the tester showcase can play, each making one behaviour of the engine visible. Compositions rather
@@ -65,7 +66,7 @@ internal enum class StoryV2Preset(val title: String, val description: String) {
             label = resourceReference(CoreResR.string.introduction_stories_button_primary),
             style = StoryV2Action.Style.PRIMARY,
             target = StoryV2Action.Target.Screen(key = "scan_wallet"),
-            icon = StoryV2MediaRef.DrawableResource(R.drawable.ic_tangem_24),
+            icon = StoryV2MediaRef.DrawableResource(CoreUiR.drawable.ic_tangem_24),
         )
 
         private val videoSources = listOf(
@@ -177,7 +178,7 @@ internal enum class StoryV2Preset(val title: String, val description: String) {
             title = stringReference("Vector animation"),
             subtitle = stringReference("Shorter than its segment, so it holds the last frame"),
             asset = StoryV2Asset.VectorAnimation(
-                source = StoryV2MediaRef.RawResource(R.raw.anim_confetti),
+                source = StoryV2MediaRef.RawResource(CoreUiR.raw.anim_confetti),
                 poster = StoryV2MediaRef.DrawableResource(videoPosters[0]),
                 durationMs = 6_000L,
             ),

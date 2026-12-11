@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.block.information.InformationBlock
 import com.tangem.core.ui.components.bottomFade
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
@@ -42,8 +43,8 @@ import com.tangem.features.managetokens.entity.customtoken.SelectedDerivationPat
 import com.tangem.features.managetokens.entity.customtoken.SelectedNetwork
 import com.tangem.features.managetokens.entity.item.CurrencyNetworkUM
 import com.tangem.features.managetokens.entity.item.DerivationPathUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.ui.component.AddCustomTokenDescription
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun CustomTokenSelectorContent(model: CustomTokenSelectorUM, modifier: Modifier = Modifier) {
@@ -250,7 +251,7 @@ private fun SelectedIcon(isVisible: Boolean, modifier: Modifier = Modifier) {
         visible = isVisible,
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_check_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_check_24),
             tint = TangemTheme.colors3.icon.accent.blue,
             contentDescription = null,
         )

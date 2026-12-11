@@ -10,12 +10,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButtonIconEnd
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.ui.state.MultiWalletFinalizeUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("UnusedPrivateMember")
 @Composable
@@ -73,7 +74,7 @@ internal fun MultiWalletFinalize(state: MultiWalletFinalizeUM, modifier: Modifie
                 if (state.isRing) R.string.onboarding_button_backup_ring else R.string.onboarding_button_backup_origin,
             ),
             showProgress = state.isButtonLoading,
-            iconResId = R.drawable.ic_tangem_24,
+            iconResId = CoreUiR.drawable.ic_tangem_24,
             onClick = state.onScanClick,
         )
     }

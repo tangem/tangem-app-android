@@ -42,6 +42,7 @@ import com.tangem.core.ui.extensions.conditional
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.utils.lazyListItemPosition
+import com.tangem.core.res.R as CoreResR
 
 fun LazyListScope.portfolioTokensList(
     portfolio: TokensListItemUM.Portfolio,
@@ -220,7 +221,7 @@ fun NonContentItemContent(modifier: Modifier = Modifier) {
         )
 
         Text(
-            text = stringResourceSafe(id = R.string.main_empty_tokens_list_message),
+            text = stringResourceSafe(id = CoreResR.string.main_empty_tokens_list_message),
             modifier = Modifier.padding(horizontal = 48.dp),
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,

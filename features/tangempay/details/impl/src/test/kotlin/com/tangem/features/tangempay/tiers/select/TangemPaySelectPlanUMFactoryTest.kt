@@ -2,6 +2,7 @@ package com.tangem.features.tangempay.tiers.select
 
 import android.text.format.DateFormat
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -12,7 +13,6 @@ import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.models.account.TangemPayTariffPlanTransition
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.features.tangempay.components.TangemPaySelectPlanComponent
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every

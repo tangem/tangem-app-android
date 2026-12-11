@@ -1,5 +1,6 @@
 package com.tangem.data.networks.store
 
+import app.cash.turbine.test
 import com.google.common.truth.Truth
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.test.core.TestAppCoroutineScope
@@ -9,9 +10,12 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.data.networks.models.SimpleNetworkStatus
 import com.tangem.data.networks.toSimple
 import com.tangem.core.local.datastore.RuntimeSharedStore
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.test.core.getEmittedValues
 import io.mockk.mockk
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
@@ -79,6 +83,63 @@ internal class GetTest {
         Truth.assertThat(values.size).isEqualTo(1)
         Truth.assertThat(values).isEqualTo(listOf(setOf(status.toSimple())))
     }
+
+    @Test
+    fun `GIVEN networks are refreshing WHEN the last one finishes THEN statuses are emitted without delay`() = runTest {
+        // Arrange
+        val ethereum = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum).network
+        val bitcoin = MockCryptoCurrencyFactory().createCoin(Blockchain.Bitcoin).network
+        val refreshing = setOf(
+            MockNetworkStatusFactory.createVerified(network = ethereum, source = StatusSource.CACHE).toSimple(),
+            MockNetworkStatusFactory.createVerified(network = bitcoin, source = StatusSource.CACHE).toSimple(),
+        )
+        val finished = setOf(
+            MockNetworkStatusFactory.createVerified(network = ethereum).toSimple(),
+            MockNetworkStatusFactory.createVerified(network = bitcoin).toSimple(),
+        )
+        runtimeStore.store(value = mapOf(userWalletId.stringValue to refreshing))
+
+        store.get(userWalletId = userWalletId).test {
+            awaitItem()
+
+            // Act
+            runtimeStore.store(value = mapOf(userWalletId.stringValue to finished))
+
+            // Assert
+            Truth.assertThat(awaitItem()).isEqualTo(finished)
+            Truth.assertThat(currentTime).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `GIVEN statuses of two wallets WHEN another wallet updates THEN unchanged statuses are not re-emitted`() =
+        runTest {
+            // Arrange
+            val otherUserWalletId = UserWalletId(stringValue = "022")
+            val statuses = setOf(MockNetworkStatusFactory.createVerified().toSimple())
+            val otherStatuses = setOf(
+                MockNetworkStatusFactory.createVerified(source = StatusSource.CACHE).toSimple(),
+            )
+            runtimeStore.store(
+                value = mapOf(userWalletId.stringValue to statuses, otherUserWalletId.stringValue to otherStatuses),
+            )
+
+            store.get(userWalletId = userWalletId).test {
+                awaitItem()
+
+                // Act
+                runtimeStore.store(
+                    value = mapOf(
+                        userWalletId.stringValue to statuses,
+                        otherUserWalletId.stringValue to setOf(MockNetworkStatusFactory.createVerified().toSimple()),
+                    ),
+                )
+                advanceUntilIdle()
+
+                // Assert
+                expectNoEvents()
+            }
+        }
 
     @Test
     fun `getSyncOrNull if runtime store is empty`() = runTest {

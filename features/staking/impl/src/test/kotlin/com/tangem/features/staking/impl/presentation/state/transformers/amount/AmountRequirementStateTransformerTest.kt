@@ -2,6 +2,7 @@ package com.tangem.features.staking.impl.presentation.state.transformers.amount
 
 import com.google.common.truth.Truth.assertThat
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.blockchain.common.Blockchain
@@ -23,7 +24,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.staking.model.StakingIntegration
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
-import com.tangem.features.staking.impl.R
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import com.tangem.test.core.ProvideTestModels

@@ -179,13 +179,17 @@ internal class PolymarketCategoryModelTest {
         card.rows.first().outcomes.first().onClick()
 
         // Assert
+        val expectedEvent = PredictionsAnalytics.EventProperties.from(
+            createPolymarketEvent(id = "soccer").copy(eventType = "soccer"),
+        )
         verify {
             router.push(
                 PolymarketRoute.EventDetails(
                     "soccer",
                     walletId,
                     categoryLabel = "soccer",
-                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    analyticsOrigin = PredictionsAnalytics.Origin.categoryScreen(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = expectedEvent,
                     kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
             )
@@ -195,7 +199,8 @@ internal class PolymarketCategoryModelTest {
                     "soccer",
                     market.id,
                     market.outcomes.first().assetId,
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
+                    orderOrigin = PredictionsAnalytics.Origin.categoryScreen(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = expectedEvent,
                 ),
             )
         }
@@ -221,13 +226,18 @@ internal class PolymarketCategoryModelTest {
             card.rows.first().outcomes.first().onClick()
 
             // Assert
+            val expectedOrigin = PredictionsAnalytics.Origin.categoryScreen(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+            )
+            val expectedEvent = PredictionsAnalytics.EventProperties.from(event)
             verify {
                 router.push(
                     PolymarketRoute.EventDetails(
                         eventId = "soccer",
                         userWalletId = walletId,
                         categoryLabel = "soccer",
-                        analyticsCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                        analyticsOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                         kind = PolymarketEventKind.Event,
                     ),
                 )
@@ -237,9 +247,8 @@ internal class PolymarketCategoryModelTest {
                         eventId = "soccer",
                         marketId = market.id,
                         assetId = market.outcomes.first().assetId,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(
-                            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
-                        ),
+                        orderOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                     ),
                 )
             }
@@ -597,7 +606,7 @@ internal class PolymarketCategoryModelTest {
         }
 
     @Test
-    fun `GIVEN Sports and the crypto toggle on WHEN opened THEN All stays and a subcategory of the route is ignored`() =
+    fun `GIVEN Sports and the crypto toggle on WHEN opened THEN All stays and an unknown subcategory is ignored`() =
         runTest {
             // Act
             val model = createModel(subcategoryId = 99, isCryptoUpDownEnabled = true)
@@ -607,6 +616,21 @@ internal class PolymarketCategoryModelTest {
             assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(6, 14, 16).inOrder()
             assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(6)
             assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(6, games))
+        }
+
+    @Test
+    fun `GIVEN Sports with a valid subcategory WHEN opened THEN that subcategory and its first filter are selected`() =
+        runTest {
+            // Act
+            val model = createModel(subcategoryId = 14)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(6, 14, 16).inOrder()
+            assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(14)
+            assertThat(model.uiState.value.filters.map { it.id }).containsExactly("games", "props").inOrder()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(14, games))
+            assertThat(feeds.single().actions).containsExactly(BatchAction.Reload(PolymarketEventsListConfig(14, games)))
         }
 
     @ParameterizedTest

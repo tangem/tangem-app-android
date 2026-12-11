@@ -1,10 +1,10 @@
 package com.tangem.features.staking.impl.presentation.state.utils
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.utils.SECONDS_IN_HOUR
 import com.tangem.domain.staking.model.CooldownPeriod
 import com.tangem.domain.staking.model.Period
-import com.tangem.features.staking.impl.R
 import com.tangem.utils.StringsSigns.MINUS
 import com.tangem.utils.StringsSigns.NON_BREAKING_SPACE
 

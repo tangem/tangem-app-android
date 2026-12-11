@@ -38,6 +38,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.feature.tester.impl.R
 import com.tangem.feature.tester.presentation.accounts.entity.AccountsUM
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -110,7 +111,7 @@ private fun WalletInfoBlock(walletName: String?, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_wallet_24),
+            painter = painterResource(CoreUiR.drawable.ic_wallet_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.accent.blue,
         )
@@ -123,7 +124,7 @@ private fun WalletInfoBlock(walletName: String?, onClick: () -> Unit) {
         )
 
         Icon(
-            painter = painterResource(R.drawable.ic_chevron_right_24),
+            painter = painterResource(CoreUiR.drawable.ic_chevron_right_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
         )
@@ -160,7 +161,7 @@ private fun WalletSelector(isShown: Boolean, onDismissRequest: () -> Unit, conte
 
                 if (wallet.walletId == walletSelector.selected?.walletId) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_check_24),
+                        painter = painterResource(CoreUiR.drawable.ic_check_24),
                         contentDescription = null,
                         tint = TangemTheme.colors3.icon.accent.blue,
                     )
@@ -250,7 +251,7 @@ private fun WalletIdRow(title: String, value: String, onCopyClick: () -> Unit) {
         }
         IconButton(onClick = onCopyClick) {
             Icon(
-                painter = painterResource(R.drawable.ic_copy_24),
+                painter = painterResource(CoreUiR.drawable.ic_copy_24),
                 contentDescription = "Copy $title",
                 tint = TangemTheme.colors3.icon.primary,
             )

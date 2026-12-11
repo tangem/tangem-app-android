@@ -11,6 +11,7 @@ import arrow.core.raise.either
 import arrow.core.right
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.TransferERC20TokenCallData
+import com.tangem.blockchain.blockchains.tron.tokenmethods.TronTransferTokenCallData
 import com.tangem.blockchain.common.*
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
@@ -28,7 +29,6 @@ import com.tangem.domain.account.status.utils.CryptoCurrencyBalanceFetcher
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.extenstions.unwrap
 import com.tangem.domain.appcurrency.repository.AppCurrencyRepository
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.models.*
 import com.tangem.domain.models.account.Account
@@ -36,7 +36,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.quote.QuoteStatus
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.tangempay.TangemPayWithdrawExchangeState
@@ -87,6 +86,7 @@ import com.tangem.lib.crypto.BlockchainFeeUtils.patchIntegratedApprovalPriorityF
 import com.tangem.feature.swap.domain.tron.TronSwapPayload
 import com.tangem.feature.swap.domain.tron.toTransactionExtras
 import com.tangem.feature.swap.domain.tron.toTronGaslessSwapOrNull
+import com.tangem.feature.swap.domain.tron.transferInsteadOfTronSwap
 import com.tangem.feature.swap.domain.tron.tronSwapPayload
 import com.tangem.lib.crypto.BlockchainUtils.isPsbtSwapSupported
 import com.tangem.lib.crypto.BlockchainUtils.isSolana
@@ -115,7 +115,6 @@ internal class SwapInteractorImpl @Inject constructor(
     private val createApprovalTransactionUseCase: CreateApprovalTransactionUseCase,
     private val getFeeUseCase: GetFeeUseCase,
     private val createTransactionExtrasUseCase: CreateTransactionDataExtrasUseCase,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
     private val quotesRepository: QuotesRepository,
     private val multiQuoteStatusFetcher: MultiQuoteStatusFetcher,
     private val swapTransactionRepository: SwapTransactionRepository,
@@ -901,11 +900,6 @@ internal class SwapInteractorImpl @Inject constructor(
             shouldSanitize = false,
         )
 
-        val userWallet = fromSwapCurrencyStatus.userWallet
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(userWallet.scanResponse.card.cardId)) {
-            return SwapTransactionState.DemoMode
-        }
-
         val yieldSendData = fromSwapCurrencyStatus.sendInsteadOfYieldSwap(swapData)
         val resolvedExecutionFlow = resolveSwapDataFlow(swapProvider, swapData, yieldSendData)
 
@@ -1147,6 +1141,20 @@ internal class SwapInteractorImpl @Inject constructor(
         val dexTransaction = swapData.transaction as ExpressTransactionModel.DEX
         val soldToken = fromSwapCurrencyStatus.currency as? CryptoCurrency.Token
             ?: return SwapTransactionState.Error.UnknownError
+        if (swapFeatureToggles.isTronGaslessTransferEnabled) {
+            dexTransaction.transferInsteadOfTronSwap(soldToken = soldToken)?.let { transfer ->
+                return onSwapTronGaslessTransfer(
+                    fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+                    toSwapCurrencyStatus = toSwapCurrencyStatus,
+                    provider = provider,
+                    swapData = swapData,
+                    transfer = transfer,
+                    amount = SwapAmount(amountDecimal, soldToken.decimals),
+                    swapFee = swapFee,
+                    tronGaslessFee = tronGaslessFee,
+                )
+            }
+        }
         val swap = dexTransaction.toTronGaslessSwapOrNull(soldToken = soldToken)
             ?: return SwapTransactionState.Error.UnknownError
 
@@ -1176,6 +1184,58 @@ internal class SwapInteractorImpl @Inject constructor(
                     amount = SwapAmount(amountDecimal, fromSwapCurrencyStatus.currency.decimals),
                     txHash = txHash,
                     payInAddress = getPayoutAddress(swapTxData),
+                )
+            },
+        )
+    }
+
+    /** Mirrors [onSwapYieldModuleSend]: the provider's transfer is rebuilt as a plain one and relayed in transfer mode. */
+    @Suppress("LongParameterList")
+    private suspend fun onSwapTronGaslessTransfer(
+        fromSwapCurrencyStatus: SwapCurrencyStatus,
+        toSwapCurrencyStatus: SwapCurrencyStatus,
+        provider: SwapProvider,
+        swapData: SwapDataModel,
+        transfer: TronTransferTokenCallData,
+        amount: SwapAmount,
+        swapFee: SwapFee,
+        tronGaslessFee: TransactionFeeExtended,
+    ): SwapTransactionState {
+        val fromCurrency = fromSwapCurrencyStatus.currency
+        val callDataAmount = transfer.amount.value ?: return SwapTransactionState.Error.UnknownError
+        val expectedAmount = amount.value.movePointRight(fromCurrency.decimals).toBigInteger()
+
+        if (callDataAmount.toBigInteger() != expectedAmount) return SwapTransactionState.Error.UnknownError
+
+        val txData = createTransferTransactionUseCase(
+            amount = callDataAmount
+                .movePointLeft(fromCurrency.decimals)
+                .convertToSdkAmount(fromSwapCurrencyStatus.status),
+            fee = swapFee.fee,
+            memo = null,
+            destination = transfer.destination,
+            userWalletId = fromSwapCurrencyStatus.userWalletId,
+            network = fromCurrency.network,
+        ).getOrElse { error ->
+            TangemLogger.e("Failed to create Tron gasless transfer tx data", error)
+            return SwapTransactionState.Error.UnknownError
+        }
+
+        return createAndSendTronGaslessTransactionUseCase(
+            userWallet = fromSwapCurrencyStatus.userWallet,
+            transactionData = txData,
+            fee = tronGaslessFee,
+        ).fold(
+            ifLeft = { error -> SwapTransactionState.Error.TransactionError(error) },
+            ifRight = { txHash ->
+                finalizeDexSwapSuccess(
+                    fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+                    toSwapCurrencyStatus = toSwapCurrencyStatus,
+                    provider = provider,
+                    swapData = swapData,
+                    amount = amount,
+                    txHash = txHash,
+                    payInAddress = getPayoutAddress(txData),
                 )
             },
         )
@@ -1470,9 +1530,6 @@ internal class SwapInteractorImpl @Inject constructor(
         }
 
         val userWallet = fromSwapCurrencyStatus.userWallet
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(userWallet.scanResponse.card.cardId)) {
-            return SwapTransactionState.Error.UnknownError
-        }
         val fee = requireNotNull(swapFee)
         val txData = createTransferTransactionUseCase(
             amount = amount.value.convertToSdkAmount(fromSwapCurrencyStatus.status),
@@ -1817,6 +1874,9 @@ internal class SwapInteractorImpl @Inject constructor(
         )
     }
 
+    private fun isTronGaslessTransfer(fromStatus: SwapCurrencyStatus, swapData: SwapDataModel?): Boolean =
+        swapFeatureToggles.isTronGaslessTransferEnabled && fromStatus.transferInsteadOfTronSwap(swapData) != null
+
     /**
      * On TRON the extras come from the already-unpacked [tronPayload], and may legitimately be
      * `null` — a deposit transfer without a memo carries nothing beyond amount and destination.
@@ -1994,7 +2054,8 @@ internal class SwapInteractorImpl @Inject constructor(
         permissionState: PermissionDataState,
         isGasless: Boolean,
     ): Either<GetFeeError, SwapFee> {
-        if (isGasless && swapProvider.providerId in EOA_CALLER_ONLY_PROVIDER_IDS) {
+        val isEoaCallerOnly = swapProvider.providerId in EOA_CALLER_ONLY_PROVIDER_IDS
+        if (isGasless && isEoaCallerOnly && !isTronGaslessTransfer(fromStatus, swapData)) {
             return GetFeeError.GaslessError.NetworkIsNotSupported.left()
         }
 
@@ -3443,7 +3504,8 @@ internal class SwapInteractorImpl @Inject constructor(
 
         /**
          * The provider's swap contract reverts with "Invalid from" unless `msg.sender == tx.origin`,
-         * which the gasless relayer breaks ([REDACTED_TASK_KEY]).
+         * which the gasless relayer breaks ([REDACTED_TASK_KEY]). A Tron deposit transfer calls no such contract
+         * and is relayed as a transfer, see [transferInsteadOfTronSwap].
          */
         private val EOA_CALLER_ONLY_PROVIDER_IDS = setOf("swapkit")
     }

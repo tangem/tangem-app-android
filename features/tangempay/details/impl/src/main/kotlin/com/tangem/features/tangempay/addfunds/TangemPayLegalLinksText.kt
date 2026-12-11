@@ -6,17 +6,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import com.tangem.core.ui.res.TangemTheme
 
 internal data class LegalLink(val title: String, val onClick: () -> Unit)
 
 @Composable
-internal fun TangemPayLegalLinksText(fullText: String, links: List<LegalLink>, modifier: Modifier = Modifier) {
-    val linkStyle = SpanStyle(color = TangemTheme.colors3.text.primary)
+internal fun TangemPayLegalLinksText(
+    fullText: String,
+    links: List<LegalLink>,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Center,
+) {
+    val linkStyles = TextLinkStyles(
+        style = SpanStyle(color = TangemTheme.colors3.text.primary, textDecoration = TextDecoration.None),
+    )
 
     // Locate each link title in the resolved (localized) string and splice them in appearance order.
     // Handles translations that reorder the %1$s/%2$s placeholders and skips a title that a translation
@@ -31,8 +39,14 @@ internal fun TangemPayLegalLinksText(fullText: String, links: List<LegalLink>, m
         placedLinks.forEach { (index, link) ->
             if (index < cursor) return@forEach
             append(fullText.substring(cursor, index))
-            withLink(LinkAnnotation.Clickable(tag = link.title, linkInteractionListener = { link.onClick() })) {
-                withStyle(linkStyle) { append(link.title) }
+            withLink(
+                LinkAnnotation.Clickable(
+                    tag = link.title,
+                    styles = linkStyles,
+                    linkInteractionListener = { link.onClick() },
+                ),
+            ) {
+                append(link.title)
             }
             cursor = index + link.title.length
         }
@@ -43,6 +57,6 @@ internal fun TangemPayLegalLinksText(fullText: String, links: List<LegalLink>, m
         text = text,
         style = TangemTheme.typography3.caption.medium,
         color = TangemTheme.colors3.text.secondary,
-        textAlign = TextAlign.Center,
+        textAlign = textAlign,
     )
 }

@@ -2,6 +2,7 @@ package com.tangem.features.yield.supply.impl.active.model.transformers
 
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -15,12 +16,12 @@ import com.tangem.domain.models.currency.notSuppliedCryptoAmountOrNull
 import com.tangem.domain.models.currency.shouldShowNotSuppliedNotification
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.active.entity.YieldSupplyActiveContentUM
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentList
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Transformer that populates minimum supply amount and related hints for the active Yield Supply screen.
@@ -75,7 +76,7 @@ internal class YieldSupplyActiveMinAmountTransformer(
             NotificationUM.Error(
                 title = resourceReference(R.string.yield_module_approve_needed_notification_title),
                 subtitle = resourceReference(R.string.yield_module_approve_needed_notification_description),
-                iconResId = R.drawable.ic_alert_triangle_20,
+                iconResId = CoreUiR.drawable.ic_alert_triangle_20,
                 buttonState = NotificationConfig.ButtonsState.PrimaryButtonConfig(
                     text = resourceReference(R.string.yield_module_approve_needed_notification_cta),
                     onClick = onApprove,

@@ -3,6 +3,7 @@ package com.tangem.features.feed.earn.model.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.extensions.getActiveIconRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
@@ -10,7 +11,6 @@ import com.tangem.domain.models.earn.EarnType
 import com.tangem.features.feed.earn.createEarnCurrency
 import com.tangem.features.feed.earn.createEarnToken
 import com.tangem.features.feed.earn.createEarnTokenWithCurrency
-import com.tangem.features.feed.earn.impl.R
 import org.junit.jupiter.api.Test
 
 internal class EarnTokenWithCurrencyToMostlyUsedUMConverterTest {

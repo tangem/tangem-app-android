@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.BasicDialog
 import com.tangem.core.ui.components.DialogButtonUM
 import com.tangem.core.ui.components.OutlineTextField
@@ -29,6 +29,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.seedphrase.ui.state.MultiWalletSeedPhraseUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun MultiWalletSeedPhraseWordsCheck(
@@ -94,7 +95,7 @@ internal fun MultiWalletSeedPhraseWordsCheck(
                 .imePadding()
                 .fillMaxWidth(),
             text = stringResourceSafe(id = R.string.onboarding_create_wallet_button_create_wallet),
-            iconResId = R.drawable.ic_tangem_24,
+            iconResId = CoreUiR.drawable.ic_tangem_24,
             enabled = state.isCreateWalletButtonEnabled,
             showProgress = state.isCreateWalletButtonInProgress,
             onClick = state.onCreateWalletButtonClick,

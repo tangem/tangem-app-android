@@ -50,6 +50,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_left_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.domain.models.account.CryptoPortfolioIcon
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
@@ -62,6 +63,8 @@ import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.R
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.TokenRecentsUM
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUMFactory
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.R as CoreUiR
 
 private val TokenIconSize = 32.dp
 private val NetworkBadgeSize = 8.dp
@@ -83,7 +86,7 @@ internal fun TangemPayWithdrawHubScreen(state: TangemPayWithdrawHubUM, modifier:
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             state.swapSection?.let { SwapSection(state = it) }
-            state.bankSection?.let { BankSection(state = it) }
+            state.bankSection?.let { BankSection(state = it, subtitle = state.bankSectionSubtitle) }
         }
     }
 }
@@ -108,7 +111,7 @@ private fun WithdrawHubTopBar(title: TextReference, onBackClick: () -> Unit) {
 private fun SwapSection(state: TangemPayWithdrawHubUM.SwapSectionUM) {
     Column(modifier = Modifier.fillMaxWidth().testTag(TangemPayTestTags.WITHDRAW_HUB_SWAP_SECTION)) {
         HubSectionHeader(
-            title = resourceReference(R.string.tangempay_withdraw_hub_swap_section_title),
+            title = resourceReference(CoreResR.string.tangempay_withdraw_hub_swap_section_title),
             subtitle = state.subtitle,
         )
         LazyRow(
@@ -199,7 +202,7 @@ private fun RecentTokenCard(state: RecentTokenUM, onClick: () -> Unit) {
                 modifier = Modifier.size(TokenIconSize),
             )
             TangemBadge(
-                text = resourceReference(R.string.tangempay_withdraw_hub_recent_badge),
+                text = resourceReference(CoreResR.string.tangempay_withdraw_hub_recent_badge),
                 variant = TangemBadge.Variant.Tinted,
                 status = TangemBadge.Status.Neutral,
                 size = TangemBadge.Size.X4,
@@ -277,7 +280,7 @@ private class SwapRecentsPreviewProvider : PreviewParameterProvider<TokenRecents
                     id = "2",
                     name = "USDC",
                     accountName = "Savings",
-                    networkIconResId = R.drawable.img_polygon_22,
+                    networkIconResId = CoreUiR.drawable.img_polygon_22,
                 ),
             ),
             onTokenClick = {},
@@ -291,7 +294,7 @@ private class MoneyAccountBankSectionPreviewProvider : PreviewParameterProvider<
         previewContent(
             recents = previewRecents(onSeeAllClick = {}),
             isAvailable = false,
-            unavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),
+            unavailableSubtitle = resourceReference(CoreResR.string.money_account_send_bank_transfer_unavailable),
         ),
     )
 }
@@ -300,15 +303,15 @@ private fun previewContent(
     recents: RecentsUM,
     isAvailable: Boolean = true,
     unavailableSubtitle: TextReference =
-        resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle_unavailable),
+        resourceReference(CoreResR.string.tangempay_withdraw_hub_bank_section_subtitle_unavailable),
 ): BankSectionUM.Content = BankSectionUM.Content(
     toPersonalAccount = previewActionCard(
         iconRes = R.drawable.ic_user_filled_16,
-        titleRes = R.string.tangempay_withdraw_hub_to_personal_account,
+        titleRes = CoreResR.string.tangempay_withdraw_hub_to_personal_account,
     ),
     toBusinessAccount = previewActionCard(
         iconRes = R.drawable.ic_briefcase_filled_16,
-        titleRes = R.string.tangempay_withdraw_hub_to_business_account,
+        titleRes = CoreResR.string.tangempay_withdraw_hub_to_business_account,
     ),
     recents = recents,
     isAvailable = isAvailable,
@@ -317,7 +320,7 @@ private fun previewContent(
 
 private fun previewActionCard(iconRes: Int, titleRes: Int): TangemPayWithdrawHubUM.ActionCardUM =
     TangemPayWithdrawHubUM.ActionCardUM(
-        icon = TangemIconUM.Icon(iconRes = iconRes, tintReference = { TangemTheme.colors3.icon.staticDark }),
+        icon = TangemIconUM.Icon(iconRes = iconRes, tintReference = { TangemTheme.colors3.icon.staticDark.primary }),
         title = resourceReference(titleRes),
         onClick = {},
     )
@@ -370,6 +373,7 @@ private fun previewState(
             onRecentRecipientClick = {},
             onSeeAllClick = {},
             onRetryRecentsClick = {},
+            onUnavailableBankClick = {},
         ),
     ).create(WithdrawHubState())
 
@@ -416,6 +420,7 @@ private fun TangemPayWithdrawHubMoneyAccountPreview(
                 sourceAccount = BankWithdrawSourceAccount.Money(
                     userWalletId = UserWalletId(""),
                     productInstanceId = "",
+                    currency = MoneyAccountCurrency.USD,
                 ),
             ),
         )

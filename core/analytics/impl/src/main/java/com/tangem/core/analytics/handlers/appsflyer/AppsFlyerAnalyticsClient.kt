@@ -55,12 +55,13 @@ internal class AppsFlyerClient @AssistedInject constructor(
         appsFlyerLib.setCustomerUserId(null)
     }
 
-    override fun logEvent(event: String, params: Map<String, String>) {
-        TangemLogger.withTag("AppsFlyer").i("Logging event: $event with params: $params")
+    override fun logEvent(event: String, params: Map<String, String>, numericParams: Map<String, Double>) {
+        val mergedParams = eventConverter.mergeEventParams(params = params, numericParams = numericParams)
+        TangemLogger.withTag("AppsFlyer").i("Logging event: $event with params: $mergedParams")
         appsFlyerLib.logEvent(
             context,
             event,
-            eventConverter.convertEventParams(params),
+            mergedParams,
             LogEventListener,
         )
     }

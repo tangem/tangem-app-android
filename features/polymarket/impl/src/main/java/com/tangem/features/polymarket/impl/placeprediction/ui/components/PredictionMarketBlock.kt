@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.polymarket.impl.common.ui.PolymarketEventCardFrame
 import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
@@ -29,4 +31,5 @@ internal fun PredictionMarketBlock(state: MarketHeaderUM, modifier: Modifier = M
     )
 }
 
-private fun MarketHeaderUM.outcomeLabel(): String = priceLabel()?.let { "$outcomeTitle $it" } ?: outcomeTitle
+private fun MarketHeaderUM.outcomeLabel(): TextReference =
+    priceLabel()?.let { combinedReference(outcomeTitle, stringReference(" $it")) } ?: outcomeTitle

@@ -1,6 +1,7 @@
 package com.tangem.features.commonfeatures.impl.portfolioselector
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.account.models.AccountList
@@ -15,7 +16,6 @@ import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPic
 import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPicker.Resolution
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks

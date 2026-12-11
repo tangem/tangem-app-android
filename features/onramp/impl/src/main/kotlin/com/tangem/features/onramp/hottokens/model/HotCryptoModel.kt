@@ -11,6 +11,7 @@ import com.tangem.common.ui.tokens.TokenRowStateConverter
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.tokenlist.state.TokensListItemUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.data.common.currency.getCoinId
@@ -34,7 +35,6 @@ import com.tangem.features.onramp.hottokens.portfolio.OnrampAddTokenComponent
 import com.tangem.features.onramp.hottokens.portfolio.OnrampAddTokenComponent.AddHotCryptoData
 import com.tangem.features.onramp.hottokens.portfolio.entity.OnrampAddToPortfolioBSConfig
 import com.tangem.features.onramp.hottokens.portfolio.entity.OnrampAddTokenRoute
-import com.tangem.features.onramp.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn

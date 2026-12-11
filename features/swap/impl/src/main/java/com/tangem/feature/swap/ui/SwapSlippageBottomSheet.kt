@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.AmountTextFieldColors
 import com.tangem.core.ui.components.fields.ModalAmountTextField
 import com.tangem.core.ui.components.fields.visualtransformations.PercentVisualTransformation
@@ -41,7 +42,6 @@ import com.tangem.core.ui.res.generated.icons.ic_sign_usd_24
 import com.tangem.feature.swap.model.SwapSlippage
 import com.tangem.feature.swap.models.states.SwapSlippageBottomSheetConfig
 import com.tangem.feature.swap.models.states.SwapSlippagePresetUM
-import com.tangem.feature.swap.presentation.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 

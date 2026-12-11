@@ -1,14 +1,15 @@
 package com.tangem.features.tangempay.withdraw.bank.success.state
 
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
+import com.tangem.features.tangempay.withdraw.bank.form.model.shownAccountNumber
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
@@ -30,7 +31,8 @@ internal object TangemPayBankWithdrawSuccessUMFactory {
     ): TangemPayBankWithdrawSuccessUM {
         val details = draft.recipientDetails()
         val amount = draft.sentAmount(isFeeIncluded = sourceAccount.isNetworkFeeCharged)
-        val isSpei = details?.rail == BankRail.SPEI
+        val rail = details?.rail
+        val isSpei = rail == BankRail.SPEI
         return TangemPayBankWithdrawSuccessUM(
             title = if (amount == null) {
                 resourceReference(R.string.common_sending)
@@ -43,17 +45,20 @@ internal object TangemPayBankWithdrawSuccessUMFactory {
             rows = listOfNotNull(
                 row(R.string.send_recipient, details?.beneficiary?.toFullName()),
                 row(R.string.tangempay_withdraw_bank_field_bank_name, details?.bankName?.takeIf { !isSpei }),
-                row(accountNumberLabelRes(isSpei), details?.accountNumber),
+                row(accountNumberLabelRes(rail), details?.shownAccountNumber),
             ).toImmutableList(),
             onCloseClick = onCloseClick,
         )
     }
 
     @StringRes
-    private fun accountNumberLabelRes(isSpei: Boolean): Int = if (isSpei) {
-        R.string.virtual_account_requisites_clabe
-    } else {
-        R.string.tangempay_withdraw_bank_field_account_number
+    private fun accountNumberLabelRes(rail: BankRail?): Int = when (rail) {
+        BankRail.SPEI -> R.string.virtual_account_requisites_clabe
+        BankRail.SEPA -> R.string.virtual_account_requisites_iban
+        BankRail.ACH,
+        BankRail.WIRE,
+        null,
+        -> R.string.tangempay_withdraw_bank_field_account_number
     }
 
     private fun row(@StringRes labelRes: Int, value: String?): RowUM? = value

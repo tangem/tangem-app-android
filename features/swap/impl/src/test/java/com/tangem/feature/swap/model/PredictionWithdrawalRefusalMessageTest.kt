@@ -1,9 +1,9 @@
 package com.tangem.feature.swap.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
-import com.tangem.feature.swap.presentation.R
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest

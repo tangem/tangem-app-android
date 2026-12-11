@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
@@ -15,9 +14,11 @@ import com.tangem.domain.wallets.usecase.DiscardUnsavedHotWalletUseCase
 import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import com.tangem.utils.coroutines.AppCoroutineScope
 import io.mockk.Called
 import io.mockk.clearMocks
@@ -60,6 +61,7 @@ internal class IntroductionMobileWalletCreatorCancellationTest {
 
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val onFailed: () -> Unit = mockk(relaxed = true)
@@ -69,7 +71,9 @@ internal class IntroductionMobileWalletCreatorCancellationTest {
     private val creator = IntroductionMobileWalletCreator(
         createHotWalletUseCase = createHotWalletUseCase,
         referral = IntroductionReferral(appsFlyerRepository),
+        isFirstMobileWalletUseCase = mockk(relaxed = true),
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         router = router,
         messageSender = messageSender,
     )
@@ -108,9 +112,9 @@ internal class IntroductionMobileWalletCreatorCancellationTest {
         verify { onFailed wasNot Called }
         verify { router wasNot Called }
         assertThat(sentEvents).containsExactly(
-            OnboardingAnalyticsEvent.Onboarding.Started(source = SOURCE),
-            OnboardingAnalyticsEvent.SeedPhrase.CreateMobileScreenOpened(source = SOURCE),
-            OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet(),
+            onboardingAnalyticsEvents.onboardingStarted(source = SOURCE),
+            onboardingAnalyticsEvents.createMobileScreenOpened(source = SOURCE),
+            onboardingAnalyticsEvents.buttonCreateWallet(),
         ).inOrder()
     }
 
@@ -127,9 +131,9 @@ internal class IntroductionMobileWalletCreatorCancellationTest {
         verify(exactly = 1) { onFailed() }
         verify { router wasNot Called }
         assertThat(sentEvents).containsExactly(
-            OnboardingAnalyticsEvent.Onboarding.Started(source = SOURCE),
-            OnboardingAnalyticsEvent.SeedPhrase.CreateMobileScreenOpened(source = SOURCE),
-            OnboardingAnalyticsEvent.CreateWallet.ButtonCreateWallet(),
+            onboardingAnalyticsEvents.onboardingStarted(source = SOURCE),
+            onboardingAnalyticsEvents.createMobileScreenOpened(source = SOURCE),
+            onboardingAnalyticsEvents.buttonCreateWallet(),
         ).inOrder()
     }
 

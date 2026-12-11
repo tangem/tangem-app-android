@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
@@ -22,6 +23,7 @@ internal fun TangemPayDeliveryStatusBlock(
     title: TextReference,
     description: TextReference?,
     modifier: Modifier = Modifier,
+    isDescriptionLoading: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -46,6 +48,8 @@ internal fun TangemPayDeliveryStatusBlock(
                 style = TangemTheme.typography3.caption.medium,
                 textAlign = TextAlign.Center,
             )
+        } else if (isDescriptionLoading) {
+            TangemShimmer(style = TangemTheme.typography3.caption.medium, textAlign = TextAlign.Center)
         }
     }
 }

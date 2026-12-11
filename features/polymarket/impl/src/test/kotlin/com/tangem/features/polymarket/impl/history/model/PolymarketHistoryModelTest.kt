@@ -7,12 +7,14 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketActivity
 import com.tangem.domain.polymarket.model.PolymarketActivityFilter
 import com.tangem.domain.polymarket.model.PolymarketActivityState
 import com.tangem.domain.polymarket.session.PolymarketActivitySession
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.history.PolymarketHistoryComponent
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.Content
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.NextPage
@@ -49,6 +51,10 @@ internal class PolymarketHistoryModelTest {
     private val session: PolymarketActivitySession = mockk(relaxed = true)
     private val state = MutableStateFlow(PolymarketActivityState())
     private val wallet = UserWalletId("011")
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketHistoryModelTest.isBalanceHidden
+    }
     private var model: PolymarketHistoryModel? = null
 
     @AfterEach
@@ -71,6 +77,22 @@ internal class PolymarketHistoryModelTest {
         verify(exactly = 1) { session.resume(any()) }
         verify(exactly = 1) { session.pause() }
         verify(exactly = 1) { router.pop() }
+    }
+
+    @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the history is marked hidden`() = runTest {
+        // Arrange
+        val model = createModel()
+        runCurrent()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
     }
 
     @Test
@@ -244,7 +266,20 @@ internal class PolymarketHistoryModelTest {
         requireNotNull(details.onGoToPrediction).invoke()
         assertThat(model.uiState.value.details).isNull()
         verify(exactly = 1) {
-            router.push(PolymarketRoute.EventDetails("event", wallet, "market", "asset"))
+            router.push(
+                PolymarketRoute.EventDetails(
+                    eventId = "event",
+                    userWalletId = wallet,
+                    marketId = "market",
+                    assetId = "asset",
+                    analyticsOrigin = PredictionsAnalytics.Origin.Activity,
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "event",
+                        slug = "event-slug",
+                        type = null,
+                    ),
+                ),
+            )
         }
     }
 
@@ -264,7 +299,22 @@ internal class PolymarketHistoryModelTest {
         requireNotNull(requireNotNull(model.uiState.value.details).onGoToPrediction).invoke()
 
         // Assert
-        verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", "asset")) }
+        verify(exactly = 1) {
+            router.push(
+                PolymarketRoute.EventDetails(
+                    eventId = "match",
+                    userWalletId = wallet,
+                    marketId = "market",
+                    assetId = "asset",
+                    analyticsOrigin = PredictionsAnalytics.Origin.Activity,
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "match",
+                        slug = null,
+                        type = null,
+                    ),
+                ),
+            )
+        }
     }
 
     @Test
@@ -343,6 +393,7 @@ internal class PolymarketHistoryModelTest {
             createSession = createSession,
             exportActivity = exporter,
             messageSender = messageSender,
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also { model = it }
     }
 

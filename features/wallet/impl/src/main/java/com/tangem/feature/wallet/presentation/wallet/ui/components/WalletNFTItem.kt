@@ -21,7 +21,7 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil.compose.SubcomposeAsyncImage
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.text.applyBladeBrush
@@ -32,6 +32,7 @@ import com.tangem.feature.wallet.presentation.wallet.state.model.WalletNFTItemUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletNFTItemUM.Content.CollectionPreview
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WalletNFTItem(state: WalletNFTItemUM, modifier: Modifier = Modifier) {
@@ -59,7 +60,7 @@ private fun WalletNFTItemEmpty(onClick: () -> Unit, modifier: Modifier = Modifie
         icon = {
             Image(
                 modifier = Modifier,
-                painter = painterResource(R.drawable.ic_nft_empty_36),
+                painter = painterResource(CoreUiR.drawable.ic_nft_empty_36),
                 contentDescription = null,
             )
         },
@@ -140,7 +141,7 @@ private fun WalletNFTItemFailed(modifier: Modifier = Modifier) {
             ) {
                 Icon(
                     modifier = Modifier.size(20.dp),
-                    painter = painterResource(R.drawable.ic_error_sync_24),
+                    painter = painterResource(CoreUiR.drawable.ic_error_sync_24),
                     tint = TangemTheme.colors3.icon.secondary,
                     contentDescription = null,
                 )
@@ -231,7 +232,7 @@ private fun BoxScope.CollectionsPreviews(previews: ImmutableList<CollectionPrevi
                     Image(
                         modifier = previewModifier
                             .background(TangemTheme.colors3.border.secondary),
-                        painter = painterResource(R.drawable.ic_nft_preview_more_16),
+                        painter = painterResource(CoreUiR.drawable.ic_nft_preview_more_16),
                         contentDescription = null,
                     )
                 }
@@ -329,7 +330,7 @@ private fun BoxScope.previews4Modifiers(): List<Modifier> = listOf(
 private fun ChevronArrow(modifier: Modifier = Modifier) {
     Icon(
         modifier = modifier,
-        painter = painterResource(R.drawable.ic_chevron_right_24),
+        painter = painterResource(CoreUiR.drawable.ic_chevron_right_24),
         contentDescription = null,
         tint = TangemTheme.colors3.icon.secondary,
     )

@@ -1,13 +1,16 @@
 package com.tangem.tap.data
 
 import androidx.appcompat.app.AppCompatActivity
+import com.google.common.truth.Truth.assertThat
 import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
+import com.tangem.sdk.api.AccessCodeSaveResult
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -17,12 +20,15 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver as CardSdkAccessCodePasswordSaver
+import com.tangem.sdk.passwordmanager.AccessCodeSaveResult as CardSdkAccessCodeSaveResult
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultAccessCodePasswordSaverTest {
 
-    private val cardSdkSaver: CardSdkAccessCodePasswordSaver = mockk(relaxUnitFun = true)
+    private val cardSdkSaver: CardSdkAccessCodePasswordSaver = mockk()
     private val sdkConfig = Config()
     private val cardSdkProvider: DefaultCardSdkProvider = mockk {
         every { accessCodePasswordSaver } returns cardSdkSaver
@@ -35,6 +41,7 @@ internal class DefaultAccessCodePasswordSaverTest {
     fun resetMocks() {
         clearMocks(cardSdkSaver, foregroundActivityProvider)
         sdkConfig.cardIdDisplayFormat = CardIdDisplayFormat.Full
+        coEvery { cardSdkSaver.offerToSave(any(), any(), any(), any(), any()) } returns CardSdkAccessCodeSaveResult.Saved
     }
 
     @ParameterizedTest
@@ -83,15 +90,33 @@ internal class DefaultAccessCodePasswordSaverTest {
         }
 
     @Test
-    fun `GIVEN no foreground activity WHEN offerToSave THEN nothing is offered`() = runTest {
+    fun `GIVEN no foreground activity WHEN offerToSave THEN nothing is offered AND result is NotShown`() = runTest {
         // Arrange
         every { foregroundActivityProvider.foregroundActivity } returns null
 
         // Act
-        createSaver().offerToSave(cardId = CARD_ID, isRing = false, accessCode = ACCESS_CODE)
+        val actual = createSaver().offerToSave(cardId = CARD_ID, isRing = false, accessCode = ACCESS_CODE)
 
         // Assert
+        assertThat(actual).isEqualTo(AccessCodeSaveResult.NotShown)
         coVerify(exactly = 0) { cardSdkSaver.offerToSave(any(), any(), any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideSaveResults")
+    fun `GIVEN the card SDK answers WHEN offerToSave THEN its result is returned`(
+        sdkResult: CardSdkAccessCodeSaveResult,
+        expected: AccessCodeSaveResult,
+    ) = runTest {
+        // Arrange
+        every { foregroundActivityProvider.foregroundActivity } returns activity
+        coEvery { cardSdkSaver.offerToSave(any(), any(), any(), any(), any()) } returns sdkResult
+
+        // Act
+        val actual = createSaver().offerToSave(cardId = CARD_ID, isRing = false, accessCode = ACCESS_CODE)
+
+        // Assert
+        assertThat(actual).isEqualTo(expected)
     }
 
     private fun TestScope.createSaver() = DefaultAccessCodePasswordSaver(
@@ -103,6 +128,12 @@ internal class DefaultAccessCodePasswordSaverTest {
     private fun provideTestModels() = listOf(
         ProductTypeModel(isRing = false, productType = ProductType.CARD),
         ProductTypeModel(isRing = true, productType = ProductType.RING),
+    )
+
+    private fun provideSaveResults() = listOf(
+        Arguments.of(CardSdkAccessCodeSaveResult.Saved, AccessCodeSaveResult.Saved),
+        Arguments.of(CardSdkAccessCodeSaveResult.Dismissed, AccessCodeSaveResult.Dismissed),
+        Arguments.of(CardSdkAccessCodeSaveResult.NotShown, AccessCodeSaveResult.NotShown),
     )
 
     data class ProductTypeModel(val isRing: Boolean, val productType: ProductType)

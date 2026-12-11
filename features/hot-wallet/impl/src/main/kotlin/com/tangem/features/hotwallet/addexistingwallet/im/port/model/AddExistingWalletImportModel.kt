@@ -1,13 +1,12 @@
 package com.tangem.features.hotwallet.addexistingwallet.im.port.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -20,12 +19,14 @@ import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.features.hotwallet.MnemonicRepository
 import com.tangem.features.hotwallet.addexistingwallet.im.port.AddExistingWalletImportComponent
 import com.tangem.features.hotwallet.addexistingwallet.im.port.entity.AddExistingWalletImportUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 @ModelScoped
@@ -36,6 +37,7 @@ internal class AddExistingWalletImportModel @Inject constructor(
     private val hotWalletImporter: HotWalletImporter,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
 ) : Model() {
 
     private val params: AddExistingWalletImportComponent.Params = paramsContainer.require()
@@ -45,7 +47,7 @@ internal class AddExistingWalletImportModel @Inject constructor(
     private val passphraseInfoAlertBS
         get() = bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_passcode_lock_56) {
+                icon(CoreUiR.drawable.ic_passcode_lock_56) {
                     type = MessageBottomSheetUM.Icon.Type.Accent
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -59,7 +61,7 @@ internal class AddExistingWalletImportModel @Inject constructor(
         }
 
     init {
-        analyticsEventHandler.send(OnboardingAnalyticsEvent.SeedPhrase.ImportSeedPhraseScreenOpened())
+        analyticsEventHandler.send(onboardingAnalyticsEvents.importSeedPhraseScreenOpened())
         importSeedPhraseUiStateBuilder = ImportSeedPhraseUiStateBuilder(
             modelScope = modelScope,
             mnemonicRepository = mnemonicRepository,
@@ -72,7 +74,7 @@ internal class AddExistingWalletImportModel @Inject constructor(
                 )
             },
             onPassphraseInfoClick = ::onPassphraseInfoClick,
-            onImportClick = { analyticsEventHandler.send(OnboardingAnalyticsEvent.SeedPhrase.ButtonImport()) },
+            onImportClick = { analyticsEventHandler.send(onboardingAnalyticsEvents.buttonImport()) },
         )
     }
 

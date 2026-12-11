@@ -12,12 +12,14 @@ class GetTokenFullQuotesUseCase(
         appCurrency: AppCurrency,
         tokenId: CryptoCurrency.RawID,
         tokenSymbol: String,
+        keepMissingChanges: Boolean = false,
     ): Either<Unit, TokenQuotes> {
         return Either.catch {
             marketsTokenRepository.getTokenQuotes(
                 fiatCurrencyCode = appCurrency.code,
                 tokenId = tokenId,
                 tokenSymbol = tokenSymbol,
+                keepMissingChanges = keepMissingChanges,
             )
         }.mapLeft {}
     }

@@ -22,6 +22,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Title component for [TangemModalBottomSheet] with [TangemIconButton] for buttons.
@@ -117,7 +118,7 @@ private data class TangemModalBottomSheetTitleData(
 private class TangemModalBottomSheetTitleProvider : PreviewParameterProvider<TangemModalBottomSheetTitleData> {
     override val values = sequenceOf(
         TangemModalBottomSheetTitleData(
-            title = resourceReference(R.string.wallet_title),
+            title = resourceReference(CoreResR.string.wallet_title),
             startIconRes = R.drawable.ic_back_24,
             onStartClick = {},
             endIconRes = null,
@@ -125,7 +126,7 @@ private class TangemModalBottomSheetTitleProvider : PreviewParameterProvider<Tan
             subtitle = null,
         ),
         TangemModalBottomSheetTitleData(
-            title = resourceReference(R.string.wallet_title),
+            title = resourceReference(CoreResR.string.wallet_title),
             startIconRes = null,
             onStartClick = null,
             endIconRes = R.drawable.ic_close_24,
@@ -133,7 +134,7 @@ private class TangemModalBottomSheetTitleProvider : PreviewParameterProvider<Tan
             subtitle = null,
         ),
         TangemModalBottomSheetTitleData(
-            title = resourceReference(R.string.wallet_title),
+            title = resourceReference(CoreResR.string.wallet_title),
             startIconRes = R.drawable.ic_back_24,
             onStartClick = {},
             endIconRes = R.drawable.ic_close_24,
@@ -141,7 +142,7 @@ private class TangemModalBottomSheetTitleProvider : PreviewParameterProvider<Tan
             subtitle = null,
         ),
         TangemModalBottomSheetTitleData(
-            title = resourceReference(R.string.wallet_title),
+            title = resourceReference(CoreResR.string.wallet_title),
             subtitle = stringReference("Today • 2:37 PM"),
             startIconRes = R.drawable.ic_back_24,
             onStartClick = {},

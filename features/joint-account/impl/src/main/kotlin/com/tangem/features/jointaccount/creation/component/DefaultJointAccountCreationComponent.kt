@@ -15,6 +15,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.inner.InnerRouter
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
@@ -25,7 +26,6 @@ import com.tangem.features.jointaccount.creation.config.JointAccountConfigCompon
 import com.tangem.features.jointaccount.creation.model.JointAccountCreationChildParams
 import com.tangem.features.jointaccount.creation.model.JointAccountCreationModel
 import com.tangem.features.jointaccount.creation.navigation.JointAccountCreationRoute
-import com.tangem.features.jointaccount.impl.R
 import com.tangem.features.jointaccount.creation.promo.JointAccountPromoComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -43,6 +43,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
 
     private val childParams = JointAccountCreationChildParams(
         source = params.source,
+        isShortFlow = params.isShortFlow,
         draftHolder = model.draftHolder,
     )
 
@@ -109,7 +110,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
         return JointAccountConfigComponent(
             appComponentContext = childContext,
             params = childParams,
-            onCloseClick = { router.pop() },
+            onCloseClick = ::closeFlow,
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
         )
     }
@@ -118,7 +119,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
         return JointAccountCompositionComponent(
             appComponentContext = childContext,
             params = childParams,
-            onCloseClick = { router.pop() },
+            onCloseClick = ::closeFlow,
         )
     }
 
@@ -135,7 +136,7 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
                 buttonText = resourceReference(R.string.common_create_account),
                 initialName = draft.displayName,
                 onContinueClick = ::onDisplayNameContinue,
-                onCloseClick = { router.pop() },
+                onCloseClick = ::closeFlow,
             ),
         )
     }
@@ -147,10 +148,14 @@ internal class DefaultJointAccountCreationComponent @AssistedInject constructor(
 
     private fun onChildBack() {
         if (stack.value.backStack.isEmpty()) {
-            router.pop()
+            closeFlow()
         } else {
             stackNavigation.pop()
         }
+    }
+
+    private fun closeFlow() {
+        model.closeFlow(isShortFlow = params.isShortFlow)
     }
 
     @AssistedFactory

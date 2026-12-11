@@ -18,6 +18,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
+import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.containers.FooterContainer
@@ -27,7 +29,6 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
 import com.tangem.utils.StringsSigns
@@ -41,6 +42,7 @@ internal fun YieldSupplyActionContent(
     modifier: Modifier = Modifier,
     enableFooterClick: Boolean = true,
     onFeeClick: () -> Unit = {},
+    banner: (@Composable () -> Unit)? = null,
     iconContent: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -63,6 +65,10 @@ internal fun YieldSupplyActionContent(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         SpacerH24()
+        if (banner != null) {
+            banner()
+            SpacerH12()
+        }
         key(enableFooterClick) {
             FooterContainer(
                 footer = annotatedReference {

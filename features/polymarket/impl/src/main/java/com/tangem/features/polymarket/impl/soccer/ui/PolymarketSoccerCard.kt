@@ -33,6 +33,8 @@ import com.tangem.features.polymarket.impl.common.toButtonAppearance
 import com.tangem.features.polymarket.impl.common.ui.PolymarketEventCardFrame
 import com.tangem.features.polymarket.impl.common.ui.PolymarketOutcomeButton
 import com.tangem.features.polymarket.impl.common.ui.counter.PolymarketCounter
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketPredictions
 import kotlinx.collections.immutable.ImmutableList
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 
@@ -45,6 +47,7 @@ internal fun PolymarketSoccerCard(
     onOutcomeClick: (PolymarketSoccerCardUM.Target) -> Unit,
     onRulesClick: (PolymarketSoccerCardUM.Rules) -> Unit,
     onPositionChange: (marketId: String) -> Unit,
+    onCashOutClick: (PolymarketBetUM) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     PolymarketEventCardFrame(title = state.title, iconUrl = state.iconUrl, modifier = modifier) {
@@ -81,12 +84,17 @@ internal fun PolymarketSoccerCard(
                                 appearance = outcome.appearance.toButtonAppearance(),
                                 size = PolymarketOutcomeButton.Size.X9,
                                 onClick = { onOutcomeClick(outcome.target) },
+                                hasPrediction = outcome.hasPrediction,
                             )
                         },
                     )
                     if (index < content.outcomes.lastIndex) Spacer(Modifier.height(12.dp))
                 }
             }
+        }
+        if (state.bets.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            PolymarketPredictions(bets = state.bets, onCashOutClick = onCashOutClick)
         }
     }
 }
@@ -96,6 +104,8 @@ private fun OutcomeButtons(
     outcomes: ImmutableList<PolymarketSoccerCardUM.Outcome>,
     onOutcomeClick: (PolymarketSoccerCardUM.Target) -> Unit,
 ) {
+    val isCrowded = outcomes.size > ROOMY_OUTCOME_COUNT
+    val label = if (isCrowded) PolymarketOutcomeButton.Label.Stacked else PolymarketOutcomeButton.Label.Inline
     TangemButtonGroup(modifier = Modifier.fillMaxWidth(), orientation = TangemButtonGroup.Orientation.Horizontal) {
         outcomes.forEach { outcome ->
             key(outcome.target) {
@@ -105,7 +115,9 @@ private fun OutcomeButtons(
                     appearance = outcome.appearance.toButtonAppearance(),
                     size = PolymarketOutcomeButton.Size.X9,
                     onClick = { onOutcomeClick(outcome.target) },
-                    horizontalPadding = CompactOutcomePadding.takeIf { outcomes.size > ROOMY_OUTCOME_COUNT },
+                    hasPrediction = outcome.hasPrediction,
+                    horizontalPadding = CompactOutcomePadding.takeIf { isCrowded },
+                    label = label,
                 )
             }
         }

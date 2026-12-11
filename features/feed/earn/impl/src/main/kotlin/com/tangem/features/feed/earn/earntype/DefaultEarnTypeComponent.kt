@@ -17,6 +17,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.feed.earn.EarnTypeComponent
 import com.tangem.features.feed.earn.earntype.intro.EarnTypeIntroComponent
 import com.tangem.features.feed.earn.earntype.list.EarnTypeListComponent
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -26,6 +27,10 @@ import kotlinx.serialization.Serializable
 internal class DefaultEarnTypeComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted private val params: EarnTypeComponent.Params,
+    @RemoveWithToggle(
+        toggleName = "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+        description = "Keep the component and its binding; Content draws EarnTypeIntroComponent alone",
+    )
     private val listComponentFactory: EarnTypeListComponent.Factory,
 ) : EarnTypeComponent, AppComponentContext by context {
 
@@ -58,6 +63,10 @@ internal class DefaultEarnTypeComponent @AssistedInject constructor(
         Step.List -> listComponentFactory.create(context = childByContext(componentContext), params = params)
     }
 
+    @RemoveWithToggle(
+        toggleName = "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+        description = "Drop the stack with its steps; keep the component, which then hosts only the intro",
+    )
     @Serializable
     private sealed interface Step {
         @Serializable

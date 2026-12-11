@@ -21,6 +21,7 @@ import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Currency notification component from Design system.
@@ -97,7 +98,7 @@ private fun Preview_Notification() {
         CurrencyNotification(
             config = CurrencyNotificationConfig(
                 title = resourceReference(
-                    R.string.express_exchange_notification_refund_title,
+                    CoreResR.string.express_exchange_notification_refund_title,
                     wrappedList("USDT", "Polygon"),
                 ),
                 subtitle = CurrencyNotificationConfig.AnnotatedSubtitle(

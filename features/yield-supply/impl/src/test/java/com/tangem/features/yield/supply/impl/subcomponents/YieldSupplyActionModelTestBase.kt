@@ -29,8 +29,10 @@ import com.tangem.domain.yield.supply.YieldSupplyRepository
 import com.tangem.domain.yield.supply.usecase.YieldSupplyPendingTracker
 import com.tangem.features.yield.supply.impl.common.YieldSupplyAlertFactory
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointRequestDelegate
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsUpdateTrigger
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -62,6 +64,7 @@ internal abstract class YieldSupplyActionModelTestBase {
     protected val yieldSupplyRepository: YieldSupplyRepository = mockk(relaxed = true)
     protected val appsFlyerRepository: AppsFlyerRepository = mockk(relaxed = true)
     protected val currencyStatusResolver: YieldSupplyCurrencyStatusResolver = mockk()
+    protected val jointRequestDelegate: YieldSupplyJointRequestDelegate = mockk(relaxed = true)
 
     protected val userWalletId = UserWalletId("abcdef012345")
     protected val userWallet: UserWallet = mockk(relaxed = true) {
@@ -77,6 +80,8 @@ internal abstract class YieldSupplyActionModelTestBase {
     fun baseSetUp() {
         coEvery { getSelectedAppCurrencyUseCase.invokeSync() } returns AppCurrency.Default.right()
         every { notificationsUpdateTrigger.hasErrorFlow } returns MutableStateFlow(false)
+        clearMocks(jointRequestDelegate)
+        every { jointRequestDelegate.isRequired(any()) } returns false
         coEvery { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), any()) } returns cryptoCurrencyStatus.right()
         coEvery {
             getAvailableFeeTokensUseCase(
@@ -84,7 +89,7 @@ internal abstract class YieldSupplyActionModelTestBase {
                 network = any(),
                 sentCurrencyStatus = any(),
                 nativeFeeAmount = any(),
-                enteringYieldTokenId = any(),
+                hiddenFeeTokenId = any(),
             )
         } returns AvailableFeeTokens(tokens = listOf(statusOf(coin), cryptoCurrencyStatus)).right()
     }

@@ -108,8 +108,9 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
                     Child(
                         item = item,
                         onFinish = {
+                            val reentry = nextItems.reenteredBy(key = key, item = item)?.also { nextItems = null }
                             if (!item.isHeld) {
-                                items = items.afterFinished(key = key, item = item, stack = currentStack)
+                                items = reentry ?: items.afterFinished(key = key, item = item, stack = currentStack)
                             }
                         },
                         content = content,
@@ -208,6 +209,16 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
             content = content,
         )
     }
+
+    /**
+     * The pending transition, if the child whose exit just finished re-enters in it (a back during a push). It
+     * takes over in place: the child leaving the composition for a frame would bare what lies under an overlay
+
+     */
+    private fun Map<Any, AnimationItem<C, T>>?.reenteredBy(
+        key: Any,
+        item: AnimationItem<C, T>,
+    ): Map<Any, AnimationItem<C, T>>? = this?.takeIf { !item.isHeld && item.direction.isExit && key in it }
 
     /**
      * A finished exit leaves the stack, unless an overlay now sits on it; once nothing animates, children no

@@ -10,10 +10,7 @@ import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
-import com.tangem.domain.polymarket.model.PolymarketAuthError
-import com.tangem.domain.polymarket.model.PolymarketClobAsset
 import com.tangem.domain.polymarket.model.PolymarketExchangeDomain
-import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PredictionOrder
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
@@ -24,7 +21,6 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvi
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import java.math.BigInteger
@@ -32,7 +28,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import com.tangem.test.core.ProvideTestModels
 
 internal class PlacePredictionOrderUseCaseTest {
 
@@ -66,7 +61,7 @@ internal class PlacePredictionOrderUseCaseTest {
         coEvery { repository.placeOrder(OWNER_IDENTITY, signedOrder) } returns RESULT.right()
 
         // Act
-        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1)
+        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder)
 
         // Assert
         assertThat(actual).isEqualTo(RESULT.right())
@@ -81,7 +76,7 @@ internal class PlacePredictionOrderUseCaseTest {
             PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized/Invalid api key").left()
 
         // Act
-        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1)
+        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder)
 
         // Assert
         assertThat(actual).isEqualTo(
@@ -98,7 +93,7 @@ internal class PlacePredictionOrderUseCaseTest {
             PredictionPlaceOrderError.Rejected(detail = "invalid order").left()
 
         // Act
-        useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1)
+        useCase(addresses = ADDRESSES, signedOrder = signedOrder)
 
         // Assert
         coVerify(exactly = 0) { credentialsStore.clear(any()) }
@@ -110,109 +105,12 @@ internal class PlacePredictionOrderUseCaseTest {
         coEvery { credentialsStore.get(USER_WALLET_ID) } returns null
 
         // Act
-        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1)
+        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder)
 
         // Assert
         assertThat(actual.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.Unauthorized::class.java)
         coVerify(exactly = 0) { repository.placeOrder(any(), any()) }
         coVerify(exactly = 0) { credentialsStore.clear(any()) }
-    }
-
-    @Test
-    fun `GIVEN a BUY WHEN invoke THEN no balance is refreshed before the order`() = runTest {
-        // Arrange
-        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
-        coEvery { repository.placeOrder(OWNER_IDENTITY, signedOrder) } returns RESULT.right()
-
-        // Act
-        useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1)
-
-        // Assert
-        coVerify(exactly = 0) { repository.syncBalanceAllowance(any(), any(), any()) }
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN a SELL WHEN invoke THEN the shares balance is refreshed under the market version before the order`(
-        model: SellSyncTestModel,
-    ) = runTest {
-        // Arrange
-        val sell = signedOrder(PredictionOrderSide.SELL)
-        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
-        coEvery { repository.syncBalanceAllowance(OWNER, CREDENTIALS, model.expectedAsset) } returns Unit.right()
-        coEvery { repository.placeOrder(OWNER_IDENTITY, sell) } returns RESULT.right()
-
-        // Act
-        val actual = useCase(addresses = ADDRESSES, signedOrder = sell, version = model.version)
-
-        // Assert
-        assertThat(actual).isEqualTo(RESULT.right())
-        coVerifyOrder {
-            repository.syncBalanceAllowance(OWNER, CREDENTIALS, model.expectedAsset)
-            repository.placeOrder(OWNER_IDENTITY, sell)
-        }
-    }
-
-    @Test
-    fun `GIVEN the shares refresh fails WHEN invoke THEN the SELL is sent anyway`() = runTest {
-        // Arrange
-        val sell = signedOrder(PredictionOrderSide.SELL)
-        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
-        coEvery { repository.syncBalanceAllowance(OWNER, CREDENTIALS, any()) } returns PolymarketAuthError.Network.left()
-        coEvery { repository.placeOrder(OWNER_IDENTITY, sell) } returns RESULT.right()
-
-        // Act
-        val actual = useCase(addresses = ADDRESSES, signedOrder = sell, version = V1)
-
-        // Assert
-        assertThat(actual).isEqualTo(RESULT.right())
-        coVerify(exactly = 1) { repository.placeOrder(OWNER_IDENTITY, sell) }
-    }
-
-    @Test
-    fun `GIVEN the shares refresh answers unauthorized WHEN invoke THEN the credentials are kept`() = runTest {
-        // Arrange
-        val sell = signedOrder(PredictionOrderSide.SELL)
-        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
-        coEvery { repository.syncBalanceAllowance(OWNER, CREDENTIALS, any()) } returns
-            PolymarketAuthError.InvalidSignature.left()
-        coEvery { repository.placeOrder(OWNER_IDENTITY, sell) } returns RESULT.right()
-
-        // Act
-        useCase(addresses = ADDRESSES, signedOrder = sell, version = V1)
-
-        // Assert
-        coVerify(exactly = 0) { credentialsStore.clear(any()) }
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideRoutes")
-    fun `GIVEN the window of a SELL ends during the shares refresh WHEN invoke THEN the order is not sent`(
-        route: PredictionOrderSigningRoute,
-    ) = runTest {
-        // Arrange
-        val sell = signedOrder(PredictionOrderSide.SELL)
-        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
-        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } coAnswers {
-            nowMillis = DEADLINE_MILLIS
-            Unit.right()
-        }
-
-        // Act
-        val actual = useCase(
-            addresses = ADDRESSES,
-            signedOrder = sell,
-            version = V1,
-            route = route,
-            closesAtMillis = DEADLINE_MILLIS,
-        )
-
-        // Assert
-        assertThat(actual).isEqualTo(PredictionPlaceOrderError.MarketClosed.left())
-        coVerify(exactly = 1) { repository.syncBalanceAllowance(any(), any(), any()) }
-        coVerify(exactly = 0) { repository.placeOrder(any(), any()) }
-        coVerify(exactly = 0) { credentialsStore.clear(any()) }
-        coVerify(exactly = 0) { sessionCredentialsProvider.invalidate(any(), any()) }
     }
 
     @Test
@@ -228,7 +126,6 @@ internal class PlacePredictionOrderUseCaseTest {
             val actual = useCase(
                 addresses = ADDRESSES,
                 signedOrder = signedOrder,
-                version = V1,
                 closesAtMillis = DEADLINE_MILLIS,
             )
 
@@ -239,29 +136,20 @@ internal class PlacePredictionOrderUseCaseTest {
 
     @ParameterizedTest
     @MethodSource("provideRoutes")
-    fun `GIVEN a millisecond is left to the end of the window after the shares refresh WHEN invoke THEN the SELL is sent`(
+    fun `GIVEN a SELL WHEN invoke THEN it is sent without syncing the shares balance`(
         route: PredictionOrderSigningRoute,
     ) = runTest {
         // Arrange
         val sell = signedOrder(PredictionOrderSide.SELL)
         coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
-        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } coAnswers {
-            nowMillis = DEADLINE_MILLIS - 1
-            Unit.right()
-        }
         coEvery { repository.placeOrder(any(), sell) } returns RESULT.right()
 
         // Act
-        val actual = useCase(
-            addresses = ADDRESSES,
-            signedOrder = sell,
-            version = V1,
-            route = route,
-            closesAtMillis = DEADLINE_MILLIS,
-        )
+        val actual = useCase(addresses = ADDRESSES, signedOrder = sell, route = route)
 
         // Assert
         assertThat(actual).isEqualTo(RESULT.right())
+        coVerify(exactly = 0) { repository.syncBalanceAllowance(any(), any(), any()) }
     }
 
     @ParameterizedTest
@@ -277,7 +165,6 @@ internal class PlacePredictionOrderUseCaseTest {
         val actual = useCase(
             addresses = ADDRESSES,
             signedOrder = signedOrder,
-            version = V1,
             route = route,
             closesAtMillis = DEADLINE_MILLIS,
         )
@@ -295,7 +182,7 @@ internal class PlacePredictionOrderUseCaseTest {
         nowMillis = Long.MAX_VALUE
 
         // Act
-        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1)
+        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder)
 
         // Assert
         assertThat(actual).isEqualTo(RESULT.right())
@@ -307,29 +194,12 @@ internal class PlacePredictionOrderUseCaseTest {
         coEvery { repository.placeOrder(SESSION_IDENTITY, signedOrder) } returns RESULT.right()
 
         // Act
-        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1, route = SESSION_ROUTE)
+        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder, route = SESSION_ROUTE)
 
         // Assert
         assertThat(actual).isEqualTo(RESULT.right())
         coVerify(exactly = 1) { repository.placeOrder(SESSION_IDENTITY, signedOrder) }
         coVerify(exactly = 0) { credentialsStore.get(any()) }
-    }
-
-    @Test
-    fun `GIVEN the session route and a SELL WHEN invoke THEN the shares refresh uses the session identity`() = runTest {
-        // Arrange
-        val sell = signedOrder(PredictionOrderSide.SELL)
-        coEvery { repository.syncBalanceAllowance(SESSION_KEY, SESSION_CREDENTIALS, any()) } returns Unit.right()
-        coEvery { repository.placeOrder(SESSION_IDENTITY, sell) } returns RESULT.right()
-
-        // Act
-        useCase(addresses = ADDRESSES, signedOrder = sell, version = V1, route = SESSION_ROUTE)
-
-        // Assert
-        coVerifyOrder {
-            repository.syncBalanceAllowance(SESSION_KEY, SESSION_CREDENTIALS, any())
-            repository.placeOrder(SESSION_IDENTITY, sell)
-        }
     }
 
     @Test
@@ -340,7 +210,7 @@ internal class PlacePredictionOrderUseCaseTest {
                 PredictionPlaceOrderError.Unauthorized(detail = "Unauthorized").left()
 
             // Act
-            useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1, route = SESSION_ROUTE)
+            useCase(addresses = ADDRESSES, signedOrder = signedOrder, route = SESSION_ROUTE)
 
             // Assert
             coVerify(exactly = 1) { sessionCredentialsProvider.invalidate(USER_WALLET_ID, SESSION_IDENTITY) }
@@ -363,9 +233,8 @@ internal class PlacePredictionOrderUseCaseTest {
         ),
         signature = "0xsig",
         domain = PolymarketExchangeDomain.CTF,
+        orderHash = "0xhash",
     )
-
-    data class SellSyncTestModel(val version: PolymarketMarketVersion, val expectedAsset: PolymarketClobAsset)
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("011")
@@ -377,7 +246,6 @@ internal class PlacePredictionOrderUseCaseTest {
         )
         val CREDENTIALS = PolymarketApiCredentials(apiKey = "key", secret = "secret", passphrase = "pass")
         val OWNER_IDENTITY = PolymarketClobIdentity.Owner(address = OWNER, credentials = CREDENTIALS)
-        val V1 = PolymarketMarketVersion.V1
         const val SESSION_KEY = "0x5e55000000000000000000000000000000000001"
         val SESSION_CREDENTIALS = PolymarketApiCredentials(apiKey = "session", secret = "s", passphrase = "p")
         val SESSION_IDENTITY = PolymarketClobIdentity.Session(address = SESSION_KEY, credentials = SESSION_CREDENTIALS)
@@ -395,18 +263,6 @@ internal class PlacePredictionOrderUseCaseTest {
             takingAmount = null,
             transactionHashes = emptyList(),
             errorMessage = null,
-        )
-
-        @JvmStatic
-        fun provideTestModels() = listOf(
-            SellSyncTestModel(
-                version = PolymarketMarketVersion.V1,
-                expectedAsset = PolymarketClobAsset.Shares(tokenId = "123456789", version = PolymarketMarketVersion.V1),
-            ),
-            SellSyncTestModel(
-                version = PolymarketMarketVersion.V2,
-                expectedAsset = PolymarketClobAsset.Shares(tokenId = "123456789", version = PolymarketMarketVersion.V2),
-            ),
         )
     }
 }

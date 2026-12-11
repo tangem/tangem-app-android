@@ -6,7 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.store.features.cardsettings.impl.common.DetailsMainButton
 import com.tangem.store.features.cardsettings.impl.common.DetailsRadioButtonElement

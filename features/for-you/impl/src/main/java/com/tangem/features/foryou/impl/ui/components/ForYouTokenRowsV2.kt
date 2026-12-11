@@ -1,18 +1,16 @@
 package com.tangem.features.foryou.impl.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.common.ui.tokens.toTokenIconState
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.flicker
@@ -26,17 +24,21 @@ import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.expandable.ExpandableRowRevealItem
 import com.tangem.core.ui.ds2.expandablerow.TangemExpandableRow
 import com.tangem.core.ui.ds2.row.*
+import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.foryou.impl.R
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_dots_horizontal_12
+import com.tangem.core.ui.res.generated.icons.ic_dots_horizontal_24
 import com.tangem.features.foryou.impl.components.state.DonutSegmentColor
 import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
 import com.tangem.features.foryou.impl.entity.ForYouWalletGroupUM
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun ForYouPortfolioTokenListV2(items: ImmutableList<ForYouTokenListItemUM>, modifier: Modifier = Modifier) {
@@ -157,7 +159,11 @@ private fun ForYouTokenRow(row: TangemTokenRowUM, segmentColor: DonutSegmentColo
                         role = TangemRowTextRole.Title,
                         modifier = Modifier.weight(weight = 1f, fill = false),
                     )
-                    title.badge?.let { badge -> TangemBadge(badgeUM = badge) }
+                    if (title.isBadgeLoading) {
+                        TangemShimmer(modifier = Modifier.size(width = 56.dp, height = 16.dp))
+                    } else {
+                        title.badge?.let { badge -> TangemBadge(badgeUM = badge) }
+                    }
                 }
             }
         },
@@ -179,11 +185,9 @@ private fun ForYouTokenRow(row: TangemTokenRowUM, segmentColor: DonutSegmentColo
 private fun ForYouRowIcon(icon: TangemIconUM, segmentColor: DonutSegmentColor?) {
     val currencyIconState = (icon as? TangemIconUM.Currency)?.currencyIconState
     if (currencyIconState == null || currencyIconState is CurrencyIconState.Empty) {
-        Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_empty_64),
-            contentDescription = null,
-            tint = TangemTheme.colors3.icon.tertiary,
-            modifier = Modifier.size(40.dp),
+        TangemAvatar(
+            state = TangemAvatar.UiState.Icon(Icons.ic_dots_horizontal_24, TangemAvatar.Appearance.Neutral),
+            size = TangemAvatar.Size.X40,
         )
         return
     }
@@ -240,7 +244,8 @@ private fun TangemTokenRowUM.toAvatar(): TangemAvatar.UiState {
         is CurrencyIconState.CoinIcon -> iconState.url?.let { TangemAvatar.UiState.Asset(url = it) }
             ?: TangemAvatar.UiState.Asset(iconRes = iconState.fallbackResId)
         is CurrencyIconState.TokenIcon -> iconState.url?.let { TangemAvatar.UiState.Asset(url = it) }
-            ?: TangemAvatar.UiState.Asset(iconRes = R.drawable.ic_empty_64)
-        else -> TangemAvatar.UiState.Asset(iconRes = R.drawable.ic_empty_64)
+            ?: TangemAvatar.UiState.Asset(iconRes = CoreUiR.drawable.ic_empty_64)
+        null, is CurrencyIconState.Empty -> TangemAvatar.UiState.Icon(Icons.ic_dots_horizontal_12)
+        else -> TangemAvatar.UiState.Asset(iconRes = CoreUiR.drawable.ic_empty_64)
     }
 }

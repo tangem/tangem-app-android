@@ -1,5 +1,6 @@
 package com.tangem.features.commonfeatures.impl.tokenactions.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
@@ -7,7 +8,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_20
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.utils.CountryNames
 
 internal object TokenActionsRegionRestriction {

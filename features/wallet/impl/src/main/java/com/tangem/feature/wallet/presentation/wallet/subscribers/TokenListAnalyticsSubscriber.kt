@@ -26,9 +26,20 @@ internal class TokenListAnalyticsSubscriber @AssistedInject constructor(
     private val tokenListAnalyticsSender: TokenListAnalyticsSender,
 ) : BasicWalletSubscriber() {
 
+    // The trace sees every update: the end of loading can leave the total and the tokens count unchanged
     override fun create(coroutineScope: CoroutineScope): Flow<*> = getAccountStatusListFlow()
+        .onEach(::trackBalanceLoading)
         .distinctUntilChangedBy { it.totalFiatBalance to it.flattenCurrencies().size }
         .onEach(::sendTokenListAnalytics)
+
+    private suspend fun trackBalanceLoading(accountStatusList: AccountStatusList) {
+        tokenListAnalyticsSender.trackBalanceLoading(
+            displayedUiState = stateHolder.getWalletStateIfSelected(userWallet.walletId),
+            userWalletId = userWallet.walletId,
+            totalFiatBalance = accountStatusList.totalFiatBalance,
+            flattenCurrencies = accountStatusList.flattenCurrencies(),
+        )
+    }
 
     private suspend fun sendTokenListAnalytics(accountStatusList: AccountStatusList) {
         val displayedState = stateHolder.getWalletStateIfSelected(userWallet.walletId)

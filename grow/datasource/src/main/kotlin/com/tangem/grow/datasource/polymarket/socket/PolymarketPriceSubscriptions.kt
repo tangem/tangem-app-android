@@ -16,15 +16,27 @@ import com.tangem.grow.datasource.polymarket.socket.PolymarketPriceMessageDto.Co
 import com.tangem.grow.datasource.polymarket.socket.PolymarketPriceSubscriptionsDto.Operation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 class PolymarketPriceSubscriptions internal constructor(
     private val subscriptions: KeyedSubscriptions<PolymarketPriceFeedKey, PolymarketPriceSocket>,
+    private val onReconnect: () -> Unit = {},
+    private val onInvalidateAuth: () -> Unit = {},
+    private val onObserveStart: () -> Unit = {},
+    private val isAcceptingMessages: () -> Boolean = { true },
 ) {
 
     /**
@@ -35,13 +47,16 @@ class PolymarketPriceSubscriptions internal constructor(
     fun observe(key: PolymarketPriceFeedKey): Flow<PolymarketPriceMessageDto> {
         val keys = setOf(key)
 
-        return subscriptions.observe(keys, PolymarketPriceSocket::messages) { keys }.filter { message ->
-            if (message.op == OP_ERROR) {
-                message.channel == null || message.channel == key.channel
-            } else {
-                message.belongsTo(key)
+        return subscriptions.observe(keys, PolymarketPriceSocket::messages) { keys }
+            .onStart { onObserveStart() }
+            .filter { message ->
+                if (!isAcceptingMessages()) return@filter false
+                if (message.op == OP_ERROR) {
+                    message.channel == null || message.channel == key.channel
+                } else {
+                    message.belongsTo(key)
+                }
             }
-        }
     }
 
     /** Connection state behind the [key]'s stream. Observing it does not open the socket: only [observe] does. */
@@ -53,6 +68,18 @@ class PolymarketPriceSubscriptions internal constructor(
 
     /** Asks for the snapshot of an observed [key] again: the server sends one only in answer to a subscription. */
     fun resubscribe(key: PolymarketPriceFeedKey) = subscriptions.resubscribe(setOf(key))
+
+    /** Closes the current connection and opens a fresh one with re-authentication, dropping trailing frames. */
+    fun reconnect() = onReconnect()
+
+    /** Closes the current connection without retrying until a new observation starts or authorization changes. */
+    fun invalidateAuth() = onInvalidateAuth()
+
+    private data class Session(
+        val authorization: PolymarketPriceAuthDto.Authorization?,
+        val generation: Long,
+        val isAuthSuspended: Boolean,
+    )
 
     internal companion object {
 
@@ -67,47 +94,94 @@ class PolymarketPriceSubscriptions internal constructor(
             factory: SocketChannelFactory,
             scope: CoroutineScope,
             authorization: StateFlow<PolymarketPriceAuthDto.Authorization?>,
-        ): PolymarketPriceSubscriptions = PolymarketPriceSubscriptions(
-            KeyedSubscriptions(
+        ): PolymarketPriceSubscriptions {
+            val reconnectGeneration = MutableStateFlow(0L)
+            val openedGeneration = AtomicLong(0L)
+            val isAuthSuspended = MutableStateFlow(false)
+            // Initial null keeps credentials out of memory when idle and avoids an extra open on cold start.
+            val session = combine(
+                authorization.onEach { isAuthSuspended.value = false },
+                reconnectGeneration,
+                isAuthSuspended,
+            ) { auth, generation, suspended ->
+                Session(
+                    authorization = auth,
+                    generation = generation,
+                    isAuthSuspended = suspended,
+                )
+            }.stateIn(
                 scope = scope,
-                newService = { _, openKeys ->
-                    if (BuildConfig.MOCK_DATA_SOURCE) {
-                        FakePolymarketPriceSocket()
-                    } else {
-                        factory.createPolymarketPriceSocket(
-                            SocketSpec(
-                                url = PolymarketClob.LIVE_DATA_SOCKET_URL,
-                                lifecycle = SocketLifecycle { authorization.map { it != null } },
-                                reconnectOn = authorization,
-                                closePolicy = PolymarketPriceClosePolicy(),
-                                onOpen = {
-                                    val current = checkNotNull(authorization.value) {
-                                        "No CLOB credentials to authorize the live-data socket with"
-                                    }
-                                    send(
-                                        PolymarketPriceAuthDto.serializer(),
-                                        PolymarketPriceAuthDto(
-                                            credentials = current.credentials,
-                                            chainlinkApiKey = current.chainlinkApiKey,
-                                        ),
-                                    )
-                                    val keys = openKeys()
-                                    if (keys.isNotEmpty()) {
-                                        send(
-                                            PolymarketPriceSubscriptionsDto.serializer(),
-                                            frame(Operation.SUBSCRIBE, keys),
-                                        )
-                                    }
-                                },
-                            ),
+                started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+                initialValue = Session(authorization = null, generation = 0L, isAuthSuspended = false),
+            )
+
+            return PolymarketPriceSubscriptions(
+                subscriptions = KeyedSubscriptions(
+                    scope = scope,
+                    newService = { _, openKeys ->
+                        createService(
+                            factory = factory,
+                            authorization = authorization,
+                            session = session,
+                            reconnectGeneration = reconnectGeneration,
+                            openedGeneration = openedGeneration,
+                            openKeys = openKeys,
                         )
+                    },
+                    subscribe = { keys -> updateSubscriptions(frame(Operation.SUBSCRIBE, keys)) },
+                    unsubscribe = { keys -> updateSubscriptions(frame(Operation.UNSUBSCRIBE, keys)) },
+                    maxKeysPerService = MAX_SUBSCRIPTIONS_PER_CONNECTION,
+                ),
+                onReconnect = {
+                    if (openedGeneration.get() >= reconnectGeneration.value) {
+                        reconnectGeneration.update { it + 1 }
                     }
                 },
-                subscribe = { keys -> updateSubscriptions(frame(Operation.SUBSCRIBE, keys)) },
-                unsubscribe = { keys -> updateSubscriptions(frame(Operation.UNSUBSCRIBE, keys)) },
-                maxKeysPerService = MAX_SUBSCRIPTIONS_PER_CONNECTION,
-            ),
-        )
+                onInvalidateAuth = { isAuthSuspended.value = true },
+                onObserveStart = { isAuthSuspended.value = false },
+                isAcceptingMessages = {
+                    BuildConfig.MOCK_DATA_SOURCE || openedGeneration.get() >= reconnectGeneration.value
+                },
+            )
+        }
+
+        @Suppress("LongParameterList")
+        private fun createService(
+            factory: SocketChannelFactory,
+            authorization: StateFlow<PolymarketPriceAuthDto.Authorization?>,
+            session: StateFlow<Session>,
+            reconnectGeneration: StateFlow<Long>,
+            openedGeneration: AtomicLong,
+            openKeys: () -> Set<PolymarketPriceFeedKey>,
+        ): PolymarketPriceSocket {
+            if (BuildConfig.MOCK_DATA_SOURCE) return FakePolymarketPriceSocket()
+
+            return factory.createPolymarketPriceSocket(
+                SocketSpec(
+                    url = PolymarketClob.LIVE_DATA_SOCKET_URL,
+                    lifecycle = SocketLifecycle { session.map { it.authorization != null && !it.isAuthSuspended } },
+                    reconnectOn = session,
+                    closePolicy = PolymarketPriceClosePolicy(),
+                    onOpen = {
+                        openedGeneration.set(reconnectGeneration.value)
+                        val current = checkNotNull(authorization.value) {
+                            "No CLOB credentials to authorize the live-data socket with"
+                        }
+                        send(
+                            PolymarketPriceAuthDto.serializer(),
+                            PolymarketPriceAuthDto(
+                                credentials = current.credentials,
+                                chainlinkApiKey = current.chainlinkApiKey,
+                            ),
+                        )
+                        val keys = openKeys()
+                        if (keys.isNotEmpty()) {
+                            send(PolymarketPriceSubscriptionsDto.serializer(), frame(Operation.SUBSCRIBE, keys))
+                        }
+                    },
+                ),
+            )
+        }
 
         private fun frame(operation: Operation, keys: Set<PolymarketPriceFeedKey>) = PolymarketPriceSubscriptionsDto(
             operation = operation,

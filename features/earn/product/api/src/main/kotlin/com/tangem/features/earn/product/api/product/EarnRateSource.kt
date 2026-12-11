@@ -18,6 +18,15 @@ interface EarnRateSource {
 
     val badgeAccent: EarnBadgeAccent
 
+    /**
+     * The looping clip the source would play like a product's, see [EarnProduct.heroVideo].
+     *
+     * TODO: not read yet: a rate source has no Yield Picker card, so no screen plays it. Read it once Yield Mode gets
+     *  one, or remove it if it never does.
+     */
+    val heroVideo: EarnHeroVideo?
+        get() = null
+
     /** No entry for a currency means the source has no rate for it. The first frame comes from cache, without waiting. */
     fun rates(userWalletId: UserWalletId): Flow<Map<CryptoCurrency.ID, EarnRateEntry>>
 }

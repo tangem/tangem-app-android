@@ -12,6 +12,7 @@ import com.tangem.domain.polymarket.model.PolymarketClosedPositionStatus
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
+import com.tangem.domain.polymarket.model.PolymarketPositionsCount
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketPositionsPage
 import com.tangem.domain.polymarket.model.PolymarketPositionsPageRequest
@@ -21,6 +22,7 @@ import com.tangem.grow.datasource.polymarket.data.PolymarketDataApi
 import com.tangem.grow.datasource.polymarket.data.models.PolymarketPositionsValueResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketClosedPositionsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionResponse
+import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsCountResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsResponse
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.createNetworkJsonCodec
@@ -219,6 +221,56 @@ internal class DefaultPolymarketPositionsRepositoryTest {
 
         // Assert
         assertThat(result).isEqualTo(Either.Left(PolymarketPositionsError.Network))
+    }
+
+    @Test
+    fun `GIVEN positions count response WHEN reading counts THEN wallet headers and counts are mapped`() = runTest {
+        // Arrange
+        coEvery { api.getPositionsCount(any(), any()) } returns ApiResponse.Success(
+            PolymarketPositionsCountResponse(active = 3, resolved = 2, hasMore = true),
+        )
+
+        // Act
+        val result = repository.getPositionsCount(addresses)
+
+        // Assert
+        assertThat(result).isEqualTo(
+            Either.Right(PolymarketPositionsCount(active = 3, resolved = 2, hasMore = true)),
+        )
+        coVerify(exactly = 1) { api.getPositionsCount(WALLET_ID, DEPOSIT_ADDRESS) }
+    }
+
+    @Test
+    fun `GIVEN positions count endpoint fails WHEN reading counts THEN the failure is typed`() = runTest {
+        // Arrange
+        @Suppress("UNCHECKED_CAST")
+        coEvery { api.getPositionsCount(any(), any()) } returns
+            ApiResponse.Error(ApiResponseError.NetworkException()) as ApiResponse<PolymarketPositionsCountResponse>
+
+        // Act
+        val result = repository.getPositionsCount(addresses)
+
+        // Assert
+        assertThat(result).isEqualTo(Either.Left(PolymarketPositionsError.Network))
+    }
+
+    @Test
+    fun `GIVEN unauthorized wallet WHEN reading positions count THEN WalletNotAuthorized is returned`() = runTest {
+        // Arrange
+        @Suppress("UNCHECKED_CAST")
+        coEvery { api.getPositionsCount(any(), any()) } returns ApiResponse.Error(
+            ApiResponseError.HttpException(
+                code = ApiResponseError.HttpException.Code.FORBIDDEN,
+                message = "Forbidden",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+        ) as ApiResponse<PolymarketPositionsCountResponse>
+
+        // Act
+        val result = repository.getPositionsCount(addresses)
+
+        // Assert
+        assertThat(result).isEqualTo(Either.Left(PolymarketPositionsError.WalletNotAuthorized))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.tangem.features.collectibles.impl.activitylog.details.model
 
 import androidx.annotation.StringRes
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -17,6 +18,9 @@ import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupp
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
 import com.tangem.domain.collectibles.usecase.GetCollectibleActivityEventUseCase
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.SupportSource
+import com.tangem.features.collectibles.impl.common.analytics.toAnalyticsType
 import com.tangem.features.collectibles.impl.activitylog.details.CollectiblesActivityDetailsComponent
 import com.tangem.features.collectibles.impl.activitylog.details.model.converter.CollectiblesActivityDetailsConverter
 import com.tangem.features.collectibles.impl.activitylog.details.ui.state.CollectiblesActivityDetailsUM
@@ -42,6 +46,7 @@ internal class CollectiblesActivityDetailsModel @Inject constructor(
     private val clipboardManager: ClipboardManager,
     private val messageSender: UiMessageSender,
     private val urlOpener: UrlOpener,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -99,6 +104,9 @@ internal class CollectiblesActivityDetailsModel @Inject constructor(
     }
 
     private fun onGetAssistanceClick(event: CollectibleActivityEvent) {
+        analyticsEventHandler.send(
+            CollectiblesAnalyticsEvent.GetAssistanceScreenOpened(SupportSource.ActivityLog, event.toAnalyticsType()),
+        )
         modelScope.launch {
             val route = supportChatRouteFactory.create(userWalletId = params.userWalletId, failedTxId = event.txId)
 

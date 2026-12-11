@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.onboarding.model
 
+import com.tangem.core.res.R
 import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import arrow.core.left
@@ -17,8 +18,18 @@ import com.tangem.domain.collectibles.usecase.CreateOrReactivateCollectiblesAcco
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.vault.GachaVaultError
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.AccountId
+import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
@@ -31,6 +42,7 @@ import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingBo
 import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.Called
+import com.tangem.features.collectibles.impl.onboarding.ui.state.CollectiblesOnboardingUM
 import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -40,7 +52,9 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -59,6 +73,13 @@ internal class CollectiblesOnboardingModelTest {
     private val createOrReactivateCollectiblesAccountUseCase: CreateOrReactivateCollectiblesAccountUseCase = mockk()
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
     private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
+    private val accountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
+    private val portfolioFetcherFactory: PortfolioFetcher.Factory = mockk()
+    private val portfolioSelectorController: PortfolioSelectorController = mockk()
+
+    private lateinit var isWalletEnabled: MutableStateFlow<(UserWallet, AccountStatus) -> Boolean>
+    private lateinit var walletBadge: MutableStateFlow<(UserWallet) -> TextReference?>
+    private lateinit var selectedAccount: MutableSharedFlow<AccountId?>
 
     private val coldWallet = MockUserWalletFactory.create()
 
@@ -75,8 +96,16 @@ internal class CollectiblesOnboardingModelTest {
             createOrReactivateCollectiblesAccountUseCase,
             getRegionStatusUseCase,
             storiesPreloader,
+            accountStatusSupplier,
+            portfolioSelectorController,
         )
         every { storiesPreloader.isReady() } returns true
+        isWalletEnabled = MutableStateFlow { _, _ -> true }
+        walletBadge = MutableStateFlow { null }
+        selectedAccount = MutableSharedFlow(extraBufferCapacity = 1)
+        every { portfolioSelectorController.isEnabled } returns isWalletEnabled
+        every { portfolioSelectorController.walletBadge } returns walletBadge
+        every { portfolioSelectorController.selectedAccount } returns selectedAccount
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         walletsFlow = MutableStateFlow(listOf(coldWallet))
         every { userWalletsListRepository.userWallets } returns walletsFlow
@@ -276,7 +305,7 @@ internal class CollectiblesOnboardingModelTest {
     @Test
     fun `GIVEN the region check fails WHEN create account clicked THEN the account is created`() = runTest {
         // Arrange
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Unknown
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
         coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
         val model = createModel(testScope = this)
 
@@ -288,6 +317,25 @@ internal class CollectiblesOnboardingModelTest {
         coVerify(exactly = 1) { createOrReactivateCollectiblesAccountUseCase(coldWallet) }
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN the check fails after a restriction WHEN create account clicked THEN the account is created`() =
+        runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Unknown(
+                lastKnown = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+            )
+            coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
+            val model = createModel(testScope = this)
+
+            // Act
+            model.uiState.value.onCreateAccountClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { createOrReactivateCollectiblesAccountUseCase(coldWallet) }
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN model created WHEN close clicked THEN pops the stack`() = runTest {
@@ -442,12 +490,352 @@ internal class CollectiblesOnboardingModelTest {
             }
     }
 
-    private fun createModel(testScope: TestScope): CollectiblesOnboardingModel {
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ChooseWallet {
+
+        private val addedWalletId = UserWalletId("0A")
+        private val newWalletId = UserWalletId("0B")
+        private val addedWallet = wallet(id = addedWalletId)
+        private val newWallet = wallet(id = newWalletId)
+        private val chooseWalletParams = CollectiblesOnboardingComponent.Params(
+            userWalletId = null,
+            entrySource = CollectiblesEntrySource.AllServices,
+        )
+
+        @BeforeEach
+        fun setUpWallets() {
+            walletsFlow.value = listOf(addedWallet, newWallet)
+            every { accountStatusSupplier(addedWalletId) } returns
+                flowOf(CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL))
+            every { accountStatusSupplier(newWalletId) } returns
+                flowOf(CollectiblesAccountStatusValue.NotOnboarded)
+        }
+
+        @Test
+        fun `GIVEN no wallet chosen WHEN model created THEN both onboarding opened events carry the entry source`() =
+            runTest {
+                // Act
+                val model = createModel(testScope = this, params = chooseWalletParams)
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.PacksOnboardingScreenOpened(CollectiblesEntrySource.AllServices),
+                    )
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.OnboardingScreenOpened(CollectiblesEntrySource.AllServices),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a wallet entry WHEN model created THEN packs onboarding opened is not sent`() = runTest {
+            // Act
+            val model = createModel(testScope = this)
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.PacksOnboardingScreenOpened })
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no wallet chosen WHEN model created THEN the CTA is neither a hold nor a card tap`() = runTest {
+            // Act
+            val model = createModel(testScope = this, params = chooseWalletParams)
+
+            // Assert
+            assertThat(model.uiState.value.signMode).isEqualTo(CollectiblesOnboardingUM.SignMode.None)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a card wallet entry WHEN model created THEN the CTA is a card tap`() = runTest {
+            // Act
+            val model = createModel(testScope = this)
+
+            // Assert
+            assertThat(model.uiState.value.signMode).isEqualTo(CollectiblesOnboardingUM.SignMode.CardTap)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no wallet chosen WHEN create account clicked THEN the wallet selector opens and nothing is created`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                var shownSheet: CollectiblesOnboardingBottomSheetConfig? = null
+                model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+
+                // Act
+                model.uiState.value.onCreateAccountClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(shownSheet).isEqualTo(CollectiblesOnboardingBottomSheetConfig.WalletSelector)
+                assertThat(model.uiState.value.isCreatingAccount).isFalse()
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(CollectiblesAnalyticsEvent.CreatePacksAccountClicked())
+                }
+                coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+                model.onDestroy()
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN an account status WHEN statuses read THEN the wallet row is enabled and badged accordingly`(
+            model: WalletRowModel,
+        ) = runTest {
+            // Arrange
+            val walletId = UserWalletId("0C")
+            val wallet = wallet(id = walletId, isLocked = model.isLocked)
+            walletsFlow.value = listOf(wallet)
+            every { accountStatusSupplier(walletId) } returns flowOf(model.status)
+
+            // Act
+            val onboardingModel = createModel(testScope = this, params = chooseWalletParams)
+            advanceUntilIdle()
+
+            // Assert
+            val actual = WalletRow(
+                isEnabled = isWalletEnabled.value(wallet, mockk()),
+                badge = walletBadge.value(wallet),
+            )
+            assertThat(actual).isEqualTo(WalletRow(isEnabled = model.isEnabled, badge = model.badge))
+            onboardingModel.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            WalletRowModel(
+                status = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL),
+                isEnabled = true,
+                badge = ADDED,
+            ),
+            WalletRowModel(
+                status = CollectiblesAccountStatusValue.UpdateRequired(source = StatusSource.ACTUAL),
+                isEnabled = true,
+                badge = ADDED,
+            ),
+            WalletRowModel(
+                status = CollectiblesAccountStatusValue.MissedDerivation,
+                isEnabled = false,
+                badge = ADDED,
+            ),
+            WalletRowModel(status = CollectiblesAccountStatusValue.NotOnboarded, isEnabled = true, badge = null),
+            WalletRowModel(status = CollectiblesAccountStatusValue.Error.Unavailable, isEnabled = true, badge = null),
+            WalletRowModel(status = CollectiblesAccountStatusValue.Loading, isEnabled = true, badge = null),
+            WalletRowModel(
+                status = CollectiblesAccountStatusValue.NotOnboarded,
+                isLocked = true,
+                isEnabled = false,
+                badge = null,
+            ),
+        )
+
+        @Test
+        fun `GIVEN an added wallet WHEN chosen THEN its account opens without creating one`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this, params = chooseWalletParams)
+            advanceUntilIdle()
+
+            // Act
+            selectedAccount.emit(AccountId.forMainCryptoPortfolio(addedWalletId))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                router.replaceAll(CollectiblesRoute.Main(userWalletId = addedWalletId), onComplete = any())
+            }
+            coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a wallet without an account WHEN chosen THEN the account is created for it and main opens`() =
+            runTest {
+                // Arrange
+                coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                advanceUntilIdle()
+
+                // Act
+                selectedAccount.emit(AccountId.forMainCryptoPortfolio(newWalletId))
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { getRegionStatusUseCase(newWalletId, true) }
+                coVerify(exactly = 1) { createOrReactivateCollectiblesAccountUseCase(newWallet) }
+                verify(exactly = 1) {
+                    router.replaceAll(
+                        CollectiblesRoute.Main(userWalletId = newWalletId),
+                        CollectiblesRoute.Stories,
+                        onComplete = any(),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN only an added wallet WHEN create account clicked THEN its account opens without the selector`() =
+            runTest {
+                // Arrange
+                walletsFlow.value = listOf(addedWallet)
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                var shownSheet: CollectiblesOnboardingBottomSheetConfig? = null
+                model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.onCreateAccountClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(shownSheet).isNull()
+                verify(exactly = 1) {
+                    router.replaceAll(CollectiblesRoute.Main(userWalletId = addedWalletId), onComplete = any())
+                }
+                coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN only a wallet without an account WHEN create account clicked THEN the account is created for it`() =
+            runTest {
+                // Arrange
+                walletsFlow.value = listOf(newWallet)
+                coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                var shownSheet: CollectiblesOnboardingBottomSheetConfig? = null
+                model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.onCreateAccountClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(shownSheet).isNull()
+                coVerify(exactly = 1) { createOrReactivateCollectiblesAccountUseCase(newWallet) }
+                verify(exactly = 1) {
+                    router.replaceAll(
+                        CollectiblesRoute.Main(userWalletId = newWalletId),
+                        CollectiblesRoute.Stories,
+                        onComplete = any(),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN only a wallet with a missed derivation WHEN create account clicked THEN the selector opens`() =
+            runTest {
+                // Arrange
+                walletsFlow.value = listOf(newWallet)
+                every { accountStatusSupplier(newWalletId) } returns flowOf(CollectiblesAccountStatusValue.MissedDerivation)
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                var shownSheet: CollectiblesOnboardingBottomSheetConfig? = null
+                model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.onCreateAccountClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(shownSheet).isEqualTo(CollectiblesOnboardingBottomSheetConfig.WalletSelector)
+                coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the only wallet status still loading WHEN create account clicked THEN it waits and opens its account`() =
+            runTest {
+                // Arrange
+                val status = MutableStateFlow<CollectiblesAccountStatusValue>(CollectiblesAccountStatusValue.Loading)
+                walletsFlow.value = listOf(addedWallet)
+                every { accountStatusSupplier(addedWalletId) } returns status
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.onCreateAccountClick()
+                advanceUntilIdle()
+                status.value = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    router.replaceAll(CollectiblesRoute.Main(userWalletId = addedWalletId), onComplete = any())
+                }
+                coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a chosen wallet status still loading WHEN chosen THEN nothing is created before the status is read`() =
+            runTest {
+                // Arrange
+                val status = MutableStateFlow<CollectiblesAccountStatusValue>(CollectiblesAccountStatusValue.Loading)
+                every { accountStatusSupplier(addedWalletId) } returns status
+                val model = createModel(testScope = this, params = chooseWalletParams)
+                advanceUntilIdle()
+
+                // Act
+                selectedAccount.emit(AccountId.forMainCryptoPortfolio(addedWalletId))
+                advanceUntilIdle()
+                val isCreatingWhileLoading = model.uiState.value.isCreatingAccount
+                status.value = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(isCreatingWhileLoading).isTrue()
+                verify(exactly = 1) {
+                    router.replaceAll(CollectiblesRoute.Main(userWalletId = addedWalletId), onComplete = any())
+                }
+                coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the wallet selector shown WHEN dismissed THEN the onboarding stays`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this, params = chooseWalletParams)
+            var shownSheet: CollectiblesOnboardingBottomSheetConfig? = null
+            model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
+            model.uiState.value.onCreateAccountClick()
+
+            // Act
+            model.portfolioSelectorCallback.onDismiss()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(shownSheet).isNull()
+            verify { router wasNot Called }
+            coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
+            model.onDestroy()
+        }
+
+        /** [id] is taken ready-made: reading a mock's property inside a stubbing block re-records it */
+        private fun wallet(id: UserWalletId, isLocked: Boolean = false): UserWallet = mockk<UserWallet.Cold> {
+            every { walletId } returns id
+            every { this@mockk.isLocked } returns isLocked
+            every { isMultiCurrency } returns true
+        }
+    }
+
+    private fun createModel(
+        testScope: TestScope,
+        params: CollectiblesOnboardingComponent.Params = CollectiblesOnboardingComponent.Params(
+            userWalletId = coldWallet.walletId,
+            entrySource = CollectiblesEntrySource.Shtorka,
+        ),
+    ): CollectiblesOnboardingModel {
         return CollectiblesOnboardingModel(
             analyticsEventHandler = analyticsEventHandler,
-            paramsContainer = MutableParamsContainer(
-                CollectiblesOnboardingComponent.Params(userWalletId = coldWallet.walletId, entrySource = CollectiblesEntrySource.Shtorka),
-            ),
+            paramsContainer = MutableParamsContainer(params),
             router = router,
             urlOpener = urlOpener,
             messageSender = messageSender,
@@ -455,9 +843,25 @@ internal class CollectiblesOnboardingModelTest {
             createOrReactivateCollectiblesAccountUseCase = createOrReactivateCollectiblesAccountUseCase,
             getRegionStatusUseCase = getRegionStatusUseCase,
             storiesPreloader = storiesPreloader,
+            collectiblesAccountStatusSupplier = accountStatusSupplier,
+            portfolioFetcherFactory = portfolioFetcherFactory,
+            portfolioSelectorController = portfolioSelectorController,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         )
     }
 
     data class OnboardingFailureModel(val error: CollectiblesAccountError, val isReported: Boolean)
+
+    data class WalletRowModel(
+        val status: CollectiblesAccountStatusValue,
+        val isEnabled: Boolean,
+        val badge: TextReference?,
+        val isLocked: Boolean = false,
+    )
+
+    private data class WalletRow(val isEnabled: Boolean, val badge: TextReference?)
+
+    private companion object {
+        val ADDED = resourceReference(R.string.common_added)
+    }
 }

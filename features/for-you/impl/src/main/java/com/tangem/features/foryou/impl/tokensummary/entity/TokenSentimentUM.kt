@@ -2,7 +2,7 @@ package com.tangem.features.foryou.impl.tokensummary.entity
 
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Immutable
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import kotlinx.collections.immutable.ImmutableList
@@ -22,6 +22,8 @@ internal sealed class TokenSentimentUM {
         @param:IntRange(from = 1, to = 5)
         val scaleMax: Int,
         val lastUpdate: TextReference,
+        /** Date of the newest reading, for layouts that word the "last update" caption themselves. */
+        val lastUpdateDate: String? = null,
         override val indicators: ImmutableList<TokenIndicatorUM>,
         /** Whether the (i) next to the header, explaining how the outlook is built, is shown. */
         val isOutlookInfoVisible: Boolean = false,
@@ -35,6 +37,10 @@ internal sealed class TokenSentimentUM {
 
         /** Whether the empty scale bar is drawn under the [message]. */
         open val hasScale: Boolean = true
+
+        /** [message] as worded on the outlook card of variant B. */
+        open val cardMessage: TextReference
+            get() = message
 
         /**
          * Indicators never arrived from the backend — nothing about the token could be loaded, not even the
@@ -71,6 +77,8 @@ internal sealed class TokenSentimentUM {
             override val indicators: ImmutableList<TokenIndicatorUM>,
         ) : Empty() {
             override val message: TextReference = resourceReference(R.string.token_summary_can_not_load_token)
+            override val cardMessage: TextReference =
+                resourceReference(R.string.token_summary_can_not_load_data_of_token)
             override val hasScale: Boolean = false
         }
     }

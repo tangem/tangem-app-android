@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.common
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -11,7 +12,6 @@ import com.tangem.core.ui.res.generated.icons.ic_mail_20
 import com.tangem.core.ui.res.generated.icons.ic_percent_backward_20
 import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.domain.models.account.isPlanTransitioningState
-import com.tangem.features.tangempay.details.impl.R
 
 internal object PayMenuItems {
 

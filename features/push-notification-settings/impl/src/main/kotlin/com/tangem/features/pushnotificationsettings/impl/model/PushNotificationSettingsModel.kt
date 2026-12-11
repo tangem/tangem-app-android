@@ -11,6 +11,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.notifications.SystemNotificationsStateProvider
 import com.tangem.core.navigation.settings.SettingsManager
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -25,11 +26,12 @@ import com.tangem.domain.pushnotificationpreferences.UpdateWalletPushNotificatio
 import com.tangem.domain.pushnotificationpreferences.models.PushNotificationCategory
 import com.tangem.domain.pushnotificationpreferences.models.PushNotificationPreference
 import com.tangem.domain.pushnotificationpreferences.models.WalletPushNotificationPreferences
+import com.tangem.domain.settings.NeverRequestPermissionUseCase
 import com.tangem.domain.wallets.usecase.ApplyPushNotificationFirstActivationUseCase
 import com.tangem.domain.wallets.usecase.SetNotificationsEnabledUseCase
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
+import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.features.pushnotificationsettings.component.PushNotificationSettingsComponent
-import com.tangem.features.pushnotificationsettings.impl.R
 import com.tangem.features.pushnotificationsettings.impl.entity.AllowPushNotificationsBannerUM
 import com.tangem.features.pushnotificationsettings.impl.entity.NetworksAvailableForNotificationBSConfig
 import com.tangem.features.pushnotificationsettings.impl.entity.PushNotificationSettingsUM
@@ -73,6 +75,7 @@ internal class PushNotificationSettingsModel @Inject constructor(
     private val markFirstActivationDone: MarkPushNotificationFirstActivationDoneUseCase,
     private val applyFirstActivation: ApplyPushNotificationFirstActivationUseCase,
     private val notificationsRepository: NotificationsRepository,
+    private val neverRequestPermission: NeverRequestPermissionUseCase,
 ) : Model() {
 
     private val params: PushNotificationSettingsComponent.Params = paramsContainer.require()
@@ -128,14 +131,17 @@ internal class PushNotificationSettingsModel @Inject constructor(
     }
 
     fun onResume() {
-        osNotificationsEnabled.value = systemNotificationsStateProvider.areNotificationsEnabled()
-        if (cachedPrefs == null) return
+        val wasJustEnabled = refreshOsNotificationsEnabled()
+        modelScope.launch {
+            if (wasJustEnabled) storePushPermissionGrant()
+            if (cachedPrefs == null) return@launch
 
-        // An explicitly tapped toggle wins over the silent first-activation rule.
-        if (pendingPermissionToggle != null) {
-            modelScope.launch { applyPendingToggle() }
-        } else {
-            autoApplyFirstActivationIfNeeded()
+            // An explicitly tapped toggle wins over the silent first-activation rule.
+            if (pendingPermissionToggle != null) {
+                applyPendingToggle()
+            } else {
+                autoApplyFirstActivationIfNeeded()
+            }
         }
     }
 
@@ -143,8 +149,7 @@ internal class PushNotificationSettingsModel @Inject constructor(
         modelScope.launch {
             // isGranted alone is unreliable: an already-granted-but-OS-disabled wallet returns true
             // instantly, and pre-Android 13 there is no runtime permission at all.
-            val isNotificationsEnabled = systemNotificationsStateProvider.areNotificationsEnabled()
-            osNotificationsEnabled.value = isNotificationsEnabled
+            val wasJustEnabled = refreshOsNotificationsEnabled()
             analyticsEventHandler.send(
                 PushNotificationAnalyticEvents.PermissionStatus(
                     isAllowed = isGranted,
@@ -152,13 +157,28 @@ internal class PushNotificationSettingsModel @Inject constructor(
                 ),
             )
 
-            if (isNotificationsEnabled) {
+            if (osNotificationsEnabled.value) {
+                if (wasJustEnabled) storePushPermissionGrant()
                 applyPendingToggle()
             } else {
                 // The tapped toggle stays pending until the user comes back from the system settings.
                 showEnableNotificationsDialog()
             }
         }
+    }
+
+    /** True when notifications turned on while this screen is open, i.e. the user has just granted them. */
+    private fun refreshOsNotificationsEnabled(): Boolean {
+        val wasEnabled = osNotificationsEnabled.value
+        val isEnabled = systemNotificationsStateProvider.areNotificationsEnabled()
+        osNotificationsEnabled.value = isEnabled
+        return !wasEnabled && isEnabled
+    }
+
+    /** Stores what an accepted ask sheet stores, so neither the wallet screen nor onboarding asks again. */
+    private suspend fun storePushPermissionGrant() {
+        notificationsRepository.setUserAllowToSubscribeOnPushNotifications(true)
+        neverRequestPermission(PUSH_PERMISSION)
     }
 
     /**
@@ -170,6 +190,8 @@ internal class PushNotificationSettingsModel @Inject constructor(
         if (!osNotificationsEnabled.value || cachedPrefs == null) return
         // Consumed before the first suspension point, so a concurrent resume cannot apply it twice.
         pendingPermissionToggle = null
+        // The stored grant opens the silent first-activation rule, which would repeat the request made here.
+        wasAutoActivationAttempted.set(true)
 
         if (isFirstActivationDone(userWalletId)) {
             applyOptimisticToggle(tapped, newValue = true)
@@ -198,6 +220,8 @@ internal class PushNotificationSettingsModel @Inject constructor(
 
      */
     private fun autoApplyFirstActivationIfNeeded() {
+        // Preferences keep emitting while a tapped toggle waits for the permission, and that toggle wins.
+        if (pendingPermissionToggle != null) return
         if (!wasAutoActivationAttempted.compareAndSet(false, true)) return
         modelScope.launch(dispatchers.io) {
             val areGatesPassed = osNotificationsEnabled.value &&

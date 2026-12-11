@@ -6,7 +6,6 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasAnyDescendant as withAnyDescendant
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
-import com.tangem.core.ui.R
 import com.tangem.core.ui.test.*
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -24,7 +23,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val title: KNode = child {
         hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(R.string.common_swap))
+        hasText(getResourceString(CoreResR.string.common_swap))
         useUnmergedTree = true
     }
 
@@ -78,7 +77,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     // Tangem Pay withdraw hides FEE_SELECTOR_BLOCK; gate on the "Network fee" label instead.
     val networkFeeTitle: KNode = child {
-        hasText(getResourceString(R.string.common_network_fee_title))
+        hasText(getResourceString(CoreResR.string.common_network_fee_title))
         useUnmergedTree = true
     }
 
@@ -148,7 +147,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
     }
 
     val bestRateText: KNode = child {
-        hasText(getResourceString(R.string.express_provider_best_rate))
+        hasText(getResourceString(CoreResR.string.express_provider_best_rate))
         useUnmergedTree = true
     }
 
@@ -166,7 +165,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
         hasTestTag(NotificationTestTags.TITLE)
         hasText(
             getResourceString(
-                R.string.warning_express_not_enough_fee_for_token_tx_title,
+                CoreResR.string.warning_express_not_enough_fee_for_token_tx_title,
                 networkName
             )
         )
@@ -177,7 +176,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
         hasTestTag(NotificationTestTags.MESSAGE)
         hasText(
             getResourceString(
-                R.string.warning_express_not_enough_fee_for_token_tx_description,
+                CoreResR.string.warning_express_not_enough_fee_for_token_tx_description,
                 currencyName,
                 currencySymbol
             )
@@ -191,7 +190,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
         hasAnySibling(
             withText(
                 getResourceString(
-                    R.string.warning_express_not_enough_fee_for_token_tx_title,
+                    CoreResR.string.warning_express_not_enough_fee_for_token_tx_title,
                     networkName,
                 )
             )
@@ -201,7 +200,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     fun insufficientFeeForTransferNotificationTitle(feeCoinName: String): KNode = child {
         hasTestTag(NotificationTestTags.TITLE)
-        hasText(getResourceString(R.string.warning_send_blocked_funds_for_fee_title, feeCoinName))
+        hasText(getResourceString(CoreResR.string.warning_send_blocked_funds_for_fee_title, feeCoinName))
         useUnmergedTree = true
     }
 
@@ -225,7 +224,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val refreshButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasText(getResourceString(R.string.warning_button_refresh))
+        hasText(getResourceString(CoreResR.string.warning_button_refresh))
     }
 
     val mainButtonWithAnyLabel: KNode = child {
@@ -235,32 +234,32 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val swapButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasText(getResourceString(R.string.common_swap))
+        hasText(getResourceString(CoreResR.string.common_swap))
     }
 
     // Disabled buttons don't merge their label into BASE_BUTTON, so match through the label.
     val swapButtonWithLabel: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_swap)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_swap)))
         useUnmergedTree = true
     }
 
     val transferButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasText(getResourceString(R.string.swapping_transfer_action))
+        hasText(getResourceString(CoreResR.string.swapping_transfer_action))
     }
 
     // A disabled MainButton has no click action, so its label is not merged into BASE_BUTTON —
     // match the label node itself when the button may still be disabled.
     val transferButtonText: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.swapping_transfer_action))
+        hasText(getResourceString(CoreResR.string.swapping_transfer_action))
         useUnmergedTree = true
     }
 
     val transferTitle: KNode = child {
         hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(R.string.common_transfer))
+        hasText(getResourceString(CoreResR.string.common_transfer))
         useUnmergedTree = true
     }
 
@@ -282,7 +281,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val youSwapBlock: KNode = child {
         hasTestTag(SwapTokenScreenTestTags.SWAP_BLOCK_HEADER)
-        hasAnyDescendant(withText(getResourceString(R.string.swapping_from_title_v2)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.swapping_from_title_v2)))
         hasAnyDescendant(withTestTag(SwapTokenScreenTestTags.BALANCE))
         useUnmergedTree = true
     }
@@ -296,7 +295,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val youReceiveBlock: KNode = child {
         hasTestTag(SwapTokenScreenTestTags.SWAP_BLOCK_HEADER)
-        hasAnyDescendant(withText(getResourceString(R.string.swapping_to_title)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.swapping_to_title)))
         hasAnyDescendant(withTestTag(SwapTokenScreenTestTags.BALANCE))
         useUnmergedTree = true
     }
@@ -313,14 +312,14 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val insufficientFundsErrorTitle: KNode = child {
         hasTestTag(SendScreenTestTags.AMOUNT_CONTAINER_TITLE)
-        hasText(getResourceString(R.string.swapping_insufficient_funds))
+        hasText(getResourceString(CoreResR.string.swapping_insufficient_funds))
         useUnmergedTree = true
     }
 
     // On the Swap screen an insufficient balance turns the main button into a disabled "Insufficient funds" button.
     val insufficientFundsButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasText(getResourceString(R.string.swapping_insufficient_funds))
+        hasText(getResourceString(CoreResR.string.swapping_insufficient_funds))
     }
 
     val receiveFiatAmount: KNode = child {
@@ -366,7 +365,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
         hasTestTag(SwapTokenScreenTestTags.SELECT_TOKEN_ICON)
         hasAnyAncestor(
             withTestTag(SwapTokenScreenTestTags.RECEIVE_CARD) and
-                withAnyDescendant(withText(getResourceString(R.string.swapping_from_title_v2), substring = true)),
+                withAnyDescendant(withText(getResourceString(CoreResR.string.swapping_from_title_v2), substring = true)),
         )
         useUnmergedTree = true
     }
@@ -410,14 +409,19 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
     }
 
     val chooseTokenButton: KNode = child {
-        hasText(getResourceString(R.string.common_choose_token))
+        hasText(getResourceString(CoreResR.string.common_choose_token))
         useUnmergedTree = true
     }
 
     val receiveChooseTokenButton: KNode = child {
         hasAnyAncestor(withTestTag(SwapTokenScreenTestTags.RECEIVE_CARD))
-        hasText(getResourceString(R.string.common_choose_token))
+        hasText(getResourceString(CoreResR.string.common_choose_token))
         useUnmergedTree = true
+    }
+
+    val givePermissionButton: KNode = child {
+        hasText(getResourceString(CoreResR.string.give_permission_title))
+        hasClickAction()
     }
 
     // Transfer mode auto-fills the memo/destination tag — the manual Send-address field must never render here.

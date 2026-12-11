@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.kotlin.serialization)
     id("configuration")
@@ -33,7 +34,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Domain modules */
     api(projects.domain.account)
@@ -43,25 +44,13 @@ dependencies {
     api(projects.domain.settings)
     api(projects.domain.wallets)
     implementation(projects.domain.hotWallet)
-    implementation(projects.domain.account.status)
     implementation(projects.domain.appCurrency.models)
-    implementation(projects.domain.demo)
-    implementation(projects.domain.demo.models)
-    implementation(projects.domain.dynamicAddresses)
     implementation(projects.domain.feedback.models)
-    implementation(projects.domain.legacy)
     implementation(projects.domain.markets.models)
     implementation(projects.domain.models)
-    implementation(projects.domain.moneyAccount)
-    implementation(projects.domain.nft)
-    implementation(projects.domain.notifications)
     implementation(projects.domain.offramp)
     implementation(projects.domain.polymarket)
     implementation(projects.domain.socialLogin)
-    implementation(projects.domain.tangempay)
-    implementation(projects.domain.tokens)
-    implementation(projects.domain.transaction)
-    implementation(projects.domain.walletManager)
     runtimeOnly(projects.domain.card)
     runtimeOnly(projects.domain.manageTokens)
 
@@ -87,6 +76,7 @@ dependencies {
     implementation(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.utils)
     implementation(projects.core.pagination)
     implementation(projects.grow.datasource)
@@ -96,14 +86,7 @@ dependencies {
     api(projects.features.storiesV2.api)
     api(projects.features.survey.api)
     api(projects.features.tester.api)
-    implementation(projects.features.collectibles.api)
-    implementation(projects.features.commonFeatures.api)
-    implementation(projects.features.earn.api)
-    implementation(projects.features.earn.flow.api)
-    implementation(projects.features.earn.impl)
-    implementation(projects.features.earn.product.api)
     implementation(projects.features.hotWallet.api)
-    implementation(projects.features.pushNotifications.api)
     implementation(projects.features.polymarket.impl)
     implementation(projects.store.features.adOffer.api)
 
@@ -112,12 +95,9 @@ dependencies {
 
     /** Other modules */
     api(projects.libs.blockchainSdk)
-    implementation(projects.common)
     implementation(projects.common.ui)
     implementation(projects.common.uiCharts)
     implementation(projects.libs.auth)
-    implementation(projects.libs.crypto)
-    implementation(projects.domain.staking)
 
     /** Tests */
     testImplementation(projects.test.core)

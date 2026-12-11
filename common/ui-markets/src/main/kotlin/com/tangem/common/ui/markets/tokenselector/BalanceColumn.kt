@@ -18,6 +18,7 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.utils.StringsSigns
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 fun BalanceColumn(balanceState: BalanceDisplayState, isBalanceHidden: Boolean, modifier: Modifier = Modifier) {
@@ -116,7 +117,7 @@ private fun UnreachableBalanceColumn(modifier: Modifier = Modifier) {
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResourceSafe(R.string.common_unreachable),
+                text = stringResourceSafe(CoreResR.string.common_unreachable),
                 style = TangemTheme.typography2.captionMedium12,
                 color = TangemTheme.colors3.text.accent.yellow,
                 maxLines = 1,

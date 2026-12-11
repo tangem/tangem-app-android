@@ -8,7 +8,7 @@ internal class UpdateCountryItemsErrorTransformer(
 ) : Transformer<CountryListUM> {
     override fun transform(prevState: CountryListUM): CountryListUM {
         return CountryListUM.Error(
-            searchBarUM = prevState.searchBarUM,
+            search = prevState.search,
             onRetry = onRetry,
         )
     }

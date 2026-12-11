@@ -55,6 +55,20 @@ internal class PolymarketStaleDataReporterTest {
         assertThat(reports).isEqualTo(2)
     }
 
+    @Test
+    fun `GIVEN a report within the cooldown WHEN reset THEN next report tells the user immediately`() = runTest {
+        // Arrange
+        val reporter = createReporter()
+        reporter.report()
+
+        // Act
+        reporter.reset()
+        reporter.report()
+
+        // Assert
+        assertThat(reports).isEqualTo(2)
+    }
+
     private fun TestScope.createReporter() = PolymarketStaleDataReporter(
         onReport = { reports++ },
         timeSource = testScheduler.timeSource,

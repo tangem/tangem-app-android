@@ -10,7 +10,6 @@ import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.domain.account.status.usecase.GetFeePaidCryptoCurrencyStatusSyncUseCase
 import com.tangem.domain.account.status.utils.CryptoCurrencyBalanceFetcher
 import com.tangem.domain.appcurrency.repository.AppCurrencyRepository
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
@@ -77,7 +76,6 @@ internal open class SwapInteractorImplTestBase {
     protected val createTransactionUseCase: CreateTransactionUseCase = mockk(relaxed = true)
     protected val createTransferTransactionUseCase: CreateTransferTransactionUseCase = mockk(relaxed = true)
     protected val createTransactionExtrasUseCase: CreateTransactionDataExtrasUseCase = mockk(relaxed = true)
-    protected val isDemoCardUseCase: IsDemoCardUseCase = mockk(relaxed = true)
     protected val quotesRepository: QuotesRepository = mockk(relaxed = true)
     protected val multiQuoteStatusFetcher: MultiQuoteStatusFetcher = mockk(relaxed = true)
     protected val swapTransactionRepository: SwapTransactionRepository = mockk(relaxed = true)
@@ -120,7 +118,6 @@ internal open class SwapInteractorImplTestBase {
             createTransactionUseCase = createTransactionUseCase,
             createTransferTransactionUseCase = createTransferTransactionUseCase,
             createTransactionExtrasUseCase = createTransactionExtrasUseCase,
-            isDemoCardUseCase = isDemoCardUseCase,
             quotesRepository = quotesRepository,
             multiQuoteStatusFetcher = multiQuoteStatusFetcher,
             swapTransactionRepository = swapTransactionRepository,

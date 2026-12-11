@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.common.ui.account.getResId
 import com.tangem.common.ui.account.getUiColor
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds.image.DeviceIconUM
@@ -55,7 +56,6 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_chevron_down_16
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.domain.models.account.CryptoPortfolioIcon
-import com.tangem.features.jointaccount.impl.R
 import com.tangem.features.jointaccount.join.invitepreview.ui.state.JointAccountInvitePreviewUM
 
 @Composable
@@ -203,7 +203,7 @@ private fun AccountHeroIcon(icon: AccountIconUM.CryptoPortfolio, accountName: St
                 Icon(
                     modifier = Modifier.size(60.dp),
                     imageVector = ImageVector.vectorResource(id = icon.value.getResId()),
-                    tint = TangemTheme.colors3.icon.staticDark,
+                    tint = TangemTheme.colors3.icon.staticDark.primary,
                     contentDescription = null,
                 )
             }

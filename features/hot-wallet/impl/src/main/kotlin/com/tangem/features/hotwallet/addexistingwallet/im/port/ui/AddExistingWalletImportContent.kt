@@ -31,12 +31,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.security.excludeFromAutofill
 import com.tangem.features.hotwallet.addexistingwallet.im.port.entity.AddExistingWalletImportUM
-import com.tangem.core.ui.R
 import com.tangem.core.ui.components.Keyboard
 import com.tangem.core.ui.components.Notifier
 import com.tangem.core.ui.components.OutlineTextFieldWithIcon
@@ -49,6 +49,7 @@ import com.tangem.features.hotwallet.addexistingwallet.im.port.ui.utils.InvalidW
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +88,7 @@ internal fun AddExistingWalletImportContent(state: AddExistingWalletImportUM, mo
                         .testTag(ImportWalletScreenTestTags.PASSPHRASE_TEXT_FIELD),
                     value = state.passPhrase,
                     onValueChange = state.passPhraseChange,
-                    iconResId = R.drawable.ic_information_24,
+                    iconResId = CoreUiR.drawable.ic_information_24,
                     iconColor = TangemTheme.colors3.icon.secondary,
                     label = stringResourceSafe(id = R.string.common_passphrase),
                     placeholder = stringResourceSafe(id = R.string.send_optional_field),

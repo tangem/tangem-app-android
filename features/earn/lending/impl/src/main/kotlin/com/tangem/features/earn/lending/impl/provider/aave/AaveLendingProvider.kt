@@ -24,6 +24,7 @@ import com.tangem.features.earn.lending.impl.provider.LendingMarket
 import com.tangem.features.earn.lending.impl.provider.LendingPosition
 import com.tangem.features.earn.lending.impl.provider.LendingProvider
 import com.tangem.features.earn.product.api.product.EarnApyHistory
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
 import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnProvider
@@ -61,9 +62,16 @@ internal class AaveLendingProvider @Inject constructor(
 
     override val websiteUrl: String = "https://aave.com"
 
-    override val legal = EarnLegal(
+    override val legal = EarnLegal.Documents(
         termsOfUseUrl = "https://aave.com/terms-of-service",
         privacyPolicyUrl = "https://aave.com/privacy-policy",
+    )
+
+    override val heroVideo: EarnHeroVideo = EarnHeroVideo(
+        lightUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-aave-lending-light-1796399739624-dd30d2eb9c75.mp4",
+        darkUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-aave-lending-dark-1796399715915-8e63efcf99be.mp4",
     )
 
     override val apyPeriods: List<EarnPeriod> = AaveApyPeriods.All

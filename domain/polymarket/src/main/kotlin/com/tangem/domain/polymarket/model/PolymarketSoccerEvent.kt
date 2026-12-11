@@ -53,6 +53,6 @@ data class PolymarketSoccerTab(val key: Key, val cards: List<PolymarketSoccerCar
     }
 }
 
-fun PolymarketSoccerEvent.findChildMarket(marketId: String): PolymarketMarket? =
+fun PolymarketSoccerEvent.findMarket(marketId: String): PolymarketMarket? =
     tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
-        .firstOrNull { it.id == marketId && it.eventId != id }
+        .firstOrNull { it.id == marketId }

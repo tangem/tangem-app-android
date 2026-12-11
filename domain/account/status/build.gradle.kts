@@ -1,7 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.kotlin.serialization)
     id("configuration")
@@ -20,23 +20,20 @@ dependencies {
     api(projects.domain.moneyAccount)
     api(projects.domain.models)
     api(projects.domain.networks)
-    api(projects.domain.nft) // AND_18965_PLUGGABLE_BALANCE_SOURCES_ENABLED
     api(projects.domain.referral)
-    api(projects.domain.staking) // AND_18965_PLUGGABLE_BALANCE_SOURCES_ENABLED
     api(projects.domain.tokens)
     api(projects.domain.tokens.models)
     api(projects.domain.tangempay)
     api(projects.domain.walletManager)
     api(projects.domain.wallets)
-    api(projects.core.analytics)
     api(projects.domain.yieldSupply.models)
+    api(projects.core.analytics)
     api(deps.arrow.core)
     api(deps.kotlin.coroutines)
 
     implementation(projects.libs.blockchainSdk)
     implementation(projects.libs.crypto)
     implementation(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.domain.express.models)
     implementation(projects.domain.jointAccount)
     implementation(projects.domain.collectibles)
@@ -49,7 +46,7 @@ dependencies {
 
     // region DI
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // end
 
     testImplementation(projects.common) // reads the same total helpers the UI does, for seam parity tests
@@ -57,6 +54,7 @@ dependencies {
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(projects.domain.wallets.models)
+    testImplementation(projects.domain.staking)
     testImplementation(projects.domain.staking.models)
     testImplementation(projects.domain.yieldSupply)
     testImplementation(deps.arrow.core)

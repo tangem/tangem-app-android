@@ -4,12 +4,18 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
+import kotlinx.datetime.Instant
 import java.math.BigDecimal
 
-/** @property source the weakest of the markets' sources */
+/**
+ * @property delisted markets gone from the market list that may still hold the user's money: the last known position
+ * stays in the balance, marked stale, until the backend stops reporting it. Nothing else is offered for them
+ * @property source   the weakest of the listed markets' sources
+ */
 internal data class VaultSnapshot(
     val markets: Map<VaultMarketKey, VaultMarketState>,
     val source: StatusSource,
+    val delisted: Map<VaultMarketKey, VaultMarketState> = emptyMap(),
 ) {
 
     companion object {
@@ -29,8 +35,9 @@ internal data class VaultSnapshot(
 internal data class VaultMarketKey(val currencyId: CryptoCurrency.ID, val vaultId: String)
 
 /**
- * @property balance network balance of the currency without contributions
- * @property source  the weakest of the network and the position sources
+ * @property balance             network balance of the currency without contributions
+ * @property source              the weakest of the network and the position sources
+ * @property depositLockedUntil  the lock a deposit sent from the app started, before the backend counted it
  */
 internal data class VaultMarketState(
     val currency: CryptoCurrency,
@@ -41,7 +48,11 @@ internal data class VaultMarketState(
     val hasPendingTx: Boolean,
     val position: VaultPositionState,
     val source: StatusSource,
+    val depositLockedUntil: Instant? = null,
 )
+
+internal val VaultMarketState.unitsLockedUntil: Instant?
+    get() = listOfNotNull(position.lastKnown()?.unitsLockedUntil, depositLockedUntil).maxOrNull()
 
 internal sealed interface VaultPositionState {
 

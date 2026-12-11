@@ -1,23 +1,24 @@
 package com.tangem.features.polymarket.impl.placeprediction.entity
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
-import com.tangem.features.polymarket.impl.common.formatSlippagePercent
 import com.tangem.utils.StringsSigns.ARROW_RIGHT
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Immutable
 internal data class PlacePredictionUM(
@@ -36,6 +37,7 @@ internal data class PlacePredictionUM(
     val submit: SubmitUM,
     val placeAction: PlaceActionUM,
     val isAwaitingFunds: Boolean = false,
+    val isBalanceHidden: Boolean = false,
     val isAmountFromFraction: Boolean = false,
     val placeButtonStyle: PlaceButtonStyleUM = PlaceButtonStyleUM.HOLD,
     val holdResetKey: Int = 0,
@@ -50,7 +52,7 @@ internal data class PlacePredictionUM(
             market = MarketHeaderUM(
                 title = "",
                 imageUrl = null,
-                outcomeTitle = "",
+                outcomeTitle = TextReference.EMPTY,
                 outcomePrice = null,
                 resolutionDateMillis = null,
             ),
@@ -59,7 +61,7 @@ internal data class PlacePredictionUM(
                 PredictionOrderSide.BUY -> OrderSideUM.Buy(balance = null, hasSufficientBalance = false)
                 PredictionOrderSide.SELL -> OrderSideUM.Sell(
                     position = SellPositionUM.Loading,
-                    proceeds = SharesProceedsUM.Unavailable,
+                    proceeds = SharesProceedsUM.Loading,
                     balance = null,
                 )
             },
@@ -124,6 +126,9 @@ internal val PlacePredictionUM.isReadyToPlace: Boolean
 internal val PlacePredictionUM.isPlaceButtonEnabled: Boolean
     get() = isReadyToPlace && isSignerKnown
 
+internal val PlacePredictionUM.balanceShortfall: PaymentAmountErrorUM?
+    get() = (amountCaption as? AmountCaptionUM.Shortfall)?.error
+
 internal fun PlacePredictionUM.isTradable(): Boolean =
     isMarketAcceptingOrders && PredictionNotificationUM.MarketClosed !in notifications
 
@@ -145,7 +150,7 @@ internal fun PlacePredictionUM.isBelowMinAmount(): Boolean {
 internal data class MarketHeaderUM(
     val title: String,
     val imageUrl: String?,
-    val outcomeTitle: String,
+    val outcomeTitle: TextReference,
     val outcomePrice: String?,
     val resolutionDateMillis: Long?,
     val outcomeAccent: PolymarketOutcomeAccent = PolymarketOutcomeAccent.Neutral,
@@ -163,6 +168,13 @@ internal data class MarketHeaderUM(
 
         return "$entryPricePrefix$livePrice"
     }
+
+    fun resolutionDay(): String? = resolutionDateMillis?.let { millis ->
+        Instant.ofEpochMilli(millis)
+            .atOffset(ZoneOffset.UTC)
+            .toLocalDate()
+            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    }
 }
 
 @Immutable
@@ -178,7 +190,7 @@ internal sealed interface AmountCaptionUM {
 }
 
 internal enum class PaymentAmountErrorUM(val text: TextReference) {
-    NotEnoughForBet(text = resourceReference(R.string.prediction_place_insufficient_balance_bet)),
+    NotEnoughForBet(text = resourceReference(R.string.prediction_place_insufficient_balance_prediction)),
     NotEnoughForFees(text = resourceReference(R.string.prediction_place_insufficient_balance_fees)),
 }
 
@@ -246,16 +258,6 @@ internal data class SlippageUM(val percent: BigDecimal, val isDefault: Boolean) 
     }
 }
 
-internal fun SlippageUM.label(): TextReference {
-    val formatted = percent.formatSlippagePercent()
-
-    return if (isDefault) {
-        resourceReference(R.string.prediction_place_slippage_default, wrappedList(formatted))
-    } else {
-        stringReference(formatted)
-    }
-}
-
 @Immutable
 internal sealed interface QuoteUM {
 
@@ -297,6 +299,9 @@ internal fun QuoteUM.payout(): BigDecimal? = (this as? QuoteUM.Content)?.expecte
 
 internal fun QuoteUM.isMarketClosed(): Boolean =
     (this as? QuoteUM.Unavailable)?.status == PredictionQuoteStatus.MARKET_CLOSED
+
+internal fun QuoteUM.dashesPrice(): Boolean = this is QuoteUM.Error ||
+    (this as? QuoteUM.Unavailable)?.status == PredictionQuoteStatus.INSUFFICIENT_LIQUIDITY
 
 @Immutable
 internal sealed interface SubmitUM {

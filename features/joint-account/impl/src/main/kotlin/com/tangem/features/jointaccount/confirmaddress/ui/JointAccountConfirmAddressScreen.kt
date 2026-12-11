@@ -31,6 +31,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.*
 import com.tangem.features.jointaccount.confirmaddress.ui.state.JointAccountConfirmAddressUM
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @Composable
@@ -66,14 +67,14 @@ internal fun JointAccountConfirmAddressScreen(state: JointAccountConfirmAddressU
         ) {
             Text(
                 modifier = Modifier.padding(horizontal = 4.dp),
-                text = stringResourceSafe(CoreUiR.string.joint_account_confirm_shared_address),
+                text = stringResourceSafe(CoreResR.string.joint_account_confirm_shared_address),
                 style = TangemTheme.typography3.heading.medium,
                 color = TangemTheme.colors3.text.primary,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 modifier = Modifier.padding(horizontal = 4.dp),
-                text = stringResourceSafe(CoreUiR.string.joint_account_confirm_account_subtitle),
+                text = stringResourceSafe(CoreResR.string.joint_account_confirm_account_subtitle),
                 style = TangemTheme.typography3.subheading.medium,
                 color = TangemTheme.colors3.text.secondary,
             )
@@ -86,14 +87,14 @@ internal fun JointAccountConfirmAddressScreen(state: JointAccountConfirmAddressU
             Spacer(Modifier.height(24.dp))
             InfoItem(
                 icon = Icons.ic_users_20,
-                titleRes = CoreUiR.string.joint_account_confirm_address_compare_title,
-                subtitleRes = CoreUiR.string.joint_account_confirm_address_compare_subtitle,
+                titleRes = CoreResR.string.joint_account_confirm_address_compare_title,
+                subtitleRes = CoreResR.string.joint_account_confirm_address_compare_subtitle,
             )
             Spacer(Modifier.height(20.dp))
             InfoItem(
                 icon = Icons.ic_checkmark_20,
-                titleRes = CoreUiR.string.joint_account_confirm_address_everyone_title,
-                subtitleRes = CoreUiR.string.joint_account_confirm_address_everyone_subtitle,
+                titleRes = CoreResR.string.joint_account_confirm_address_everyone_title,
+                subtitleRes = CoreResR.string.joint_account_confirm_address_everyone_subtitle,
             )
         }
     }
@@ -112,7 +113,7 @@ private fun AddressCard(address: String?, onShareClick: () -> Unit, modifier: Mo
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResourceSafe(CoreUiR.string.joint_account_confirm_address_label),
+                text = stringResourceSafe(CoreResR.string.joint_account_confirm_address_label),
                 style = TangemTheme.typography3.caption.medium,
                 color = TangemTheme.colors3.text.secondary,
             )
@@ -129,7 +130,7 @@ private fun AddressCard(address: String?, onShareClick: () -> Unit, modifier: Mo
             size = TangemButton.Size.X9,
             iconStart = TangemIconUM.Icon(imageVector = Icons.ic_share_android_20),
             isEnabled = address != null,
-            contentDescription = stringResourceSafe(CoreUiR.string.common_share),
+            contentDescription = stringResourceSafe(CoreResR.string.common_share),
             onClick = onShareClick,
         )
     }
@@ -174,7 +175,7 @@ private fun Footer(state: JointAccountConfirmAddressUM, modifier: Modifier = Mod
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Secondary,
                 size = TangemButton.Size.X12,
-                text = resourceReference(CoreUiR.string.joint_account_confirm_address_mismatch_button),
+                text = resourceReference(CoreResR.string.joint_account_confirm_address_mismatch_button),
                 isEnabled = !state.isConfirming,
                 onClick = state.onMismatchClick,
             )
@@ -182,7 +183,7 @@ private fun Footer(state: JointAccountConfirmAddressUM, modifier: Modifier = Mod
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
-                text = resourceReference(CoreUiR.string.joint_account_confirm_address_confirm_button),
+                text = resourceReference(CoreResR.string.joint_account_confirm_address_confirm_button),
                 iconEnd = state.buttonIcon,
                 isEnabled = state.address != null,
                 isLoading = state.isConfirming,

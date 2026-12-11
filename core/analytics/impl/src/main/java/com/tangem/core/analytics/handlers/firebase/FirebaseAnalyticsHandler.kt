@@ -25,7 +25,7 @@ internal class FirebaseAnalyticsHandler(
     }
 
     override fun send(event: AnalyticsEvent) {
-        client.logEvent(event.id, event.params)
+        client.logEvent(event.id, event.params, event.numericParams)
     }
 
     override fun sendException(event: ExceptionAnalyticsEvent) {

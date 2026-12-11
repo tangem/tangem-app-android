@@ -1,5 +1,6 @@
 package com.tangem.feature.wallet.presentation.common.preview
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds.row.internal.TangemRowTailUM
@@ -10,15 +11,14 @@ import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.event.consumedEvent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.feature.wallet.impl.R
-import com.tangem.feature.wallet.presentation.common.WalletPreviewDataLegacy.topBarConfig
 import com.tangem.feature.wallet.presentation.preview.WalletBalancePreview
 import com.tangem.feature.wallet.presentation.preview.WalletPreviewData
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
+import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
 import com.tangem.features.tangempay.entity.TangemPayMainUM
-import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 internal object WalletScreenPreviewData {
 
@@ -74,7 +74,7 @@ internal object WalletScreenPreviewData {
             text = resourceReference(R.string.organize_tokens_title),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X9,
-            iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_filter_default_24),
+            iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_filter_default_24),
             onClick = {},
         ),
     )
@@ -106,7 +106,7 @@ internal object WalletScreenPreviewData {
             text = resourceReference(R.string.organize_tokens_title),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X9,
-            iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_filter_default_24),
+            iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_filter_default_24),
             onClick = {},
         ),
     )
@@ -132,7 +132,7 @@ internal object WalletScreenPreviewData {
             text = resourceReference(R.string.organize_tokens_title),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X9,
-            iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_filter_default_24),
+            iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_filter_default_24),
             onClick = {},
         ),
     )
@@ -199,7 +199,7 @@ internal object WalletScreenPreviewData {
     )
 
     val defaultState = WalletScreenState(
-        topBarConfig = topBarConfig,
+        topBarConfig = WalletTopBarConfig(),
         selectedWalletIndex = 0,
         wallets = persistentListOf(),
         wallets2 = persistentListOf(

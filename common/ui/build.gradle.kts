@@ -1,6 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.compose.compiler)
     id("configuration")
 }
 
@@ -42,7 +43,6 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.ui)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.res)
     // endregion
 
@@ -56,7 +56,6 @@ dependencies {
     // region Project - Domain
     api(projects.domain.account)
     api(projects.domain.appCurrency.models)
-    api(projects.domain.common)
     api(projects.domain.core)
     api(projects.domain.models)
     api(projects.domain.onramp.models)
@@ -65,6 +64,7 @@ dependencies {
     api(projects.core.decompose)
     implementation(projects.domain.account.status)
     implementation(projects.domain.card)
+    implementation(projects.domain.demo)
     implementation(projects.domain.feedback)
     // endregion
 

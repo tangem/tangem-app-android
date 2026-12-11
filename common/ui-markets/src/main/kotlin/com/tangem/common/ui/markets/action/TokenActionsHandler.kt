@@ -1,20 +1,20 @@
 package com.tangem.common.ui.markets.action
 
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
-import com.tangem.common.ui.markets.R
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.onramp.model.OnrampSource
@@ -48,9 +48,8 @@ class TokenActionsHandler @AssistedInject constructor(
     @Assisted private val currentAppCurrency: Provider<AppCurrency>,
     @Assisted private val onHandleQuickAction: (action: HandledQuickAction, shouldDismiss: Boolean) -> Unit,
     @Assisted private val coroutineScope: CoroutineScope,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
+    private val demoModeGuard: DemoModeGuard,
     private val backupErrorWarningSender: BackupErrorWarningSender,
-    private val messageSender: UiMessageSender,
 ) {
 
     private val disabledActionsInDemoMode = buildSet {
@@ -81,8 +80,7 @@ class TokenActionsHandler @AssistedInject constructor(
             ),
             action.shouldDismissBottomSheet(),
         )
-        val userWallet = cryptoCurrencyData.userWallet
-        if (userWallet is UserWallet.Cold && handleDemoMode(action, userWallet)) return
+        if (action in disabledActionsInDemoMode && demoModeGuard.blockIfDemo(cryptoCurrencyData.userWallet)) return
 
         dispatchAction(action, cryptoCurrencyData, context)
     }
@@ -177,24 +175,6 @@ class TokenActionsHandler @AssistedInject constructor(
         }
 
         backupErrorWarningSender.forWallet(scope = coroutineScope, userWallet = userWallet, onProceed = onProceed)
-    }
-
-    private fun handleDemoMode(action: TokenActionsBSContentUM.Action, userWallet: UserWallet.Cold): Boolean {
-        val isDemoCard = isDemoCardUseCase.invoke(userWallet.cardId)
-        val isNeededShowDemoWarning = isDemoCard && disabledActionsInDemoMode.contains(action)
-
-        if (isNeededShowDemoWarning) {
-            showDemoModeWarning()
-        }
-
-        return isNeededShowDemoWarning
-    }
-
-    private fun showDemoModeWarning() {
-        val message = DialogMessage.Companion(
-            message = resourceReference(R.string.alert_demo_feature_disabled),
-        )
-        messageSender.send(message)
     }
 
     private fun onCopyAddress(cryptoCurrencyData: CryptoCurrencyData) {

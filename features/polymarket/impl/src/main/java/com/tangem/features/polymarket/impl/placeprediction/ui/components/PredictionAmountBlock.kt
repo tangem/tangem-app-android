@@ -10,6 +10,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,9 +19,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.PredictionAccountResIcon
 import com.tangem.core.ui.components.fields.AmountTextField
@@ -30,6 +35,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.surface.TangemSurface
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.rememberLastNonNull
 import com.tangem.core.ui.extensions.resourceReference
@@ -49,6 +55,7 @@ internal fun PredictionAmountBlock(
     isAmountFromFraction: Boolean,
     amountCaption: AmountCaptionUM?,
     balance: BigDecimal?,
+    isBalanceHidden: Boolean,
     isAddFundsEnabled: Boolean,
     onAmountChange: (String) -> Unit,
     onAddFundsClick: () -> Unit,
@@ -87,7 +94,7 @@ internal fun PredictionAmountBlock(
                     Text(
                         text = stringResourceSafe(
                             R.string.common_balance,
-                            balance.formatPolymarketMoney(),
+                            balance.formatPolymarketMoney().orMaskWithStars(isBalanceHidden),
                         ),
                         style = TangemTheme.typography3.caption.medium,
                         color = TangemTheme.colors3.text.secondary,
@@ -155,6 +162,7 @@ internal fun PredictionAmountField(
     onAmountChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
     val amountColor by animateColorAsState(
         targetValue = if (amountValue.isBlank()) {
             TangemTheme.colors3.text.tertiary
@@ -176,6 +184,13 @@ internal fun PredictionAmountField(
             textColor = amountColor,
             disabledTextColor = amountColor,
             backgroundColor = Color.Transparent,
+        ),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(
+            onDone = { focusManager.clearFocus() },
         ),
         isAutoResize = true,
         visualTransformation = AmountVisualTransformation(

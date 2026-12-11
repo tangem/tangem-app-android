@@ -11,4 +11,7 @@ internal class DefaultJointAccountFeatureToggles(
         get() = featureTogglesManager.isFeatureEnabled(
             toggle = FeatureToggles.TWI_1785_JOINT_ACCOUNT_YIELD_MODE_ENABLED,
         )
+
+    override val isJointShortFlowEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(toggle = FeatureToggles.TWI_1934_JOINT_SHORT_FLOW_ENABLED)
 }

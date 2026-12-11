@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tangem.core.ui.R
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.decompose.context.AppComponentContext
@@ -32,11 +33,11 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.YieldSupplyTestTags
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.ui.YieldSupplyActionContent
 import com.tangem.features.yield.supply.impl.subcomponents.approve.model.YieldSupplyApproveModel
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.res.R as CoreResR
 
 @Suppress("MagicNumber")
 internal class YieldSupplyApproveComponent(
@@ -86,7 +87,7 @@ internal class YieldSupplyApproveComponent(
 
                 if (state.isHoldToConfirmEnabled) {
                     HoldToConfirmButton(
-                        text = stringResourceSafe(R.string.common_confirm),
+                        text = stringResourceSafe(CoreResR.string.common_confirm),
                         onConfirm = model::onClick,
                         enabled = state.isPrimaryButtonEnabled,
                         isLoading = state.isTransactionSending,
@@ -94,7 +95,7 @@ internal class YieldSupplyApproveComponent(
                     )
                 } else {
                     PrimaryButtonIconEnd(
-                        text = stringResourceSafe(R.string.common_confirm),
+                        text = stringResourceSafe(CoreResR.string.common_confirm),
                         onClick = model::onClick,
                         iconResId = walletInterationIcon(params.userWallet),
                         enabled = state.isPrimaryButtonEnabled,

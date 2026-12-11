@@ -27,7 +27,7 @@ internal class PolymarketEventPositions(
     private val scope: CoroutineScope,
     private val userWalletId: UserWalletId,
     private val observeHeldPositions: ObservePolymarketHeldPositionsUseCase,
-    private val observeQuotes: ObservePolymarketLiveQuotesUseCase,
+    private val observeQuotes: ObservePolymarketLiveQuotesUseCase? = null,
 ) {
 
     val state: StateFlow<PolymarketHeldOutcomes>
@@ -47,7 +47,7 @@ internal class PolymarketEventPositions(
         isResumed = true
         scope.launch {
             launch { conditionIds.flatMapLatest(::observeHeld).collect(::showHeld) }
-            launch { streamBestBids() }
+            observeQuotes?.let { launch { streamBestBids(it) } }
         }.saveIn(followJob)
     }
 
@@ -68,7 +68,7 @@ internal class PolymarketEventPositions(
         state.update { current -> held.copy(bestBids = current.bestBids.filterKeys(held.quotedAssetIds::contains)) }
     }
 
-    private suspend fun streamBestBids() {
+    private suspend fun streamBestBids(observeQuotes: ObservePolymarketLiveQuotesUseCase) {
         state.map { it.quotedAssetIds }.distinctUntilChanged().collectLatest { assetIds ->
             if (assetIds.isEmpty()) return@collectLatest
             observeQuotes(assetIds).collect { quotes ->

@@ -3,7 +3,9 @@ package com.tangem.features.tangempay.withdraw.bank.preview.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -35,20 +37,23 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
+import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds2.loader.TangemLoader
+import com.tangem.core.ui.ds2.loader.TangemLoaderSize
 import com.tangem.core.ui.ds2.row.TangemRow
-import com.tangem.core.ui.ds2.row.TangemRowText
-import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -57,27 +62,142 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM
 import com.tangem.features.tangempay.withdraw.bank.ui.BankFromRow
 import com.tangem.features.tangempay.withdraw.bank.ui.BankRouteRow
+import com.tangem.features.tangempay.withdraw.bank.ui.BankWithdrawStatusRow
 import kotlinx.collections.immutable.ImmutableList
 
 @Composable
 internal fun TangemPayBankWithdrawPreviewScreen(state: TangemPayBankWithdrawPreviewUM, modifier: Modifier = Modifier) {
     when (state) {
         is TangemPayBankWithdrawPreviewUM.Summary -> SummaryScreen(state = state, modifier = modifier)
+        is TangemPayBankWithdrawPreviewUM.RecipientCheck -> RecipientCheckScreen(state = state, modifier = modifier)
         is TangemPayBankWithdrawPreviewUM.Failed -> FailedScreen(state = state, modifier = modifier)
     }
 }
 
 @Composable
+private fun RecipientCheckScreen(state: TangemPayBankWithdrawPreviewUM.RecipientCheck, modifier: Modifier = Modifier) {
+    TangemStatusScreen(
+        modifier = modifier,
+        variant = TangemStatusScreen.Variant.Info,
+        title = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_title),
+        description = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_description),
+        asset = {
+            Box(modifier = Modifier.size(StatusIconSize), contentAlignment = Alignment.Center) {
+                TangemLoader(color = TangemTheme.colors3.icon.status.info, size = TangemLoaderSize.X32)
+            }
+        },
+        details = statusRows(state.rows),
+        footer = {
+            TangemButtonGroup(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(FooterPadding),
+            ) {
+                CancelOrderButton(
+                    text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer),
+                    cancelOrder = state.cancelTransfer,
+                )
+                TangemButton(
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X12,
+                    text = resourceReference(R.string.tangempay_withdraw_bank_recipient_check_later),
+                    isEnabled = !state.cancelTransfer.isInProgress,
+                    onClick = state.onCheckLaterClick,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun CancelOrderButton(
+    text: TextReference,
+    cancelOrder: TangemPayBankWithdrawPreviewUM.CancelTransferUM,
+    modifier: Modifier = Modifier,
+    isEnabled: Boolean = true,
+) {
+    TangemButton(
+        modifier = modifier,
+        variant = TangemButton.Variant.SecondaryError,
+        size = TangemButton.Size.X12,
+        text = text,
+        isLoading = cancelOrder.isInProgress,
+        isEnabled = isEnabled,
+        onClick = cancelOrder.onClick,
+    )
+}
+
+private fun statusRows(
+    rows: ImmutableList<TangemPayBankWithdrawPreviewUM.DetailRowUM>,
+): (@Composable ColumnScope.() -> Unit)? = if (rows.isEmpty()) {
+    null
+} else {
+    {
+        rows.fastForEachIndexed { index, row ->
+            BankWithdrawStatusRow(label = row.label, value = row.value.orEmpty(), divider = index < rows.lastIndex)
+        }
+    }
+}
+
+@Composable
 private fun FailedScreen(state: TangemPayBankWithdrawPreviewUM.Failed, modifier: Modifier = Modifier) {
+    val cancelTransfer = state.cancelTransfer
+    if (cancelTransfer == null) {
+        FailedStatus(state = state, modifier = modifier) {
+            state.onRetryClick?.let { onRetryClick ->
+                TangemButton(
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X12,
+                    text = state.retryText,
+                    onClick = onRetryClick,
+                )
+            }
+            TangemButton(
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
+                text = resourceReference(R.string.common_close),
+                onClick = state.onCloseClick,
+            )
+        }
+    } else {
+        Box(modifier = modifier) {
+            FailedStatus(state = state) {
+                CancelOrderButton(
+                    text = resourceReference(R.string.tangempay_withdraw_bank_cancel_transfer),
+                    cancelOrder = cancelTransfer,
+                )
+                state.onRetryClick?.let { onRetryClick ->
+                    TangemButton(
+                        variant = TangemButton.Variant.Secondary,
+                        size = TangemButton.Size.X12,
+                        text = state.retryText,
+                        isEnabled = !cancelTransfer.isInProgress,
+                        onClick = onRetryClick,
+                    )
+                }
+            }
+            TangemTopNavigation(
+                modifier = Modifier.align(Alignment.TopCenter),
+                endButton = { TangemButton.Close(onClick = state.onCloseClick) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FailedStatus(
+    state: TangemPayBankWithdrawPreviewUM.Failed,
+    modifier: Modifier = Modifier,
+    buttons: @Composable () -> Unit,
+) {
     TangemStatusScreen(
         modifier = modifier.testTag(TangemPayTestTags.BANK_WITHDRAW_ERROR_SCREEN),
         variant = TangemStatusScreen.Variant.Warning,
         title = state.title,
-        description = resourceReference(R.string.common_try_again_later),
+        description = state.description,
         asset = {
             TangemStatusIcon(
                 kind = state.icon,
@@ -85,26 +205,14 @@ private fun FailedScreen(state: TangemPayBankWithdrawPreviewUM.Failed, modifier:
                 tint = TangemTheme.colors3.icon.status.warning,
             )
         },
+        details = statusRows(state.rows),
         footer = {
             TangemButtonGroup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(FooterPadding),
             ) {
-                state.onRetryClick?.let { onRetryClick ->
-                    TangemButton(
-                        variant = TangemButton.Variant.Secondary,
-                        size = TangemButton.Size.X12,
-                        text = resourceReference(R.string.common_retry),
-                        onClick = onRetryClick,
-                    )
-                }
-                TangemButton(
-                    variant = TangemButton.Variant.Primary,
-                    size = TangemButton.Size.X12,
-                    text = resourceReference(R.string.common_close),
-                    onClick = state.onCloseClick,
-                )
+                buttons()
             }
         },
     )
@@ -162,10 +270,19 @@ private fun SummaryScreen(state: TangemPayBankWithdrawPreviewUM.Summary, modifie
                         onClick = transfer.route.onClick,
                     )
                 }
+                state.deleteOrder?.let { deleteOrder ->
+                    CancelOrderButton(
+                        text = resourceReference(R.string.tangempay_withdraw_bank_delete_order),
+                        cancelOrder = deleteOrder,
+                        modifier = Modifier.fillMaxWidth(),
+                        isEnabled = !state.isSending,
+                    )
+                }
                 if (state.recipientCards.isNotEmpty()) {
                     RecipientInfo(cards = state.recipientCards)
                 }
                 transfer?.conversion?.let { conversion -> BankWithdrawConversion(conversion = conversion) }
+                transfer?.exchangeRate?.let { rate -> BankWithdrawExchangeRate(rate = rate) }
                 transfer?.fees?.let { fees -> BankWithdrawFees(fees = fees) }
             }
         }
@@ -233,12 +350,7 @@ private fun DetailCard(card: TangemPayBankWithdrawPreviewUM.RecipientCardUM) {
             ),
     ) {
         rows.fastForEachIndexed { index, row ->
-            // Figma puts the caption label above the body value, so the row roles are swapped on purpose.
-            TangemRow(
-                divider = index < rows.lastIndex,
-                titleSlot = { TangemRowText(text = row.label, role = TangemRowTextRole.Subtitle) },
-                subtitleSlot = { TangemRowText(text = row.value, role = TangemRowTextRole.Title) },
-            )
+            CaptionedRow(label = row.label, value = row.value, divider = index < rows.lastIndex)
         }
     }
 }
@@ -297,6 +409,10 @@ private class PreviewProvider : PreviewParameterProvider<TangemPayBankWithdrawPr
         TangemPayBankWithdrawPreviewData.sending,
         TangemPayBankWithdrawPreviewData.failedGeneral,
         TangemPayBankWithdrawPreviewData.failedUnavailable,
+        TangemPayBankWithdrawPreviewData.summarySepa,
+        TangemPayBankWithdrawPreviewData.summarySepaRecipientLoading,
+        TangemPayBankWithdrawPreviewData.recipientCheck,
+        TangemPayBankWithdrawPreviewData.recipientRejected,
     )
 }
 

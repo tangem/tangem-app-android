@@ -10,6 +10,7 @@ import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.model.toStakingTarget
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
 import com.tangem.features.staking.impl.presentation.state.BalanceState
+import com.tangem.features.staking.impl.presentation.state.FeeState
 import com.tangem.features.staking.impl.presentation.state.StakingStateController
 import com.tangem.features.staking.impl.presentation.state.StakingStates
 import com.tangem.features.staking.impl.presentation.state.StakingUiState
@@ -58,7 +59,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(actionType = StakingActionCommonType.Enter(shouldSkipEnterAmount = false))
 
             // Act
-            val actual = creator.extractParams(ethStatus)
+            val actual = creator.extractParams(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             val expected = P2PEthPoolTransactionCreator.TransactionParams(
@@ -76,7 +77,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(confirmationState = StakingStates.ConfirmationState.Empty())
 
             // Act
-            val actual = creator.extractParams(ethStatus)
+            val actual = creator.extractParams(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             assertThat(actual).isNull()
@@ -88,7 +89,10 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState()
 
             // Act
-            val actual = creator.extractParams(status(currency = ethereumCoin, address = null))
+            val actual = creator.extractParams(
+                cryptoCurrencyStatus = status(currency = ethereumCoin, address = null),
+                isAmountSubtractAvailable = false,
+            )
 
             // Assert
             assertThat(actual).isNull()
@@ -103,7 +107,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             )
 
             // Act
-            val actual = creator.extractParams(ethStatus)
+            val actual = creator.extractParams(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             assertThat(actual?.vaultAddress).isEqualTo("0xbalancevault")
@@ -115,7 +119,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(validatorState = StakingStates.ValidatorState.Empty(), balanceState = null)
 
             // Act
-            val actual = creator.extractParams(ethStatus)
+            val actual = creator.extractParams(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             assertThat(actual).isNull()
@@ -127,7 +131,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(amountState = AmountState.Empty)
 
             // Act
-            val actual = creator.extractParams(ethStatus)
+            val actual = creator.extractParams(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             assertThat(actual).isNull()
@@ -144,7 +148,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(actionType = StakingActionCommonType.Enter(shouldSkipEnterAmount = false))
 
             // Act
-            val actual = creator.createTransaction(ethStatus)
+            val actual = creator.createTransaction(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             assertThat(actual).isEqualTo(unsignedTx().right())
@@ -180,7 +184,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(actionType = StakingActionCommonType.Exit(isPartiallyUnstakeDisabled = false))
 
             // Act
-            creator.createTransaction(ethStatus)
+            creator.createTransaction(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             coVerify(exactly = 1) {
@@ -217,7 +221,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(actionType = model.actionType)
 
             // Act
-            creator.createTransaction(ethStatus)
+            creator.createTransaction(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             coVerify(exactly = 1) {
@@ -255,7 +259,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             )
 
             // Act
-            creator.createTransaction(ethStatus)
+            creator.createTransaction(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             coVerify { repository.createDepositTransaction(
@@ -272,7 +276,7 @@ internal class P2PEthPoolTransactionCreatorTest {
             givenState(confirmationState = StakingStates.ConfirmationState.Empty())
 
             // Act
-            val actual = creator.createTransaction(ethStatus)
+            val actual = creator.createTransaction(ethStatus, isAmountSubtractAvailable = false)
 
             // Assert
             assertThat(actual)
@@ -311,6 +315,64 @@ internal class P2PEthPoolTransactionCreatorTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AmountSubtraction {
+
+        private val ethStatusWithBalanceOne = status(currency = ethereumCoin, balance = BigDecimal.ONE)
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN balance one and fee WHEN extractParams THEN enter amount reduced by fee only when subtract applies`(
+            model: SubtractModel,
+        ) {
+            // Arrange
+            givenState(
+                confirmationState = confirmationData(feeState = model.feeState),
+                amountState = amountData(BigDecimal(model.amount)),
+                actionType = model.actionType,
+            )
+
+            // Act
+            val actual = creator.extractParams(ethStatusWithBalanceOne, model.isAmountSubtractAvailable)
+
+            // Assert
+            assertThat(actual?.amount).isEqualTo(BigDecimal(model.expectedAmount))
+        }
+
+        @Test
+        fun `GIVEN max amount and subtract available WHEN createTransaction THEN deposit built for balance minus fee`() =
+            runTest {
+                // Arrange
+                givenState(
+                    confirmationState = confirmationData(feeState = ethFee),
+                    amountState = amountData(BigDecimal.ONE),
+                    actionType = StakingActionCommonType.Enter(shouldSkipEnterAmount = false),
+                )
+
+                // Act
+                creator.createTransaction(ethStatusWithBalanceOne, isAmountSubtractAvailable = true)
+
+                // Assert
+                coVerify(exactly = 1) {
+                    repository.createDepositTransaction(
+                        network = P2PEthPoolNetwork.MAINNET,
+                        delegatorAddress = SOURCE_ADDRESS,
+                        vaultAddress = MockStaking.VAULT_ADDRESS,
+                        amount = "0.99",
+                    )
+                }
+            }
+
+        private fun provideTestModels() = listOf(
+            SubtractModel(enter, amount = "1", isAmountSubtractAvailable = true, feeState = ethFee, expectedAmount = "0.99"),
+            SubtractModel(enter, amount = "1", isAmountSubtractAvailable = false, feeState = ethFee, expectedAmount = "1"),
+            SubtractModel(enter, amount = "0.5", isAmountSubtractAvailable = true, feeState = ethFee, expectedAmount = "0.5"),
+            SubtractModel(exit, amount = "1", isAmountSubtractAvailable = true, feeState = ethFee, expectedAmount = "1"),
+            SubtractModel(enter, amount = "1", isAmountSubtractAvailable = true, feeState = FeeState.Loading, expectedAmount = "1"),
+        )
+    }
+
     private fun givenState(
         confirmationState: StakingStates.ConfirmationState = confirmationData(),
         amountState: AmountState = amountData(BigDecimal("1.50")),
@@ -329,4 +391,18 @@ internal class P2PEthPoolTransactionCreatorTest {
     }
 
     internal data class PendingModel(val actionType: StakingActionCommonType)
+
+    internal data class SubtractModel(
+        val actionType: StakingActionCommonType,
+        val amount: String,
+        val isAmountSubtractAvailable: Boolean,
+        val feeState: FeeState,
+        val expectedAmount: String,
+    )
+
+    private companion object {
+        val enter = StakingActionCommonType.Enter(shouldSkipEnterAmount = false)
+        val exit = StakingActionCommonType.Exit(isPartiallyUnstakeDisabled = false)
+        val ethFee: FeeState = confirmationData(fee = fee(BigDecimal("0.01"), symbol = "ETH", decimals = 18)).feeState
+    }
 }

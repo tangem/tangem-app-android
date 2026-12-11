@@ -21,11 +21,13 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
 import com.tangem.core.ui.components.topFade
+import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -44,7 +46,6 @@ import com.tangem.core.ui.test.MoneyAccountTestTags
 import com.tangem.features.moneyaccount.common.ui.TangemBalanceHeader
 import com.tangem.features.moneyaccount.common.ui.TangemBalanceHeaderState
 import com.tangem.features.moneyaccount.common.ui.TangemCircleActionButton
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.tangempay.common.TangemPayEmptyTransactionHistoryState
 import com.tangem.features.tangempay.common.tangemPayTxHistoryCompactEmptyItem
 import com.tangem.features.tangempay.common.tangemPayTxHistoryNonContentItem
@@ -68,6 +69,7 @@ internal fun MoneyAccountDetailsScreen(
     state: MoneyAccountDetailsUM,
     txHistoryComponent: TxHistoryComponent?,
     yieldSupplyComponent: YieldSupplyComponent?,
+    pendingWithdrawalsComponent: ComposableContentComponent?,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -116,7 +118,10 @@ internal fun MoneyAccountDetailsScreen(
                     state = state,
                     listState = listState,
                     txHistory = txHistory,
-                    yieldSupplyComponent = yieldSupplyComponent,
+                    childBlocks = ChildBlocks(
+                        yieldSupply = yieldSupplyComponent,
+                        pendingWithdrawals = pendingWithdrawalsComponent,
+                    ),
                     buttonsHazeState = buttonsHazeState,
                 )
             }
@@ -134,7 +139,7 @@ private fun LazyListScope.body(
     state: MoneyAccountDetailsUM,
     listState: LazyListState,
     txHistory: TxHistory?,
-    yieldSupplyComponent: YieldSupplyComponent?,
+    childBlocks: ChildBlocks,
     buttonsHazeState: HazeState,
 ) {
     val balanceAlpha = if (state.isBalanceUnavailable) UNAVAILABLE_BALANCE_ALPHA else 1f
@@ -156,11 +161,21 @@ private fun LazyListScope.body(
             ActionBlock(state = state, modifier = Modifier.alpha(balanceAlpha))
         }
     }
+    childBlocks.pendingWithdrawals?.let { pendingWithdrawals ->
+        item("pendingWithdrawalsBlock") {
+            pendingWithdrawals.Content(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 24.dp),
+            )
+        }
+    }
     state.kycAdditionalInfoBanner?.let { banner -> messageBannerItem(key = "kycAdditionalInfoBanner", state = banner) }
-    if (yieldSupplyComponent != null) {
+    childBlocks.yieldSupply?.let { yieldSupply ->
         item("yieldSupplyBlock") {
             SpacerH24()
-            yieldSupplyComponent.Content(
+            yieldSupply.Content(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
@@ -200,6 +215,8 @@ private fun LazyListScope.messageBannerItem(key: String, state: TangemMessageBan
 }
 
 private class TxHistory(val component: TxHistoryComponent, val state: TxHistoryItemsUM)
+
+private class ChildBlocks(val yieldSupply: YieldSupplyComponent?, val pendingWithdrawals: ComposableContentComponent?)
 
 @Composable
 private fun collectTxHistory(component: TxHistoryComponent): TxHistory {
@@ -354,11 +371,13 @@ private fun MoneyAccountDetailsScreenPreview() {
                 isSendEnabled = true,
                 txHistoryCurrency = null,
                 yieldSupplyCurrency = null,
+                pendingWithdrawalsProductInstanceId = null,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
                 onTxHistoryReloadClick = {},
             ),
             txHistoryComponent = PreviewTxHistoryComponent,
             yieldSupplyComponent = null,
+            pendingWithdrawalsComponent = null,
         )
     }
 }
@@ -390,11 +409,13 @@ private fun MoneyAccountDetailsScreenBalanceUnavailablePreview() {
                 isSendEnabled = false,
                 txHistoryCurrency = null,
                 yieldSupplyCurrency = null,
+                pendingWithdrawalsProductInstanceId = null,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
                 onTxHistoryReloadClick = {},
             ),
             txHistoryComponent = PreviewTxHistoryComponent,
             yieldSupplyComponent = null,
+            pendingWithdrawalsComponent = null,
         )
     }
 }

@@ -3,6 +3,7 @@ package com.tangem.feature.swap.component.slippage.model
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -13,7 +14,6 @@ import com.tangem.feature.swap.model.SwapSlippage
 import com.tangem.feature.swap.model.formatSlippagePercent
 import com.tangem.feature.swap.models.states.SwapSlippageBottomSheetConfig
 import com.tangem.feature.swap.models.states.SwapSlippagePresetUM
-import com.tangem.feature.swap.presentation.R
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList

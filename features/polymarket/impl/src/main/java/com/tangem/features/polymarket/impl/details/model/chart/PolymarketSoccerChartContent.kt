@@ -1,16 +1,18 @@
 package com.tangem.features.polymarket.impl.details.model.chart
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
+import com.tangem.domain.polymarket.model.PolymarketPriceInterval
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.midpoint
 import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbabilityChart.SeriesColor
 import com.tangem.features.polymarket.impl.soccer.model.displayName
 import com.tangem.features.polymarket.impl.soccer.model.team
 import kotlinx.collections.immutable.toImmutableList
+import java.time.Instant
 
 internal object PolymarketSoccerChartContent {
     private const val BINARY_OUTCOMES = 2
@@ -21,7 +23,11 @@ internal object PolymarketSoccerChartContent {
     )
     private val TWO_WAY_SERIES = listOf(PolymarketSoccerCard.ButtonSide.LEFT, PolymarketSoccerCard.ButtonSide.RIGHT)
 
-    fun create(event: PolymarketSoccerEvent, quotes: Map<String, PolymarketLiveQuote>): PolymarketChartContent? {
+    fun create(
+        event: PolymarketSoccerEvent,
+        quotes: Map<String, PolymarketLiveQuote>,
+        nowMillis: Long,
+    ): PolymarketChartContent? {
         val card = event.tabs.find { it.key == PolymarketSoccerTab.Key.GAME_LINES }
             ?.cards?.find { it.key == PolymarketSoccerCard.Key.MONEYLINE } ?: return null
         val (buttons, sides) = when (val content = card.content) {
@@ -40,21 +46,13 @@ internal object PolymarketSoccerChartContent {
             endDate = event.endDate,
             markets = markets,
         )
+        val available = PolymarketPriceInterval.available(lifetime, Instant.ofEpochMilli(nowMillis))
         val draw = ordered.find { it.side == PolymarketSoccerCard.ButtonSide.MIDDLE }
             ?.let { button -> outcomes[ordered.indexOf(button)] }
         return PolymarketChartContent(
             eventId = event.id,
             outcomes = outcomes.toImmutableList(),
-            periods = if (lifetime.isClosed) {
-                listOf(PolymarketChartPeriod.Max).toImmutableList()
-            } else {
-                listOf(
-                    PolymarketChartPeriod.Hour,
-                    PolymarketChartPeriod.SixHours,
-                    PolymarketChartPeriod.Day,
-                    PolymarketChartPeriod.Max,
-                ).toImmutableList()
-            },
+            periods = PolymarketChartPeriod.entries.filter { it.interval in available }.toImmutableList(),
             isLive = event.isLive && event.isEnded != true && !lifetime.isClosed,
             lifetime = lifetime,
             isComplementaryPair = markets.singleOrNull()?.outcomes?.size == BINARY_OUTCOMES &&

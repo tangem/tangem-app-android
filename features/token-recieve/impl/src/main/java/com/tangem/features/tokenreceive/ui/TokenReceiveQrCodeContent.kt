@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.rememberQrPainter
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -32,9 +33,9 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.res.generated.icons.ic_share_android_24
 import com.tangem.core.ui.test.TokenReceiveQrCodeBottomSheetTestTags
-import com.tangem.features.tokenreceive.impl.R
 import com.tangem.features.tokenreceive.ui.state.QrCodeUM
 import kotlinx.coroutines.launch
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TokenReceiveQrCodeContent(qrCodeUM: QrCodeUM) {
@@ -148,7 +149,7 @@ private fun Buttons(onShareClick: () -> Unit, onCopyClick: () -> Unit, modifier:
                 coroutineScope.launch {
                     tangemTopSnackbarHostState.showSnackbar(
                         SnackbarMessage(
-                            startIconId = R.drawable.ic_check_24,
+                            startIconId = CoreUiR.drawable.ic_check_24,
                             message = resourceReference(R.string.wallet_notification_address_copied),
                         ),
                     )

@@ -16,16 +16,17 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @Composable
 internal fun OnboardingDone(onContinueClick: () -> Unit, modifier: Modifier = Modifier) {
-    val composition by rememberLottieComposition(spec = LottieCompositionSpec.RawRes(R.raw.anim_confetti))
+    val composition by rememberLottieComposition(spec = LottieCompositionSpec.RawRes(CoreUiR.raw.anim_confetti))
     val progress by animateLottieCompositionAsState(composition)
     var shouldShowConfetti by remember { mutableStateOf(false) }
 
@@ -42,7 +43,7 @@ internal fun OnboardingDone(onContinueClick: () -> Unit, modifier: Modifier = Mo
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_success_blue_76),
+                imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_success_blue_76),
                 tint = Color.Unspecified,
                 contentDescription = null,
                 modifier = Modifier

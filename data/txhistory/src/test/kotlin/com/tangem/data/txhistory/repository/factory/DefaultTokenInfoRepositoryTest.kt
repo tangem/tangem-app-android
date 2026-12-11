@@ -26,6 +26,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -330,6 +331,38 @@ internal class DefaultTokenInfoRepositoryTest {
         // Assert
         assertThat(result).isEmpty()
         coVerify(exactly = 0) { tokenInfoDao.getAllForNetwork(any()) }
+    }
+
+    @Test
+    fun `GIVEN cache that grows WHEN observeCachedTokensForNetwork THEN emits the tokens again with the new one`() =
+        runTest {
+            // Arrange
+            val usdt = tokenInfoEntity(networkId = "ethereum", contractAddress = "0xUSDT")
+            val usdc = tokenInfoEntity(networkId = "ethereum", contractAddress = "0xUSDC")
+            every { tokenInfoDao.observeAllForNetwork("ethereum") } returns flowOf(listOf(usdt), listOf(usdt, usdc))
+
+            // Act
+            val result = repository.observeCachedTokensForNetwork(userWallet.walletId, "ethereum").toList()
+
+            // Assert
+            assertThat(result.map { tokens -> tokens.map { it.contractAddress } }).containsExactly(
+                listOf("0xUSDT"),
+                listOf("0xUSDT", "0xUSDC"),
+            ).inOrder()
+        }
+
+    @Test
+    fun `GIVEN unknown wallet id WHEN observeCachedTokensForNetwork THEN emits an empty set`() = runTest {
+        // Arrange
+        every { tokenInfoDao.observeAllForNetwork("ethereum") } returns flowOf(
+            listOf(tokenInfoEntity(networkId = "ethereum", contractAddress = "0xUSDT")),
+        )
+
+        // Act
+        val result = repository.observeCachedTokensForNetwork(UserWalletId("999"), "ethereum").toList()
+
+        // Assert
+        assertThat(result).containsExactly(emptySet<CryptoCurrency.Token>())
     }
 
     private fun accountListOf(vararg currencies: CryptoCurrency): AccountList = mockk {

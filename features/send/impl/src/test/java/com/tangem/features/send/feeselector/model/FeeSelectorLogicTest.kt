@@ -351,10 +351,13 @@ internal class FeeSelectorLogicTest {
             }
 
         @Test
-        fun `GIVEN token entering yield WHEN load fee THEN fee tokens are asked to offer it`() =
+        fun `GIVEN a hidden fee token WHEN load fee THEN fee tokens are asked to hide it`() =
             runTest(UnconfinedTestDispatcher()) {
                 // Arrange
-                val feeExtended = TransactionFeeExtended(transactionFee = singleFee(), feeTokenId = tokenStatus.currency.id)
+                val feeExtended = TransactionFeeExtended(
+                    transactionFee = singleFee(),
+                    feeTokenId = tokenStatus.currency.id,
+                )
                 coEvery { onLoadFeeExtended(any()) } returns feeExtended.right()
                 every { getUserWalletUseCase(any<UserWalletId>()) } returns mockk<UserWallet>(relaxed = true).right()
                 every { isEvmGaslessFeeSupportedForNetwork(any()) } returns true
@@ -374,7 +377,7 @@ internal class FeeSelectorLogicTest {
                     analyticsCategoryName = "test_fee",
                     analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Earning,
                     callback = mockk(),
-                    enteringYieldTokenId = tokenStatus.currency.id,
+                    hiddenFeeTokenId = tokenStatus.currency.id,
                 )
 
                 // Act
@@ -388,7 +391,7 @@ internal class FeeSelectorLogicTest {
                         network = any(),
                         sentCurrencyStatus = any(),
                         nativeFeeAmount = any(),
-                        enteringYieldTokenId = tokenStatus.currency.id,
+                        hiddenFeeTokenId = tokenStatus.currency.id,
                     )
                 }
             }

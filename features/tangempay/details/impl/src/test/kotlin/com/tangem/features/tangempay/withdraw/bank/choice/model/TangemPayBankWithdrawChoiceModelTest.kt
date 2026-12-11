@@ -2,13 +2,14 @@ package com.tangem.features.tangempay.withdraw.bank.choice.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.choice.TangemPayBankWithdrawChoiceComponent
@@ -34,7 +35,11 @@ internal class TangemPayBankWithdrawChoiceModelTest : TangemPayModelTestBase() {
     private val dispatchers = TestingCoroutineDispatcherProvider()
     private val draft = MutableStateFlow(BankWithdrawDraft(entry = BankWithdrawEntry.NewPersonal))
     private val paymentAccount = BankWithdrawSourceAccount.Payment(UserWalletId("011"))
-    private val moneyAccount = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+    private val moneyAccount = BankWithdrawSourceAccount.Money(
+        UserWalletId("011"),
+        productInstanceId = "instance-1",
+        currency = MoneyAccountCurrency.USD,
+    )
 
     @BeforeEach
     fun resetMocks() {

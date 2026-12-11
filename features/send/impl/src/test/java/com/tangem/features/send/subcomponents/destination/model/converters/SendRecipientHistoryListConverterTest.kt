@@ -3,10 +3,10 @@ package com.tangem.features.send.subcomponents.destination.model.converters
 import android.text.format.DateFormat
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.subcomponents.destination.model.transformers.RECENT_DEFAULT_COUNT
 import com.tangem.features.send.subcomponents.destination.model.transformers.RECENT_KEY_TAG
 import com.tangem.features.send.subcomponents.destination.model.transformers.emptyListState

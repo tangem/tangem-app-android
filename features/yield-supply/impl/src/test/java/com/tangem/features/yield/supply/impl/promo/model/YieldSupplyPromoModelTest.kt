@@ -55,6 +55,20 @@ internal class YieldSupplyPromoModelTest {
     }
 
     @Test
+    fun `GIVEN a joint account token WHEN onStartEarningClick THEN the action sheet opens`() {
+        // Arrange
+        val joint = coin(derivationPath = Network.DerivationPath.Joint(value = "m/44'/60'/888888'/0/0"))
+        val model = createModel(currency = joint)
+        val opened = model.openedBottomSheets()
+
+        // Act
+        model.onStartEarningClick()
+
+        // Assert
+        assertThat(opened).containsExactly(YieldSupplyPromoConfig.Action)
+    }
+
+    @Test
     fun `GIVEN a personal token WHEN onVariableRateInfoClick THEN the variable rate sheet opens`() {
         // Arrange
         val model = createModel(currency = personal)

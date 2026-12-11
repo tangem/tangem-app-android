@@ -15,13 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.icons.HighlightedIcon
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.wallet.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun RootDetectedWarningContent(modifier: Modifier = Modifier, onContinueClick: () -> Unit = {}) {
@@ -59,7 +60,7 @@ private fun InfoBlock(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         HighlightedIcon(
-            icon = R.drawable.ic_alert_circle_24,
+            icon = CoreUiR.drawable.ic_alert_circle_24,
             iconTint = TangemTheme.colors3.icon.accent.red,
         )
 

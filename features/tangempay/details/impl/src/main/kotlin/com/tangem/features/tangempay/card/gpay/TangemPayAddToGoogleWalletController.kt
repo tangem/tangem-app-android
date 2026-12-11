@@ -6,6 +6,7 @@ import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.error.UniversalError
+import com.tangem.core.res.R
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.domain.models.tangempay.TangemPayCardState
@@ -15,7 +16,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner.AddResult
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner.CardStatus
@@ -73,11 +73,13 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
         field = MutableStateFlow<Entry>(Entry.Hidden)
 
     private var card: TangemPayCard? = null
+    private var walletCards: List<TangemPayCard> = emptyList()
     private var frozenState = TangemPayCardFrozenState.Pending
-    private var walletStatus: CardStatus? = null
-    private var isCardChecked = false
+    private val walletStatuses = mutableMapOf<String, CardStatus>()
+    private val checkedCardIds = mutableSetOf<String>()
+    private var checkingCardId: String? = null
     private var isStarted = false
-    private var isAddingCard = false
+    private var addingCardId: String? = null
 
     private val statusCheckJobHolder = JobHolder()
     private val walletChangesJobHolder = JobHolder()
@@ -86,14 +88,18 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
         if (availability == Availability.RESOLVING) resolveAvailability()
     }
 
+    fun updateCards(cards: List<TangemPayCard>) {
+        walletCards = cards
+        checkWalletStatuses()
+    }
+
     fun selectCard(card: TangemPayCard?) {
-        if (card?.id != this.card?.id) {
-            statusCheckJobHolder.cancel()
-            walletStatus = null
-            isCardChecked = false
-        }
         this.card = card
-        if (!isCardChecked) checkWalletStatus()
+        if (card != null && card.needsStatusCheck() && card.id != checkingCardId) {
+            restartStatusChecks()
+        } else {
+            checkWalletStatuses()
+        }
         updateEntry()
     }
 
@@ -105,7 +111,10 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
     fun onStart() {
         isStarted = true
         if (availability != Availability.ENABLED) return
-        if (!statusCheckJobHolder.isActive) checkWalletStatus()
+        if (!statusCheckJobHolder.isActive) {
+            checkedCardIds.clear()
+            checkWalletStatuses()
+        }
         observeWalletChanges()
     }
 
@@ -116,16 +125,17 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
 
     fun onAddClick() {
         val card = card ?: return
-        if (entry.value !is Entry.Button || isAddingCard) return
-        if (provisioner.isAdditionInProgress) {
+        if (entry.value !is Entry.Button || addingCardId == card.id) return
+        if (addingCardId != null || provisioner.isAdditionInProgress) {
             logger.i("Another card is being added to Google Wallet, tap ignored")
             return
         }
 
+        val walletStatus = walletStatuses[card.id]
         logger.i("Add to Google Wallet tapped, card status: $walletStatus")
         analytics.send(TangemPayAnalyticsEvents.AddToWalletClicked())
         val isVerificationPending = walletStatus == CardStatus.Incomplete
-        setAddingCard(isAddingCard = true)
+        setAddingCard(cardId = card.id)
         scope.launch {
             try {
                 val result = if (isVerificationPending) {
@@ -138,7 +148,7 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
                 }
                 if (result != null) onAddResult(card = card, result = result)
             } finally {
-                setAddingCard(isAddingCard = false)
+                setAddingCard(cardId = null)
             }
         }
     }
@@ -180,12 +190,12 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
             AddResult.Cancelled -> Unit
             is AddResult.Failed -> showFailure(result.reason)
         }
-        checkWalletStatus()
+        checkedCardIds -= card.id
+        restartStatusChecks()
     }
 
     private fun markAsAdded(addedCard: TangemPayCard) {
-        if (addedCard.id != card?.id) return
-        walletStatus = CardStatus.Added
+        walletStatuses[addedCard.id] = CardStatus.Added
         updateEntry()
     }
 
@@ -230,7 +240,7 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
             logger.i("Push provisioning experiment variant: $variant")
             availability = if (variant == ON_VARIANT) Availability.ENABLED else Availability.DISABLED
             if (availability == Availability.ENABLED) {
-                checkWalletStatus()
+                checkWalletStatuses()
                 if (isStarted) observeWalletChanges()
             }
             updateEntry()
@@ -239,22 +249,46 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
 
     private fun observeWalletChanges() {
         provisioner.walletChanges
-            .onEach { checkWalletStatus() }
+            .onEach {
+                checkedCardIds.clear()
+                restartStatusChecks()
+            }
             .launchIn(scope)
             .saveIn(walletChangesJobHolder)
     }
 
-    private fun checkWalletStatus() {
-        val checkedCard = card?.takeIf { availability == Availability.ENABLED && it.canBeAddedToWallet() } ?: return
-        isCardChecked = true
+    private fun restartStatusChecks() {
+        statusCheckJobHolder.cancel()
+        checkingCardId = null
+        checkWalletStatuses()
+    }
+
+    private fun checkWalletStatuses() {
+        if (availability != Availability.ENABLED || statusCheckJobHolder.isActive) return
+        if (nextCardToCheck() == null) return
         scope.launch {
-            walletStatus = provisioner.getCardStatus(lastFourDigits = checkedCard.lastDigits)
-            updateEntry()
+            while (true) {
+                val checkedCard = nextCardToCheck() ?: break
+                checkingCardId = checkedCard.id
+                val status = provisioner.getCardStatus(lastFourDigits = checkedCard.lastDigits)
+                checkingCardId = null
+                checkedCardIds += checkedCard.id
+                saveWalletStatus(cardId = checkedCard.id, status = status)
+                updateEntry()
+            }
         }.saveIn(statusCheckJobHolder)
     }
 
-    private fun setAddingCard(isAddingCard: Boolean) {
-        this.isAddingCard = isAddingCard
+    private fun nextCardToCheck(): TangemPayCard? = card?.takeIf { it.needsStatusCheck() }
+        ?: walletCards.firstOrNull { it.id !in walletStatuses && it.needsStatusCheck() }
+
+    private fun saveWalletStatus(cardId: String, status: CardStatus) {
+        val isKnownStatusKept = status == CardStatus.Unknown && cardId in walletStatuses
+        if (!isKnownStatusKept) walletStatuses[cardId] = status
+    }
+
+    private fun setAddingCard(cardId: String?) {
+        addingCardId = cardId
         updateEntry()
     }
 
@@ -272,18 +306,21 @@ internal class TangemPayAddToGoogleWalletController @AssistedInject constructor(
     }
 
     private fun resolvePushProvisioningEntry(isUnfrozen: Boolean): Entry {
+        val card = card
         if (card?.canBeAddedToWallet() != true || !isUnfrozen) return Entry.Hidden
 
-        val status = walletStatus
+        val status = walletStatuses[card.id]
         return when {
             isButtonAlwaysShown || status == CardStatus.NotAdded || status == CardStatus.Incomplete -> {
-                Entry.Button(isLoading = isAddingCard)
+                Entry.Button(isLoading = addingCardId == card.id)
             }
             status == CardStatus.Unsupported -> Entry.ManualGuide
             status == CardStatus.Added -> Entry.Added
             else -> Entry.Hidden
         }
     }
+
+    private fun TangemPayCard.needsStatusCheck(): Boolean = id !in checkedCardIds && canBeAddedToWallet()
 
     private fun TangemPayCard.canBeAddedToWallet(): Boolean = state == TangemPayCardState.Active &&
         cardStatus.isActive &&

@@ -13,11 +13,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.RatingTestTags
+import com.tangem.core.ui.R as CoreUiR
 
 private const val STARS_COUNT = 5
 
@@ -96,7 +97,7 @@ private fun StarRow(selectedRating: Int?, isEnabled: Boolean, onRatingSelect: (I
                 modifier = Modifier.testTag("${RatingTestTags.STAR}_$star"),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_rating_star_24),
+                    painter = painterResource(CoreUiR.drawable.ic_rating_star_24),
                     contentDescription = null,
                     tint = if (isFilled) {
                         TangemTheme.colors3.icon.accent.yellow

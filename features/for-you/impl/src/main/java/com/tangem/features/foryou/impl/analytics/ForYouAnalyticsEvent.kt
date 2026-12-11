@@ -2,10 +2,7 @@ package com.tangem.features.foryou.impl.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.INFO
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PERIOD
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
 
 /**
  * For You analytics events.
@@ -71,6 +68,30 @@ internal sealed class ForYouAnalyticsEvent(
         params = tokenParams(token, blockchain),
     )
 
+    data class GoToTokenPage(
+        private val token: String,
+        private val blockchain: String?,
+    ) : ForYouAnalyticsEvent(
+        event = "Go To Token Page",
+        params = tokenParams(token, blockchain),
+    )
+
+    data class TokenPageOpenedDirectly(
+        private val token: String,
+        private val blockchain: String?,
+    ) : ForYouAnalyticsEvent(
+        event = "Token Page Opened Directly",
+        params = tokenParams(token, blockchain),
+    )
+
+    data class PriceBlockShown(
+        private val token: String,
+        private val blockchain: String?,
+    ) : ForYouAnalyticsEvent(
+        event = "Price Block Shown",
+        params = tokenParams(token, blockchain),
+    )
+
     data class AddFunds(
         private val token: String,
         private val blockchain: String?,
@@ -102,3 +123,7 @@ private fun tokenParams(token: String, blockchain: String?): Map<String, String>
     put(TOKEN_PARAM, token)
     blockchain?.let { put(BLOCKCHAIN, it) }
 }
+
+private const val INFO = "Info"
+private const val PERIOD = "Period"
+private const val TYPE = "Type"

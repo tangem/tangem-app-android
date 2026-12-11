@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.tooling.preview.Preview
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.AdditionalTextInputDialogUM
 import com.tangem.core.ui.components.DialogButtonUM
 import com.tangem.core.ui.components.TextInputDialog
@@ -13,7 +14,6 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.feature.walletsettings.component.preview.PreviewRenameWalletComponent
 import com.tangem.feature.walletsettings.entity.RenameWalletUM
-import com.tangem.feature.walletsettings.impl.R
 
 @Composable
 internal fun RenameWalletDialog(model: RenameWalletUM, onDismiss: () -> Unit) {

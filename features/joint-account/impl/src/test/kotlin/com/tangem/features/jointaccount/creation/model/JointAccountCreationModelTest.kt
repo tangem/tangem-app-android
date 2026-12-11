@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.creation.model
 import arrow.core.left
 import arrow.core.right
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.remote.response.ApiResponseError
@@ -17,9 +18,12 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
+import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -31,7 +35,10 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class JointAccountCreationModelTest {
 
     private val createJointAccount: CreateJointAccountUseCase = mockk()
@@ -217,6 +224,31 @@ internal class JointAccountCreationModelTest {
         coVerify(exactly = 1) { createJointAccount(USER_WALLET_ID, any(), NAME) }
         coVerify(exactly = 0) { ensureWalletLinkedUseCase(any()) }
     }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN flow kind and settled wallet WHEN closeFlow THEN expected navigation`(model: CloseFlowModel) {
+        // Arrange
+        val creationModel = createModel()
+        model.walletId?.let(creationModel.draftHolder::setWalletId)
+
+        // Act
+        creationModel.closeFlow(isShortFlow = model.isShortFlow)
+
+        // Assert
+        when (val expected = model.expectedRoot) {
+            null -> verify(exactly = 1) { router.pop() }
+            else -> verify(exactly = 1) { router.replaceAll(expected) }
+        }
+    }
+
+    private fun provideTestModels() = listOf(
+        CloseFlowModel(isShortFlow = false, walletId = USER_WALLET_ID, expectedRoot = null),
+        CloseFlowModel(isShortFlow = true, walletId = USER_WALLET_ID, expectedRoot = WalletFeatureEntry),
+        CloseFlowModel(isShortFlow = true, walletId = null, expectedRoot = IntroductionFeatureEntry()),
+    )
+
+    data class CloseFlowModel(val isShortFlow: Boolean, val walletId: UserWalletId?, val expectedRoot: Route?)
 
     private fun createModelWithDraft(): JointAccountCreationModel = createModel().apply {
         draftHolder.setConfig(

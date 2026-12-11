@@ -6,4 +6,6 @@ package com.tangem.features.jointaccount
 interface JointAccountFeatureToggles {
 
     val isJointAccountYieldModeEnabled: Boolean
+
+    val isJointShortFlowEnabled: Boolean
 }

@@ -137,7 +137,7 @@ internal class SwapAmountSetQuotesTransformer(
                                 if (percent.isPositive()) {
                                     "${StringsSigns.PLUS}${percent.format { percent() }}"
                                 } else {
-                                    "${StringsSigns.DASH_SIGN}${percent.format { percent() }}"
+                                    "${StringsSigns.MINUS}${percent.format { percent() }}"
                                 },
                             ),
                         ),

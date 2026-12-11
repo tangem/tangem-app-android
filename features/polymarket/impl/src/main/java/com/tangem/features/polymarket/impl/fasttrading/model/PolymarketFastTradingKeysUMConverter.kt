@@ -113,9 +113,13 @@ internal class PolymarketFastTradingKeysUMConverter(
             },
         )
         val isAssessedRenewDue = context.isOwnRenewDue.takeIf { isThisDevice }
-        val isExpiringSoon = !isForeign && key.isExpiringSoon(context.now, isAssessedRenewDue)
+        val isExpiringSoon = baseStatus.isExpiryShown() && key.isExpiringSoon(context.now, isAssessedRenewDue)
         val isListed = address in context.listedSigners
-        val baseActions = if (isThisDevice) {
+        val isOutOfTradingTerms = baseStatus == FastTradingKeyStatusUM.ReconnectNeeded &&
+            key.address !in context.missingOnExchange
+        val baseActions = if (isThisDevice && isOutOfTradingTerms) {
+            persistentListOf(revoke)
+        } else if (isThisDevice) {
             thisDeviceActionsFor(
                 revoke = revoke,
                 status = baseStatus,
@@ -243,6 +247,9 @@ internal class PolymarketFastTradingKeysUMConverter(
         return actions.toImmutableList()
     }
 
+    private fun FastTradingKeyStatusUM.isExpiryShown(): Boolean =
+        this is FastTradingKeyStatusUM.Active || this is FastTradingKeyStatusUM.Paused
+
     private fun FastTradingKeyStatusUM.isShownOnThisDevice(actions: List<FastTradingKeyActionUM>): Boolean =
         when (this) {
             FastTradingKeyStatusUM.ActivationFailed,
@@ -275,7 +282,7 @@ internal class PolymarketFastTradingKeysUMConverter(
             until == null || !until.isAfter(now) -> FastTradingKeyStatusUM.Expired(
                 at = until?.let(dateFormatter::format),
             )
-            address in missingOnExchange -> FastTradingKeyStatusUM.ReconnectNeeded
+            PolymarketSessionKeyAssessor.isOutOfSync(this, missingOnExchange) -> FastTradingKeyStatusUM.ReconnectNeeded
             !isEnabled -> FastTradingKeyStatusUM.Paused(activeUntil = dateFormatter.format(until))
             else -> FastTradingKeyStatusUM.Active(until = dateFormatter.format(until))
         }

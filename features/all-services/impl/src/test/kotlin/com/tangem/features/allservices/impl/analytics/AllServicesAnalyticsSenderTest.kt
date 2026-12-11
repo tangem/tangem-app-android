@@ -1,9 +1,11 @@
 package com.tangem.features.allservices.impl.analytics
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.SignIn
+import com.tangem.features.welcome.analytics.ExternalSignInAnalyticsEvents
 import io.mockk.clearMocks
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
@@ -12,7 +14,10 @@ import org.junit.jupiter.api.Test
 internal class AllServicesAnalyticsSenderTest {
 
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
-    private val sender = AllServicesAnalyticsSender(analyticsEventHandler)
+    private val signInAnalyticsEvents: ExternalSignInAnalyticsEvents = mockk {
+        every { buttonAddWallet(any()) } returns ADD_WALLET_EVENT
+    }
+    private val sender = AllServicesAnalyticsSender(analyticsEventHandler, signInAnalyticsEvents)
 
     @BeforeEach
     fun resetMocks() {
@@ -54,8 +59,11 @@ internal class AllServicesAnalyticsSenderTest {
         sender.addWalletClicked()
 
         // Assert
-        verify(exactly = 1) {
-            analyticsEventHandler.send(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.AllServices))
-        }
+        verify(exactly = 1) { signInAnalyticsEvents.buttonAddWallet(AnalyticsParam.ScreensSources.AllServices) }
+        verify(exactly = 1) { analyticsEventHandler.send(ADD_WALLET_EVENT) }
+    }
+
+    private companion object {
+        val ADD_WALLET_EVENT = AnalyticsEvent(category = "Sign In", event = "Button - Add Wallet")
     }
 }

@@ -1,7 +1,7 @@
 package com.tangem.data.staking
 
 import com.tangem.data.staking.store.StakeKitBalancesStore
-import com.tangem.domain.card.common.TapWorkarounds.isWallet2
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.scan.ProductType
@@ -39,66 +39,61 @@ internal class DefaultStakingRepository(
     override fun getStakingAvailability(
         userWalletId: UserWalletId,
         cryptoCurrency: CryptoCurrency,
-    ): Flow<StakingAvailability> {
-        if (cryptoCurrency.isJointAccountCurrency) return flowOf(StakingAvailability.Unavailable)
-
-        return channelFlow {
-            val stakingIntegration = StakingIntegrationID.create(currencyId = cryptoCurrency.id)
-            if (stakingIntegration == null || !stakingFeatureToggles.isIntegrationEnabled(stakingIntegration)) {
-                send(StakingAvailability.Unavailable)
-                return@channelFlow
-            }
-
-            if (checkForInvalidCardBatch(userWalletId, cryptoCurrency)) {
-                send(StakingAvailability.Unavailable)
-                return@channelFlow
-            }
-
-            val rawCurrencyId = cryptoCurrency.id.rawCurrencyId
-            if (rawCurrencyId == null) {
-                send(StakingAvailability.Unavailable)
-                return@channelFlow
-            }
-
-            val availabilityFlow = when (stakingIntegration) {
-                StakingIntegrationID.P2PEthPool -> p2pEthPoolRepository.getStakingAvailability()
-                is StakingIntegrationID.StakeKit -> stakeKitRepository.getStakingAvailability(
-                    stakingIntegration,
-                    rawCurrencyId,
-                    cryptoCurrency.symbol,
-                )
-            }
-
-            availabilityFlow.collect { send(it) }
+    ): Flow<StakingAvailability> = channelFlow {
+        val availabilityFlow = when (val source = availabilitySourceOf(userWalletId, cryptoCurrency)) {
+            AvailabilitySource.None -> flowOf(StakingAvailability.Unavailable)
+            AvailabilitySource.P2PEthPool -> p2pEthPoolRepository.getStakingAvailability()
+            is AvailabilitySource.StakeKit -> source.availability(cryptoCurrency)
         }
+
+        availabilityFlow.collect { send(it) }
+    }
+
+    override fun getStakingAvailabilityOrLoading(
+        userWalletId: UserWalletId,
+        cryptoCurrency: CryptoCurrency,
+    ): Flow<StakingAvailability?> = channelFlow {
+        val availabilityFlow = when (val source = availabilitySourceOf(userWalletId, cryptoCurrency)) {
+            AvailabilitySource.None -> flowOf(StakingAvailability.Unavailable)
+            AvailabilitySource.P2PEthPool -> p2pEthPoolRepository.getStakingAvailabilityOrLoading()
+            is AvailabilitySource.StakeKit -> source.availability(cryptoCurrency)
+        }
+
+        availabilityFlow.collect { send(it) }
     }
 
     override suspend fun getStakingAvailabilitySync(
         userWalletId: UserWalletId,
         cryptoCurrency: CryptoCurrency,
-    ): StakingAvailability {
-        if (cryptoCurrency.isJointAccountCurrency) return StakingAvailability.Unavailable
+    ): StakingAvailability = when (val source = availabilitySourceOf(userWalletId, cryptoCurrency)) {
+        AvailabilitySource.None -> StakingAvailability.Unavailable
+        AvailabilitySource.P2PEthPool -> p2pEthPoolRepository.getStakingAvailabilitySync()
+        is AvailabilitySource.StakeKit -> stakeKitRepository.getStakingAvailabilitySync(
+            source.integration,
+            source.rawCurrencyId,
+            cryptoCurrency.symbol,
+        )
+    }
+
+    private fun availabilitySourceOf(userWalletId: UserWalletId, cryptoCurrency: CryptoCurrency): AvailabilitySource {
+        if (cryptoCurrency.isJointAccountCurrency) return AvailabilitySource.None
 
         val stakingIntegration = StakingIntegrationID.create(currencyId = cryptoCurrency.id)
             ?.takeIf(stakingFeatureToggles::isIntegrationEnabled)
-            ?: return StakingAvailability.Unavailable
+            ?: return AvailabilitySource.None
 
-        if (checkForInvalidCardBatch(userWalletId, cryptoCurrency)) {
-            return StakingAvailability.Unavailable
-        }
+        if (checkForInvalidCardBatch(userWalletId, cryptoCurrency)) return AvailabilitySource.None
 
-        val rawCurrencyId = cryptoCurrency.id.rawCurrencyId
-            ?: return StakingAvailability.Unavailable
+        val rawCurrencyId = cryptoCurrency.id.rawCurrencyId ?: return AvailabilitySource.None
 
         return when (stakingIntegration) {
-            StakingIntegrationID.P2PEthPool -> p2pEthPoolRepository.getStakingAvailabilitySync()
-            is StakingIntegrationID.StakeKit -> stakeKitRepository.getStakingAvailabilitySync(
-                stakingIntegration,
-                rawCurrencyId,
-                cryptoCurrency.symbol,
-            )
+            StakingIntegrationID.P2PEthPool -> AvailabilitySource.P2PEthPool
+            is StakingIntegrationID.StakeKit -> AvailabilitySource.StakeKit(stakingIntegration, rawCurrencyId)
         }
     }
+
+    private fun AvailabilitySource.StakeKit.availability(cryptoCurrency: CryptoCurrency): Flow<StakingAvailability> =
+        stakeKitRepository.getStakingAvailability(integration, rawCurrencyId, cryptoCurrency.symbol)
 
     override suspend fun isAnyTokenStaked(userWalletId: UserWalletId): Boolean {
         return withContext(dispatchers.default) {
@@ -128,7 +123,7 @@ internal class DefaultStakingRepository(
         val blockchainId = cryptoCurrency.network.rawId
         return when {
             isSolana(blockchainId) -> INVALID_BATCHES_FOR_SOLANA.contains(userWallet.scanResponse.card.batchId)
-            isCardano(blockchainId) -> !userWallet.scanResponse.card.isWallet2
+            isCardano(blockchainId) -> !userWallet.cardTypesResolver.isWallet2()
             else -> false
         }
     }
@@ -136,4 +131,16 @@ internal class DefaultStakingRepository(
     companion object {
         private val INVALID_BATCHES_FOR_SOLANA = listOf("AC01", "CB79")
     }
+}
+
+private sealed interface AvailabilitySource {
+
+    data object None : AvailabilitySource
+
+    data object P2PEthPool : AvailabilitySource
+
+    data class StakeKit(
+        val integration: StakingIntegrationID.StakeKit,
+        val rawCurrencyId: CryptoCurrency.RawID,
+    ) : AvailabilitySource
 }

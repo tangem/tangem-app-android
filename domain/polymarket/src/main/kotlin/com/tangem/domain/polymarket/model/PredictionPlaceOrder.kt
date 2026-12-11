@@ -6,6 +6,7 @@ data class PredictionSignedOrder(
     val order: PredictionOrder,
     val signature: String,
     val domain: PolymarketExchangeDomain,
+    val orderHash: String,
 )
 
 data class PredictionPlaceOrderResult(
@@ -23,6 +24,8 @@ sealed interface PredictionPlaceOrderError : PolymarketError {
     data class Rejected(val detail: String?) : PredictionPlaceOrderError
 
     data class NoLiquidity(val detail: String?) : PredictionPlaceOrderError
+
+    data class InsufficientBalance(val detail: String?) : PredictionPlaceOrderError
 
     data class Unauthorized(val detail: String?) : PredictionPlaceOrderError
 

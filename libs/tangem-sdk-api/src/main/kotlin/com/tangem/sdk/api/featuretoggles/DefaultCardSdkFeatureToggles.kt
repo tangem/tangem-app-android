@@ -10,4 +10,7 @@ internal class DefaultCardSdkFeatureToggles @Inject constructor(
 
     override val isNewUserCodeFlowsEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1814_NEW_USER_CODE_FLOWS_ENABLED)
+
+    override val isAccessCodeEdgeSpacesEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20589_ACCESS_CODE_EDGE_SPACES_ENABLED)
 }

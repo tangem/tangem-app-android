@@ -54,10 +54,10 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
 import com.tangem.core.ui.components.haze.ProvideHaze
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingAppBarBehavior
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingTopBar
-import com.tangem.core.ui.ds.topbar.collapsing.entity.TangemCollapsingAppBarState
-import com.tangem.core.ui.ds.topbar.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
+import com.tangem.core.ui.ds2.topnavigation.collapsing.TangemCollapsingAppBarBehavior
+import com.tangem.core.ui.ds2.topnavigation.collapsing.Collapsing
+import com.tangem.core.ui.ds2.topnavigation.collapsing.entity.TangemCollapsingAppBarState
+import com.tangem.core.ui.ds2.topnavigation.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
@@ -105,7 +105,7 @@ private val ScrollRestoreTimeout = 2.seconds
 /** Fixed height of the category tab band: 36dp pills + 8dp vertical padding. */
 private val TabBandHeight = 52.dp
 
-private val FilterTabBandHeight = 48.dp
+private val SubcategoryTabBandHeight = 48.dp
 
 private val TabBandPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
@@ -141,7 +141,7 @@ internal fun PolymarketMainScreen(
     val tabRowState = rememberScrollState()
 
     val selectedCategoryId = state.categories.firstOrNull { it.isSelected }?.id
-    val filterRowState = key(selectedCategoryId) { rememberScrollState() }
+    val subcategoryRowState = key(selectedCategoryId) { rememberScrollState() }
 
     PolymarketLoadMoreEffect(listState = listState, onLoadMore = onLoadMore)
     PolymarketVisibleEventsEffect(
@@ -172,7 +172,7 @@ internal fun PolymarketMainScreen(
                     listState = listState,
                     headerBehavior = headerBehavior,
                     tabRowState = tabRowState,
-                    filterRowState = filterRowState,
+                    subcategoryRowState = subcategoryRowState,
                     onBackClick = onBackClick,
                     onHowItWorksClick = onHowItWorksClick,
                     onHistoryClick = onHistoryClick,
@@ -202,7 +202,7 @@ private fun PolymarketMainScaffold(
     listState: LazyListState,
     headerBehavior: TangemCollapsingAppBarBehavior,
     tabRowState: ScrollState,
-    filterRowState: ScrollState,
+    subcategoryRowState: ScrollState,
     onBackClick: () -> Unit,
     onHowItWorksClick: () -> Unit,
     onHistoryClick: () -> Unit,
@@ -210,8 +210,8 @@ private fun PolymarketMainScaffold(
     onFastTradingSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val hasFilters = state.filters.isNotEmpty() || state.onSeeAllClick != null
-    val tabBandHeight = TabBandHeight + if (hasFilters) FilterTabBandHeight else 0.dp
+    val hasSubcategories = state.subcategories.isNotEmpty()
+    val tabBandHeight = TabBandHeight + if (hasSubcategories) SubcategoryTabBandHeight else 0.dp
     TangemTopBarScaffold(
         modifier = modifier,
         topBar = {
@@ -252,9 +252,9 @@ private fun PolymarketMainScaffold(
             )
             CategoryTabBar(
                 categories = state.categories,
-                filters = state.filters,
+                subcategories = state.subcategories,
                 onSeeAllClick = state.onSeeAllClick,
-                filterRowState = filterRowState,
+                subcategoryRowState = subcategoryRowState,
                 isLoading = state.isCategoriesLoading,
                 state = tabRowState,
                 isShown = isTabBandPinned,
@@ -272,7 +272,7 @@ private fun PolymarketMainScaffold(
                 listState = listState,
                 headerBehavior = headerBehavior,
                 tabRowState = tabRowState,
-                filterRowState = filterRowState,
+                subcategoryRowState = subcategoryRowState,
                 contentPadding = contentPadding,
             )
         }
@@ -287,7 +287,7 @@ private fun CollapsingFeed(
     listState: LazyListState,
     headerBehavior: TangemCollapsingAppBarBehavior,
     tabRowState: ScrollState,
-    filterRowState: ScrollState,
+    subcategoryRowState: ScrollState,
     contentPadding: PaddingValues,
 ) {
     val headerState = headerBehavior.state
@@ -297,14 +297,15 @@ private fun CollapsingFeed(
     val topPadding = contentPadding.calculateTopPadding()
     val tabTop = maxOf(visibleHeaderHeight, topPadding)
     val hasTabs = state.isCategoriesLoading || state.categories.isNotEmpty()
-    val hasFilters = state.filters.isNotEmpty() || state.onSeeAllClick != null
-    val tabHeight = if (hasTabs) TabBandHeight + if (hasFilters) FilterTabBandHeight else 0.dp else 0.dp
+    val hasSubcategories = state.subcategories.isNotEmpty()
+    val tabHeight = if (hasTabs) TabBandHeight + if (hasSubcategories) SubcategoryTabBandHeight else 0.dp else 0.dp
     Box(Modifier.fillMaxSize().nestedScroll(headerBehavior.nestedScrollConnection)) {
-        TangemCollapsingTopBar(
+        TangemTopNavigation.Collapsing(
             state = headerState,
             collapsingPart = {
                 PolymarketMainHeader(
                     balance = state.balance,
+                    isBalanceHidden = state.isBalanceHidden,
                     isAwaitingFunds = state.isAwaitingFunds,
                     isRegionRestricted = state.isRegionRestricted,
                     fastTradingBanner = state.fastTradingBanner,
@@ -334,9 +335,9 @@ private fun CollapsingFeed(
                     if (hasTabs) {
                         CategoryTabBar(
                             categories = state.categories,
-                            filters = state.filters,
+                            subcategories = state.subcategories,
                             onSeeAllClick = state.onSeeAllClick,
-                            filterRowState = filterRowState,
+                            subcategoryRowState = subcategoryRowState,
                             isLoading = state.isCategoriesLoading,
                             state = tabRowState,
                             isShown = headerState.heightOffsetLimit == 0f || visibleHeaderHeight > topPadding,
@@ -417,9 +418,9 @@ private fun CategorySwitchEffect(
 @Composable
 private fun CategoryTabBar(
     categories: ImmutableList<PolymarketCategoryTabUM>,
-    filters: ImmutableList<TangemTabItemUM.Content>,
+    subcategories: ImmutableList<PolymarketCategoryTabUM>,
     onSeeAllClick: (() -> Unit)?,
-    filterRowState: ScrollState,
+    subcategoryRowState: ScrollState,
     isLoading: Boolean,
     state: ScrollState,
     isShown: Boolean,
@@ -427,6 +428,9 @@ private fun CategoryTabBar(
 ) {
     val tabs = remember(categories, isLoading) {
         if (isLoading) loadingTabs() else categories.map { it.toTangemTabItemUM() }.toImmutableList()
+    }
+    val subcategoryTabs = remember(subcategories) {
+        subcategories.map { it.toTangemTabItemUM() }.toImmutableList()
     }
     val variant = if (isShown) TangemTabItem.Variant.Material else TangemTabItem.Variant.Transparent
     Column(modifier = modifier.placedOnlyWhen(isShown)) {
@@ -437,14 +441,14 @@ private fun CategoryTabBar(
             contentPadding = TabBandPadding,
             modifier = Modifier.height(TabBandHeight),
         )
-        if (filters.isNotEmpty() || onSeeAllClick != null) {
+        if (subcategoryTabs.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TangemTabNavigation(
-                    tabs = filters,
-                    scrollState = filterRowState,
+                    tabs = subcategoryTabs,
+                    scrollState = subcategoryRowState,
                     variant = variant,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-                    modifier = Modifier.weight(1f).height(FilterTabBandHeight),
+                    modifier = Modifier.weight(1f).height(SubcategoryTabBandHeight),
                 )
                 onSeeAllClick?.let { onClick ->
                     TangemButton(
@@ -485,6 +489,7 @@ private fun PolymarketMainScreenContentPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Content(
                     events = previewEvents(),
@@ -522,6 +527,7 @@ private fun PolymarketMainScreenAwaitingFundsPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Content(
                     events = previewEvents(),
@@ -562,6 +568,7 @@ private fun PolymarketMainScreenErrorPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Error(onReloadClick = {}),
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
@@ -595,6 +602,7 @@ private fun PolymarketMainScreenEmptyPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = previewCategories(),
                 content = PolymarketFeedContentUM.Empty,
                 pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
@@ -629,6 +637,7 @@ private fun PolymarketMainScreenLoadingPreview() {
         PolymarketMainScreen(
             state = PolymarketMainUM(
                 balance = previewPredictionBalance(BigDecimal("1234.56")),
+                isBalanceHidden = false,
                 categories = persistentListOf(),
                 isCategoriesLoading = true,
                 content = PolymarketFeedContentUM.Loading,

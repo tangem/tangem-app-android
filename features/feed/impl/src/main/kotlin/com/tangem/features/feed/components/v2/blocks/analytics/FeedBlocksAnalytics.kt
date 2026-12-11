@@ -22,13 +22,17 @@ internal class FeedBlocksAnalytics(
         )
     }
 
-    fun onProductCardClicked(productCard: ProductCard) {
-        analyticsEventHandler.send(
-            FeedBlocksAnalyticsEvent.ProductCardClicked(
-                productCard = productCard,
-                shtorkaState = shtorkaState(),
-            ),
-        )
+    /** Reports the tap on the product card of [blockKey] before [open] navigates away from the feed. */
+    fun onProductCardClick(blockKey: String, open: () -> Unit) {
+        FeedProductCardsByBlockKey[blockKey]?.let { productCard ->
+            analyticsEventHandler.send(
+                FeedBlocksAnalyticsEvent.ProductCardClicked(
+                    productCard = productCard,
+                    shtorkaState = shtorkaState(),
+                ),
+            )
+        }
+        open()
     }
 
     fun onForYouClicked() {
@@ -39,14 +43,21 @@ internal class FeedBlocksAnalytics(
         analyticsEventHandler.send(
             WalletSettingsAnalyticEvents.ButtonAddAccount(
                 source = AnalyticsParam.ScreensSources.Markets,
-                shtorkaState = shtorkaState(),
+                shtorkaState = addAccountShtorkaState(),
             ),
         )
     }
 
-    private fun shtorkaState(): AnalyticsParam.ShtorkaState = when (shtorkaExpansion.value) {
-        ShtorkaExpansion.PILL -> AnalyticsParam.ShtorkaState.Collapsed
-        ShtorkaExpansion.PARTIAL -> AnalyticsParam.ShtorkaState.Half
-        ShtorkaExpansion.FULL -> AnalyticsParam.ShtorkaState.Full
+    private fun shtorkaState(): FeedBlocksAnalyticsEvent.ShtorkaState = when (shtorkaExpansion.value) {
+        ShtorkaExpansion.PILL -> FeedBlocksAnalyticsEvent.ShtorkaState.Collapsed
+        ShtorkaExpansion.PARTIAL -> FeedBlocksAnalyticsEvent.ShtorkaState.Half
+        ShtorkaExpansion.FULL -> FeedBlocksAnalyticsEvent.ShtorkaState.Full
     }
+
+    private fun addAccountShtorkaState(): WalletSettingsAnalyticEvents.ButtonAddAccount.ShtorkaState =
+        when (shtorkaExpansion.value) {
+            ShtorkaExpansion.PILL -> WalletSettingsAnalyticEvents.ButtonAddAccount.ShtorkaState.Collapsed
+            ShtorkaExpansion.PARTIAL -> WalletSettingsAnalyticEvents.ButtonAddAccount.ShtorkaState.Half
+            ShtorkaExpansion.FULL -> WalletSettingsAnalyticEvents.ButtonAddAccount.ShtorkaState.Full
+        }
 }

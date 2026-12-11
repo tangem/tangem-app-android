@@ -6,21 +6,31 @@ import com.domain.blockaid.models.transaction.ValidationResult
 import com.domain.blockaid.models.transaction.simultation.AmountInfo
 import com.domain.blockaid.models.transaction.simultation.ApproveInfo
 import com.domain.blockaid.models.transaction.simultation.SimulationData
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.combinedReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.walletconnect.model.WcApprovedAmount
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.blockaid.BlockAidNotificationUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangeUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangesUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcSendReceiveTransactionCheckResultsUM
 import com.tangem.utils.StringsSigns
+import com.tangem.utils.toBriefAddressFormat
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 private const val DECIMALS_AMOUNT = 2
+
+// Longer than the default brief format: a short spender prefix/suffix is cheap to match with a vanity address
+private const val SPENDER_START_CHARS = 10
+private const val SPENDER_END_CHARS = 8
 
 internal class WcSendAndReceiveBlockAidUiConverter :
     Converter<WcSendAndReceiveBlockAidUiConverter.Input, WcSendReceiveTransactionCheckResultsUM> {
@@ -53,8 +63,9 @@ internal class WcSendAndReceiveBlockAidUiConverter :
                     null
                 }
             },
-            estimatedWalletChanges = (simulation as? SimulationResult.Success)?.data
-                ?.let(::convertEstimatedWalletChanges),
+            estimatedWalletChanges = (simulation as? SimulationResult.Success)?.data?.let { data ->
+                convertEstimatedWalletChanges(data = data, isApprovalDecoded = value.approvedAmount != null)
+            },
             spendAllowance = (value.result.simulation as? SimulationResult.Success)?.data?.let { data ->
                 when (data) {
                     is SimulationData.SendAndReceive, SimulationData.NoWalletChangesDetected -> null
@@ -76,24 +87,52 @@ internal class WcSendAndReceiveBlockAidUiConverter :
         )
     }
 
-    private fun convertEstimatedWalletChanges(data: SimulationData): WcEstimatedWalletChangesUM? {
+    private fun convertEstimatedWalletChanges(
+        data: SimulationData,
+        isApprovalDecoded: Boolean,
+    ): WcEstimatedWalletChangesUM? {
         val items = when (data) {
             is SimulationData.NoWalletChangesDetected -> emptyList()
-            is SimulationData.Approve -> data.items.mapNotNull(::convertNftApprove) +
+            is SimulationData.Approve -> data.items.mapNotNull { convertApprove(it, isApprovalDecoded) } +
                 convertSendAndReceive(send = data.send, receive = data.receive)
             is SimulationData.SendAndReceive -> convertSendAndReceive(send = data.send, receive = data.receive)
         }
         return WcEstimatedWalletChangesUM(items.toImmutableList()).takeIf { items.isNotEmpty() }
     }
 
-    private fun convertNftApprove(item: ApproveInfo): WcEstimatedWalletChangeUM? {
-        if (item !is ApproveInfo.NonFungibleToken) return null
+    private fun convertApprove(item: ApproveInfo, isApprovalDecoded: Boolean): WcEstimatedWalletChangeUM? {
+        return when (item) {
+            is ApproveInfo.NonFungibleToken -> WcEstimatedWalletChangeUM(
+                iconRes = CoreUiR.drawable.img_approvale_new_24,
+                title = TextReference.Res(R.string.common_approve),
+                description = stringReference(item.name),
+                tokenIconUrl = item.logoUrl,
+            )
+            // A decoded approve() is shown in the editable spend allowance block instead
+            is ApproveInfo.Amount -> if (isApprovalDecoded) null else convertFungibleApprove(item)
+        }
+    }
 
+    private fun convertFungibleApprove(item: ApproveInfo.Amount): WcEstimatedWalletChangeUM {
+        val symbol = item.tokenInfo.symbol
+        val approvedAmount = item.approvedAmount
+        val spender = item.spenderAddress.toBriefAddressFormat(SPENDER_START_CHARS, SPENDER_END_CHARS)
         return WcEstimatedWalletChangeUM(
-            iconRes = R.drawable.img_approvale_new_24,
+            iconRes = CoreUiR.drawable.img_approvale_new_24,
             title = TextReference.Res(R.string.common_approve),
-            description = item.name,
-            tokenIconUrl = item.logoUrl,
+            description = when {
+                item.isUnlimited -> combinedReference(
+                    wrappedList(resourceReference(R.string.wc_common_unlimited), stringReference(" $symbol")),
+                )
+                approvedAmount != null -> stringReference(
+                    "${approvedAmount.format { crypto("", item.tokenInfo.decimals) }} $symbol",
+                )
+                else -> stringReference(symbol)
+            },
+            tokenIconUrl = item.tokenInfo.logoUrl,
+            subtitle = combinedReference(
+                wrappedList(resourceReference(R.string.common_to), stringReference(" $spender")),
+            ),
         )
     }
 
@@ -104,14 +143,14 @@ internal class WcSendAndReceiveBlockAidUiConverter :
         return send.map { amountInfo ->
             convertAmountInfo(
                 amountInfo = amountInfo,
-                iconRes = R.drawable.ic_send_new_24,
+                iconRes = CoreUiR.drawable.ic_send_new_24,
                 titleRes = R.string.common_send,
                 sign = StringsSigns.MINUS,
             )
         } + receive.map { amountInfo ->
             convertAmountInfo(
                 amountInfo = amountInfo,
-                iconRes = R.drawable.ic_receive_new_24,
+                iconRes = CoreUiR.drawable.ic_receive_new_24,
                 titleRes = R.string.common_receive,
                 sign = StringsSigns.PLUS,
             )

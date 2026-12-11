@@ -35,6 +35,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.txhistory.entity.TxHistoryItemsUM
 import com.tangem.features.txhistory.entity.TxHistoryItemsUM.TxHistoryItemUM
+import com.tangem.core.res.R as CoreResR
 
 private val LoadingTitleShimmerWidth = 52.dp
 private val LoadingPrimaryShimmerWidth = 110.dp
@@ -132,7 +133,7 @@ private fun LazyListScope.loadingItems() {
 private fun LazyListScope.notSupportedItem(state: TxHistoryItemsUM.NotSupported) {
     if (state.pendingTransactions.isNotEmpty()) {
         item(key = "tx_history_pending_header", contentType = "tx_history_pending_header") {
-            TxHistoryDateHeader(title = stringResourceSafe(R.string.transaction_history_pending))
+            TxHistoryDateHeader(title = stringResourceSafe(CoreResR.string.transaction_history_pending))
         }
         items(
             items = state.pendingTransactions,

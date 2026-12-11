@@ -1,17 +1,26 @@
 package com.tangem.features.earn.vault.impl.product
 
+import androidx.compose.ui.text.SpanStyle
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.SpanStyleReference
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.styledStringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.res.TangemTheme
+import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
+import java.math.BigInteger
 
 @Suppress("TooManyFunctions")
 internal object VaultTexts {
 
     val curator: TextReference = resourceReference(R.string.earn_product_details_curator)
+
+    val curatorNameStyle = SpanStyleReference { SpanStyle(color = TangemTheme.colors3.text.primary) }
 
     val depositsPaused: TextReference = resourceReference(R.string.earn_vault_deposits_paused)
 
@@ -24,6 +33,8 @@ internal object VaultTexts {
 
     val vaultUnavailable: TextReference = resourceReference(R.string.earn_vault_unavailable)
 
+    val unwrapNotWorth: TextReference = resourceReference(R.string.earn_vault_unwrap_not_worth_text)
+
     val depositOnceTitle: TextReference = resourceReference(R.string.earn_vault_how_it_works_deposit_once_title)
 
     val curatedTitle: TextReference = resourceReference(R.string.earn_vault_how_it_works_curated_title)
@@ -32,16 +43,16 @@ internal object VaultTexts {
 
     val alwaysYoursText: TextReference = resourceReference(R.string.earn_vault_how_it_works_always_yours_text)
 
-    const val FALLBACK_VAULT_NAME = "ETH Enhanced Yield"
+    const val FALLBACK_VAULT_NAME = "Enhanced Yield"
+
+    /** Not translated, like the network names it stands in for */
+    private const val MAINNET = "Mainnet"
 
     val withdrawalFailedTitle: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_title)
 
-    val outcomeUnknownMessage: TextReference = stringReference(
-        "We couldn't confirm your transaction. Check your balance in a few minutes before trying again.",
-    )
+    val outcomeUnknownMessage: TextReference = resourceReference(R.string.earn_vault_outcome_unknown_message)
 
-    // Temporary: Figma and PRD disagree on the wording; replace with a resource once product picks one
-    val depositFailedMessage: TextReference = stringReference("We couldn't deposit your assets. Please try again.")
+    val depositFailedMessage: TextReference = resourceReference(R.string.lending_deposit_failed_message)
 
     val withdrawalFailedMessage: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_message)
 
@@ -69,7 +80,10 @@ internal object VaultTexts {
         resourceReference(R.string.earn_vault_deposited_subtitle, wrappedList(vaultName))
 
     fun withdrawalReturned(amount: String, vaultName: String): TextReference =
-        resourceReference(R.string.earn_vault_withdrawal_returned_message, wrappedList(amount, vaultName))
+        resourceReference(R.string.earn_vault_withdrawal_returned_message, wrappedList(amount, vaultTitle(vaultName)))
+
+    fun gasLimitTooLow(required: BigInteger): TextReference =
+        resourceReference(R.string.lending_error_gas_limit_too_low, wrappedList(required.toString()))
 
     fun withdrawAfterDeposit(lock: String): TextReference =
         resourceReference(R.string.earn_vault_withdraw_after_deposit, wrappedList(lock))
@@ -95,8 +109,10 @@ internal object VaultTexts {
     fun curatedText(curator: String, symbol: String): TextReference =
         resourceReference(R.string.earn_vault_how_it_works_curated_text, wrappedList(curator, symbol))
 
-    fun curatedFootnote(curator: String): TextReference =
-        resourceReference(R.string.earn_vault_how_it_works_curated_by, wrappedList(curator))
+    fun curatedFootnote(curator: String): TextReference = resourceReference(
+        id = R.string.earn_vault_how_it_works_curated_by,
+        formatArgs = wrappedList(styledStringReference(value = curator, spanStyleReference = curatorNameStyle)),
+    )
 
     fun feesText(performanceFee: String): TextReference =
         resourceReference(R.string.earn_vault_how_it_works_fee_text, wrappedList(performanceFee))
@@ -116,8 +132,11 @@ internal object VaultTexts {
 
     fun vaultTitle(name: String): TextReference = resourceReference(R.string.earn_vault_info_title, wrappedList(name))
 
-    fun vaultSubtitle(currencyName: String, networkName: String): TextReference =
-        resourceReference(R.string.earn_vault_info_subtitle, wrappedList(currencyName, networkName))
+    /** "Ethereum in Ethereum" reads as a typo: a coin named as its network is held "in Mainnet" (product decision) */
+    fun vaultSubtitle(currency: CryptoCurrency): TextReference {
+        val place = currency.network.name.takeIf { it != currency.name } ?: MAINNET
+        return resourceReference(R.string.earn_vault_info_subtitle, wrappedList(currency.name, place))
+    }
 
     fun lockNotice(lock: String, timeLeft: String): TextReference = combinedReference(
         resourceReference(R.string.earn_vault_lock_notice, wrappedList(lock)),
@@ -138,3 +157,7 @@ internal object VaultTexts {
         )
     }
 }
+
+/** The backend names a market after its token, which every vault screen already shows next to the name */
+internal val VaultMarketState.vaultName: String
+    get() = market.name.removePrefix("${market.token.symbol} ")

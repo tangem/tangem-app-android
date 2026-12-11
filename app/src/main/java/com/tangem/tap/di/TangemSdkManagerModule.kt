@@ -12,6 +12,7 @@ import com.tangem.lib.auth.session.DeviceRegistrar
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.tap.common.analytics.paramsInterceptor.CardContextInterceptor
+import com.tangem.sdk.api.analytics.CardSdkAnalyticsSession
 import com.tangem.tap.domain.sdk.impl.DefaultTangemSdkManager
 import com.tangem.tap.domain.sdk.impl.MockTangemSdkManager
 import com.tangem.tap.domain.tasks.tangempay.TangemPayGenerateAddressAndSignChallengeTask
@@ -35,7 +36,7 @@ internal class TangemSdkManagerModule {
         @ApplicationContext context: Context,
         cardSdkConfigRepository: CardSdkConfigRepository,
         tangemPayChallengeTask: TangemPayGenerateAddressAndSignChallengeTask,
-        tangemPayMoneyAccountTask: TangemPayGenerateMoneyAccountAddressTask,
+        tangemPayMoneyAccountTaskFactory: TangemPayGenerateMoneyAccountAddressTask.Factory,
         analyticsEventHandler: AnalyticsEventHandler,
         analyticsErrorHandler: AnalyticsErrorHandler,
         cardContextInterceptorFactory: CardContextInterceptor.Factory,
@@ -45,6 +46,7 @@ internal class TangemSdkManagerModule {
         deviceRegistrar: Lazy<DeviceRegistrar>,
         walletRegistrar: Lazy<WalletRegistrar>,
         foregroundActivityProvider: ForegroundActivityProvider,
+        cardSdkAnalyticsSession: CardSdkAnalyticsSession,
     ): TangemSdkManager {
         return if (BuildConfig.MOCK_DATA_SOURCE) {
             MockTangemSdkManager(foregroundActivityProvider, deviceRegistrar, walletRegistrar)
@@ -53,13 +55,14 @@ internal class TangemSdkManagerModule {
                 cardSdkConfigRepository = cardSdkConfigRepository,
                 resources = context.resources,
                 tangemPayChallengeTask = tangemPayChallengeTask,
-                tangemPayMoneyAccountTask = tangemPayMoneyAccountTask,
+                tangemPayMoneyAccountTaskFactory = tangemPayMoneyAccountTaskFactory,
                 analyticsEventHandler = analyticsEventHandler,
                 analyticsErrorHandler = analyticsErrorHandler,
                 cardContextInterceptorFactory = cardContextInterceptorFactory,
                 cardRepository = cardRepository,
                 derivationsHelper = derivationsHelper,
                 walletRegistrationLauncher = walletRegistrationLauncher,
+                cardSdkAnalyticsSession = cardSdkAnalyticsSession,
             )
         }
     }

@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.CircleShimmer
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
@@ -49,7 +50,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_24
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.features.tangempay.details.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @Composable
@@ -69,7 +70,7 @@ internal fun TangemPayTxHistoryDetailsContent(state: TangemPayTxHistoryDetailsUM
                 type = TangemTopBarType.BottomSheet,
                 endContent = {
                     TangemButton(
-                        iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_close_24),
+                        iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_close_24),
                         onClick = state.dismiss,
                         size = TangemButton.Size.X11,
                         variant = TangemButton.Variant.Material,
@@ -488,7 +489,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 isBalanceHidden = true,
                 title = resourceReference(R.string.tangem_pay_purchase),
                 subtitle = stringReference("12 June 2026, 12:40"),
-                iconState = TangemIconUM.Icon(iconRes = R.drawable.ic_category_24),
+                iconState = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_category_24),
                 transactionTitle = stringReference("Starbucks"),
                 detail = TransactionDetailUM.Content(
                     cardNumber = stringReference("*9092"),
@@ -514,7 +515,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 isBalanceHidden = true,
                 title = resourceReference(R.string.tangem_pay_purchase),
                 subtitle = stringReference("12 June 2026, 12:40"),
-                iconState = TangemIconUM.Icon(iconRes = R.drawable.ic_category_24),
+                iconState = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_category_24),
                 transactionTitle = stringReference("NuCaloric"),
                 detail = TransactionDetailUM.Content(
                     cardNumber = stringReference("*9092"),
@@ -530,7 +531,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 localTransactionText = "-€696,52",
                 label = TransactionLabelUM(
                     transactionStateType = TransactionStateType.Rejected,
-                    icon = TangemIconUM.Icon(iconRes = R.drawable.ic_token_info_24),
+                    icon = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_token_info_24),
                     title = resourceReference(R.string.tangem_pay_status_declined),
                     subtitle = stringReference("Reason: account credit limit exceeded"),
                 ),
@@ -544,7 +545,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 isBalanceHidden = true,
                 title = resourceReference(R.string.tangem_pay_purchase),
                 subtitle = stringReference("12 June 2026, 12:40"),
-                iconState = TangemIconUM.Icon(iconRes = R.drawable.ic_category_24),
+                iconState = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_category_24),
                 transactionTitle = stringReference("Starbucks"),
                 detail = TransactionDetailUM.Content(
                     cardNumber = stringReference("*9092"),
@@ -573,7 +574,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 isBalanceHidden = false,
                 title = resourceReference(R.string.tangem_pay_fee_title),
                 subtitle = stringReference("12 June 2026, 12:40"),
-                iconState = TangemIconUM.Icon(iconRes = R.drawable.ic_percent_24),
+                iconState = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_percent_24),
                 transactionTitle = stringReference("Service fees"),
                 detail = null,
                 cashbackDetail = null,
@@ -583,7 +584,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 localTransactionText = null,
                 label = TransactionLabelUM(
                     transactionStateType = TransactionStateType.Completed,
-                    icon = TangemIconUM.Icon(iconRes = R.drawable.ic_token_info_24),
+                    icon = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_token_info_24),
                     title = resourceReference(R.string.tangem_pay_fee_title),
                     subtitle = resourceReference(R.string.tangem_pay_transaction_fee_notification_text),
                 ),
@@ -616,7 +617,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 isBalanceHidden = false,
                 title = resourceReference(R.string.tangem_pay_purchase),
                 subtitle = stringReference("12 June 2026, 12:40"),
-                iconState = TangemIconUM.Icon(iconRes = R.drawable.ic_category_24),
+                iconState = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_category_24),
                 transactionTitle = stringReference("Starbucks"),
                 detail = TransactionDetailUM.Loading,
                 cashbackDetail = CashbackDetailUM.Loading,
@@ -626,7 +627,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 localTransactionText = null,
                 label = TransactionLabelUM(
                     transactionStateType = TransactionStateType.Completed,
-                    icon = TangemIconUM.Icon(iconRes = R.drawable.ic_token_info_24),
+                    icon = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_token_info_24),
                     title = resourceReference(R.string.tangem_pay_status_completed),
                 ),
                 buttonState = ButtonState(
@@ -639,7 +640,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 isBalanceHidden = false,
                 title = resourceReference(R.string.tangem_pay_purchase),
                 subtitle = stringReference("12 June 2026, 12:40"),
-                iconState = TangemIconUM.Icon(iconRes = R.drawable.ic_category_24),
+                iconState = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_category_24),
                 transactionTitle = stringReference("Starbucks"),
                 detail = TransactionDetailUM.Error(onRefreshClick = {}),
                 cashbackDetail = CashbackDetailUM.Error(onRefreshClick = {}),
@@ -649,7 +650,7 @@ private class TangemPayTxHistoryDetailsUMProvider :
                 localTransactionText = null,
                 label = TransactionLabelUM(
                     transactionStateType = TransactionStateType.Completed,
-                    icon = TangemIconUM.Icon(iconRes = R.drawable.ic_token_info_24),
+                    icon = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_token_info_24),
                     title = resourceReference(R.string.tangem_pay_status_completed),
                 ),
                 buttonState = ButtonState(

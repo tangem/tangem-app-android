@@ -14,12 +14,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.biometry.R
 import com.tangem.features.biometry.impl.ui.state.AskBiometryUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun AskBiometry(state: AskBiometryUM, modifier: Modifier = Modifier) {
@@ -68,7 +69,7 @@ private fun Header(onCloseClick: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Icon(
                 modifier = Modifier.size(24.dp),
-                painter = painterResource(id = R.drawable.ic_close_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_close_24),
                 tint = TangemTheme.colors3.icon.secondary,
                 contentDescription = stringResourceSafe(id = R.string.common_cancel),
             )
@@ -86,7 +87,7 @@ private fun Title(modifier: Modifier = Modifier) {
     ) {
         Icon(
             modifier = Modifier.size(56.dp),
-            painter = painterResource(id = R.drawable.ic_fingerprint_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_fingerprint_24),
             tint = TangemTheme.colors3.icon.primary,
             contentDescription = null,
         )
@@ -107,12 +108,12 @@ private fun Description(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.Start,
     ) {
         DescriptionItem(
-            iconPainter = painterResource(id = R.drawable.ic_face_recognition_24),
+            iconPainter = painterResource(id = CoreUiR.drawable.ic_face_recognition_24),
             title = stringResourceSafe(id = R.string.save_user_wallet_agreement_access_title),
             description = stringResourceSafe(id = R.string.save_user_wallet_agreement_access_description),
         )
         DescriptionItem(
-            iconPainter = painterResource(id = R.drawable.ic_lock_24),
+            iconPainter = painterResource(id = CoreUiR.drawable.ic_lock_24),
             title = stringResourceSafe(id = R.string.save_user_wallet_agreement_code_title),
             description = stringResourceSafe(id = R.string.save_user_wallet_agreement_code_description_biometrics),
         )

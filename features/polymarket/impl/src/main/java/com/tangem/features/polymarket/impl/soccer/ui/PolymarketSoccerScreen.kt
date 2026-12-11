@@ -1,15 +1,30 @@
 package com.tangem.features.polymarket.impl.soccer.ui
 
+import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_dot_12_filled
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketPredictions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -31,6 +46,7 @@ import com.tangem.features.polymarket.impl.details.ui.EventMetaRow
 import com.tangem.features.polymarket.impl.details.ui.summarySection
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
+import kotlinx.collections.immutable.ImmutableList
 
 @Suppress("LongParameterList", "LongMethod")
 @Composable
@@ -43,6 +59,9 @@ internal fun PolymarketSoccerScreen(
     onOutcomeClick: (PolymarketSoccerCardUM.Target) -> Unit,
     onRules: (PolymarketSoccerCardUM.Rules) -> Unit,
     onPositionChange: (String, String) -> Unit,
+    onCashOutClick: (PolymarketBetUM) -> Unit,
+    onMyBetsClick: () -> Unit,
+    onMyBetsDismiss: () -> Unit,
     onReadMore: () -> Unit,
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -55,6 +74,7 @@ internal fun PolymarketSoccerScreen(
         title = content?.title,
         categoryLabel = content?.league,
         onBackClick = onBack,
+        footer = content?.myBets?.let { myBets -> { PolymarketSoccerMyBetsFooter(myBets.buttonText, onMyBetsClick) } },
     ) { padding ->
         when (state) {
             PolymarketSoccerUM.Loading -> EventDetailsLoadingState(Modifier.fillMaxSize().padding(padding))
@@ -92,6 +112,7 @@ internal fun PolymarketSoccerScreen(
                         onOutcomeClick = onOutcomeClick,
                         onRulesClick = onRules,
                         onPositionChange = { onPositionChange(card.id, it) },
+                        onCashOutClick = onCashOutClick,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -107,6 +128,73 @@ internal fun PolymarketSoccerScreen(
             }
         }
     }
+    content?.myBets?.let { myBets -> MyBetsSheet(myBets, onCashOutClick, onMyBetsDismiss) }
+}
+
+@Composable
+internal fun PolymarketSoccerMyBetsFooter(text: TextReference, onClick: () -> Unit) {
+    TangemFooter {
+        TangemButton(
+            modifier = Modifier.fillMaxWidth(),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X12,
+            iconStart = TangemIconUM.Icon(Icons.ic_dot_12_filled),
+            text = text,
+            onClick = onClick,
+        )
+    }
+}
+
+@Composable
+private fun MyBetsSheet(
+    state: PolymarketSoccerUM.MyBets,
+    onCashOutClick: (PolymarketBetUM) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    TangemModal<TangemBottomSheetConfigContent.Empty>(
+        config = TangemBottomSheetConfig(
+            isShown = state.isSheetShown,
+            onDismissRequest = onDismiss,
+            content = TangemBottomSheetConfigContent.Empty,
+        ),
+        showDragIndicator = true,
+        title = {
+            TangemModal.TopNavigation(
+                title = resourceReference(R.string.prediction_match_my_positions_title),
+                onClose = onDismiss,
+            )
+        },
+    ) {
+        val isShown by rememberUpdatedState(state.isSheetShown)
+        val currentOnDismiss by rememberUpdatedState(onDismiss)
+        DisposableEffect(Unit) {
+            onDispose { if (!isShown) currentOnDismiss() }
+        }
+        PolymarketSoccerMyBetsGroups(groups = state.groups, onCashOutClick = onCashOutClick)
+    }
+}
+
+@Composable
+internal fun PolymarketSoccerMyBetsGroups(
+    groups: ImmutableList<PolymarketSoccerUM.MyBets.Group>,
+    onCashOutClick: (PolymarketBetUM) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        groups.forEach { group ->
+            key(group.id) {
+                PolymarketPredictions(
+                    modifier = Modifier.padding(top = 16.dp),
+                    title = group.title,
+                    bets = group.bets,
+                    onCashOutClick = onCashOutClick,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -118,7 +206,7 @@ private fun SoccerHeader(state: PolymarketSoccerUM.Content) {
             style = TangemTheme.typography3.heading.medium,
         )
         EventMetaRow(categoryLabel = state.league, totalVolume = state.volume, change24h = state.change24h)
-        if (!state.sports.isLive && state.sports.homeScore == null && state.kickoff != null) {
+        if (state.kickoff != null) {
             Text(
                 text = state.kickoff.resolveReference(),
                 color = TangemTheme.colors3.text.secondary,

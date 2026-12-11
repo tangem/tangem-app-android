@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.core.res.R
 import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.Either
@@ -31,7 +32,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardResult.Result
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.usecase.CloseTangemPayCardUseCase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.getEmittedValues

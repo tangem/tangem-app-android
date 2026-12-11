@@ -20,6 +20,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.model.MoneyAccountActivationData
+import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.operations.derivation.DerivationTaskResponse
 import com.tangem.operations.preflightread.PreflightReadFilter
 import com.tangem.operations.wallet.CreateWalletResponse
@@ -91,21 +92,39 @@ interface TangemSdkManager {
     suspend fun resetToFactorySettings(
         cardId: String,
         allowsRequestAccessCodeFromRepository: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
     ): CompletionResult<Boolean>
 
-    suspend fun resetBackupCard(cardNumber: Int, userWallet: UserWallet.Cold): CompletionResult<Boolean>
+    suspend fun resetBackupCard(
+        cardNumber: Int,
+        userWallet: UserWallet.Cold,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<Boolean>
 
     suspend fun deleteSavedUserCodes(cardsIds: Set<String>): CompletionResult<Unit>
 
     suspend fun clearSavedUserCodes(): CompletionResult<Unit>
 
-    suspend fun setPasscode(cardId: String?): CompletionResult<SuccessResponse>
+    suspend fun setPasscode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
-    suspend fun setAccessCode(cardId: String?): CompletionResult<SuccessResponse>
+    suspend fun setAccessCode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
-    suspend fun setLongTap(cardId: String?): CompletionResult<SuccessResponse>
+    suspend fun setLongTap(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
-    suspend fun setAccessCodeRecoveryEnabled(cardId: String?, enabled: Boolean): CompletionResult<SuccessResponse>
+    suspend fun setAccessCodeRecoveryEnabled(
+        cardId: String?,
+        enabled: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
     suspend fun scanCard(
         cardId: String? = null,
@@ -170,12 +189,25 @@ interface TangemSdkManager {
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, TangemPayInitialData>
 
+    suspend fun deriveWalletKeysAndProduceTangemPayData(
+        userWallet: UserWallet.Cold,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        isTangemPayRequired: Boolean,
+    ): Either<Throwable, WalletKeysAndTangemPayData>
+
     suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData>
 
     suspend fun getWithdrawalSignature(
         hash: String,
+        preflightReadFilter: PreflightReadFilter,
+    ): Either<Throwable, WithdrawalSignatureResult>
+
+    suspend fun signTangemPayHash(
+        hash: String,
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, WithdrawalSignatureResult>
     // endregion

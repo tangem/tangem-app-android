@@ -1,10 +1,10 @@
 package com.tangem.features.collectibles.impl.machinedetails.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
-import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.ImmutableList

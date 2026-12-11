@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -32,12 +33,12 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.feed.earn.impl.R
 import com.tangem.features.feed.earn.ui.state.EarnFilterByNetworkBottomSheetContentUM
 import com.tangem.features.feed.earn.ui.state.EarnFilterFooterUM
 import com.tangem.features.feed.earn.ui.state.EarnFilterNetworkUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun EarnFilterByNetworkBottomSheet(config: TangemBottomSheetConfig) {
@@ -230,7 +231,7 @@ private fun previewConfig(isNetworkSelected: Boolean, hasFooter: Boolean = false
                 id = "ethereum",
                 name = stringReference("Ethereum"),
                 symbol = "ETH",
-                iconRes = R.drawable.img_btc_22,
+                iconRes = CoreUiR.drawable.img_btc_22,
                 isSelected = isNetworkSelected,
                 onClick = {},
             ),
@@ -238,7 +239,7 @@ private fun previewConfig(isNetworkSelected: Boolean, hasFooter: Boolean = false
                 id = "polygon",
                 name = stringReference("Polygon"),
                 symbol = "MATIC",
-                iconRes = R.drawable.img_btc_22,
+                iconRes = CoreUiR.drawable.img_btc_22,
                 isSelected = false,
                 onClick = {},
             ),

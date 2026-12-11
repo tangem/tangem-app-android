@@ -1,6 +1,6 @@
 package com.tangem.common.ui.bottomsheet.permission.state
 
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import kotlinx.collections.immutable.ImmutableList

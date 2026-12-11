@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -11,11 +12,10 @@ android {
 }
 
 dependencies {
+    api(projects.core.navigation)
     api(projects.features.callProtection.api)
 
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
-    implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.res)
     implementation(projects.core.ui)
@@ -37,9 +37,10 @@ dependencies {
     implementation(deps.kotlin.coroutines)
     implementation(deps.lifecycle.compose)
 
+    implementation(deps.androidx.annotation)
     implementation(deps.arrow.core)
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)

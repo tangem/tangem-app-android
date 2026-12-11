@@ -10,6 +10,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -28,7 +29,6 @@ import com.tangem.domain.transaction.models.SendIntent
 import com.tangem.domain.transaction.usecase.GetSendIntentUseCase
 import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.send.api.mcp.SendIntentComponent
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.mcp.SendIntentSendRouteConverter
 import com.tangem.features.send.mcp.SendIntentSource
 import com.tangem.features.send.mcp.SendIntentSourceResolver

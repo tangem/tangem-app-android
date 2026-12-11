@@ -13,6 +13,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.formatStyled
@@ -36,7 +37,6 @@ import com.tangem.features.feed.FeedFeatureToggles
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockComponent
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockParentClickIntents
 import com.tangem.features.feed.components.market.details.portfolioblock.ui.state.PortfolioBlockUM
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.model.market.details.analytics.MarketDetailsAnalyticsEvent
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -236,8 +236,9 @@ internal class PortfolioBlockModel @Inject constructor(
         cryptoCurrencyIdState.update { it ?: allCurrencies.first().currency.id }
 
         val unlockedPortfolios = portfolios.filterNot { it.userWallet.isLocked }
+        val unlockedCurrencies = unlockedPortfolios.flatMap { it.currencies }
 
-        return when (unlockedPortfolios.flatMap { it.currencies }.resolveFunding()) {
+        return when (unlockedCurrencies.resolveFunding()) {
             PortfolioFunding.UNKNOWN -> flowOf(PortfolioBlockUM.Hidden)
             PortfolioFunding.UNFUNDED -> flowOf(
                 PortfolioBlockUM.GetToken(
@@ -246,7 +247,7 @@ internal class PortfolioBlockModel @Inject constructor(
                 ),
             )
             PortfolioFunding.FUNDED -> swapSupportResolver.observe(unlockedPortfolios.toHoldings()).map { swapSupport ->
-                buildFundedState(snapshot = snapshot, currencies = allCurrencies, swapSupport = swapSupport)
+                buildFundedState(snapshot = snapshot, currencies = unlockedCurrencies, swapSupport = swapSupport)
             }
         }
     }

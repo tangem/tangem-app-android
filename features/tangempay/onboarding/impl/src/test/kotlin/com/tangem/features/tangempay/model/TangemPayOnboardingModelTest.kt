@@ -2,6 +2,7 @@
 
 package com.tangem.features.tangempay.model
 
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import kotlinx.coroutines.CompletableDeferred
 import arrow.core.left
 import arrow.core.right
@@ -846,7 +847,7 @@ internal class TangemPayOnboardingModelTest {
         coEvery { repository.getCustomerInfo(OFFER_WALLET_ID) } returns
             buildCustomerInfo(kycStatus = KycStatus.APPROVED).right()
         val issuance = CompletableDeferred<Unit>()
-        coEvery { issueMoneyAccount(OFFER_WALLET_ID) } coAnswers { issuance.await().right() }
+        coEvery { issueMoneyAccount(OFFER_WALLET_ID, MoneyAccountCurrency.USD) } coAnswers { issuance.await().right() }
 
         // Act
         val model = createModel(
@@ -860,11 +861,11 @@ internal class TangemPayOnboardingModelTest {
 
         // Assert
         verify(exactly = 0) { analytics.send(ofType<TangemPayAnalyticsEvents.ActivationScreenOpened>()) }
-        coVerify(exactly = 1) { issueMoneyAccount(OFFER_WALLET_ID) }
+        coVerify(exactly = 1) { issueMoneyAccount(OFFER_WALLET_ID, MoneyAccountCurrency.USD) }
         verify(exactly = 1) {
             router.replaceCurrent(
                 TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                    product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                    product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD,
                 ),
                 onComplete = any(),
             )

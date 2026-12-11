@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
@@ -31,9 +32,9 @@ import javax.inject.Inject
 /**
  * Which wallets the referral invitation is worth making to, and which one a tap opens it for.
  *
- * The programme is per wallet, and so is the screen the card leads to, so the wallet is settled before
- * navigating: silently when the programme is open to one wallet only, through the chooser when it is open
- * to several. Once every eligible wallet has joined, the card is dropped.
+ * The screen the card leads to is per wallet, so the wallet is settled before navigating: silently when the
+ * programme is open to one wallet only, through the chooser when it is open to several. The invitation itself
+ * is per user: once any wallet has joined, the card is dropped for all of them.
  */
 @Stable
 @ModelScoped
@@ -61,9 +62,9 @@ internal class ReferralBlockModel @Inject constructor(
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
     /**
-     * Which of the offered wallets have not joined yet, and whether that is known — reading the join
+     * The offered wallets while none of them has joined, and whether that is known — reading the join
      * status costs a request per wallet, and the card is shown as a skeleton while they are in flight
-     * rather than appearing only once the backend has answered.
+     * rather than appearing only once the backend has answered. The reads stop at the first joined wallet.
      */
     private val invitation: StateFlow<Invitation> = offeredWallets
         .combine(statusRefreshes) { offered, _ -> offered }
@@ -75,7 +76,8 @@ internal class ReferralBlockModel @Inject constructor(
 
             emit(Invitation.Pending)
 
-            val invitable = offered.filterNot { it.hasJoinedReferral() }.map(UserWallet::walletId)
+            val hasAnyJoined = offered.any { it.hasJoinedReferral() }
+            val invitable = if (hasAnyJoined) emptyList() else offered.map(UserWallet::walletId)
             emit(Invitation.Settled(invitable = invitable))
         }
         .stateIn(
@@ -180,7 +182,7 @@ internal class ReferralBlockModel @Inject constructor(
     private fun openReferral(walletId: UserWalletId) {
         isReferralScreenOpen = true
         router.pushZooming(
-            route = ReferralFeatureEntry(userWalletId = walletId),
+            route = ReferralFeatureEntry(userWalletId = walletId, source = AnalyticsParam.ScreensSources.Markets),
             sourceKey = ReferralBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

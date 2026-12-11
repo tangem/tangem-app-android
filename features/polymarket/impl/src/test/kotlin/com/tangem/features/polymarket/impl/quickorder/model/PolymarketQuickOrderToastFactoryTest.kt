@@ -1,7 +1,7 @@
 package com.tangem.features.polymarket.impl.quickorder.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference

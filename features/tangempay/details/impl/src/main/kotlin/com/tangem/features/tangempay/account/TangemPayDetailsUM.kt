@@ -7,6 +7,8 @@ import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.tangempay.TangemPayCardType
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
+import com.tangem.features.tangempay.card.delivery.deliveryLineOf
 import kotlinx.collections.immutable.ImmutableList
 
 internal data class TangemPayDetailsUM(
@@ -116,11 +118,32 @@ internal sealed interface CardsProgressBannerUM {
 
     data object Activating : CardsProgressBannerUM
 
-    data class Delivering(val onActivateClick: () -> Unit) : CardsProgressBannerUM
+    data class Delivering(
+        val cardId: String,
+        val description: TangemPayDeliveryLineUM,
+        val onActivateClick: () -> Unit,
+    ) : CardsProgressBannerUM
 
     data object DeliveringMultiple : CardsProgressBannerUM
 
     data object PlasticIssuing : CardsProgressBannerUM
+}
+
+internal fun TangemPayDetailsUM.withDeliveryLines(deliveryLines: Map<String, TextReference>): TangemPayDetailsUM {
+    val cardsBlockState = balanceBlockState.cardsBlockState ?: return this
+    val banner = cardsBlockState.progressBanner as? CardsProgressBannerUM.Delivering ?: return this
+    val updatedCardsBlockState = cardsBlockState.copy(
+        progressBanner = banner.copy(description = deliveryLines.deliveryLineOf(banner.cardId)),
+    )
+    return copy(balanceBlockState = balanceBlockState.withCardsBlockState(updatedCardsBlockState))
+}
+
+private fun TangemPayDetailsBalanceBlockState.withCardsBlockState(
+    cardsBlockState: TangemPayDetailsBalanceBlockState.CardsBlockState,
+): TangemPayDetailsBalanceBlockState = when (this) {
+    is TangemPayDetailsBalanceBlockState.Loading -> copy(cardsBlockState = cardsBlockState)
+    is TangemPayDetailsBalanceBlockState.Content -> copy(cardsBlockState = cardsBlockState)
+    is TangemPayDetailsBalanceBlockState.Error -> copy(cardsBlockState = cardsBlockState)
 }
 
 internal fun TangemPayCardState.toUiState(): TangemPayCardUiState = when (this) {

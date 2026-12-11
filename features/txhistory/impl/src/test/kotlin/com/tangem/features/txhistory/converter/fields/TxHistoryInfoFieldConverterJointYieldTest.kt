@@ -3,6 +3,7 @@ package com.tangem.features.txhistory.converter.fields
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.PillKind
@@ -15,12 +16,13 @@ import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns
+import io.mockk.clearMocks
 import io.mockk.mockk
 import io.mockk.verify
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -47,6 +49,11 @@ internal class TxHistoryInfoFieldConverterJointYieldTest {
         ),
     )
 
+    @BeforeEach
+    fun resetMocks() {
+        clearMocks(onRowClick)
+    }
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN a joint Yield Mode operation WHEN convert THEN the chip follows what it did and how it ended`(
@@ -70,10 +77,24 @@ internal class TxHistoryInfoFieldConverterJointYieldTest {
     }
 
     @Test
-    fun `GIVEN a joint Yield Mode chip WHEN clicked THEN nothing is opened`() {
+    fun `GIVEN a joint Yield Mode chip WHEN clicked THEN its details are opened`() {
         // Arrange
+        val operation = yieldOperation(intent = ENABLE, status = FinishedJointOperation.Status.CANCELLED)
+        val pill = converter.convert(operation) as TransactionItemUM.Pill
+
+        // Act
+        pill.onClick()
+
+        // Assert
+        verify(exactly = 1) { onRowClick(operation) }
+    }
+
+    @Test
+    fun `GIVEN the chip of a repeated approve WHEN clicked THEN nothing is opened`() {
+        // Arrange
+        val approve = JointYieldIntent.Approve(tokenContract = TOKEN_CONTRACT, moduleAddress = MODULE)
         val pill = converter.convert(
-            yieldOperation(intent = ENABLE, status = FinishedJointOperation.Status.EXECUTED),
+            yieldOperation(intent = approve, status = FinishedJointOperation.Status.EXECUTED),
         ) as TransactionItemUM.Pill
 
         // Act
@@ -84,7 +105,7 @@ internal class TxHistoryInfoFieldConverterJointYieldTest {
     }
 
     @Test
-    fun `GIVEN a token sent through its module WHEN convert THEN an outgoing transfer row that opens nothing`() {
+    fun `GIVEN a token sent through its module WHEN convert THEN an outgoing transfer row that opens its details`() {
         // Arrange
         val send = JointYieldIntent.Send(
             tokenContract = TOKEN_CONTRACT,
@@ -93,9 +114,10 @@ internal class TxHistoryInfoFieldConverterJointYieldTest {
             amountWei = BigInteger.valueOf(1_500_000),
         )
 
+        val operation = yieldOperation(intent = send, status = FinishedJointOperation.Status.EXECUTED)
+
         // Act
-        val actual = converter.convert(yieldOperation(intent = send, status = FinishedJointOperation.Status.EXECUTED))
-        val row = actual as TransactionItemUM.Content
+        val row = converter.convert(operation) as TransactionItemUM.Content
         row.onClick()
 
         // Assert
@@ -104,7 +126,7 @@ internal class TxHistoryInfoFieldConverterJointYieldTest {
             resourceReference(R.string.common_sent),
             "${StringsSigns.MINUS_SIGN}1.50",
         ).inOrder()
-        verify(exactly = 0) { onRowClick(any()) }
+        verify(exactly = 1) { onRowClick(operation) }
     }
 
     internal data class PillModel(

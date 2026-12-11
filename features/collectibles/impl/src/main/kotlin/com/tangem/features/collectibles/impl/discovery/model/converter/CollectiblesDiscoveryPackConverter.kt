@@ -1,10 +1,10 @@
 package com.tangem.features.collectibles.impl.discovery.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
-import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.discovery.ui.state.CollectiblesDiscoveryUM
 import com.tangem.utils.converter.Converter

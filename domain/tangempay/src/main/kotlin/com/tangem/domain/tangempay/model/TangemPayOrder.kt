@@ -1,5 +1,6 @@
 package com.tangem.domain.tangempay.model
 
+import org.joda.time.DateTime
 import java.util.Locale
 
 data class TangemPayOrder(
@@ -7,6 +8,8 @@ data class TangemPayOrder(
     val status: Status,
     val step: OrderStep,
     val details: OrderDetails,
+    val errorCode: String? = null,
+    val createdAt: DateTime? = null,
 ) {
 
     enum class Type {
@@ -21,9 +24,11 @@ data class TangemPayOrder(
         CARD_UNFREEZE,
         CARD_CLOSE,
         ACCOUNT_ISSUE_VIRTUAL,
-        ACCOUNT_ISSUE_BANKING,
+        ACCOUNT_ISSUE_BANKING_RAIN,
+        ACCOUNT_ISSUE_BANKING_MOONPAY,
         WITHDRAWAL,
         BANK_OFFRAMP,
+        BANK_OFFRAMP_MOONPAY,
         SMART_CONTRACT_ISSUE,
         TARIFF_PLAN_TRANSITION,
         ONBOARDING,
@@ -43,9 +48,11 @@ data class TangemPayOrder(
             CARD_UNFREEZE -> "CARD_UNFREEZE_RAIN"
             CARD_CLOSE -> "CARD_CLOSE_RAIN"
             ACCOUNT_ISSUE_VIRTUAL -> "ACCOUNT_ISSUE_VIRTUAL_RAIN"
-            ACCOUNT_ISSUE_BANKING -> "ACCOUNT_ISSUE_BANKING_RAIN"
+            ACCOUNT_ISSUE_BANKING_RAIN -> "ACCOUNT_ISSUE_BANKING_RAIN"
+            ACCOUNT_ISSUE_BANKING_MOONPAY -> "ACCOUNT_ISSUE_BANKING_MOONPAY"
             WITHDRAWAL -> "WITHDRAWAL_RAIN"
             BANK_OFFRAMP -> "BANK_OFFRAMP_RAIN"
+            BANK_OFFRAMP_MOONPAY -> "BANK_OFFRAMP_ROUTE_MOONPAY"
             SMART_CONTRACT_ISSUE -> "SMART_CONTRACT_ISSUE_RAIN"
             TARIFF_PLAN_TRANSITION -> "TARIFF_PLAN_TRANSITION"
             ONBOARDING -> "ONBOARDING_RAIN"

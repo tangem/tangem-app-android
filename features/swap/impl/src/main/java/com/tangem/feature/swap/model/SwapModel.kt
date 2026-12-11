@@ -17,6 +17,7 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableAnalyticsEvent
+import com.tangem.core.res.R
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
 import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
@@ -24,6 +25,7 @@ import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsE
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
@@ -175,7 +177,6 @@ import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorReloadT
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.api.subcomponents.feeSelector.params.SponsoredFeeAvailability
-import com.tangem.features.send.impl.R
 import com.tangem.features.swap.SwapComponent
 import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
@@ -194,6 +195,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.math.MathContext
 import java.math.RoundingMode
 import javax.inject.Inject
 
@@ -240,6 +242,7 @@ internal class SwapModel @Inject constructor(
     private val getTangemPayCustomerIdUseCase: GetTangemPayCustomerIdUseCase,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val messageSender: UiMessageSender,
+    private val demoModeGuard: DemoModeGuard,
     private val initialCurrenciesResolver: InitialCurrenciesResolver,
     private val accountUnderlyingCurrencies: AccountUnderlyingCurrencies,
     private val multiAccountStatusListSupplier: MultiAccountStatusListSupplier,
@@ -1497,14 +1500,12 @@ internal class SwapModel @Inject constructor(
 
                         val successStates = dataState.getLastLoadedSuccessStates()
                         val pricesLowerBest = getPricesLowerBest(provider.providerId, successStates)
-                        providersSheetSource.update { source ->
-                            stateBuilder.updateProvidersSheetSource(
-                                source = source,
-                                pricesLowerBest = pricesLowerBest,
-                                tokenSwapInfoForProviders = successStates.entries
-                                    .associate { it.key.providerId to it.value.toTokenInfo },
-                            )
-                        }
+                        providersSheetSource.value = stateBuilder.buildProvidersSheetSource(
+                            selectedProviderId = provider.providerId,
+                            pricesLowerBest = pricesLowerBest,
+                            providersStates = dataState.lastLoadedSwapStates,
+                            needApplyFCARestrictions = userCountry.needApplyFCARestrictions(),
+                        )
                         if (shouldUpdateFeeBlock && isPermissionNotNeeded) {
                             modelScope.launch { feeSelectorReloadTrigger.triggerUpdate() }
                         } else {
@@ -1769,11 +1770,25 @@ internal class SwapModel @Inject constructor(
             fromToken = state.fromTokenInfo,
             toSwapCurrencyStatus = dataState.toSwapCurrencyStatus,
             expressDataError = state.error,
-            balanceStatus = state.balanceStatus,
+            balanceStatus = errorBalanceStatus(state),
             additionalBadge = additionalBadge,
             swapFee = getSelectedSwapFee(),
+            enteredAmount = enteredSwapAmount()?.value,
+            feeAdjustedFlow = dataState.feeAdjustedRequest?.quoteFlow,
+            isMinimumMissedByFee = swapFeatureToggles.isMaxFeeCoverageEnabled &&
+                dataState.isMinimumMissedByFeeCut(state),
         )
         sendErrorAnalyticsEvent(state.error, provider)
+    }
+
+    /**
+     * A quote error carries the balance status of quote time, before any fee. When the error answers an amount the
+     * fee cut, it is reported as such, so the fee coverage banner explains why the amount is below the minimum.
+     */
+    private fun errorBalanceStatus(state: SwapState.SwapError): SwapBalanceStatus {
+        if (!swapFeatureToggles.isMaxFeeCoverageEnabled) return state.balanceStatus
+        val adjustedAmount = dataState.feeAdjustedAmountFor(state) ?: return state.balanceStatus
+        return SwapBalanceStatus.FeeAdjustedAmount(adjustedAmount = adjustedAmount)
     }
 
     private fun sendErrorAnalyticsEvent(error: ExpressDataError, provider: SwapProvider) {
@@ -1962,6 +1977,10 @@ internal class SwapModel @Inject constructor(
                 )
                 return@launch
             }
+            if (demoModeGuard.blockIfDemo(fromSwapCurrencyStatus.userWallet)) {
+                startLoadingQuotesFromLastState()
+                return@launch
+            }
             runCatching(dispatchers.io) {
                 swapInteractor.onSwap(
                     fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -2046,9 +2065,6 @@ internal class SwapModel @Inject constructor(
                         )
 
                         router.replaceAll(SwapRoute.Success)
-                    }
-                    SwapTransactionState.DemoMode -> {
-                        showDemoModeAlert()
                     }
                     is SwapTransactionState.Error -> {
                         TangemLogger.e(
@@ -2237,7 +2253,13 @@ internal class SwapModel @Inject constructor(
         txHash: String,
     ) {
         val cexTransaction = swapTransactionState.cexTransaction
-        val txUrl = cexTransaction.externalTxUrl
+        val explorerUrl = getExplorerTransactionUrlUseCase(
+            txHash = txHash,
+            currency = fromSwapCurrencyStatus.currency,
+        ).getOrElse {
+            TangemLogger.i("onSwapClick: collectibles withdrawal tx hash explore not supported")
+            ""
+        }
 
         swapInteractor.notifyExchangeSent(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -2251,7 +2273,7 @@ internal class SwapModel @Inject constructor(
             amount = swapTransactionState.amount,
             swapProvider = provider,
             swapDataModel = swapTransactionState.swapData,
-            txExternalUrl = txUrl,
+            txExternalUrl = cexTransaction.externalTxUrl,
             timestamp = System.currentTimeMillis(),
             txExternalId = cexTransaction.externalTxId,
             averageDuration = null,
@@ -2263,8 +2285,9 @@ internal class SwapModel @Inject constructor(
             uiState = uiState,
             swapTransactionState = swapTransactionState,
             dataState = dataState,
-            txUrl = txUrl,
-            onExploreClick = { urlOpener.openUrl(txUrl) },
+            txUrl = explorerUrl,
+            onExploreClick = { urlOpener.openUrl(explorerUrl) },
+            onStatusClick = { urlOpener.openUrl(cexTransaction.externalTxUrl) },
         )
 
         notifySwapExecuted(fromSwapCurrencyStatus.userWalletId, cexTransaction.txId)
@@ -2952,6 +2975,9 @@ internal class SwapModel @Inject constructor(
     private fun requoteIfFeeAdjustedAmountChanged(state: SwapState.QuotesLoadedState): Boolean {
         // The fee in an open sheet isn't final yet, so neither the cut amount nor Amount Ready is decided
         if (isFeeChoosingInProgress) return false
+        // A quote of an amount no longer requested waits for the re-quote already on its way: shown, it would flash
+        // its notices and enable the swap for an amount that won't be sent
+        if (swapFeatureToggles.isMaxFeeCoverageEnabled && !dataState.answersRequest(state)) return true
         val nextState = dataState.withFeeAdjustedRequestFor(state)
             ?.takeIf { swapFeatureToggles.isMaxFeeCoverageEnabled }
         if (nextState == null) {
@@ -3012,19 +3038,6 @@ internal class SwapModel @Inject constructor(
 
     private fun showAlert(message: TextReference = resourceReference(R.string.common_unknown_error)) {
         messageSender.send(SwapAlertUM.genericError(onConfirmClick = { }, message = message))
-    }
-
-    private fun showDemoModeAlert() {
-        messageSender.send(
-            DialogMessage(
-                title = resourceReference(id = R.string.warning_demo_mode_title),
-                message = resourceReference(id = R.string.warning_demo_mode_message),
-                firstAction = EventMessageAction(
-                    title = resourceReference(id = R.string.common_ok),
-                    onClick = {},
-                ),
-            ),
-        )
     }
 
     private fun showJointAccountSwapSourceUnavailableAlert(currency: CryptoCurrency) {
@@ -3572,19 +3585,29 @@ internal class SwapModel @Inject constructor(
         val selectedProviderEntry =
             state.filter { entry -> entry.key.providerId == selectedProviderId }.entries.firstOrNull()
                 ?: return emptyMap()
-        val selectedProviderRate = selectedProviderEntry.value.toTokenInfo.tokenAmount.value
+        val selectedProviderRate = selectedProviderEntry.value.receivedPerSentUnit() ?: return emptyMap()
         val hundredPercent = BigDecimal("100")
         return state.entries.mapNotNull { entry ->
-            val amount = entry.value.toTokenInfo.tokenAmount.value
-            if (entry.key != selectedProviderEntry.key && amount.signum() != 0) {
+            val rate = entry.value.receivedPerSentUnit()
+            if (entry.key != selectedProviderEntry.key && rate != null && rate.signum() != 0) {
                 val percentDiff = BigDecimal.ONE.minus(
-                    selectedProviderRate.divide(amount, RoundingMode.HALF_UP),
+                    selectedProviderRate.divide(rate, MathContext.DECIMAL64),
                 ).multiply(hundredPercent)
                 entry.key.providerId to percentDiff.setScale(2, RoundingMode.HALF_UP).toFloat()
             } else {
                 null
             }
         }.toMap()
+    }
+
+    /**
+     * Compared per unit sent, not by the amount received: after the max fee coverage cut only the selected provider
+     * is re-quoted for the smaller amount, while the others keep their quotes for the entered one until the next tick.
+     */
+    private fun SwapState.QuotesLoadedState.receivedPerSentUnit(): BigDecimal? {
+        val sentAmount = fromTokenInfo.tokenAmount.value
+        if (sentAmount.signum() == 0) return null
+        return toTokenInfo.tokenAmount.value.divide(sentAmount, MathContext.DECIMAL64)
     }
 
     private fun createSelectedAppCurrencyFlow(): StateFlow<AppCurrency> {

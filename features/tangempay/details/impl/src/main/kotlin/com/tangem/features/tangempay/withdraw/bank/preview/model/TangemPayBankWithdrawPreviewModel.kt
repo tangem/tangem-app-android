@@ -5,16 +5,21 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.tangempay.common.TangemPayDetailsErrorType
+import com.tangem.features.tangempay.common.MoonpayEurDisclaimerLinks
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
+import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAnalytics
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
+import com.tangem.features.tangempay.withdraw.bank.model.ResumeState
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.preview.TangemPayBankWithdrawPreviewComponent
@@ -50,7 +55,7 @@ import kotlinx.coroutines.withContext
 import org.joda.time.DateTime
 import javax.inject.Inject
 
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LargeClass")
 @Stable
 @ModelScoped
 internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
@@ -58,11 +63,13 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
+    private val urlOpener: UrlOpener,
     completionFactory: BankWithdrawCompletionFactory,
     private val getUserWalletUseCase: GetUserWalletUseCase,
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawPreviewComponent.Params>()
@@ -89,23 +96,39 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             onCloseClick = ::onCloseClick,
             onSendClick = ::onSendClick,
             onRetryClick = ::onRetryClick,
+            onFixRecipientClick = ::onFixRecipientClick,
             onEditClick = ::onEditClick,
             onRailClick = ::onRailClick,
+            onCheckLaterClick = ::onCheckLaterClick,
+            onCancelTransferClick = ::onCancelTransferClick,
+            onProviderClick = ::onProviderClick,
         ),
     )
 
-    private val state = MutableStateFlow(PreviewState(isColdWallet = resolveIsColdWallet(), isBalanceHidden = true))
+    private val state = MutableStateFlow(
+        PreviewState(
+            completion = completionBeforePrepare(),
+            isColdWallet = resolveIsColdWallet(),
+            isBalanceHidden = true,
+            countryNames = null,
+            isResuming = params.resumeState.value == ResumeState.LOADING,
+        ),
+    )
 
     /** Shared by prepare and send, so a quote request in progress never runs beside another for a newer draft. */
     private val completionJobHolder = JobHolder()
 
-    private var isQuoteFailure = false
+    private var isPrepareFailure = false
 
     private var isScreenVisible = false
 
     private var expiredQuoteId: String? = null
 
-    private val isSending: Boolean get() = state.value.isSending
+    private val isWithdrawalShownOnAccount = params.sourceAccount.isEurAccount
+
+    private var isFlowClosed = false
+
+    private val isBusy: Boolean get() = state.value.isSending || state.value.isCancellingTransfer
 
     val uiState: StateFlow<TangemPayBankWithdrawPreviewUM>
         field = MutableStateFlow(umFactory.create(draft = params.draft.value, state = state.value))
@@ -117,6 +140,9 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         getBalanceHidingSettingsUseCase.isBalanceHidden()
             .onEach { isBalanceHidden -> state.update { it.copy(isBalanceHidden = isBalanceHidden) } }
             .launchIn(modelScope)
+        params.resumeState
+            .onEach { resumeState -> state.update { it.copy(isResuming = resumeState == ResumeState.LOADING) } }
+            .launchIn(modelScope)
         lockedQuotes()
             .onEach { quote -> state.update { it.copy(quote = quote) } }
             .launchIn(modelScope)
@@ -125,12 +151,14 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
             .onEach(params.onQuoteShown)
             .launchIn(modelScope)
         requoteWhenLockRunsOut()
-        withdrawAnalytics.onConfirmationScreenOpened(params.draft.value)
-        params.draft
-            .map(BankWithdrawDraft::toOrderRequest)
-            .distinctUntilChanged()
-            .onEach { prepare() }
-            .launchIn(modelScope)
+        loadCountryNames()
+        startOnceResumed()
+    }
+
+    private fun completionBeforePrepare(): CompletionState = if (params.resumeState.value == ResumeState.READY) {
+        completion.initialState(params.draft.value)
+    } else {
+        CompletionState.Idle
     }
 
     /** The wallet cannot change while the wizard is open, and a lookup failure keeps the historic card icon. */
@@ -141,6 +169,36 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         },
         ifRight = { wallet -> wallet.isColdWallet },
     )
+
+    /** Without the list a saved recipient's country stays a code: still true, only less readable. */
+    private fun loadCountryNames() {
+        modelScope.launch {
+            getTangemPayCountriesUseCase().fold(
+                ifLeft = { error ->
+                    TangemLogger.withTag(TAG).e("Failed to load country names: $error")
+                    state.update { it.copy(countryNames = emptyMap()) }
+                },
+                ifRight = { countries ->
+                    val names = countries.associate { country -> country.code.uppercase() to country.name }
+                    state.update { it.copy(countryNames = names) }
+                },
+            )
+        }
+    }
+
+    /** A resumed order may still turn out unpayable and leave Confirm, so it is not reported or checked before. */
+    private fun startOnceResumed() {
+        modelScope.launch {
+            params.resumeState.first { resumeState -> resumeState == ResumeState.READY }
+            if (params.draft.value.entry !is BankWithdrawEntry.RejectedRecipient) {
+                withdrawAnalytics.onConfirmationScreenOpened(params.draft.value)
+            }
+            params.draft
+                .map(BankWithdrawDraft::toOrderRequest)
+                .distinctUntilChanged()
+                .collect { prepare() }
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun lockedQuotes(): Flow<LockedQuote?> = completion.quote.flatMapLatest { quote ->
@@ -179,15 +237,30 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     }
 
     private fun prepare() {
-        if (isSending) return
+        if (isBusy) return
         val draft = params.draft.value
         modelScope.launch {
-            completion.prepare(draft) { completionState ->
-                isQuoteFailure = completionState is CompletionState.Failed
-                if (isQuoteFailure) reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
-                state.update { it.copy(completion = completionState) }
-            }
+            completion.prepare(draft) { completionState -> onPreparedState(completionState) }
         }.saveIn(completionJobHolder)
+    }
+
+    private fun onPreparedState(completionState: CompletionState) {
+        isPrepareFailure = completionState is CompletionState.Failed
+        if ((completionState as? CompletionState.Failed)?.isQuoteFailure == true) {
+            reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
+        }
+        state.update { it.copy(completion = completionState) }
+        when (completionState) {
+            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            is CompletionState.ActiveOrderFound -> showActiveWithdrawal()
+            CompletionState.Idle,
+            CompletionState.Sending,
+            CompletionState.Completed,
+            CompletionState.CheckingRecipient,
+            CompletionState.RecipientCheckContinues,
+            is CompletionState.Failed,
+            -> Unit
+        }
     }
 
     fun onScreenVisibilityChanged(isVisible: Boolean) {
@@ -220,19 +293,25 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     }
 
     private fun onSendClick() {
-        if (isSending) return
+        if (isBusy) return
         withdrawAnalytics.onSendClicked()
         complete()
     }
 
     /** Retry after terms that never arrived only asks for them again: nothing was sent, so no send is reported. */
     private fun onRetryClick() {
-        if (isSending) return
-        if (isQuoteFailure) prepare() else complete()
+        if (isBusy) return
+        if (isPrepareFailure) prepare() else complete()
+    }
+
+    private fun onFixRecipientClick() {
+        if (isBusy) return
+        state.update { it.copy(completion = CompletionState.Idle) }
+        router.push(TangemPayBankWithdrawInnerRoute.Edit(BankWithdrawEditTarget.RecipientDetails))
     }
 
     private fun complete() {
-        isQuoteFailure = false
+        isPrepareFailure = false
         val draft = params.draft.value
         modelScope.launch {
             completion.complete(draft = draft) { completionState -> onCompletionState(completionState, draft) }
@@ -247,18 +326,74 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
                 params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
-            CompletionState.WithdrawalInProgress -> {
-                acknowledgeOutcomeIfVisible()
-                uiMessageSender.send(
-                    TangemPayMessagesFactory.createErrorMessage(
-                        errorType = TangemPayDetailsErrorType.WithdrawInProgress,
-                    ),
-                )
-            }
+            CompletionState.WithdrawalInProgress -> showWithdrawalInProgress()
+            is CompletionState.ActiveOrderFound -> showActiveWithdrawal()
             is CompletionState.Failed -> onCompletionFailed(failed = completionState, draft = draft)
             CompletionState.Idle,
             CompletionState.Sending,
+            CompletionState.CheckingRecipient,
+            CompletionState.RecipientCheckContinues,
             -> Unit
+        }
+    }
+
+    private fun showWithdrawalInProgress() {
+        acknowledgeOutcomeIfVisible()
+        val message = TangemPayMessagesFactory.createWithdrawalInProgressMessage(
+            onDismissed = { if (isWithdrawalShownOnAccount) closeFlowOnce() },
+        )
+        showMessage(message)
+    }
+
+    private fun closeFlowOnce() {
+        if (isFlowClosed) return
+        isFlowClosed = true
+        params.onCloseFlow()
+    }
+
+    private fun showActiveWithdrawal() {
+        acknowledgeOutcomeIfVisible()
+        showMessage(TangemPayMessagesFactory.createActiveWithdrawalMessage(::onCancelBlockingOrderClick))
+    }
+
+    private fun showMessage(message: BottomSheetMessage) {
+        if (state.value.isCancellingTransfer) return
+        uiMessageSender.send(message)
+    }
+
+    private fun onCheckLaterClick() {
+        if (isBusy) return
+        params.onCloseFlow()
+    }
+
+    private fun onCancelTransferClick() {
+        if (isBusy) return
+        state.update { it.copy(isCancellingTransfer = true) }
+        modelScope.launch {
+            completionJobHolder.join()
+            val isCancelled = state.value.isBlockedByAnotherWithdrawal || completion.cancelOrder()
+            onCancelFinished(isCancelled = isCancelled, onCancelled = params.onCloseFlow)
+        }
+    }
+
+    private fun onProviderClick() {
+        urlOpener.openUrl(MoonpayEurDisclaimerLinks.SITE)
+    }
+
+    private fun onCancelBlockingOrderClick() {
+        if (isBusy) return
+        state.update { it.copy(isCancellingTransfer = true) }
+        modelScope.launch {
+            onCancelFinished(isCancelled = completion.cancelOrder(), onCancelled = ::prepare)
+        }
+    }
+
+    private fun onCancelFinished(isCancelled: Boolean, onCancelled: () -> Unit) {
+        state.update { it.copy(isCancellingTransfer = false) }
+        if (isCancelled) {
+            onCancelled()
+        } else {
+            uiMessageSender.send(TangemPayMessagesFactory.createGenericError())
         }
     }
 
@@ -273,24 +408,24 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     }
 
     private fun onBackClick() {
-        if (isSending) return
+        if (isBusy) return
         router.pop()
     }
 
     private fun onCloseClick() {
-        if (isSending) return
+        if (isBusy) return
         params.onCloseFlow()
     }
 
     private fun onEditClick(target: BankWithdrawEditTarget) {
-        if (isSending) return
+        if (isBusy) return
         editEvent(target)?.let(withdrawAnalytics::sendPaymentAccountOnly)
         router.push(TangemPayBankWithdrawInnerRoute.Edit(target))
     }
 
     /** The rail is picked on the amount step, so the row reopens it. */
     private fun onRailClick() {
-        if (isSending) return
+        if (isBusy) return
         withdrawAnalytics.sendPaymentAccountOnly(TangemPayAnalyticsEvents.Offramp.RailSelectorClicked())
         onEditClick(BankWithdrawEditTarget.Amount)
     }

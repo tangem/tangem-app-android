@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.tangem.common.ui.userwallet.converter.UserWalletItemUMConverter
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.account.status.usecase.GetWalletTotalBalanceUseCase
@@ -22,7 +23,6 @@ import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.tokens.error.TokenListError
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
-import com.tangem.feature.wallet.impl.R
 import com.tangem.features.wallet.utils.UserWalletImageFetcher
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.operations.attestation.ArtworkSize

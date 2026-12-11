@@ -16,6 +16,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.ui.R
 import com.tangem.features.addressbook.AddressBookContactsBlockComponent
 import com.tangem.features.addressbook.AddressSelectorComponent
 import com.tangem.core.ui.components.PrimaryButton
@@ -26,12 +27,12 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.send.api.subcomponents.destination.SendDestinationComponent
 import com.tangem.features.send.api.subcomponents.destination.SendDestinationComponentParams
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationUM
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.subcomponents.destination.model.SendDestinationModel
 import com.tangem.features.send.subcomponents.destination.ui.SendDestinationContent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import com.tangem.core.res.R as CoreResR
 
 internal class DefaultSendDestinationComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
@@ -109,9 +110,9 @@ internal class DefaultSendDestinationComponent @AssistedInject constructor(
         val state by model.uiState.collectAsStateWithLifecycle()
         PrimaryButton(
             text = if (params.route.isEditMode) {
-                stringResourceSafe(R.string.common_continue)
+                stringResourceSafe(CoreResR.string.common_continue)
             } else {
-                stringResourceSafe(R.string.common_next)
+                stringResourceSafe(CoreResR.string.common_next)
             },
             enabled = state.isPrimaryButtonEnabled,
             onClick = {

@@ -4,7 +4,6 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.DetailsScreenTestTags
 import com.tangem.core.ui.test.TopAppBarTestTags
-import com.tangem.wallet.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
@@ -26,8 +25,8 @@ class DetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     val walletConnectButton: KNode = child {
         hasTestTag(DetailsScreenTestTags.SCREEN_ITEM)
         addSemanticsMatcher(
-            withText(getResourceString(R.string.wc_connections))
-                .or(withText(getResourceString(R.string.wallet_connect_title))),
+            withText(getResourceString(CoreResR.string.wc_connections))
+                .or(withText(getResourceString(CoreResR.string.wallet_connect_title))),
         )
     }
 
@@ -48,21 +47,21 @@ class DetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
 
     val buyTangemButton: KNode = child {
         hasTestTag(DetailsScreenTestTags.SCREEN_ITEM)
-        hasText(getResourceString(R.string.details_buy_wallet))
+        hasText(getResourceString(CoreResR.string.details_buy_wallet))
     }
 
     val appSettingsButton: KNode = child {
         hasTestTag(DetailsScreenTestTags.SCREEN_ITEM)
-        hasText(getResourceString(R.string.app_settings_title))
+        hasText(getResourceString(CoreResR.string.app_settings_title))
     }
 
     val contactSupportButton: KNode = child {
         hasTestTag(DetailsScreenTestTags.SCREEN_ITEM)
-        hasText(getResourceString(R.string.common_contact_support))
+        hasText(getResourceString(CoreResR.string.common_contact_support))
     }
     val toSButton: KNode = child {
         hasTestTag(DetailsScreenTestTags.SCREEN_ITEM)
-        hasText(getResourceString(R.string.disclaimer_title))
+        hasText(getResourceString(CoreResR.string.disclaimer_title))
     }
 
     val versionName: KNode = child {

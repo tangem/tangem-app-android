@@ -3,6 +3,7 @@ package com.tangem.domain.txhistory.repository
 import com.tangem.domain.express.models.ExpressAsset
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import kotlinx.coroutines.flow.Flow
 
 /** Resolves locally cached express-asset token metadata (name/symbol/decimals/icon) without a network fetch. */
 interface TokenInfoRepository {
@@ -22,6 +23,12 @@ interface TokenInfoRepository {
      * approve's target, which may be any token on the network).
      */
     suspend fun getCachedTokensForNetwork(userWalletId: UserWalletId, networkId: String): Set<CryptoCurrency.Token>
+
+    /**
+     * [getCachedTokensForNetwork] as a flow: it emits the cached set and then again whenever the cache of the network
+     * changes, so a token added by [fetchMissing] reaches a collector that asked for it earlier.
+     */
+    fun observeCachedTokensForNetwork(userWalletId: UserWalletId, networkId: String): Flow<Set<CryptoCurrency.Token>>
 
     fun fetchMissing(ids: Set<ExpressAsset.ID>)
 

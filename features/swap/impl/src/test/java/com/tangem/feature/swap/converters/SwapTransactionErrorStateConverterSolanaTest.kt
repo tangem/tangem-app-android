@@ -2,8 +2,7 @@ package com.tangem.feature.swap.converters
 
 import androidx.annotation.StringRes
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.feature.swap.domain.models.ui.SwapTransactionState
@@ -42,7 +41,7 @@ internal class SwapTransactionErrorStateConverterSolanaTest {
         dialog.onDismissRequest()
 
         // Assert
-        assertThat(dialog.firstAction.title).isEqualTo(resourceReference(CoreUiR.string.common_ok))
+        assertThat(dialog.firstAction.title).isEqualTo(resourceReference(CoreResR.string.common_ok))
         assertThat(dismissCount).isEqualTo(1)
     }
 
@@ -59,47 +58,47 @@ internal class SwapTransactionErrorStateConverterSolanaTest {
     private fun provideTestModels() = listOf(
         ErrorModel(
             error = SolanaGaslessError.BlockhashExpired,
-            expectedMessage = R.string.gasless_solana_error_expired,
+            expectedMessage = CoreResR.string.gasless_solana_error_expired,
         ),
         ErrorModel(
             error = SolanaGaslessError.RateLimited(isPerWallet = true),
-            expectedMessage = R.string.gasless_solana_error_rate_limited,
+            expectedMessage = CoreResR.string.gasless_solana_error_rate_limited,
         ),
         ErrorModel(
             error = SolanaGaslessError.RateLimited(isPerWallet = false),
-            expectedMessage = R.string.gasless_solana_error_rate_limited,
+            expectedMessage = CoreResR.string.gasless_solana_error_rate_limited,
         ),
         ErrorModel(
             error = SolanaGaslessError.MaybeSent(signature = "sig"),
-            expectedMessage = R.string.gasless_solana_error_maybe_sent,
+            expectedMessage = CoreResR.string.gasless_solana_error_maybe_sent,
         ),
         ErrorModel(
             error = SolanaGaslessError.MaybeSent(signature = null),
-            expectedMessage = R.string.gasless_solana_error_maybe_sent,
+            expectedMessage = CoreResR.string.gasless_solana_error_maybe_sent,
         ),
         ErrorModel(
             error = SolanaGaslessError.Rejected(code = "413"),
-            expectedMessage = R.string.gasless_solana_error_rejected,
+            expectedMessage = CoreResR.string.gasless_solana_error_rejected,
         ),
         ErrorModel(
             error = SolanaGaslessError.Unauthorized,
-            expectedMessage = R.string.gasless_solana_error_unavailable,
+            expectedMessage = CoreResR.string.gasless_solana_error_unavailable,
         ),
         ErrorModel(
             error = SolanaGaslessError.WalletNotLinked,
-            expectedMessage = R.string.gasless_solana_error_unavailable,
+            expectedMessage = CoreResR.string.gasless_solana_error_unavailable,
         ),
         ErrorModel(
             error = SolanaGaslessError.Disabled,
-            expectedMessage = R.string.gasless_solana_error_unavailable,
+            expectedMessage = CoreResR.string.gasless_solana_error_unavailable,
         ),
         ErrorModel(
             error = SolanaGaslessError.ServiceUnavailable(code = "503"),
-            expectedMessage = R.string.gasless_solana_error_unavailable,
+            expectedMessage = CoreResR.string.gasless_solana_error_unavailable,
         ),
         ErrorModel(
             error = SolanaGaslessError.Unknown(message = "boom"),
-            expectedMessage = R.string.gasless_solana_error_unavailable,
+            expectedMessage = CoreResR.string.gasless_solana_error_unavailable,
         ),
     )
 

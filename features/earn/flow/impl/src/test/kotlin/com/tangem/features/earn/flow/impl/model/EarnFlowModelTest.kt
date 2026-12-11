@@ -12,14 +12,20 @@ import com.tangem.common.ui.alerts.TransactionErrorDialogFactory
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.format.bigdecimal.crypto
+import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
@@ -29,6 +35,7 @@ import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
 import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SaveBlockchainErrorUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
@@ -55,6 +62,7 @@ import com.tangem.features.earn.flow.impl.analytics.EarnFlowAnalyticsEvent
 import com.tangem.features.earn.flow.impl.analytics.EarnFlowScreen
 import com.tangem.features.earn.flow.impl.analytics.EarnResultDestination
 import com.tangem.features.earn.flow.impl.analytics.EarnTxType
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.analytics.EarnScreenAnalytics
 import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
@@ -87,6 +95,7 @@ import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.yield.MockYieldSupply
+import com.tangem.utils.StringsSigns.THREE_STARS
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -103,6 +112,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -119,6 +129,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
@@ -151,6 +162,8 @@ internal class EarnFlowModelTest {
     private val usdValuation: EarnUsdValuation = mockk()
     private val txTracker: EarnTxTracker = mockk(relaxed = true)
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter = mockk(relaxUnitFun = true)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
+    private val isBalanceHidden = MutableStateFlow(false)
 
     private val txRef = EarnTxRef(
         version = 1,
@@ -190,10 +203,14 @@ internal class EarnFlowModelTest {
             usdValuation,
             txTracker,
             txHistoryContentUpdateEmitter,
+            getBalanceHidingSettingsUseCase,
         )
+        isBalanceHidden.value = false
+        every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns isBalanceHidden
         coEvery { usdValuation.bucket(currency = any(), cryptoAmount = any()) } returns "1K-5K"
         coEvery { session.screenAnalytics(action = any()) } returns EarnScreenAnalytics()
         coEvery { session.howItWorks() } returns null
+        coEvery { session.title() } returns null
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(userWalletId = any(), currency = any()) } returns none()
         coEvery { isAccountsModeEnabledUseCase.invokeSync() } returns false
         coEvery { blogUrlBuilder.build(TangemBlogUrlBuilder.Post.HowYieldModeWorks) } returns TEST_LEARN_MORE_URL
@@ -338,6 +355,89 @@ internal class EarnFlowModelTest {
         }
 
         @Test
+        fun `GIVEN session minimum shown WHEN fee drops THEN minimum is dropped and amount can be submitted`() =
+            runTest {
+                // Arrange
+                coEvery {
+                    session.prepare(action = any(), amount = any(), fee = any())
+                } returns EarnSessionError.BelowMinimum(BigDecimal("1")).left()
+                val model = createModel(action = Deposit())
+                advanceUntilIdle()
+                model.onAmountValueChange("0.5")
+                model.onFeeResult(testFeeContent("0.00033"))
+                advanceUntilIdle()
+                model.onSubmit()
+                advanceUntilIdle()
+
+                // Act
+                model.onFeeResult(testFeeContent("0.0001"))
+                advanceUntilIdle()
+
+                // Assert
+                val field = (model.state.value.amountState as AmountState.Data).amountTextField
+                assertThat(field.isError).isFalse()
+                assertThat(model.state.value.minAmount).isNull()
+                assertThat(model.amount.value?.primary?.isEnabled).isTrue()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN fee drops during prepare WHEN minimum reported THEN outdated minimum dropped silently`() =
+            runTest {
+                // Arrange
+                coEvery { session.prepare(action = any(), amount = any(), fee = any()) } coAnswers {
+                    delay(1_000)
+                    EarnSessionError.BelowMinimum(BigDecimal("1")).left()
+                }
+                val model = createModel(action = Deposit())
+                advanceUntilIdle()
+                model.onAmountValueChange("0.5")
+                model.onFeeResult(testFeeContent("0.00033"))
+                advanceUntilIdle()
+                model.onSubmit()
+                runCurrent()
+
+                // Act
+                model.onFeeResult(testFeeContent("0.0001"))
+                advanceUntilIdle()
+
+                // Assert
+                val field = (model.state.value.amountState as AmountState.Data).amountTextField
+                assertThat(field.isError).isFalse()
+                assertThat(model.state.value.minAmount).isNull()
+                verify(exactly = 0) { messageSender.send(any()) }
+                model.onDestroy()
+            }
+
+        @ParameterizedTest
+        @ValueSource(strings = ["0.00033", "0.001"])
+        fun `GIVEN session minimum shown WHEN fee stays or rises THEN minimum still blocks the amount`(fee: String) =
+            runTest {
+                // Arrange
+                coEvery {
+                    session.prepare(action = any(), amount = any(), fee = any())
+                } returns EarnSessionError.BelowMinimum(BigDecimal("1")).left()
+                val model = createModel(action = Deposit())
+                advanceUntilIdle()
+                model.onAmountValueChange("0.5")
+                model.onFeeResult(testFeeContent("0.00033"))
+                advanceUntilIdle()
+                model.onSubmit()
+                advanceUntilIdle()
+
+                // Act
+                model.onFeeResult(testFeeContent(fee))
+                advanceUntilIdle()
+
+                // Assert
+                val field = (model.state.value.amountState as AmountState.Data).amountTextField
+                assertThat(field.isError).isTrue()
+                assertThat(model.state.value.minAmount).isEqualTo(BigDecimal("1"))
+                assertThat(model.amount.value?.primary?.isEnabled).isFalse()
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN fiat input WHEN session reports minimum THEN entered fiat value is kept`() = runTest {
             // Arrange
             coEvery {
@@ -402,6 +502,51 @@ internal class EarnFlowModelTest {
                 assertThat(model.state.value.enteredAmount).isEqualTo(BigDecimal("0.250000000000000000"))
                 model.onDestroy()
             }
+    }
+
+    @Nested
+    inner class BalanceHiding {
+
+        @Test
+        fun `GIVEN balance hidden WHEN amount screen THEN balance is masked`() = runTest {
+            // Arrange
+            isBalanceHidden.value = true
+
+            // Act
+            val model = createModel(action = Deposit())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.amount.value?.amountState?.availableBalance()).isEqualTo(balanceText(THREE_STARS))
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN amount screen open WHEN balance hiding toggled THEN balance follows the setting`() = runTest {
+            // Arrange
+            val model = createModel(action = Deposit())
+            advanceUntilIdle()
+
+            // Act
+            isBalanceHidden.value = true
+            advanceUntilIdle()
+            val hidden = model.amount.value?.amountState?.availableBalance()
+            isBalanceHidden.value = false
+            advanceUntilIdle()
+            val shown = model.amount.value?.amountState?.availableBalance()
+
+            // Assert
+            assertThat(hidden).isEqualTo(balanceText(THREE_STARS))
+            assertThat(shown).isEqualTo(
+                balanceText(TEST_BALANCE.format { crypto(testEthereum, ignoreSymbolPosition = true) }),
+            )
+            model.onDestroy()
+        }
+
+        private fun AmountState.availableBalance(): TextReference? = (this as? AmountState.Data)?.availableBalanceCrypto
+
+        private fun balanceText(value: String): TextReference =
+            resourceReference(R.string.common_balance, wrappedList(value))
     }
 
     @Nested
@@ -2223,6 +2368,50 @@ internal class EarnFlowModelTest {
         }
 
         @Test
+        fun `GIVEN session offer title WHEN amount screen THEN title and position name the offer`() = runTest {
+            // Arrange
+            val offerTitle = stringReference("Enhanced Yield Vault")
+            coEvery { session.title() } returns offerTitle
+
+            // Act
+            val deposit = createModel(action = Deposit())
+            val withdraw = createModel(action = Withdraw())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(deposit.amount.value?.title).isEqualTo(Deposit().title(offerTitle))
+            assertThat((withdraw.amount.value?.amountState as? AmountState.Data)?.tokenName).isEqualTo(offerTitle)
+            deposit.onDestroy()
+            withdraw.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN session offer title WHEN confirm screen THEN title names the offer`() = runTest {
+            // Arrange
+            val offerTitle = stringReference("Enhanced Yield Vault")
+            coEvery { session.title() } returns offerTitle
+
+            // Act
+            val model = createModel(action = TestClaim)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.confirm.value?.title).isEqualTo(TestClaim.confirmTitle(offerTitle))
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no session offer title WHEN confirm screen THEN title names the product`() = runTest {
+            // Act
+            val model = createModel(action = TestClaim)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.confirm.value?.title).isEqualTo(TestClaim.confirmTitle(testFlowProduct.title))
+            model.onDestroy()
+        }
+
+        @Test
         fun `GIVEN no sheet anywhere WHEN amount screen THEN no info button`() = runTest {
             // Arrange
             val model = createModel(flowProduct = testFlowProduct.copy(howItWorks = null))
@@ -2316,6 +2505,45 @@ internal class EarnFlowModelTest {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Analytics {
+
+        @Test
+        fun `GIVEN offer analytics params WHEN deposit screen opened and Max pressed THEN both events carry them`() =
+            runTest {
+                // Arrange
+                coEvery { session.screenAnalytics(action = Deposit()) } returns
+                    EarnScreenAnalytics(rate = createRate("0.055"))
+                val vaultProduct = testFlowProduct.copy(
+                    analytics = EarnProductAnalytics(
+                        category = "Vault",
+                        product = "Vault",
+                        params = mapOf("Vault" to "v1", "Network" to "ethereum"),
+                    ),
+                )
+                val model = createModel(
+                    action = Deposit(),
+                    source = EarnEntrySource.EarnBanner,
+                    flowProduct = vaultProduct,
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.onMaxValueClick()
+                advanceUntilIdle()
+
+                // Assert
+                val sent = mutableListOf<AnalyticsEvent>()
+                verify { analyticsEventHandler.send(capture(sent)) }
+                assertThat(sent.filterIsInstance<EarnFlowAnalyticsEvent>().map { it.id to it.params }).containsExactly(
+                    "[Vault] Deposit Screen Opened" to mapOf(
+                        "Source" to "Earn Banner",
+                        "Current APY" to "5.50",
+                        "Vault" to "v1",
+                        "Network" to "ethereum",
+                    ),
+                    "[Vault] Button - Max" to mapOf("Screen" to "Deposit", "Vault" to "v1", "Network" to "ethereum"),
+                ).inOrder()
+                model.onDestroy()
+            }
 
         @Test
         fun `GIVEN deposit from the banner WHEN created THEN deposit screen opened is sent once with the rate`() =
@@ -3639,6 +3867,7 @@ internal class EarnFlowModelTest {
         usdValuation = usdValuation,
         txTracker = txTracker,
         txHistoryContentUpdateEmitter = txHistoryContentUpdateEmitter,
+        getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
     )
 
     data class SigningFailureModel(val name: String, val error: SendTransactionError) {

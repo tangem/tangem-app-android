@@ -7,6 +7,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.logging.TangemLogger
 import java.math.BigDecimal
+import java.math.BigInteger
 import javax.inject.Inject
 
 internal class EarnVaultDepositPreparationConverter @Inject constructor(
@@ -18,11 +19,14 @@ internal class EarnVaultDepositPreparationConverter @Inject constructor(
 
     override fun convert(value: Input): Either<EarnVaultError.InvalidPreparation, EarnVaultDepositPreparation> =
         batchConverter.convert(value.response)
-            .map { batch -> EarnVaultDepositPreparation(batch = batch, amount = value.amount) }
+            .map { batch ->
+                EarnVaultDepositPreparation(batch = batch, amount = value.amount, amountUnits = value.amountUnits)
+            }
             .onLeft { TangemLogger.e("Earn vault deposit preparation rejected: ${it.reason}") }
 
     data class Input(
         val response: EarnVaultPrepareResponse,
         val amount: BigDecimal,
+        val amountUnits: BigInteger,
     )
 }

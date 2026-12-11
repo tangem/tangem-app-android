@@ -1,6 +1,7 @@
 package com.tangem.features.earn.impl.picker
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -10,6 +11,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.core.ui.res.LocalIsInDarkTheme
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
@@ -61,10 +63,14 @@ internal class EarnYieldPickerComponent @AssistedInject constructor(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         val heroVideo by model.heroVideoState.collectAsStateWithLifecycle()
+        val heroPoster by model.heroPoster.collectAsStateWithLifecycle()
+        val isDarkTheme = LocalIsInDarkTheme.current
+        LaunchedEffect(isDarkTheme) { model.onThemeChanged(isDarkTheme) }
 
         EarnPickerContent(
             state = state,
-            heroVideo = heroVideo.surface,
+            heroVideo = heroVideo?.surface,
+            heroPoster = heroPoster,
             onHeroVisibilityChange = model::setHeroVisible,
             modifier = modifier,
             calculator = { calculator.Content(modifier = Modifier) },
@@ -79,7 +85,8 @@ internal class EarnYieldPickerComponent @AssistedInject constructor(
 
     /**
      * @property preselected the product the user came from, `null` selects the first one
-     * @property shouldRedirectToActive `Auto`: a currency with an active product opens its Info instead of the picker
+     * @property shouldRedirectToActive a currency with an active product opens its Info instead of the picker; with
+     * [preselected] only that product's Info
      */
     data class Params(
         val userWalletId: UserWalletId,

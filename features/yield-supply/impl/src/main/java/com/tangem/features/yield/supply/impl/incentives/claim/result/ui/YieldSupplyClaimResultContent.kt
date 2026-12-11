@@ -25,7 +25,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.TangemThemeRedesign
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.incentives.claim.result.entity.YieldSupplyClaimResultUM
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import com.tangem.core.res.R as CoreResR
@@ -122,7 +121,7 @@ private fun Footer(onGoToTokenClick: () -> Unit, onGoToYieldClick: () -> Unit) {
             modifier = Modifier.weight(1f),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(R.string.yield_module_claim_go_to_yield_button),
+            text = resourceReference(CoreResR.string.yield_module_claim_go_to_yield_button),
             onClick = onGoToYieldClick,
         )
     }

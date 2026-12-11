@@ -2,14 +2,13 @@ package com.tangem.screens
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.*
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import androidx.compose.ui.test.hasTestTag as withTestTag
-import com.tangem.features.onramp.impl.R as OnrampImplR
 
 class BuyTokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<BuyTokenDetailsPageObject>(semanticsProvider = semanticsProvider) {
@@ -47,12 +46,12 @@ class BuyTokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProv
     }
 
     fun tokenNotSupportedTitle(tokenName: String): KNode = child {
-        hasText(getResourceString(OnrampImplR.string.onramp_token_is_not_supported_banner_title, tokenName))
+        hasText(getResourceString(R.string.onramp_token_is_not_supported_banner_title, tokenName))
         useUnmergedTree = true
     }
 
     val tokenNotSupportedSubtitle: KNode = child {
-        hasText(getResourceString(OnrampImplR.string.onramp_token_is_not_supported_banner_subtitle))
+        hasText(getResourceString(R.string.onramp_token_is_not_supported_banner_subtitle))
         useUnmergedTree = true
     }
 
@@ -77,7 +76,7 @@ class BuyTokenDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProv
     }
 
     val recommendedTitle: KNode = child {
-        hasText(getResourceString(OnrampImplR.string.onramp_recommended_title))
+        hasText(getResourceString(R.string.onramp_recommended_title))
     }
 
     val bestRateTitle: KNode = child {

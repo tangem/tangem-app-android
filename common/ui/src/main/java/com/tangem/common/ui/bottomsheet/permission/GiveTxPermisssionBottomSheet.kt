@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import com.tangem.common.ui.R
 import com.tangem.common.ui.bottomsheet.permission.state.*
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -37,6 +37,7 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Deprecated("Use GiveApprovalComponent")
 @Composable
@@ -48,7 +49,7 @@ fun GiveTxPermissionBottomSheet(config: TangemBottomSheetConfig) {
         containerColor = TangemTheme.colors3.bg.primary,
         titleText = resourceReference(R.string.give_permission_title),
         titleAction = TopAppBarButtonUM.Icon(
-            iconRes = R.drawable.ic_information_24,
+            iconRes = CoreUiR.drawable.ic_information_24,
             onClicked = { isPermissionAlertShow = true },
         ),
         content = { content: GiveTxPermissionBottomSheetConfig ->
@@ -212,7 +213,7 @@ private fun AmountItem(
             )
             if (onChangeApproveType != null) {
                 Icon(
-                    painter = rememberVectorPainter(ImageVector.vectorResource(id = R.drawable.ic_chevron_24)),
+                    painter = rememberVectorPainter(ImageVector.vectorResource(id = CoreUiR.drawable.ic_chevron_24)),
                     contentDescription = null,
                     tint = TangemTheme.colors3.icon.secondary,
                     modifier = Modifier.padding(start = 2.dp),
@@ -287,7 +288,7 @@ private fun DropdownSelector(
                             SpacerWMax()
                             Icon(
                                 painter = rememberVectorPainter(
-                                    image = ImageVector.vectorResource(id = R.drawable.ic_check_24),
+                                    image = ImageVector.vectorResource(id = CoreUiR.drawable.ic_check_24),
                                 ),
                                 tint = color,
                                 contentDescription = null,
@@ -338,6 +339,6 @@ private val previewData = GiveTxPermissionBottomSheetConfig(
         footerText = resourceReference(R.string.swap_give_permission_fee_footer),
         onOpenLearnMoreAboutApproveClick = {},
     ),
-    walletInteractionIcon = R.drawable.ic_tangem_24,
+    walletInteractionIcon = CoreUiR.drawable.ic_tangem_24,
     onCancel = {},
 )

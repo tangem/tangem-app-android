@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.tiers.select
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -13,7 +14,6 @@ import com.tangem.domain.models.account.TangemPayTariffPlanTransition
 import com.tangem.domain.models.account.mainImageUrl
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.features.tangempay.components.TangemPaySelectPlanComponent
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tiers.formatNextBillingDateOrNull
 import com.tangem.features.tangempay.tiers.formatRecurringFeeOrNull
 import kotlinx.collections.immutable.ImmutableList

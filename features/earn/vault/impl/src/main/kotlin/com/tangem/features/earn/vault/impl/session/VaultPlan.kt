@@ -39,6 +39,7 @@ internal data class VaultPlan(
     val preparedAt: Instant,
     val withdrawal: VaultWithdrawalInfo?,
     val gaslessFee: TransactionFeeExtended? = null,
+    override val amountSymbol: String? = null,
 ) : EarnPlan {
 
     override val quoteTtl: Duration = QUOTE_TTL
@@ -47,6 +48,10 @@ internal data class VaultPlan(
         get() = transactions.fold<VaultStepTransaction, BigInteger?>(BigInteger.ZERO) { total, step ->
             step.transaction.ethGasLimit?.let { total?.add(it) }
         }
+
+    /** [toWithdrawalAmount] leaves the amount out when the withdrawal takes the whole position */
+    val isEntireWithdrawal: Boolean
+        get() = batch is VerifiedVaultBatch.Withdrawal && amount == null
 
     /** The Smart Gas quote signs a gas limit per step, and a step given less gas than it needs reverts */
     val isGaslessQuoteShort: Boolean
@@ -57,6 +62,17 @@ internal data class VaultPlan(
                 val needed = step.transaction.ethGasLimit ?: return true
                 needed > signed
             }
+        }
+
+    /**
+     * The steps take their gas limits from the batch and the gas price from [fee]: a deposit fee estimated from a batch
+     * for another amount can cover less gas than the batch sends
+     */
+    val isFeeBelowEstimate: Boolean
+        get() {
+            if (batch !is VerifiedVaultBatch.Deposit || gaslessFee != null) return false
+            val batchGas = totalGasLimit ?: return false
+            return (fee as? Fee.Ethereum)?.let { it.gasLimit < batchGas } == true
         }
 
     fun hasSameCallsAs(other: VaultPlan, networkId: String): Boolean = transactions.size == other.transactions.size &&

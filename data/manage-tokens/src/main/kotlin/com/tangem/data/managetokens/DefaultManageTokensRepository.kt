@@ -20,7 +20,6 @@ import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.datasource.api.tangemTech.models.orDefault
 import com.tangem.data.managetokens.testnet.TestnetTokensStorage
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
 import com.tangem.domain.card.common.extensions.*
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -89,7 +88,7 @@ internal class DefaultManageTokensRepository(
                 val page = distinctPages.startPage(isFirstPage = isFirstBatchFetching)
                 val userWallet = request.params.userWalletId?.let(userWalletsListRepository::getSyncStrict)
 
-                if (userWallet is UserWallet.Cold && userWallet.scanResponse.card.isTestCard) {
+                if (userWallet is UserWallet.Cold && userWallet.cardTypesResolver.isTestCard()) {
                     fetchTestnetCurrencies(userWallet, request.params)
                 } else {
                     fetchCurrencies(
@@ -302,7 +301,7 @@ internal class DefaultManageTokensRepository(
     }
 
     private fun getSupportedBlockchains(userWallet: UserWallet?): List<Blockchain> {
-        return userWallet?.supportedBlockchains(excludedBlockchains)
+        return userWallet?.blockchainSupport(excludedBlockchains)?.supportedBlockchains
             ?: Blockchain.entries.filter {
                 !it.isTestnet() && it !in excludedBlockchains
             }
@@ -341,10 +340,7 @@ internal class DefaultManageTokensRepository(
         userWallet: UserWallet,
         blockchain: Blockchain,
     ): CurrencyUnsupportedState? {
-        val canHandleBlockchain = userWallet.canHandleBlockchain(
-            blockchain = blockchain,
-            excludedBlockchains = excludedBlockchains,
-        )
+        val canHandleBlockchain = userWallet.blockchainSupport(excludedBlockchains).canHandleBlockchain(blockchain)
 
         return if (!canHandleBlockchain) {
             CurrencyUnsupportedState.UnsupportedNetwork(networkName = blockchain.fullName)
@@ -357,33 +353,14 @@ internal class DefaultManageTokensRepository(
         userWallet: UserWallet,
         blockchain: Blockchain,
     ): CurrencyUnsupportedState.Token? {
-        if (userWallet is UserWallet.Hot) {
-            return if (blockchain in hotWalletExcludedBlockchains) {
-                CurrencyUnsupportedState.Token.NetworkTokensUnsupported(networkName = blockchain.fullName)
-            } else {
-                null
-            }
-        }
-
-        if (userWallet !is UserWallet.Cold) {
-            return null
-        }
-
-        val cardTypesResolver = userWallet.scanResponse.cardTypesResolver
-        val supportedTokens = userWallet.scanResponse.card.supportedTokens(
-            cardTypesResolver,
-            excludedBlockchains,
-        )
-
-        return when {
-            // refactor this later by moving all this logic in card config
-            blockchain == Blockchain.Solana && !supportedTokens.contains(Blockchain.Solana) -> {
+        return when (userWallet.blockchainSupport(excludedBlockchains).getTokenUnsupportedReason(blockchain)) {
+            TokenUnsupportedReason.NetworkTokensUnsupported -> {
                 CurrencyUnsupportedState.Token.NetworkTokensUnsupported(networkName = blockchain.fullName)
             }
-            !userWallet.scanResponse.card.canHandleToken(supportedTokens, blockchain, cardTypesResolver) -> {
+            TokenUnsupportedReason.UnsupportedCurve -> {
                 CurrencyUnsupportedState.Token.UnsupportedCurve(networkName = blockchain.fullName)
             }
-            else -> null
+            null -> null
         }
     }
 }

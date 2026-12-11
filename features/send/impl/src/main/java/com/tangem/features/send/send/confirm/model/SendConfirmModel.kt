@@ -23,6 +23,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -83,7 +84,6 @@ import com.tangem.features.send.common.SendBalanceUpdater
 import com.tangem.features.send.common.SendConfirmAlertFactory
 import com.tangem.features.send.common.ui.state.ConfirmUM
 import com.tangem.features.send.common.ui.state.SendSignaturesUM
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.mcp.model.sendIntentReportErrorCode
 import com.tangem.features.send.send.analytics.SendAnalyticHelper
 import com.tangem.features.send.send.confirm.SendConfirmComponent
@@ -310,17 +310,21 @@ internal class SendConfirmModel @Inject constructor(
             feeValue = feeValue,
             reduceAmountBy = confirmData.reduceAmountBy.orZero(),
         )
-        val feeToken = feeCurrencyStatus.currency
         modelScope.launch {
             if (ensureWalletLinkedUseCase(userWallet)) {
-                prepareJointOperation(account = account, amount = sendingAmount, feeToken = feeToken)
+                prepareJointOperation(account = account, amount = sendingAmount, feeStatus = feeCurrencyStatus)
             } else {
                 _uiState.update(SendConfirmSendingStateTransformer(isSending = false))
             }
         }
     }
 
-    private suspend fun prepareJointOperation(account: Account.Joint, amount: BigDecimal, feeToken: CryptoCurrency) {
+    private suspend fun prepareJointOperation(
+        account: Account.Joint,
+        amount: BigDecimal,
+        feeStatus: CryptoCurrencyStatus,
+    ) {
+        val feeToken = feeStatus.currency
         jointSendDelegate
             .prepareOperation(
                 account = account,
@@ -329,7 +333,7 @@ internal class SendConfirmModel @Inject constructor(
                 currencyStatus = params.cryptoCurrencyStatusFlow.value,
                 amount = amount,
                 destinationUM = uiState.value.destinationUM,
-                feeToken = feeToken.takeIf { isFeeInSmartGasToken() } as? CryptoCurrency.Token,
+                feeTokenStatus = feeStatus.takeIf { isFeeInSmartGasToken() },
             )
             .fold(
                 ifLeft = { error ->
@@ -469,7 +473,9 @@ internal class SendConfirmModel @Inject constructor(
             -> Unit
             is JointOperationCreateError.SlotBusy -> alertFactory.getJointSlotBusyState()
             is JointOperationCreateError.AccountNotReady -> alertFactory.getJointAccountNotReadyState()
-            is JointOperationCreateError.NetworkStateMoved -> alertFactory.getJointNetworkStateMovedState()
+            is JointOperationCreateError.NetworkStateMoved,
+            is JointOperationCreateError.RefundReceiverMoved,
+            -> alertFactory.getJointNetworkStateMovedState()
             is JointOperationCreateError.Malicious -> showJointBlockaidSheet(kind = JointBlockaidSheetKind.MALICIOUS)
             is JointOperationCreateError.CompositionMismatch -> {
                 TangemLogger.e("Unable to create the joint operation: $error")
@@ -483,6 +489,7 @@ internal class SendConfirmModel @Inject constructor(
             }
             is JointOperationCreateError.InvalidPayload,
             is JointOperationCreateError.YieldStateReached,
+            is JointOperationCreateError.YieldStateMoved,
             -> {
                 TangemLogger.e("Unable to create the joint operation: $error")
                 alertFactory.getGenericErrorState(onFailedTxEmailClick = { onFailedTxEmailClick(error.toString()) })

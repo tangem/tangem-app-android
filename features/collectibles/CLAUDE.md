@@ -138,8 +138,9 @@ CollectiblesFeatureEntry(userWalletId, startRoute) → DefaultCollectiblesEntryC
 stack's `initialConfiguration` in one `when`; there is no gate and no loader route.
 
 **The wallet and the start screen are decided by `GetCollectiblesEntryUseCase` (`domain/collectibles`) and
-shown by the feed.** The use case takes every unlocked multi-currency wallet and drops those whose account waits
-for the address sync (`MissedDerivation`): none left → `None`, one eligible wallet → `Open`, several →
+shown by the feed.** The use case takes every unlocked multi-currency wallet that can hold the owner key
+(`CollectiblesOwnerDeriver.canDeriveOwner`: HD firmware and a Solana seed key; `isEligible`) and drops those whose
+account waits for the address sync (`MissedDerivation`): none left → `None`, one eligible wallet → `Open`, several →
 `ChooseWallet`; a preferred wallet that can be entered is opened without a choice. `Open` starts on onboarding
 when the account is `NotOnboarded`, on main otherwise. `CollectiblesBlockModel` (`features/feed/impl`, hosted by
 `CollectiblesBlockComponent` inside `FeedTopBlocksComponent`) runs it on a tap and shows the
@@ -149,7 +150,16 @@ picked wallet. The region is not checked here — onboarding and main do it.
 Why there and not here: `CollectiblesFeatureEntry` is a full-screen entry of the root stack, and `Children`
 draws only the active child, so a modal sheet raised inside this feature scrims an empty screen.
 
-Reached from three places: the feed tile (visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
+**All Services opens the onboarding with no wallet** — `CollectiblesChooseWalletFeatureEntry(source)` starts on
+`Onboarding(userWalletId = null)`, on every entry, account or not. "Create account" (a plain tap button: no
+wallet, nothing signed yet) raises the `PortfolioSelectorComponent` in the onboarding's own slot — here it sits over
+the onboarding, not an empty screen. Unlocked multi-currency wallets are enabled except `MissedDerivation`;
+`isAccountCreated` puts an "Added" badge. Once its status is read (never on `Loading`), an added wallet → `replaceAll(Main(id))`; any other runs the usual
+creation for it. The screens above Main take the wallet from the Main below them (`activeWalletId` in
+`DefaultCollectiblesEntryComponent`), never from the entry. Other features gate their entry point on
+`CollectiblesFeatureToggles.isCollectiblesEnabled`.
+
+Reached from three places: the feed tile (shown only while some `isEligible` wallet is not `MissedDerivation`, so locked-only or single-currency users never see it; visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
 via `CollectiblesBlockModel.isVisible`); the `tangem://collectibles[?user_wallet_id=…]` deeplink
 (`impl/deeplink/CollectiblesDeepLinkHandler`, enabled by the same toggle), which pops to the wallet screen, runs the same use
 case and pushes the route — for `ChooseWallet` it first asks `PortfolioSelectorRequester`
@@ -368,7 +378,7 @@ request keeps the known verdict.
   the button's own loader, and creates the account only in an allowed region. An existing account is entered from
   anywhere.
 - **Main** asks with `skipCache = true` on open and on pull-to-refresh and shows the warning banner on `Restricted`;
-  `Unknown` hides it.
+  on `Unknown` it follows `lastKnown` (the verdict cached in this process) and leaves the banner as it was when there is none.
 - **Add funds, "Open for …" (machine details) and Sell back (reward card)** ask with the cache.
 
 Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `Restricted` calls `onRestricted`; `Allowed`

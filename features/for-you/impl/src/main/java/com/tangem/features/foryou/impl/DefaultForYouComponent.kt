@@ -20,6 +20,7 @@ import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioComponent
 import com.tangem.features.commonfeatures.api.managefunds.ManageFundsComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.foryou.ForYouComponent
 import com.tangem.features.foryou.impl.entity.ForYouBottomSheetConfig
 import com.tangem.features.foryou.impl.model.ForYouModel
@@ -57,7 +58,14 @@ internal class DefaultForYouComponent @AssistedInject constructor(
         childFactory = { config, componentContext ->
             when (config) {
                 ForYouBottomSheetConfig.AddToPortfolio -> addToPortfolioChild(componentContext)
-                ForYouBottomSheetConfig.PortfolioSelector -> portfolioSelectorChild(componentContext)
+                ForYouBottomSheetConfig.PortfolioSelector -> portfolioSelectorChild(
+                    componentContext = componentContext,
+                    controller = model.portfolioSelectorController,
+                )
+                ForYouBottomSheetConfig.EarnPortfolioSelector -> portfolioSelectorChild(
+                    componentContext = componentContext,
+                    controller = model.earnPortfolioSelectorController,
+                )
                 is ForYouBottomSheetConfig.ManageFunds -> manageFundsChild(
                     componentContext = componentContext,
                     launchMode = ManageFundsComponent.LaunchMode.FilteredByRawId(config.rawCurrencyId),
@@ -100,16 +108,18 @@ internal class DefaultForYouComponent @AssistedInject constructor(
             ),
         )
 
-    private fun portfolioSelectorChild(componentContext: ComponentContext): ComposableBottomSheetComponent =
-        portfolioSelectorComponentFactory.create(
-            context = childByContext(componentContext),
-            params = PortfolioSelectorComponent.Params(
-                portfolioFetcher = model.portfolioFetcher,
-                controller = model.portfolioSelectorController,
-                bsCallback = model.portfolioSelectorCallback,
-                settings = PortfolioSelectorComponent.Settings(isMultiChoice = true),
-            ),
-        )
+    private fun portfolioSelectorChild(
+        componentContext: ComponentContext,
+        controller: PortfolioSelectorController,
+    ): ComposableBottomSheetComponent = portfolioSelectorComponentFactory.create(
+        context = childByContext(componentContext),
+        params = PortfolioSelectorComponent.Params(
+            portfolioFetcher = model.portfolioFetcher,
+            controller = controller,
+            bsCallback = model.portfolioSelectorCallback,
+            settings = PortfolioSelectorComponent.Settings(isMultiChoice = true),
+        ),
+    )
 
     private fun manageFundsChild(
         launchMode: ManageFundsComponent.LaunchMode,

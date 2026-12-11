@@ -28,6 +28,7 @@ import com.tangem.common.ui.userwallet.CardImage
 import com.tangem.common.ui.userwallet.getBalanceValueAndFlickerState
 import com.tangem.common.ui.userwallet.getInformationValue
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.text.applyBladeBrush
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
 import com.tangem.core.ui.ds.image.TangemDeviceIcon
@@ -42,7 +43,6 @@ import com.tangem.core.ui.res.LocalCanScrollBackward
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.PortfolioSelectorTestTags
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.portfolioselector.converter.PortfolioSelectorGroupPositionsConverter
 import com.tangem.features.commonfeatures.impl.portfolioselector.entity.PortfolioSelectorItemUM
 import com.tangem.features.commonfeatures.impl.portfolioselector.entity.PortfolioSelectorUM

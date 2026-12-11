@@ -2,9 +2,10 @@ package com.tangem.features.collectibles.impl.addfunds
 
 import androidx.compose.runtime.Composable
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.ds2.image.TangemIconUM
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_grid_20
@@ -25,8 +26,8 @@ internal class CollectiblesAddFundsComponent(
                     imageVector = Icons.ic_logo_tangem_20,
                     tintReference = { TangemTheme.colors3.icon.brand },
                 ),
-                title = stringReference("From your Tangem Wallet"),
-                description = stringReference("Use crypto from your wallet to top up your packs account"),
+                title = resourceReference(R.string.collectibles_add_funds_swap_title),
+                description = resourceReference(R.string.collectibles_add_funds_swap_description),
                 onClick = params.callback::onFromTangemWalletClick,
             ),
             CollectiblesAddFundsUM.Item(
@@ -34,8 +35,8 @@ internal class CollectiblesAddFundsComponent(
                     imageVector = Icons.ic_grid_20,
                     tintReference = { TangemTheme.colors3.icon.brand },
                 ),
-                title = stringReference("From another wallet or exchange"),
-                description = stringReference("Send USDC Solana to your account's address"),
+                title = resourceReference(R.string.collectibles_add_funds_receive_title),
+                description = resourceReference(R.string.collectibles_add_funds_receive_description),
                 onClick = params.callback::onFromAnotherWalletClick,
             ),
         ),

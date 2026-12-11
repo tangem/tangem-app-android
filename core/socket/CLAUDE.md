@@ -88,8 +88,8 @@ closes `idleTimeout` (5 s) after the last collector leaves.
 
 ## Rules
 
-- **KSP next to kapt is fine.** Hilt runs on kapt; in a module with both, Gradle runs KSP first, so Hilt
-  sees generated types too. Still return your hand-written interface from `@Provides` — callers and tests
+- **Hilt and the socket processor share one KSP run.** KSP hands generated files to the next round, so
+  Hilt sees `XxxImpl` too. Still return your hand-written interface from `@Provides` — callers and tests
   then depend on the contract, not on `XxxImpl`.
 - **Every abstract function is `@Receive` or `@Send`.** `@Receive`: no parameters, returns `Flow<T>`
   (`StateFlow<SocketState>` is allowed for the state, so `state().value` is a cheap read).

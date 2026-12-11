@@ -5,6 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.ByteArrayKey
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -47,6 +48,7 @@ internal class DefaultMoneyAccountActivationRepositoryTest {
     )
 
     private val userWalletId = UserWalletId("011")
+    private val derivationPath = DerivationPath("m/44'/60'/999997'/0/0")
     private val userWallet: UserWallet = mockk { every { walletId } returns userWalletId }
 
     private val derivedKeys: Map<ByteArrayKey, ExtendedPublicKeysMap> = mapOf(
@@ -78,10 +80,10 @@ internal class DefaultMoneyAccountActivationRepositoryTest {
     @Test
     fun `GIVEN datasource returns data WHEN activate THEN derived keys persisted`() = runTest {
         // Arrange
-        coEvery { authDataSource.produceMoneyAccountData(userWallet) } returns activationData.right()
+        coEvery { authDataSource.produceMoneyAccountData(userWallet, derivationPath) } returns activationData.right()
 
         // Act
-        repository.activateMoneyAccount(userWalletId)
+        repository.activateMoneyAccount(userWalletId, derivationPath)
 
         // Assert
         coVerify(exactly = 1) { derivationsRepository.storeDerivedKeys(userWalletId, derivedKeys) }
@@ -90,10 +92,10 @@ internal class DefaultMoneyAccountActivationRepositoryTest {
     @Test
     fun `GIVEN datasource returns data WHEN activate THEN initial credentials persisted`() = runTest {
         // Arrange
-        coEvery { authDataSource.produceMoneyAccountData(userWallet) } returns activationData.right()
+        coEvery { authDataSource.produceMoneyAccountData(userWallet, derivationPath) } returns activationData.right()
 
         // Act
-        repository.activateMoneyAccount(userWalletId)
+        repository.activateMoneyAccount(userWalletId, derivationPath)
 
         // Assert
         coVerify(exactly = 1) { onboardingRepository.storeInitialCredentials(userWalletId, initialCredentials) }
@@ -102,10 +104,10 @@ internal class DefaultMoneyAccountActivationRepositoryTest {
     @Test
     fun `GIVEN datasource returns data WHEN activate THEN deposit credentials returned`() = runTest {
         // Arrange
-        coEvery { authDataSource.produceMoneyAccountData(userWallet) } returns activationData.right()
+        coEvery { authDataSource.produceMoneyAccountData(userWallet, derivationPath) } returns activationData.right()
 
         // Act
-        val actual = repository.activateMoneyAccount(userWalletId)
+        val actual = repository.activateMoneyAccount(userWalletId, derivationPath)
 
         // Assert
         assertThat(actual).isEqualTo(MoneyAccountDepositCredentials(address = "0xVA", signature = "0xSIG").right())
@@ -115,10 +117,10 @@ internal class DefaultMoneyAccountActivationRepositoryTest {
     fun `GIVEN datasource returns error WHEN activate THEN returns unknown error AND nothing persisted`() = runTest {
         // Arrange
         val cause = IllegalStateException("nope")
-        coEvery { authDataSource.produceMoneyAccountData(userWallet) } returns cause.left()
+        coEvery { authDataSource.produceMoneyAccountData(userWallet, derivationPath) } returns cause.left()
 
         // Act
-        val actual = repository.activateMoneyAccount(userWalletId)
+        val actual = repository.activateMoneyAccount(userWalletId, derivationPath)
 
         // Assert
         assertThat(actual).isEqualTo(MoneyAccountActivationError.Unknown.left())
@@ -129,12 +131,12 @@ internal class DefaultMoneyAccountActivationRepositoryTest {
     @Test
     fun `GIVEN signed data WHEN saving it fails THEN returns persistence failed error`() = runTest {
         // Arrange
-        coEvery { authDataSource.produceMoneyAccountData(userWallet) } returns activationData.right()
+        coEvery { authDataSource.produceMoneyAccountData(userWallet, derivationPath) } returns activationData.right()
         coEvery { derivationsRepository.storeDerivedKeys(userWalletId, derivedKeys) } throws
             IllegalStateException("disk full")
 
         // Act
-        val actual = repository.activateMoneyAccount(userWalletId)
+        val actual = repository.activateMoneyAccount(userWalletId, derivationPath)
 
         // Assert
         assertThat(actual).isEqualTo(MoneyAccountActivationError.PersistenceFailed.left())
@@ -143,10 +145,10 @@ internal class DefaultMoneyAccountActivationRepositoryTest {
     @Test
     fun `GIVEN user cancelled signing WHEN activate THEN returns user cancelled error`() = runTest {
         // Arrange
-        coEvery { authDataSource.produceMoneyAccountData(userWallet) } returns TangemSdkError.UserCancelled().left()
+        coEvery { authDataSource.produceMoneyAccountData(userWallet, derivationPath) } returns TangemSdkError.UserCancelled().left()
 
         // Act
-        val actual = repository.activateMoneyAccount(userWalletId)
+        val actual = repository.activateMoneyAccount(userWalletId, derivationPath)
 
         // Assert
         assertThat(actual).isEqualTo(MoneyAccountActivationError.UserCancelled.left())

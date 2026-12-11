@@ -2,13 +2,13 @@ package com.tangem.features.swap.v2.impl.amount.model
 
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.utils.StringsSigns.PERCENT
 import javax.inject.Inject
 

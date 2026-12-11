@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.extensions.resourceReference
@@ -15,7 +16,6 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.feature.swap.mcp.model.ExchangeIntentAgentUM
 import com.tangem.feature.swap.mcp.model.ExchangeIntentButtonUM
 import com.tangem.feature.swap.mcp.model.ExchangeIntentUM
-import com.tangem.feature.swap.presentation.R
 
 /**
  * What an agent asks the owner to do, before anything is opened: the two currencies over the request, with the agent

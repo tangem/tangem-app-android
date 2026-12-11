@@ -23,6 +23,8 @@ import com.tangem.operations.backup.BackupRepo
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.analytics.CardSdkAnalyticsSender
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.sdk.api.featuretoggles.CardSdkFeatureToggles
 import com.tangem.sdk.AndroidStringLocator
 import com.tangem.sdk.CardSdkFeatureToggles as SdkFeatureToggles
@@ -33,6 +35,7 @@ import com.tangem.sdk.nfc.NfcManager
 import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver
 import com.tangem.sdk.storage.create
 import com.tangem.tap.domain.walletregistration.withBackupColdWalletRegistration
+import com.tangem.tap.routing.utils.CardSdkSupportChatRouter
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Lazy
 import kotlinx.coroutines.runBlocking
@@ -53,6 +56,9 @@ internal class DefaultCardSdkProvider @Inject constructor(
     private val tangemSdkManager: Lazy<TangemSdkManager>,
     private val foregroundActivityProvider: ForegroundActivityProvider,
     private val cardSdkFeatureToggles: CardSdkFeatureToggles,
+    private val simpleRestoreExperiments: SimpleRestoreExperiments,
+    private val cardSdkSupportChatRouter: CardSdkSupportChatRouter,
+    private val cardSdkAnalyticsSender: CardSdkAnalyticsSender,
 ) : CardSdkProvider, CardSdkOwner, BackupServiceProvider {
 
     private val observer = Observer()
@@ -150,7 +156,12 @@ internal class DefaultCardSdkProvider @Inject constructor(
             activity = activity,
             featureToggles = SdkFeatureToggles(
                 isNewUserCodeUiEnabled = cardSdkFeatureToggles.isNewUserCodeFlowsEnabled,
+                isAccessCodeEdgeSpacesEnabled = cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled,
+                isAccessCodeScreensEnabled = { simpleRestoreExperiments.isAccessCodeScreensEnabled },
+                isForgotAccessCodeEnabled = { simpleRestoreExperiments.isForgotAccessCodeEnabled },
             ),
+            onSupportRequested = cardSdkSupportChatRouter::request,
+            onAnalyticsEvent = cardSdkAnalyticsSender::send,
         )
         viewDelegate.sdkConfig = config
 

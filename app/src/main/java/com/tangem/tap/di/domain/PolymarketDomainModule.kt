@@ -45,6 +45,8 @@ import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketPositionsSessionUseCase
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
@@ -60,7 +62,6 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketPositionUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventsBatchFlowUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketRelayerNonceUseCase
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderMarketUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionLiveBuyTermsUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
@@ -76,6 +77,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingBannerUs
 import com.tangem.domain.polymarket.usecase.DismissPolymarketFastTradingBannerUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationStateUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
@@ -86,12 +88,12 @@ import com.tangem.domain.polymarket.usecase.ReconcilePredictionDepositsUseCase
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
+import com.tangem.domain.polymarket.usecase.SyncPredictionSharesBalanceUseCase
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketOnboardingAuthorizationSigning
-import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
@@ -99,6 +101,9 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
+import com.tangem.domain.polymarket.usecase.ConfirmPreparedSessionKeySigningUseCase
+import com.tangem.domain.polymarket.usecase.ReportPolymarketSessionKeyRefusedUseCase
 import com.tangem.domain.polymarket.usecase.SubmitApprovalsUseCase
 import com.tangem.domain.polymarket.usecase.SyncBalanceAllowanceUseCase
 import com.tangem.domain.polymarket.usecase.ValidatePredictionOrderUseCase
@@ -420,14 +425,14 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
-    fun providePolymarketOrderSigningRouter(
+    fun provideGetPredictionOrderSigningRouteUseCase(
         polymarketRepository: PolymarketRepository,
         sessionKeyStore: PolymarketSessionKeyStore,
         tradingStore: PolymarketSessionKeyTradingStore,
         sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
         operationRunner: PolymarketSessionKeyOperationRunner,
         serverClock: PolymarketServerClock,
-    ): PolymarketOrderSigningRouter = PolymarketOrderSigningRouter(
+    ): GetPredictionOrderSigningRouteUseCase = GetPredictionOrderSigningRouteUseCase(
         polymarketRepository = polymarketRepository,
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
@@ -438,16 +443,52 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
-    fun provideGetPredictionOrderSessionKeyWindowUseCase(
-        router: PolymarketOrderSigningRouter,
-        sessionKeyStore: PolymarketSessionKeyStore,
-        stateService: PolymarketSessionKeyStateService,
+    fun provideReportPolymarketSessionKeyRefusedUseCase(
         tradingStore: PolymarketSessionKeyTradingStore,
-    ): GetPredictionOrderSessionKeyWindowUseCase = GetPredictionOrderSessionKeyWindowUseCase(
-        router = router,
-        sessionKeyStore = sessionKeyStore,
-        stateService = stateService,
+        stateService: PolymarketSessionKeyStateService,
+    ): ReportPolymarketSessionKeyRefusedUseCase = ReportPolymarketSessionKeyRefusedUseCase(
         tradingStore = tradingStore,
+        stateService = stateService,
+    )
+
+    @Provides
+    @Singleton
+    fun provideObservePredictionOrderSessionKeyWindowUseCase(
+        stateService: PolymarketSessionKeyStateService,
+        operationRunner: PolymarketSessionKeyOperationRunner,
+        tradingStore: PolymarketSessionKeyTradingStore,
+        sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
+        serverClock: PolymarketServerClock,
+    ): ObservePredictionOrderSessionKeyWindowUseCase = ObservePredictionOrderSessionKeyWindowUseCase(
+        stateService = stateService,
+        operationRunner = operationRunner,
+        tradingStore = tradingStore,
+        sessionCredentialsProvider = sessionCredentialsProvider,
+        clock = serverClock.asClock(),
+    )
+
+    @Provides
+    @Singleton
+    fun provideConfirmPreparedSessionKeySigningUseCase(
+        tradingStore: PolymarketSessionKeyTradingStore,
+        operationRunner: PolymarketSessionKeyOperationRunner,
+        serverClock: PolymarketServerClock,
+    ): ConfirmPreparedSessionKeySigningUseCase = ConfirmPreparedSessionKeySigningUseCase(
+        tradingStore = tradingStore,
+        operationRunner = operationRunner,
+        clock = serverClock.asClock(),
+    )
+
+    @Provides
+    @Singleton
+    fun provideSyncPredictionSharesBalanceUseCase(
+        polymarketRepository: PolymarketRepository,
+        getApiCredentials: GetPolymarketApiCredentialsUseCase,
+        credentialsLock: PolymarketCredentialsLock,
+    ): SyncPredictionSharesBalanceUseCase = SyncPredictionSharesBalanceUseCase(
+        polymarketRepository = polymarketRepository,
+        getApiCredentials = getApiCredentials,
+        credentialsLock = credentialsLock,
     )
 
     @Provides
@@ -455,14 +496,20 @@ internal object PolymarketDomainModule {
     fun provideSubmitPredictionOrderInteractor(
         signOrder: SignPredictionOrderInteractor,
         placeOrder: PlacePredictionOrderUseCase,
-        router: PolymarketOrderSigningRouter,
-        stateService: PolymarketSessionKeyStateService,
+        syncShares: SyncPredictionSharesBalanceUseCase,
+        getSigningRoute: GetPredictionOrderSigningRouteUseCase,
+        confirmPreparedSigning: ConfirmPreparedSessionKeySigningUseCase,
+        reportSessionKeyRefused: ReportPolymarketSessionKeyRefusedUseCase,
+        operationRunner: PolymarketSessionKeyOperationRunner,
         clock: PolymarketServerClock,
     ): SubmitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
         signOrder = signOrder,
         placeOrder = placeOrder,
-        router = router,
-        stateService = stateService,
+        syncShares = syncShares,
+        getSigningRoute = getSigningRoute,
+        confirmPreparedSigning = confirmPreparedSigning,
+        reportSessionKeyRefused = reportSessionKeyRefused,
+        operationRunner = operationRunner,
         clock = clock,
     )
 
@@ -554,6 +601,18 @@ internal object PolymarketDomainModule {
         requisitesStore = requisitesStore,
         depositAddressWriter = depositAddressWriter,
     )
+
+    @Provides
+    @Singleton
+    fun provideCheckPredictionBuyRefusalUseCase(
+        getBalance: GetPolymarketBalanceInteractor,
+    ): CheckPredictionBuyRefusalUseCase = CheckPredictionBuyRefusalUseCase(getBalance = getBalance)
+
+    @Provides
+    @Singleton
+    fun provideCheckPredictionSellRefusalUseCase(
+        positionsRepository: PolymarketPositionsRepository,
+    ): CheckPredictionSellRefusalUseCase = CheckPredictionSellRefusalUseCase(positionsRepository = positionsRepository)
 
     @Provides
     @Singleton
@@ -747,6 +806,7 @@ internal object PolymarketDomainModule {
         sessionKeyStore: PolymarketSessionKeyStore,
         bannerStore: PolymarketFastTradingBannerStore,
         pendingAuthorizations: PolymarketPendingAuthorizationStore,
+        tradingStore: PolymarketSessionKeyTradingStore,
         appCoroutineScope: AppCoroutineScope,
         serverClock: PolymarketServerClock,
     ): PolymarketSessionKeyOperationRunner = PolymarketSessionKeyOperationRunner(
@@ -755,6 +815,7 @@ internal object PolymarketDomainModule {
         sessionKeyStore = sessionKeyStore,
         bannerStore = bannerStore,
         pendingAuthorizations = pendingAuthorizations,
+        tradingStore = tradingStore,
         appScope = appCoroutineScope,
         clock = serverClock.asClock(),
     )

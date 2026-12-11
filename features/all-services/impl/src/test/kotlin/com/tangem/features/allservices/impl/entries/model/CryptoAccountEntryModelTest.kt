@@ -83,7 +83,7 @@ internal class CryptoAccountEntryModelTest {
     private fun TestScope.createModel() = CryptoAccountEntryModel(
         dispatchers = createTestingCoroutineDispatcherProvider(),
         router = router,
-        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
+        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler, mockk(relaxed = true)),
         userWalletsListRepository = userWalletsListRepository,
     )
 

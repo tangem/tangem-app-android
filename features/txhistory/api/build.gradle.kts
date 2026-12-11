@@ -1,6 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.serialization)
     id("configuration")
 }
@@ -18,6 +19,7 @@ dependencies {
     /** Project - Core */
     api(projects.core.decompose)
     api(projects.core.ui)
+    implementation(projects.core.res)
 
     /** Domain models */
     api(projects.domain.models)

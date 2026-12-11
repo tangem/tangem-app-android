@@ -9,12 +9,15 @@ import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToI
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
+import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
+import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -25,6 +28,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toTimeFormat
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.api.ui.EarnRowUM
@@ -32,14 +36,17 @@ import com.tangem.features.earn.flow.api.EarnFlowProduct
 import com.tangem.features.earn.flow.impl.ui.state.EarnAmountUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnConfirmUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnIconsUM
+import com.tangem.features.earn.flow.impl.ui.state.EarnLegalLinkUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnResultUM
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
+import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnProvider
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.product.toUM
+import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.EarnActionInput
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnFlowExit
@@ -50,6 +57,7 @@ import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -63,7 +71,7 @@ internal class EarnFlowConverter @Inject constructor() {
         if (screens.action.input !is EarnActionInput.Amount) return null
         return amount(
             action = screens.action,
-            product = screens.product,
+            product = screens.productOf(state),
             amountState = state.amountState,
             balance = state.maxAmount,
             status = state.status,
@@ -78,6 +86,7 @@ internal class EarnFlowConverter @Inject constructor() {
             callbacks = screens.amountCallbacks,
             source = state.source,
             howItWorks = state.howItWorks,
+            isBalanceHidden = state.isBalanceHidden,
         )
     }
 
@@ -85,7 +94,7 @@ internal class EarnFlowConverter @Inject constructor() {
         val status = state.status ?: return null
         return confirm(
             action = screens.action,
-            product = screens.product,
+            product = screens.productOf(state),
             plan = state.plan ?: state.sentPlan,
             status = status,
             appCurrency = state.appCurrency,
@@ -133,13 +142,15 @@ internal class EarnFlowConverter @Inject constructor() {
         callbacks: EarnAmountCallbacks,
         source: AccountTitleUM? = null,
         howItWorks: EarnHowItWorks? = product.howItWorks,
+        isBalanceHidden: Boolean = false,
     ): EarnAmountUM = EarnAmountUM(
         title = action.title(product.title),
         amountState = amountState.forEarnCard(
             balance = balance,
             status = status,
             source = source,
-            tokenName = if (action.isFromPosition) product.title else status?.currency?.symbol?.let(::stringReference),
+            isBalanceHidden = isBalanceHidden,
+            position = product.takeIf { action.isFromPosition },
         ),
         clickIntents = clickIntents,
         percents = percents(callbacks),
@@ -177,23 +188,16 @@ internal class EarnFlowConverter @Inject constructor() {
         isHoldToConfirm: Boolean,
         callbacks: EarnConfirmCallbacks,
     ): EarnConfirmUM = EarnConfirmUM(
+        title = action.confirmTitle(product.title),
         icons = icons(status, product.provider),
         amountFiat = appCurrency
             ?.let { getFiatReference(plan?.expectedAmount, status.value.fiatRate, it) }
             ?: TextReference.EMPTY,
-        amountCrypto = plan?.expectedAmount
-            ?.let { stringReference(it.format { crypto(status.currency, ignoreSymbolPosition = true) }) }
-            ?: TextReference.EMPTY,
+        amountCrypto = plan?.let { amountCryptoOf(it, status.currency) } ?: TextReference.EMPTY,
         rows = confirmRows(plan?.rows.orEmpty(), appCurrency, callbacks.onInfoClick),
         notice = plan?.notice ?: action.notice,
         notifications = notifications,
-        legal = product.legal?.let { legal ->
-            EarnLegalUM(
-                termsOfUseUrl = legal.termsOfUseUrl,
-                privacyPolicyUrl = legal.privacyPolicyUrl,
-                onClick = callbacks.onLegalClick,
-            )
-        },
+        legal = legalOf(product.legal, action, callbacks.onLegalClick),
         stepLabel = signing.stepLabel,
         primary = TangemButtonUM(
             text = action.label,
@@ -306,6 +310,17 @@ internal class EarnFlowConverter @Inject constructor() {
             )
         }.toImmutableList()
 
+    /** A remote icon falls back to the currency's own while it loads */
+    private fun ImageReference.toIconState(currencyIcon: CurrencyIconState): CurrencyIconState = when (this) {
+        is ImageReference.Res -> CurrencyIconState.CoinIcon(
+            url = null,
+            fallbackResId = resId,
+            isGrayscale = false,
+            shouldShowCustomBadge = false,
+        )
+        is ImageReference.Url -> (currencyIcon as? CurrencyIconState.CoinIcon)?.copy(url = url) ?: currencyIcon
+    }
+
     private fun icons(status: CryptoCurrencyStatus, provider: EarnProvider) = EarnIconsUM(
         currency = iconStateConverter.convert(status.currency),
         provider = provider.icon,
@@ -313,25 +328,31 @@ internal class EarnFlowConverter @Inject constructor() {
 
     /**
      * The shared card writes "2.01 ETH • $…" under the currency name, the Earn layout shows "Balance: 2.01 ETH" under
-     * the symbol, or under the product for a position. [source] loads after the card, so it replaces the title here.
+     * the symbol, or under the product and its provider's icon for a position. [source] loads after the card, so it
+     * replaces the title here.
      */
     private fun AmountState.forEarnCard(
         balance: BigDecimal?,
         status: CryptoCurrencyStatus?,
         source: AccountTitleUM?,
-        tokenName: TextReference?,
+        isBalanceHidden: Boolean,
+        position: EarnFlowProduct?,
     ): AmountState {
         if (this !is AmountState.Data) return this
         return copy(
             accountTitleUM = source ?: accountTitleUM,
-            tokenName = tokenName ?: this.tokenName,
+            tokenName = position?.title ?: status?.currency?.symbol?.let(::stringReference) ?: tokenName,
+            tokenIconState = position?.provider?.icon?.toIconState(tokenIconState) ?: tokenIconState,
             availableBalanceCrypto = if (balance != null && status != null) {
                 resourceReference(
                     id = R.string.common_balance,
-                    formatArgs = wrappedList(balance.format { crypto(status.currency, ignoreSymbolPosition = true) }),
+                    formatArgs = wrappedList(
+                        balance.format { crypto(status.currency, ignoreSymbolPosition = true) }
+                            .orMaskWithStars(isBalanceHidden),
+                    ),
                 )
             } else {
-                availableBalanceCrypto
+                availableBalanceCrypto.orMaskWithStars(isBalanceHidden)
             },
             availableBalanceFiat = TextReference.EMPTY,
         )
@@ -391,6 +412,49 @@ internal data class EarnFlowScreens(
     val resultCallbacks: EarnResultCallbacks,
     val onFeeReload: () -> Unit,
 )
+
+private fun EarnFlowScreens.productOf(state: EarnFlowState): EarnFlowProduct =
+    state.offerTitle?.let { product.copy(title = it) } ?: product
+
+private fun legalOf(legal: EarnLegal?, action: EarnFlowAction, onClick: (String) -> Unit): EarnLegalUM? = when (legal) {
+    is EarnLegal.Documents -> EarnLegalUM.Documents(
+        termsOfUseUrl = legal.termsOfUseUrl,
+        privacyPolicyUrl = legal.privacyPolicyUrl,
+        onClick = onClick,
+    )
+    is EarnLegal.CuratorTerms -> if (action is Deposit) {
+        val curatorTerms = resourceReference(R.string.earn_vault_curator_terms, wrappedList(legal.curatorName))
+        val tangemTerms = resourceReference(R.string.common_tangem_terms)
+        EarnLegalUM.Agreement(
+            caption = resourceReference(
+                id = R.string.earn_vault_terms_agreement,
+                formatArgs = wrappedList(curatorTerms, tangemTerms),
+            ),
+            links = persistentListOf(
+                EarnLegalLinkUM(title = curatorTerms, url = legal.curatorTermsUrl),
+                EarnLegalLinkUM(title = tangemTerms, url = legal.tangemTermsUrl),
+            ),
+            onClick = onClick,
+        )
+    } else {
+        null
+    }
+    null -> null
+}
+
+/** An estimated amount is settled later, so it is shown as approximate */
+private fun amountCryptoOf(plan: EarnPlan, currency: CryptoCurrency): TextReference {
+    val amount = plan.expectedAmount ?: return TextReference.EMPTY
+    val symbol = plan.amountSymbol
+    val formatted = amount.format {
+        if (symbol == null) {
+            crypto(currency, ignoreSymbolPosition = true)
+        } else {
+            crypto(symbol, currency.decimals, ignoreSymbolPosition = true)
+        }
+    }
+    return stringReference(if (plan.isEstimate) "${StringsSigns.APPROXIMATE} $formatted" else formatted)
+}
 
 private val EarnFlowAction.isFromPosition: Boolean
     get() = (input as? EarnActionInput.Amount)?.source == EarnActionInput.Amount.Source.Position

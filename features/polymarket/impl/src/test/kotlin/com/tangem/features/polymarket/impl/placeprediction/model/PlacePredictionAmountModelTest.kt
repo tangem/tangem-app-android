@@ -1,11 +1,13 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
+import com.tangem.utils.StringsSigns.DASH_SIGN
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CompletableDeferred
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
@@ -70,7 +72,7 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
 
             // Assert
             assertThat(model.uiState.value.market.title).isEqualTo("Market question")
-            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo("Yes")
+            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo(stringReference("Yes"))
             assertThat(model.uiState.value.market.outcomePrice).isEqualTo("42¢")
             assertThat((model.uiState.value.order as OrderSideUM.Buy).balance).isEqualTo(BigDecimal("100"))
 
@@ -155,7 +157,7 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
                 advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
                 // Assert
-                assertThat(model.uiState.value.market.outcomeTitle).isEqualTo("Yes")
+                assertThat(model.uiState.value.market.outcomeTitle).isEqualTo(stringReference("Yes"))
                 coVerify(exactly = 1) {
                     getQuoteUseCase(
                         any(),
@@ -795,7 +797,61 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
-        fun `GIVEN a priced quote WHEN refresh fails THEN header keeps the last price`() = runTest {
+        fun `GIVEN a priced buy quote WHEN refresh fails and recovers THEN header price dashed and restored`() = runTest {
+            // Arrange
+            coEvery { getQuoteUseCase(any(), request = any()) } returnsMany listOf(
+                createQuote().copy(averagePrice = BigDecimal("0.61")).right(),
+                PredictionOrderQuoteError.Network.left(),
+                createQuote().copy(averagePrice = BigDecimal("0.64")).right(),
+            )
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+            model.onResume()
+            model.onAmountChange(value = "10")
+            advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+            val priced = model.uiState.value.market
+
+            // Act
+            advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS + 1)
+            val failed = model.uiState.value
+            advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS + 1)
+            val restored = model.uiState.value
+
+            // Assert
+            assertThat(priced.outcomePrice).isEqualTo("61¢")
+            assertThat(failed.market).isEqualTo(priced.copy(isPriceUnavailable = true))
+            assertThat(failed.market.priceLabel()).isEqualTo(DASH_SIGN)
+            assertThat(failed.isReadyToPlace).isFalse()
+            assertThat(restored.market).isEqualTo(priced.copy(outcomePrice = "64¢"))
+            assertThat(restored.market.priceLabel()).isEqualTo("64¢")
+
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN first buy quote fails WHEN amount entered THEN header price dashed`() = runTest {
+            // Arrange
+            coEvery { getQuoteUseCase(any(), request = any()) } returns PredictionOrderQuoteError.Network.left()
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+            model.onResume()
+
+            // Act
+            model.onAmountChange(value = "10")
+            advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+
+            // Assert
+            val state = model.uiState.value
+            assertThat(state.quote).isInstanceOf(QuoteUM.Error::class.java)
+            assertThat(state.market.isPriceUnavailable).isTrue()
+            assertThat(state.market.priceLabel()).isEqualTo(DASH_SIGN)
+            assertThat(state.isReadyToPlace).isFalse()
+
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a failed buy quote dashed the price WHEN amount changed THEN header shows the last price`() = runTest {
             // Arrange
             coEvery { getQuoteUseCase(any(), request = any()) } returnsMany listOf(
                 createQuote().copy(averagePrice = BigDecimal("0.61")).right(),
@@ -807,16 +863,44 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
             model.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
             val priced = model.uiState.value.market
+            advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS + 1)
+            val failed = model.uiState.value.market
 
             // Act
-            advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS + 1)
+            model.onAmountChange(value = "12")
 
             // Assert
-            assertThat(model.uiState.value.market).isEqualTo(priced)
-            assertThat(priced.outcomePrice).isEqualTo("61¢")
+            val state = model.uiState.value
+            assertThat(failed.priceLabel()).isEqualTo(DASH_SIGN)
+            assertThat(state.quote).isEqualTo(QuoteUM.Loading)
+            assertThat(state.market).isEqualTo(priced)
+            assertThat(state.market.priceLabel()).isEqualTo("61¢")
 
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN a failed price request dashed the price WHEN amount changed THEN header price stays dashed`() =
+            runTest {
+                // Arrange
+                coEvery { getPriceUseCase(assetId = any(), side = any()) } returns
+                    PredictionPriceError.MarketClosed.left()
+                val model = createAmountModel(testScope = this)
+                advanceUntilIdle()
+                model.onResume()
+                advanceTimeBy(delayTimeMillis = 1)
+
+                // Act
+                model.onAmountChange(value = "10")
+
+                // Assert
+                val state = model.uiState.value
+                assertThat(state.priceError).isNotNull()
+                assertThat(state.market.isPriceUnavailable).isTrue()
+                assertThat(state.market.priceLabel()).isEqualTo(DASH_SIGN)
+
+                model.onDestroy()
+            }
 
         @Test
         fun `GIVEN a priced quote WHEN liquidity disappears and returns THEN header price hidden and restored`() =
@@ -913,6 +997,40 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.amountCaption)
                     .isNotInstanceOf(AmountCaptionUM.BelowMinimum::class.java)
                 assertThat(model.uiState.value.quote).isInstanceOf(QuoteUM.Content::class.java)
+
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a failed buy quote dashed the price WHEN slippage applied THEN header shows the last price`() =
+            runTest {
+                // Arrange
+                coEvery { getQuoteUseCase(any(), request = any()) } returnsMany listOf(
+                    createQuote().copy(averagePrice = BigDecimal("0.61")).right(),
+                    PredictionOrderQuoteError.Network.left(),
+                )
+                val route = slot<PlacePredictionRoute.Slippage>()
+                every { router.push(capture(route), any()) } returns Unit
+                val model = createAmountModel(testScope = this)
+                advanceUntilIdle()
+                model.onResume()
+                model.onAmountChange(value = "10")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                val priced = model.uiState.value.market
+                advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS + 1)
+                val failed = model.uiState.value.market
+
+                // Act
+                model.onSlippageClick()
+                model.onPause()
+                route.captured.onConfirm(BigDecimal("5"))
+
+                // Assert
+                val state = model.uiState.value
+                assertThat(failed.priceLabel()).isEqualTo(DASH_SIGN)
+                assertThat(state.quote).isEqualTo(QuoteUM.Loading)
+                assertThat(state.market).isEqualTo(priced)
+                assertThat(state.market.priceLabel()).isEqualTo("61¢")
 
                 model.onDestroy()
             }
@@ -1299,7 +1417,7 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
             assertThat(order.position).isEqualTo(SellPositionUM.Held(available = BigDecimal("51.234567")))
             assertThat(order.balance).isEqualTo(BigDecimal("100"))
             assertThat(model.uiState.value.market.title).isEqualTo("Will the event happen?")
-            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo("Yes")
+            assertThat(model.uiState.value.market.outcomeTitle).isEqualTo(stringReference("Yes"))
             assertThat(model.uiState.value.market.entryPrice).isEqualTo("35.6¢")
             assertThat(model.uiState.value.collateral.tokenSymbol).isEqualTo("pUSD")
             coVerify(exactly = 1) { getEventUseCase(any(), eventId = EVENT_ID) }

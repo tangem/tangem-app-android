@@ -1,6 +1,6 @@
 package com.tangem.features.collectibles.impl.stories.model
 
-import android.view.SurfaceView
+import android.view.TextureView
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
@@ -95,12 +95,12 @@ internal class CollectiblesStoriesModel @Inject constructor(
         videoPlayer.setRunning(isVideoRunning())
     }
 
-    private fun onSurfaceAttach(surfaceView: SurfaceView) {
-        videoPlayer.attachSurface(surfaceView)
+    private fun onSurfaceAttach(textureView: TextureView) {
+        videoPlayer.attachSurface(textureView)
     }
 
-    private fun onSurfaceDetach(surfaceView: SurfaceView) {
-        videoPlayer.detachSurface(surfaceView)
+    private fun onSurfaceDetach(textureView: TextureView) {
+        videoPlayer.detachSurface(textureView)
     }
 
     private fun showSlide(index: Int) {

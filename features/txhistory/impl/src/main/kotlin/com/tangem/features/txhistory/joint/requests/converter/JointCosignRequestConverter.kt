@@ -1,5 +1,6 @@
 package com.tangem.features.txhistory.joint.requests.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.ContentSubtitle
 import com.tangem.core.ui.components.transactions.state.TxIcon
@@ -14,13 +15,13 @@ import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.txhistory.converter.toSubtitle
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.joint.requests.model.JointCosignRequest
 import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
 import java.math.BigInteger
+import com.tangem.core.ui.R as CoreUiR
 
 internal class JointCosignRequestConverter(
     private val currency: CryptoCurrency,
@@ -39,7 +40,7 @@ internal class JointCosignRequestConverter(
         onClick = { onClick(request.operation.operationId) },
     )
 
-    // The sheet of switching Yield Mode is not there yet, so such a row opens nothing
+    // A repeated approve and a lone withdraw have no sheet, so such a row opens nothing
     private fun yield(request: JointCosignRequest.Yield): TransactionItemUM = when (val intent = request.yield.intent) {
         is JointYieldIntent.Send -> sending(
             request = request,
@@ -51,11 +52,13 @@ internal class JointCosignRequestConverter(
             request = request,
             title = resourceReference(R.string.transaction_history_enabling_yield_mode),
             direction = ContentSubtitle.Direction.TO,
+            onClick = { onClick(request.operation.operationId) },
         )
         is JointYieldIntent.Disable -> yieldMode(
             request = request,
             title = resourceReference(R.string.transaction_history_disabling_yield_mode),
             direction = ContentSubtitle.Direction.FROM,
+            onClick = { onClick(request.operation.operationId) },
         )
         is JointYieldIntent.Approve -> yieldMode(
             request = request.copy(balance = null),
@@ -92,6 +95,7 @@ internal class JointCosignRequestConverter(
         request: JointCosignRequest.Yield,
         title: TextReference,
         direction: ContentSubtitle.Direction,
+        onClick: () -> Unit = {},
     ) = TransactionItemUM.Content(
         txHash = request.operation.operationId,
         amount = request.balance?.formatted(),
@@ -102,9 +106,9 @@ internal class JointCosignRequestConverter(
         subtitle = ContentSubtitle.Provider(
             direction = direction,
             name = resourceReference(R.string.yield_module_provider),
-            iconResId = R.drawable.img_aave_22,
+            iconResId = CoreUiR.drawable.img_aave_22,
         ),
-        onClick = {},
+        onClick = onClick,
     )
 
     private fun JointCosignRequest.status(): TransactionItemUM.Content.Status {

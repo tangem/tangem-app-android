@@ -7,6 +7,7 @@ import com.tangem.domain.hotwallet.GetAccessCodeSkippedUseCase
 import com.tangem.domain.hotwallet.GetUpgradeBannerClosureTimestampUseCase
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.hotwallet.IsAccessCodeSimpleUseCase
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.hotwallet.IsHotWalletBalanceThresholdReachedUseCase
 import com.tangem.domain.hotwallet.SetAccessCodeSkippedUseCase
 import com.tangem.domain.hotwallet.SetHotWalletBalanceThresholdReachedUseCase
@@ -104,5 +105,11 @@ internal object HotWalletDomainModule {
         hotWalletRepository: HotWalletRepository,
     ): SetHotWalletBalanceThresholdReachedUseCase {
         return SetHotWalletBalanceThresholdReachedUseCase(hotWalletRepository)
+    }
+
+    @Provides
+    @Singleton
+    fun provideIsFirstMobileWalletUseCase(hotWalletRepository: HotWalletRepository): IsFirstMobileWalletUseCase {
+        return IsFirstMobileWalletUseCase(hotWalletRepository)
     }
 }

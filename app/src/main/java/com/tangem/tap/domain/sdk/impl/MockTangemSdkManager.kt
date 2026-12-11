@@ -2,6 +2,7 @@ package com.tangem.tap.domain.sdk.impl
 
 import androidx.annotation.DrawableRes
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.tangem.Message
 import com.tangem.common.CompletionResult
@@ -20,10 +21,12 @@ import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.jointaccount.model.JointAccountSignResult
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.model.TangemPayInitialData
 import com.tangem.domain.tangempay.model.MoneyAccountActivationData
+import com.tangem.domain.tangempay.model.WalletKeysAndTangemPayData
 import com.tangem.lib.auth.session.DeviceRegistrar
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.operations.derivation.DerivationTaskResponse
@@ -128,11 +131,16 @@ class MockTangemSdkManager(
     override suspend fun resetToFactorySettings(
         cardId: String,
         allowsRequestAccessCodeFromRepository: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources?,
     ): CompletionResult<Boolean> {
         return CompletionResult.Success(true)
     }
 
-    override suspend fun resetBackupCard(cardNumber: Int, userWallet: UserWallet.Cold): CompletionResult<Boolean> {
+    override suspend fun resetBackupCard(
+        cardNumber: Int,
+        userWallet: UserWallet.Cold,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<Boolean> {
         return CompletionResult.Success(true)
     }
 
@@ -144,21 +152,31 @@ class MockTangemSdkManager(
         return CompletionResult.Success(Unit)
     }
 
-    override suspend fun setPasscode(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setPasscode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
 
-    override suspend fun setAccessCode(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setAccessCode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
 
-    override suspend fun setLongTap(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setLongTap(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
 
     override suspend fun setAccessCodeRecoveryEnabled(
         cardId: String?,
         enabled: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources?,
     ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
@@ -244,7 +262,23 @@ class MockTangemSdkManager(
         error("Not implemented")
     }
 
+    override suspend fun deriveWalletKeysAndProduceTangemPayData(
+        userWallet: UserWallet.Cold,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        isTangemPayRequired: Boolean,
+    ): Either<Throwable, WalletKeysAndTangemPayData> {
+        return when (val result = MockProvider.getDerivationTaskResponse()) {
+            is CompletionResult.Failure -> result.error.left()
+            is CompletionResult.Success -> WalletKeysAndTangemPayData(
+                walletDerivedKeys = result.data.entries,
+                tangemPay = if (isTangemPayRequired) NotImplementedError().left() else null,
+                registration = ColdWalletRegistrationOutcome.Registered,
+            ).right()
+        }
+    }
+
     override suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData> {
         error("Not implemented")
@@ -252,6 +286,14 @@ class MockTangemSdkManager(
 
     override suspend fun getWithdrawalSignature(
         hash: String,
+        preflightReadFilter: PreflightReadFilter,
+    ): Either<Throwable, WithdrawalSignatureResult> {
+        return WithdrawalSignatureResult.Success(signature = "12".repeat(n = 64) + "1b").right()
+    }
+
+    override suspend fun signTangemPayHash(
+        hash: String,
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, WithdrawalSignatureResult> {
         return WithdrawalSignatureResult.Success(signature = "12".repeat(n = 64) + "1b").right()

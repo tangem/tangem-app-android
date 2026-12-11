@@ -18,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
@@ -26,7 +27,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.feature.swap.mcp.model.ExchangeIntentAgentUM
-import com.tangem.feature.swap.presentation.R
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Who asks for the swap and what they ask: the agent's icon and verified host, or a generic name, over the request.
@@ -60,7 +61,7 @@ internal fun ExchangeIntentAgentDetails(
 
 @Composable
 private fun AgentIdentity(iconUrl: String?, label: TextReference) {
-    val unknownAgent = painterResource(R.drawable.ic_mcp_unknown_agent_16)
+    val unknownAgent = painterResource(CoreUiR.drawable.ic_mcp_unknown_agent_16)
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),

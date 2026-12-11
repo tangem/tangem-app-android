@@ -19,6 +19,7 @@ import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.model.stakekit.transaction.ActionParams
 import com.tangem.domain.staking.model.stakekit.transaction.StakingGasEstimate
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.CreateApprovalTransactionUseCase
 import com.tangem.domain.transaction.usecase.GetFeeUseCase
@@ -59,6 +60,7 @@ internal class StakeKitFeeLoaderTest {
     private val estimateGasUseCase: EstimateGasUseCase = mockk()
     private val isFeeApproximateUseCase: IsFeeApproximateUseCase = mockk()
     private val createApprovalTransactionUseCase: CreateApprovalTransactionUseCase = mockk()
+    private val stakingFeatureToggles: StakingFeatureToggles = mockk()
 
     @BeforeEach
     fun setUp() {
@@ -68,7 +70,9 @@ internal class StakeKitFeeLoaderTest {
             estimateGasUseCase,
             isFeeApproximateUseCase,
             createApprovalTransactionUseCase,
+            stakingFeatureToggles,
         )
+        every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns false
         every { isFeeApproximateUseCase(any(), any()) } returns false
         every { stateController.value } returns uiState()
     }
@@ -444,6 +448,26 @@ internal class StakeKitFeeLoaderTest {
         }
 
         @Test
+        fun `GIVEN v2 validation enabled WHEN getFee THEN approval fee estimated for integration spender`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns true
+
+            // Act
+            polygonLoader().load(Captured())
+
+            // Assert
+            coVerify(exactly = 1) {
+                createApprovalTransactionUseCase(
+                    cryptoCurrencyStatus = status(currency = polygonToken),
+                    userWalletId = realUserWallet.walletId,
+                    amount = BigDecimal.TEN,
+                    contractAddress = polygonToken.contractAddress,
+                    spenderAddress = "0x5e3Ef299fDDf15eAa0432E6e66473ace8c13D908",
+                )
+            }
+        }
+
+        @Test
         fun `GIVEN allowance covers amount WHEN getFee THEN gas estimated instead of approval`() = runTest {
             // Arrange
             every { stateController.value } returns uiState(
@@ -732,6 +756,7 @@ internal class StakeKitFeeLoaderTest {
         estimateGasUseCase = estimateGasUseCase,
         isFeeApproximateUseCase = isFeeApproximateUseCase,
         createApprovalTransactionUseCase = createApprovalTransactionUseCase,
+        stakingFeatureToggles = stakingFeatureToggles,
         cryptoCurrencyStatusProvider = statusProvider,
         userWallet = userWallet,
         integration = integration,

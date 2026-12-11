@@ -3,6 +3,7 @@ package com.tangem.features.feed.crypto.categories.model
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
@@ -16,7 +17,6 @@ import com.tangem.features.feed.crypto.categories.MarketCategorySelection
 import com.tangem.features.feed.crypto.categories.model.transformer.MarketCategorySelectorTransformer
 import com.tangem.features.feed.crypto.categories.ui.state.MarketCategorySelectorFooterUM
 import com.tangem.features.feed.crypto.categories.ui.state.MarketCategorySelectorUM
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.transformer.update

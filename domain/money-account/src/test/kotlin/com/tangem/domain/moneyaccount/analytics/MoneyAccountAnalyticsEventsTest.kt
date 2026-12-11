@@ -1,25 +1,37 @@
 package com.tangem.domain.moneyaccount.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AccountState
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.ActionRequiredKind
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AddFundsMethod
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.AmountErrorReason
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.BalanceBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositCurrency
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.DepositRail
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckResult
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckScreen
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientCheckWaitBand
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.RecipientType
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents.SendMethod
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.ProductSet
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal class MoneyAccountAnalyticsEventsTest {
 
@@ -86,6 +98,85 @@ internal class MoneyAccountAnalyticsEventsTest {
                 ),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.EUR,
+                    plan = tariffPlan(isBasicTier = false),
+                    products = ProductSet.CARD_AND_ACCOUNT,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf(
+                    "currency" to "eur",
+                    "plan" to "plus",
+                    "products" to "card+account",
+                ),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.EUR,
+                    plan = tariffPlan(isBasicTier = true),
+                    products = ProductSet.CARD,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf(
+                    "currency" to "eur",
+                    "plan" to "basic",
+                    "products" to "card",
+                ),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.EUR,
+                    plan = null,
+                    products = null,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf("currency" to "eur"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OpenAccountScreenOpened(
+                    currency = MoneyAccountCurrency.USD,
+                    plan = tariffPlan(isBasicTier = true),
+                    products = ProductSet.CARD,
+                ),
+                expectedId = "[Cash Account] Open Account Screen Opened",
+                expectedParams = mapOf(
+                    "currency" to "usd",
+                    "plan" to "basic",
+                    "products" to "card",
+                ),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountTermsScreenOpened(currency = MoneyAccountCurrency.EUR),
+                expectedId = "[Cash Account] Account Terms Screen Opened",
+                expectedParams = mapOf("currency" to "eur"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountTermsScreenOpened(currency = MoneyAccountCurrency.USD),
+                expectedId = "[Cash Account] Account Terms Screen Opened",
+                expectedParams = mapOf("currency" to "usd"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountActionRequiredShown(
+                    currency = MoneyAccountCurrency.EUR,
+                    kind = ActionRequiredKind.INFORMATION,
+                ),
+                expectedId = "[Cash Account] Account Action Required Shown",
+                expectedParams = mapOf("currency" to "eur", "kind" to "information"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountActionRequiredShown(
+                    currency = MoneyAccountCurrency.EUR,
+                    kind = ActionRequiredKind.ADDRESS_PROOF,
+                ),
+                expectedId = "[Cash Account] Account Action Required Shown",
+                expectedParams = mapOf("currency" to "eur", "kind" to "address_proof"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountVerifiedScreenOpened(currency = MoneyAccountCurrency.EUR),
+                expectedId = "[Cash Account] Account Verified Screen Opened",
+                expectedParams = mapOf("currency" to "eur"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.AddFundsClicked(),
                 expectedId = "[Cash Account] Button - Add Funds",
             ),
@@ -120,6 +211,11 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("currency" to "mxn"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = DepositCurrency.EUR),
+                expectedId = "[Cash Account] Add Funds Bank Details Shown",
+                expectedParams = mapOf("currency" to "eur"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown(currency = null),
                 expectedId = "[Cash Account] Add Funds Bank Details Shown",
             ),
@@ -140,6 +236,14 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("route_state" to "active", "currency" to "mxn", "rail" to "spei"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(
+                    currency = DepositCurrency.EUR,
+                    rail = DepositRail.SEPA,
+                ),
+                expectedId = "[Cash Account] Account Details Screen Opened",
+                expectedParams = mapOf("route_state" to "active", "currency" to "eur", "rail" to "sepa"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.DetailsFieldCopied(
                     field = "routing_number",
                     currency = DepositCurrency.USD,
@@ -153,9 +257,19 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("field" to "clabe", "currency" to "mxn"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.DetailsFieldCopied(field = "iban", currency = DepositCurrency.EUR),
+                expectedId = "[Cash Account] Details Field Copied",
+                expectedParams = mapOf("field" to "iban", "currency" to "eur"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.DetailsShared(currency = DepositCurrency.MXN),
                 expectedId = "[Cash Account] Details Shared",
                 expectedParams = mapOf("currency" to "mxn"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.DetailsShared(currency = DepositCurrency.EUR),
+                expectedId = "[Cash Account] Details Shared",
+                expectedParams = mapOf("currency" to "eur"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.AccountDetailsScreenOpened(currency = null, rail = null),
@@ -233,6 +347,11 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("method" to "bank_transfer", "currency" to "mxn"),
             ),
             MethodModel(
+                method = AddFundsMethod.BANK_TRANSFER,
+                currency = DepositCurrency.EUR,
+                expectedParams = mapOf("method" to "bank_transfer", "currency" to "eur"),
+            ),
+            MethodModel(
                 method = AddFundsMethod.WALLET,
                 currency = DepositCurrency.USD,
                 expectedParams = mapOf("method" to "wallet"),
@@ -272,6 +391,11 @@ internal class MoneyAccountAnalyticsEventsTest {
                 expectedParams = mapOf("rail" to "spei"),
             ),
             EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = BankRail.SEPA),
+                expectedId = "[VA Transfer] VA Offramp Recipient Selected",
+                expectedParams = mapOf("rail" to "sepa"),
+            ),
+            EventModel(
                 event = MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = null),
                 expectedId = "[VA Transfer] VA Offramp Recipient Selected",
             ),
@@ -283,6 +407,19 @@ internal class MoneyAccountAnalyticsEventsTest {
                 event = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.SPEI),
                 expectedId = "[VA Transfer] VA Offramp Amount Screen Opened",
                 expectedParams = mapOf("rail" to "spei"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.SEPA),
+                expectedId = "[VA Transfer] VA Offramp Amount Screen Opened",
+                expectedParams = mapOf("rail" to "sepa"),
+            ),
+            EventModel(
+                event = MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(
+                    rail = BankRail.SEPA,
+                    reason = AmountErrorReason.BELOW_MINIMUM,
+                ),
+                expectedId = "[VA Transfer] VA Offramp Amount Error Shown",
+                expectedParams = mapOf("rail" to "sepa", "reason" to "below_minimum"),
             ),
             EventModel(
                 event = MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.WIRE),
@@ -389,6 +526,123 @@ internal class MoneyAccountAnalyticsEventsTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RecipientCheckFinished {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN check outcome WHEN event created THEN id and params match the spec`(model: RecipientCheckModel) {
+            // Act
+            val event = MoneyAccountAnalyticsEvents.OfframpRecipientCheckFinished(
+                orderId = "order-1",
+                rail = BankRail.SEPA,
+                result = model.result,
+                shownOn = model.shownOn,
+                waitBand = model.waitBand,
+            )
+
+            // Assert
+            assertThat(event.id).isEqualTo("[VA Transfer] VA Offramp Recipient Check Finished")
+            assertThat(event.params).isEqualTo(model.expectedParams)
+        }
+
+        @Test
+        fun `GIVEN one order read on both places WHEN events created THEN they share one one-time id`() {
+            // Act
+            val onWaitScreen = recipientCheckFinished(orderId = "order-1", shownOn = RecipientCheckScreen.WAIT_SCREEN)
+            val onBanner = recipientCheckFinished(orderId = "order-1", shownOn = RecipientCheckScreen.BANNER)
+            val otherOrder = recipientCheckFinished(orderId = "order-2", shownOn = RecipientCheckScreen.BANNER)
+
+            // Assert
+            assertThat(onBanner.oneTimeEventId).isEqualTo(onWaitScreen.oneTimeEventId)
+            assertThat(otherOrder.oneTimeEventId).isNotEqualTo(onWaitScreen.oneTimeEventId)
+        }
+
+        private fun recipientCheckFinished(orderId: String, shownOn: RecipientCheckScreen) =
+            MoneyAccountAnalyticsEvents.OfframpRecipientCheckFinished(
+                orderId = orderId,
+                rail = BankRail.SEPA,
+                result = RecipientCheckResult.READY,
+                shownOn = shownOn,
+                waitBand = RecipientCheckWaitBand.UNDER_30_SECONDS,
+            )
+
+        private fun provideTestModels() = listOf(
+            RecipientCheckModel(
+                result = RecipientCheckResult.READY,
+                shownOn = RecipientCheckScreen.WAIT_SCREEN,
+                waitBand = RecipientCheckWaitBand.UNDER_30_SECONDS,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "ready",
+                    "shown_on" to "wait_screen",
+                    "wait_band" to "<30s",
+                ),
+            ),
+            RecipientCheckModel(
+                result = RecipientCheckResult.READY,
+                shownOn = RecipientCheckScreen.BANNER,
+                waitBand = RecipientCheckWaitBand.FROM_1_HOUR_TO_24_HOURS,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "ready",
+                    "shown_on" to "banner",
+                    "wait_band" to "1h-24h",
+                ),
+            ),
+            RecipientCheckModel(
+                result = RecipientCheckResult.REFUSED,
+                shownOn = RecipientCheckScreen.WAIT_SCREEN,
+                waitBand = RecipientCheckWaitBand.FROM_30_SECONDS_TO_1_HOUR,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "refused",
+                    "shown_on" to "wait_screen",
+                    "wait_band" to "30s-1h",
+                    "reason" to "unspecified",
+                ),
+            ),
+            RecipientCheckModel(
+                result = RecipientCheckResult.REFUSED,
+                shownOn = RecipientCheckScreen.BANNER,
+                waitBand = RecipientCheckWaitBand.OVER_24_HOURS,
+                expectedParams = mapOf(
+                    "rail" to "sepa",
+                    "result" to "refused",
+                    "shown_on" to "banner",
+                    "wait_band" to ">24h",
+                    "reason" to "unspecified",
+                ),
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RecipientCheckWaitBandOf {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN wait for the check WHEN band picked THEN band value matches the spec`(model: WaitBandModel) {
+            // Act
+            val actual = RecipientCheckWaitBand.of(model.wait)
+
+            // Assert
+            assertThat(actual.value).isEqualTo(model.expectedValue)
+        }
+
+        private fun provideTestModels() = listOf(
+            WaitBandModel(wait = (-5).seconds, expectedValue = "<30s"),
+            WaitBandModel(wait = 29.seconds, expectedValue = "<30s"),
+            WaitBandModel(wait = 30.seconds, expectedValue = "30s-1h"),
+            WaitBandModel(wait = 59.minutes, expectedValue = "30s-1h"),
+            WaitBandModel(wait = 1.hours, expectedValue = "1h-24h"),
+            WaitBandModel(wait = 24.hours, expectedValue = "1h-24h"),
+            WaitBandModel(wait = 24.hours + 1.seconds, expectedValue = ">24h"),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class AmountErrorShown {
 
         @ParameterizedTest
@@ -439,13 +693,16 @@ internal class MoneyAccountAnalyticsEventsTest {
             RouteModel(credentials = ACH, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = WIRE, expectedCurrency = "usd", expectedRail = "ach_wire"),
             RouteModel(credentials = SPEI, expectedCurrency = "mxn", expectedRail = "spei"),
+            RouteModel(credentials = SEPA, expectedCurrency = "eur", expectedRail = "sepa"),
         )
 
         private fun provideRouteListModels() = listOf(
             RouteListModel(credentials = listOf(ACH), expectedCurrency = "usd"),
             RouteListModel(credentials = listOf(ACH, WIRE), expectedCurrency = "usd"),
             RouteListModel(credentials = listOf(SPEI), expectedCurrency = "mxn"),
+            RouteListModel(credentials = listOf(SEPA), expectedCurrency = "eur"),
             RouteListModel(credentials = listOf(ACH, SPEI), expectedCurrency = null),
+            RouteListModel(credentials = listOf(ACH, SEPA), expectedCurrency = null),
             RouteListModel(credentials = emptyList(), expectedCurrency = null),
         )
     }
@@ -468,6 +725,7 @@ internal class MoneyAccountAnalyticsEventsTest {
             SendMethodModel(rail = BankRail.ACH, expectedValue = "bank_transfer_ach"),
             SendMethodModel(rail = BankRail.WIRE, expectedValue = "bank_transfer_wire"),
             SendMethodModel(rail = BankRail.SPEI, expectedValue = "bank_transfer_spei"),
+            SendMethodModel(rail = BankRail.SEPA, expectedValue = "bank_transfer_sepa"),
         )
     }
 
@@ -522,6 +780,15 @@ internal class MoneyAccountAnalyticsEventsTest {
         )
     }
 
+    private fun tariffPlan(isBasicTier: Boolean) = TangemPayTariffPlan(
+        id = "plan",
+        tierId = if (isBasicTier) "BASIC" else "PLUS",
+        isBasicTier = isBasicTier,
+        name = "Plan",
+        programName = "program",
+        descriptionItems = emptyList(),
+    )
+
     data class EventModel(
         val event: MoneyAccountAnalyticsEvents,
         val expectedId: String,
@@ -536,6 +803,15 @@ internal class MoneyAccountAnalyticsEventsTest {
 
     data class ReasonModel(val reason: AmountErrorReason, val expectedValue: String)
 
+    data class RecipientCheckModel(
+        val result: RecipientCheckResult,
+        val shownOn: RecipientCheckScreen,
+        val waitBand: RecipientCheckWaitBand,
+        val expectedParams: Map<String, String>,
+    )
+
+    data class WaitBandModel(val wait: Duration, val expectedValue: String)
+
     data class SendMethodModel(val rail: BankRail, val expectedValue: String)
 
     data class RouteModel(val credentials: BankCredentials, val expectedCurrency: String, val expectedRail: String)
@@ -546,6 +822,7 @@ internal class MoneyAccountAnalyticsEventsTest {
         val ACH = MockBankCredentials.bankCredentials(rail = "ACH")
         val WIRE = MockBankCredentials.bankCredentials(rail = "WIRE")
         val SPEI = MockBankCredentials.speiBankCredentials()
+        val SEPA = MockBankCredentials.sepaBankCredentials()
     }
 
     data class BandModel(val amount: BigDecimal, val expectedValue: String)

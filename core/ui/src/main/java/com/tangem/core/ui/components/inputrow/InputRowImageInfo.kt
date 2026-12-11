@@ -28,6 +28,7 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Input row component with selector
@@ -181,7 +182,7 @@ private class InputRowImageInfoPreviewDataProvider : PreviewParameterProvider<In
                 title = stringReference("Validator"),
                 subtitle = stringReference("Binance"),
                 caption = combinedReference(
-                    resourceReference(R.string.staking_details_apr),
+                    resourceReference(CoreResR.string.staking_details_apr),
                     annotatedReference(
                         buildAnnotatedString {
                             append(" ")
@@ -203,7 +204,7 @@ private class InputRowImageInfoPreviewDataProvider : PreviewParameterProvider<In
                 title = stringReference("Validator"),
                 subtitle = stringReference("Binance"),
                 caption = combinedReference(
-                    resourceReference(R.string.staking_details_apr),
+                    resourceReference(CoreResR.string.staking_details_apr),
                     annotatedReference(
                         buildAnnotatedString {
                             append(" ")

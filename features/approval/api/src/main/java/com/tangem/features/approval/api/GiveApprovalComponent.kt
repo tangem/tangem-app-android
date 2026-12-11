@@ -20,6 +20,7 @@ interface GiveApprovalComponent : ComposableBottomSheetComponent, ComposableModu
         val isHoldToConfirm: Boolean = false,
         val isResetApproval: Boolean = false,
         val isTronGaslessSupported: Boolean = false,
+        val isExactApprovalOnly: Boolean = false,
         val callback: Callback,
     )
 

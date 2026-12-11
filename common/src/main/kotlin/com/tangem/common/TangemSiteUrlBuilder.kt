@@ -46,5 +46,9 @@ class TangemSiteUrlBuilder @Inject constructor(
             "https://tangem.com/en/help-center/tangem-wallet-core-functionality/how-to-swap-coins-and-tokens/"
 
         const val YIELD_MODE_TERMS_URL = "https://tangem.com/docs/en/yield-mode-terms.pdf"
+
+        const val TERMS_OF_SERVICE_URL = "https://tangem.com/tangem_tos.html"
+
+        const val PRIVACY_POLICY_URL = "https://tangem.com/privacy-policy.html"
     }
 }

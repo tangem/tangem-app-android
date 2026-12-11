@@ -8,6 +8,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.features.feed.analytics.FeedSectionAnalyticsEvent
 import com.tangem.features.feed.analytics.FeedSortPeriod
@@ -28,7 +29,6 @@ import com.tangem.features.feed.crypto.categories.MarketCategoryFilterController
 import com.tangem.features.feed.crypto.categories.MarketCategoryResolver
 import com.tangem.features.feed.crypto.categories.MarketCategorySelection
 import com.tangem.features.feed.crypto.categories.MarketCategorySelectorRoute
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.features.feed.crypto.model.entity.FeedCryptoTabBottomSheetConfig
 import com.tangem.features.feed.crypto.model.list.MarketPulseCategory
@@ -595,6 +595,27 @@ internal class CryptoFeedTabModelTest {
         assertThat(actions.reloadCategoryIds()).containsExactly(null)
         assertThat(model.chip()).isInstanceOf(TangemFilterItemUM.Inactive::class.java)
     }
+
+    @Test
+    fun `GIVEN a category the user picked WHEN a reset request lands THEN the list is unfiltered and not reported`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            filterController.onSelectionApplied(selectionOf(id = "layer-1", name = "Layer 1"))
+            advanceUntilIdle()
+
+            // Act
+            pendingFilter.value = FeedEntryFilter(tabId = FeedTabId.Crypto, shouldResetFilters = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(actions.reloadCategoryIds()).containsExactly(null, "layer-1", null).inOrder()
+            assertThat(model.chip()).isInstanceOf(TangemFilterItemUM.Inactive::class.java)
+            assertThat(sectionEvents()).containsExactly(
+                FeedSectionAnalyticsEvent.SelectCategory(section = "Crypto", categoryId = "layer-1"),
+            )
+        }
 
     @Test
     fun `GIVEN a deeplink for another tab WHEN the tab opens THEN it is left alone and the list is unfiltered`() =

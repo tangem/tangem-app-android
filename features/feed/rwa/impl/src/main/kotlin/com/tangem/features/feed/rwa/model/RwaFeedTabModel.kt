@@ -6,7 +6,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.state.BottomSheetState
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
@@ -216,7 +216,7 @@ internal class RwaFeedTabModel @Inject constructor(
 
     private fun onDeeplinkFilter(filter: FeedEntryFilter) {
         feedEntryController.consumeFilter()
-        deeplinkCategory.park(categoryId = filter.categoryId)
+        deeplinkCategory.park(categoryId = filter.categoryId, shouldReset = filter.shouldResetFilters)
         deeplinkSheetFilter = filter.takeIf { it.sheet == FeedFilterSheet.Category }
 
         // still loading: onCategoriesLoaded applies the parked id as soon as the tree arrives

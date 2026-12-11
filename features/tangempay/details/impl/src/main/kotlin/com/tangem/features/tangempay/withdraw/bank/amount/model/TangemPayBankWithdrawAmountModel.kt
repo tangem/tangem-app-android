@@ -5,6 +5,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
@@ -50,6 +51,7 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     private val networkFeeLoader: BankWithdrawNetworkFeeLoader,
+    urlOpener: UrlOpener,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawAmountComponent.Params>()
@@ -76,6 +78,7 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
             onSheetDismiss = ::closeSheet,
             onContinueClick = ::onContinueClick,
             onRetryClick = ::loadNetworkFee,
+            onPartnerLinkClick = urlOpener::openUrl,
         ),
     )
 
@@ -101,9 +104,8 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
         )
 
     init {
-        reportScreenOpened()
+        startOnceShown()
         reportAmountErrors()
-        loadNetworkFee()
         combine(
             flow = params.draft,
             flow2 = params.options,
@@ -159,6 +161,14 @@ internal class TangemPayBankWithdrawAmountModel @Inject constructor(
 
     fun onScreenVisibilityChanged(isVisible: Boolean) {
         isScreenVisible.value = isVisible
+    }
+
+    private fun startOnceShown() {
+        modelScope.launch {
+            isScreenVisible.first { isVisible -> isVisible }
+            reportScreenOpened()
+            loadNetworkFee()
+        }
     }
 
     private fun reportScreenOpened() {

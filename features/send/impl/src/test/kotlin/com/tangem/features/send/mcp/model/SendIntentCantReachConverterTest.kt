@@ -1,7 +1,7 @@
 package com.tangem.features.send.mcp.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.send.impl.R
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.stringReference

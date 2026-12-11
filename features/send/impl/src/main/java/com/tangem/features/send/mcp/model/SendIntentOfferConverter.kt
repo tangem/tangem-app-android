@@ -1,6 +1,7 @@
 package com.tangem.features.send.mcp.model
 
 import com.tangem.common.ui.extensions.networkIconResId
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -8,7 +9,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.mcp.models.McpAgent
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.transaction.models.SendIntent
-import com.tangem.features.send.impl.R
 import com.tangem.utils.converter.Converter
 import javax.inject.Inject
 

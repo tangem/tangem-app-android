@@ -10,23 +10,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.PredictionAccountResIcon
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.surface.TangemSurface
+import com.tangem.core.ui.extensions.orMaskWithStars
+import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.core.ui.utils.parseToBigDecimal
-import com.tangem.domain.polymarket.approval.PolymarketContracts
-import com.tangem.features.polymarket.impl.common.PolymarketConst
+import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.features.polymarket.impl.common.formatPolymarketEnteredAmount
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
+import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.PaymentAmountErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.balance
-import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import java.math.BigDecimal
 
@@ -36,6 +37,8 @@ internal fun PredictionPaymentBlock(
     amountValue: String,
     payout: BigDecimal?,
     order: OrderSideUM,
+    shortfall: PaymentAmountErrorUM?,
+    isBalanceHidden: Boolean,
     modifier: Modifier = Modifier,
 ) {
     TangemSurface(modifier = modifier, color = TangemTheme.colors3.bg.secondary, shape = PolymarketCardShape) {
@@ -43,9 +46,9 @@ internal fun PredictionPaymentBlock(
             modifier = Modifier.padding(all = 16.dp),
             verticalArrangement = Arrangement.spacedBy(space = 24.dp),
         ) {
-            SourceHeader(order = order)
+            SourceHeader(order = order, isBalanceHidden = isBalanceHidden)
             when (order) {
-                is OrderSideUM.Buy -> BuyAmountRow(amountValue = amountValue, payout = payout)
+                is OrderSideUM.Buy -> BuyAmountRow(amountValue = amountValue, payout = payout, shortfall = shortfall)
                 is OrderSideUM.Sell -> SellAmountRow(
                     amountValue = amountValue,
                     payout = payout,
@@ -56,7 +59,7 @@ internal fun PredictionPaymentBlock(
 }
 
 @Composable
-private fun SourceHeader(order: OrderSideUM) {
+private fun SourceHeader(order: OrderSideUM, isBalanceHidden: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(space = 2.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(space = 4.dp),
@@ -76,14 +79,14 @@ private fun SourceHeader(order: OrderSideUM) {
         HeaderText(
             text = stringResourceSafe(
                 R.string.common_balance,
-                order.balance.formatPolymarketMoney(),
+                order.balance.formatPolymarketMoney().orMaskWithStars(isBalanceHidden),
             ),
         )
     }
 }
 
 @Composable
-private fun BuyAmountRow(amountValue: String, payout: BigDecimal?) {
+private fun BuyAmountRow(amountValue: String, payout: BigDecimal?, shortfall: PaymentAmountErrorUM?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(space = 12.dp),
@@ -94,8 +97,7 @@ private fun BuyAmountRow(amountValue: String, payout: BigDecimal?) {
             verticalArrangement = Arrangement.spacedBy(space = 4.dp),
         ) {
             Text(
-                text = amountValue.parseToBigDecimal(PolymarketConst.COLLATERAL_DISPLAY_DECIMALS)
-                    .formatPolymarketEnteredAmount(),
+                text = formatSummaryBuyAmount(amountValue),
                 style = TangemTheme.typography3.heading.medium,
                 color = TangemTheme.colors3.text.primary,
             )
@@ -109,6 +111,13 @@ private fun BuyAmountRow(amountValue: String, payout: BigDecimal?) {
                     ),
                     status = TangemBadge.Status.Success,
                     size = TangemBadge.Size.X4,
+                )
+            }
+            if (shortfall != null) {
+                Text(
+                    text = shortfall.text.resolveReference(),
+                    style = TangemTheme.typography3.caption.medium,
+                    color = TangemTheme.colors3.text.status.error,
                 )
             }
         }
@@ -135,7 +144,7 @@ private fun SellAmountRow(amountValue: String, payout: BigDecimal?) {
             Text(
                 text = stringResourceSafe(
                     R.string.prediction_close_selling_tokens,
-                    amountValue.parseToBigDecimal(PolymarketContracts.SHARE_DECIMALS).formatPolymarketShares(),
+                    formatSummarySellShares(amountValue),
                 ),
                 style = TangemTheme.typography3.caption.medium,
                 color = TangemTheme.colors3.text.secondary,
@@ -144,6 +153,12 @@ private fun SellAmountRow(amountValue: String, payout: BigDecimal?) {
         PredictionAccountResIcon(size = AccountIconSize.Default)
     }
 }
+
+internal fun formatSummaryBuyAmount(amountValue: String): String =
+    (amountValue.parseBigDecimalOrNull() ?: BigDecimal.ZERO).formatPolymarketEnteredAmount()
+
+internal fun formatSummarySellShares(amountValue: String): String =
+    (amountValue.parseBigDecimalOrNull() ?: BigDecimal.ZERO).formatPolymarketShares()
 
 @Composable
 private fun HeaderText(text: String) {

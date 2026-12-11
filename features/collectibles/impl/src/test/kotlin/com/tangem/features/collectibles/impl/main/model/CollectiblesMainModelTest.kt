@@ -458,12 +458,25 @@ internal class CollectiblesMainModelTest {
                 status = CollectiblesRegionStatus.Restricted(countryCode = "ZZ"),
                 expected = resourceReference(R.string.collectibles_region_restrictions_subtitle),
             ),
+            BannerModel(
+                status = CollectiblesRegionStatus.Unknown(
+                    lastKnown = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+                ),
+                expected = resourceReference(
+                    R.string.collectibles_region_restrictions_description_region,
+                    wrappedList(CountryNames.getDisplayName("US")),
+                ),
+            ),
+            BannerModel(
+                status = CollectiblesRegionStatus.Unknown(lastKnown = CollectiblesRegionStatus.Allowed),
+                expected = null,
+            ),
         )
 
         @Test
         fun `GIVEN the region check fails WHEN the screen opens THEN no banner is shown`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
 
             // Act
             val model = createModel(testScope = this)
@@ -495,11 +508,37 @@ internal class CollectiblesMainModelTest {
         }
 
         @Test
-        fun `GIVEN a restricted region WHEN the refresh check fails THEN the banner is gone`() = runTest {
+        fun `GIVEN a restricted region WHEN refreshed in it again THEN the banner stays`() = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns
+                CollectiblesRegionStatus.Restricted(countryCode = "US")
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onRefresh()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.regionRestrictionDescription).isEqualTo(
+                resourceReference(
+                    R.string.collectibles_region_restrictions_description_region,
+                    wrappedList(CountryNames.getDisplayName("US")),
+                ),
+            )
+            coVerify(exactly = 2) { getRegionStatusUseCase(coldWallet.walletId, skipCache = true) }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideFailedRefreshLastKnown")
+        fun `GIVEN a restricted region WHEN the refresh check fails THEN the banner stays`(
+            lastKnown: CollectiblesRegionStatus?,
+        ) = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returnsMany listOf(
-                CollectiblesRegionStatus.Restricted(countryCode = null),
-                CollectiblesRegionStatus.Unknown,
+                CollectiblesRegionStatus.Restricted(countryCode = "US"),
+                CollectiblesRegionStatus.Unknown(lastKnown = lastKnown),
             )
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -509,9 +548,19 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.regionRestrictionDescription).isNull()
+            assertThat(model.uiState.value.regionRestrictionDescription).isEqualTo(
+                resourceReference(
+                    R.string.collectibles_region_restrictions_description_region,
+                    wrappedList(CountryNames.getDisplayName("US")),
+                ),
+            )
             model.onDestroy()
         }
+
+        private fun provideFailedRefreshLastKnown() = listOf(
+            null,
+            CollectiblesRegionStatus.Restricted(countryCode = "US"),
+        )
 
         @Test
         fun `GIVEN a restricted region WHEN add funds clicked THEN the restriction is shown instead of the sheet`() =
@@ -552,7 +601,7 @@ internal class CollectiblesMainModelTest {
         @Test
         fun `GIVEN the region check fails WHEN add funds clicked THEN the top up sheet opens`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
             val model = createModel(testScope = this)
             val slot = FakeSlotHost(model.bottomSheetNavigation)
             statusFlow.value = PRICED_VAULT
@@ -927,6 +976,28 @@ internal class CollectiblesMainModelTest {
             }
 
         @Test
+        fun `GIVEN a failed pack banner WHEN get assistance clicked THEN it is reported as a failed open pack`() =
+            runTest {
+                // Arrange
+                val model = createResumedModel(packs = listOf(OPEN_FAILED))
+
+                // Act
+                requireNotNull(model.uiState.value.pendingPacks.single().button).onClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.GetAssistanceScreenOpened(
+                            source = CollectiblesAnalyticsEvent.SupportSource.FailedOpenPack,
+                            type = CollectiblesAnalyticsEvent.ActivityType.PurchasePack,
+                        ),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN a failed pack banner WHEN it is closed THEN the pack is dismissed`() = runTest {
             // Arrange
             val model = createResumedModel(packs = listOf(OPEN_FAILED))
@@ -998,6 +1069,68 @@ internal class CollectiblesMainModelTest {
                 }
                 model.onDestroy()
             }
+
+        @ParameterizedTest
+        @MethodSource("provideFailedRefreshLastKnown")
+        fun `GIVEN a restricted region WHEN one refresh fails THEN region restrictions is not sent again`(
+            lastKnown: CollectiblesRegionStatus?,
+        ) = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returnsMany listOf(
+                CollectiblesRegionStatus.Restricted(countryCode = "US"),
+                CollectiblesRegionStatus.Unknown(lastKnown = lastKnown),
+                CollectiblesRegionStatus.Restricted(countryCode = "US"),
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onRefresh()
+            advanceUntilIdle()
+            model.onRefresh()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                        countryCode = "US",
+                        source = RegionRestrictionSource.Main,
+                    ),
+                )
+            }
+            coVerify(exactly = 3) { getRegionStatusUseCase(coldWallet.walletId, skipCache = true) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN the check fails after a restriction WHEN the screen opens THEN region restrictions is sent once`() =
+            runTest {
+                // Arrange
+                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown(
+                    lastKnown = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+                )
+
+                // Act
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                            countryCode = "US",
+                            source = RegionRestrictionSource.Main,
+                        ),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        private fun provideFailedRefreshLastKnown() = listOf(
+            null,
+            CollectiblesRegionStatus.Restricted(countryCode = "US"),
+        )
 
         @Test
         fun `GIVEN an allowed region WHEN the screen opens THEN region restrictions is not sent`() = runTest {

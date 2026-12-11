@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.tokensummary.model.converter
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.foryou.impl.tokensummary.entity.BottomButtonUM
 import com.tangem.features.foryou.impl.tokensummary.model.SwapHolding

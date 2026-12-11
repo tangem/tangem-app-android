@@ -1,5 +1,9 @@
 [
     {
+        "name": "TWI_1979_OFFRAMP_USD_ACCOUNT_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "WALLET_CONNECT_BITCOIN_ENABLED",
         "version": "undefined"
     },
@@ -9,6 +13,10 @@
     },
     {
         "name": "TWI_1785_JOINT_ACCOUNT_YIELD_MODE_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "TWI_1934_JOINT_SHORT_FLOW_ENABLED",
         "version": "undefined"
     },
     {
@@ -26,6 +34,10 @@
     {
         "name": "TWI_1720_ALL_SERVICES_ENABLED",
         "version": "6.12"
+    },
+    {
+        "name": "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+        "version": "6.13"
     },
     {
         "name": "AND_19514_CATEGORY_FILTERS_REDESIGN_ENABLED",
@@ -48,6 +60,10 @@
         "version": "undefined"
     },
     {
+        "name": "AND_20589_ACCESS_CODE_EDGE_SPACES_ENABLED",
+        "version": "6.13"
+    },
+    {
         "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
         "version": "6.12"
     },
@@ -57,7 +73,7 @@
     },
     {
         "name": "AND_20241_KOTLINX_NETWORK_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
         "name": "AND_20127_SOLANA_PNFT_UNIVERSAL_API_ENABLED",
@@ -74,5 +90,13 @@
     {
         "name": "AND_20133_DEVICE_KEY_MIGRATION_ENABLED",
         "version": "6.12"
+    },
+    {
+        "name": "AND_19990_USER_TOKENS_V2_ENABLED",
+        "version": "6.13"
+    },
+    {
+        "name": "AND_20365_DPOP_SERVER_TIME_ENABLED",
+        "version": "6.13"
     }
 ]

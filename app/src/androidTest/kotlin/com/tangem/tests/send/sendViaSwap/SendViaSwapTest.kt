@@ -15,7 +15,6 @@ import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.getWireMockRequestCountByQueryParam
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.domain.models.scan.ProductType
 import com.tangem.scenarios.*
 import com.tangem.screens.*
@@ -422,7 +421,7 @@ class SendViaSwapTest : BaseTestCase() {
         val swapTokenName = "Ethereum"
         val main = "MAIN"
         val inputAmount = "0.001"
-        val swapHistoryTitle = getResourceString(CoreUiR.string.common_swapping)
+        val swapHistoryTitle = getResourceString(R.string.common_swapping)
         val bitcoinBalanceScenarioName = "bitcoin_utxo"
         val bitcoinBalanceScenarioState = "BalanceHotWalletSvS"
         val assetsScenarioName = "express_api_assets"
@@ -523,7 +522,7 @@ class SendViaSwapTest : BaseTestCase() {
         val hotWalletScenarioState = "USDTHotWalletSvS"
         val ethNetworkBalanceScenarioName = "eth_network_balance"
         val ethNetworkBalanceScenarioState = "Started"
-        val swapHistoryTitle = getResourceString(CoreUiR.string.common_swapping)
+        val swapHistoryTitle = getResourceString(R.string.common_swapping)
 
         setupHooks().run {
 

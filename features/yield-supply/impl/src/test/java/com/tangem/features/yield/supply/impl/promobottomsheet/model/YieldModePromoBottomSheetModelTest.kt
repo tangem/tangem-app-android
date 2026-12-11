@@ -5,6 +5,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -15,7 +16,6 @@ import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics.CloseMethod
 import com.tangem.features.yield.supply.api.promobottomsheet.YieldModePromoBottomSheetComponent
 import com.tangem.features.yield.supply.api.promobottomsheet.YieldModePromoOffer
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.formatter.formatApyValue
 import com.tangem.features.yield.supply.impl.promobottomsheet.entity.YieldModePromoBottomSheetUM
 import com.tangem.test.core.ProvideTestModels
@@ -79,9 +79,9 @@ internal class YieldModePromoBottomSheetModelTest {
             pluralReference(R.plurals.yield_module_main_promo_tokens_count, count = 36, formatArgs = wrappedList(36)),
         )
         assertThat(state.tokenIconUrls).containsExactly(
-            "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/tether.png",
             "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/usd-coin.png",
             "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/dai.png",
+            "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/tether.png",
         ).inOrder()
         model.onDestroy()
     }

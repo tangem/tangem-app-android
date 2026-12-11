@@ -42,6 +42,7 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.res.R as CoreResR
 
 private const val HALF_PERIOD_MS = 1800 // half period; full cycle (Reverse) = 3.6s
 private const val START_DELAY_MS = 500
@@ -75,7 +76,7 @@ internal fun ChooseTokenPulseButton(onClick: () -> Unit, modifier: Modifier = Mo
     } else {
         SecondarySmallButton(
             config = SmallButtonConfig(
-                text = resourceReference(R.string.common_choose_token),
+                text = resourceReference(CoreResR.string.common_choose_token),
                 icon = TangemButtonIconPosition.End(R.drawable.ic_chevron_24),
                 onClick = onClick,
             ),
@@ -132,7 +133,7 @@ private fun PulsingChooseTokenPill(onClick: () -> Unit, modifier: Modifier = Mod
         ) {
             Text(
                 modifier = Modifier.padding(vertical = 4.dp),
-                text = resourceReference(R.string.common_choose_token).resolveReference(),
+                text = resourceReference(CoreResR.string.common_choose_token).resolveReference(),
                 color = TangemTheme.colors3.text.primary,
                 maxLines = 1,
                 style = TangemTheme.typography.button,

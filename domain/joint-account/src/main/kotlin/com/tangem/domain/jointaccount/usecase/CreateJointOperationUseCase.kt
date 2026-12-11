@@ -7,10 +7,10 @@ import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
-import arrow.core.right
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
+import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
@@ -25,16 +25,13 @@ import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
 import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
-import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
-import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
-import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.supplier.find
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.network.Network
-import java.math.BigInteger
 
 /**
  * Creates an operation of a joint account — a transfer in [prepare], several calls in one `SafeTx` in
@@ -50,22 +47,27 @@ class CreateJointOperationUseCase(
     private val gasBuilder: SafeTxGasBuilder,
     private val compositionChecker: SafeCompositionChecker,
     private val networkReader: JointNetworkReader,
-    private val payloadCodec: JointTransferPayloadCodec,
-    private val batchCodec: JointBatchPayloadCodec,
-    private val yieldCodec: JointYieldPayloadCodec,
+    private val payloadFactory: JointOperationPayloadFactory,
+    private val callsReader: JointOperationCallsReader,
     private val blockaidGate: JointOperationBlockaidGate,
     private val ownerAddressResolver: JointOwnerAddressResolver,
     private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
+    private val refundReceiverProvider: JointRefundReceiverProvider,
 ) {
 
+    /**
+     * @param feeModuleAddress the Yield Module that holds [gasToken]: the operation then ends with a withdraw of
+     * the fee, see [SafeTxGasBuilder.buildWithFeeWithdraw]
+     */
     suspend fun prepare(
         account: Account.Joint,
         network: Network,
         intent: JointTransferIntent,
         gasToken: SafeGasToken,
+        feeModuleAddress: String? = null,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> =
         prepare(account = account, network = network, gasToken = gasToken) { safeAddress ->
-            createInnerCall(intent = intent, safeAddress = safeAddress).map { call -> Payload(call = call) }
+            payloadFactory.transfer(intent = intent, safeAddress = safeAddress, feeModuleAddress = feeModuleAddress)
         }
 
     /** [calls] run in order as one operation: all of them or none */
@@ -76,26 +78,33 @@ class CreateJointOperationUseCase(
         gasToken: SafeGasToken,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> =
         prepare(account = account, network = network, gasToken = gasToken) { safeAddress ->
-            createBatchCall(calls = calls, safeAddress = safeAddress).map { call ->
-                Payload(call = call, innerCalls = calls)
-            }
+            payloadFactory.batch(calls = calls, safeAddress = safeAddress)
         }
 
+    /** @param feeModuleAddress as in [prepare]; turning the mode off returns the token itself, so it needs none */
     suspend fun prepareYield(
         account: Account.Joint,
         network: Network,
         intent: JointYieldIntent,
         gasToken: SafeGasToken,
+        feeModuleAddress: String? = null,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> =
         prepare(account = account, network = network, gasToken = gasToken) { safeAddress ->
-            createYieldPayload(intent = intent, safeAddress = safeAddress)
+            val isFeeReturned = intent is JointYieldIntent.Disable &&
+                intent.tokenContract.equals(gasToken.address, ignoreCase = true)
+
+            payloadFactory.yield(
+                intent = intent,
+                safeAddress = safeAddress,
+                feeModuleAddress = feeModuleAddress.takeUnless { isFeeReturned },
+            )
         }
 
     private suspend fun prepare(
         account: Account.Joint,
         network: Network,
         gasToken: SafeGasToken,
-        createPayload: (safeAddress: String) -> Either<JointOperationCreateError, Payload>,
+        createPayload: (safeAddress: String) -> Either<JointOperationCreateError, JointOperationPayload>,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> = either {
         val userWalletId = account.accountId.userWalletId
 
@@ -153,7 +162,7 @@ class CreateJointOperationUseCase(
             }
 
             signAndCreate(prepared = prepared).fold(
-                ifLeft = { error -> rebuildAfterNetworkMoved(prepared = prepared, error = error).bind() },
+                ifLeft = { error -> rebuildAfterStateMoved(prepared = prepared, error = error).bind() },
                 ifRight = {
                     // The operation exists on the backend, so a failed refresh must not fail the creation — the list
                     // catches up on the next fetch; only success is never reported before this read completes
@@ -164,18 +173,27 @@ class CreateJointOperationUseCase(
             )
         }
 
-    private suspend fun rebuildAfterNetworkMoved(
+    private suspend fun rebuildAfterStateMoved(
         prepared: PreparedJointOperation.Creation,
         error: JointOperationCreateError,
     ): Either<JointOperationCreateError, SubmitResult.Rebuilt> = either {
-        ensure(error is JointOperationCreateError.NetworkStateMoved && !prepared.isRebuilt) { error }
+        val isRefundReceiverMoved = error is JointOperationCreateError.RefundReceiverMoved
+        ensure(!prepared.isRebuilt && (isRefundReceiverMoved || error is JointOperationCreateError.NetworkStateMoved)) {
+            error
+        }
+        if (isRefundReceiverMoved) refundReceiverProvider.invalidate()
 
         val rebuilt = with(prepared) {
             checkBuildAndVerify(
                 account = account,
                 network = network,
                 jointAccount = jointAccount,
-                payload = Payload(call = call, innerCalls = innerCalls),
+                payload = JointOperationPayload(
+                    call = call,
+                    innerCalls = innerCalls,
+                    feeModuleAddress = feeModuleAddress,
+                    isGasSimulated = isGasSimulated,
+                ),
                 gasToken = gasToken,
                 chainId = chainId,
                 safeAddress = safeAddress,
@@ -190,7 +208,7 @@ class CreateJointOperationUseCase(
         account: Account.Joint,
         network: Network,
         jointAccount: JointAccount,
-        payload: Payload,
+        payload: JointOperationPayload,
         gasToken: SafeGasToken,
         chainId: Long,
         safeAddress: String,
@@ -229,6 +247,8 @@ class CreateJointOperationUseCase(
             jointAccount = jointAccount,
             call = payload.call,
             innerCalls = payload.innerCalls,
+            feeModuleAddress = payload.feeModuleAddress,
+            isGasSimulated = payload.isGasSimulated,
             gasToken = gasToken,
             chainId = chainId,
             safeAddress = safeAddress,
@@ -239,15 +259,28 @@ class CreateJointOperationUseCase(
     private suspend fun buildSafeTx(
         account: Account.Joint,
         network: Network,
-        payload: Payload,
+        payload: JointOperationPayload,
         gasToken: SafeGasToken,
     ): Either<Throwable, SafeTx> {
         val userWalletId = account.accountId.userWalletId
+        val feeModuleAddress = payload.feeModuleAddress
 
-        return if (payload.innerCalls.isEmpty()) {
-            gasBuilder.build(userWalletId = userWalletId, network = network, call = payload.call, gasToken = gasToken)
-        } else {
-            gasBuilder.buildBatch(
+        return when {
+            feeModuleAddress != null -> buildSafeTxWithFeeWithdraw(
+                account = account,
+                network = network,
+                payload = payload,
+                gasToken = gasToken,
+                feeModuleAddress = feeModuleAddress,
+            )
+            payload.innerCalls.isEmpty() -> gasBuilder.build(
+                userWalletId = userWalletId,
+                network = network,
+                call = payload.call,
+                gasToken = gasToken,
+                isGasSimulated = payload.isGasSimulated,
+            )
+            else -> gasBuilder.buildBatch(
                 userWalletId = userWalletId,
                 network = network,
                 multiSendCall = payload.call,
@@ -255,6 +288,25 @@ class CreateJointOperationUseCase(
                 gasToken = gasToken,
             )
         }
+    }
+
+    private suspend fun buildSafeTxWithFeeWithdraw(
+        account: Account.Joint,
+        network: Network,
+        payload: JointOperationPayload,
+        gasToken: SafeGasToken,
+        feeModuleAddress: String,
+    ): Either<Throwable, SafeTx> {
+        val feeToken = gasToken as? SafeGasToken.Token
+            ?: return IllegalStateException("The coin is not held by the Yield Module").left()
+
+        return gasBuilder.buildWithFeeWithdraw(
+            userWalletId = account.accountId.userWalletId,
+            network = network,
+            calls = payload.innerCalls.ifEmpty { listOf(payload.call) },
+            gasToken = feeToken,
+            moduleAddress = feeModuleAddress,
+        )
     }
 
     private suspend fun signAndCreate(
@@ -301,76 +353,21 @@ class CreateJointOperationUseCase(
             .getOrElse { raise(error) }
 
         val inFlight = supplier.find(accountId = accountId)?.inFlightOperations?.get(prepared.chainId)
-        val isCreated = inFlight?.isCreatedBy(ownerAddress = prepared.ownerAddress, call = prepared.call) == true
+        // Compared to what the SafeTx carries: with a withdraw of the fee it is more than the operation's own call
+        val carried = with(prepared.safeTx) { SafeInnerCall(to = to, value = value, data = data) }
+        val isCreated = inFlight?.isCreatedBy(ownerAddress = prepared.ownerAddress, call = carried) == true
         ensure(isCreated) { error }
     }
 
     private fun JointOperation.isCreatedBy(ownerAddress: String?, call: SafeInnerCall?): Boolean {
         if (ownerAddress == null || call == null) return false
+        // A withdraw of the fee is left out: its amount differs from one attempt to another
+        val carried = callsReader.readOwnCall(safeTx) ?: return false
 
         return initiator.equals(ownerAddress, ignoreCase = true) &&
-            safeTx.to.equals(call.to, ignoreCase = true) &&
-            safeTx.value == call.value &&
-            safeTx.data.removePrefix(HEX_PREFIX).equals(call.data.removePrefix(HEX_PREFIX), ignoreCase = true)
-    }
-
-    /** Only the two known transfer shapes exist, and the Safe never calls itself */
-    private fun createInnerCall(
-        intent: JointTransferIntent,
-        safeAddress: String,
-    ): Either<JointOperationCreateError, SafeInnerCall> {
-        if (intent.amountWei <= BigInteger.ZERO) return JointOperationCreateError.InvalidPayload.left()
-        if (intent.amountWei.bitLength() > UINT256_BITS) return JointOperationCreateError.InvalidPayload.left()
-        if (!ADDRESS_FORMAT.matches(intent.recipient)) return JointOperationCreateError.InvalidPayload.left()
-
-        if (intent is JointTransferIntent.Erc20 && !ADDRESS_FORMAT.matches(intent.tokenContract)) {
-            return JointOperationCreateError.InvalidPayload.left()
-        }
-
-        val call = payloadCodec.encode(intent) ?: return JointOperationCreateError.InvalidPayload.left()
-
-        return if (call.to.equals(safeAddress, ignoreCase = true)) {
-            JointOperationCreateError.InvalidPayload.left()
-        } else {
-            call.right()
-        }
-    }
-
-    private fun createBatchCall(
-        calls: List<SafeInnerCall>,
-        safeAddress: String,
-    ): Either<JointOperationCreateError, SafeInnerCall> {
-        if (calls.any { call -> call.to.equals(safeAddress, ignoreCase = true) }) {
-            return JointOperationCreateError.InvalidPayload.left()
-        }
-
-        return batchCodec.encode(calls)?.right() ?: JointOperationCreateError.InvalidPayload.left()
-    }
-
-    /** One call travels as it is, several as a `multiSend`: neither the verifier nor the backend takes a batch of one */
-    private fun createYieldPayload(
-        intent: JointYieldIntent,
-        safeAddress: String,
-    ): Either<JointOperationCreateError, Payload> {
-        // A withdraw is only the tail of another operation
-        if (intent is JointYieldIntent.Withdraw) return JointOperationCreateError.InvalidPayload.left()
-
-        val deployment = (intent as? JointYieldIntent.Enable)?.activation as? JointYieldIntent.Activation.Deploy
-        if (deployment != null && !deployment.ownerAddress.equals(safeAddress, ignoreCase = true)) {
-            return JointOperationCreateError.InvalidPayload.left()
-        }
-
-        val calls = yieldCodec.encode(intent) ?: return JointOperationCreateError.InvalidPayload.left()
-        val singleCall = calls.singleOrNull()
-            ?: return createBatchCall(calls = calls, safeAddress = safeAddress).map { call ->
-                Payload(call = call, innerCalls = calls)
-            }
-
-        return if (singleCall.to.equals(safeAddress, ignoreCase = true)) {
-            JointOperationCreateError.InvalidPayload.left()
-        } else {
-            Payload(call = singleCall).right()
-        }
+            carried.to.equals(call.to, ignoreCase = true) &&
+            carried.value == call.value &&
+            carried.data.removePrefix(HEX_PREFIX).equals(call.data.removePrefix(HEX_PREFIX), ignoreCase = true)
     }
 
     private fun toCreateError(error: JointOperationSigningError): JointOperationCreateError = when (error) {
@@ -388,12 +385,7 @@ class CreateJointOperationUseCase(
         data class Rebuilt(val prepared: PreparedJointOperation.Creation) : SubmitResult
     }
 
-    /** @property innerCalls the calls [call] packs when it is a `multiSend`; empty for a single call */
-    private class Payload(val call: SafeInnerCall, val innerCalls: List<SafeInnerCall> = emptyList())
-
     private companion object {
-        const val UINT256_BITS = 256
         const val HEX_PREFIX = "0x"
-        val ADDRESS_FORMAT = Regex(pattern = "^0x[0-9a-fA-F]{40}$")
     }
 }

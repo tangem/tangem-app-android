@@ -959,6 +959,32 @@ internal class DefaultCollectiblesRepositoryTest {
                 coVerify(exactly = 1) { collectiblesApi.getGeoblock(any()) }
             }
 
+        @Test
+        fun `GIVEN no check yet WHEN getCachedRegionStatus THEN there is no verdict`() = runTest {
+            // Act
+            val actual = repository.getCachedRegionStatus()
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        @Test
+        fun `GIVEN a known verdict WHEN a skipCache request fails THEN getCachedRegionStatus returns it`() = runTest {
+            // Arrange
+            coEvery { collectiblesApi.getGeoblock(any()) } returnsMany listOf(
+                ApiResponse.Success(GeoblockResponse(isBlocked = true)),
+                networkError(),
+            )
+            repository.getRegionStatus(userWalletId)
+            runCatching { repository.getRegionStatus(userWalletId, skipCache = true) }
+
+            // Act
+            val actual = repository.getCachedRegionStatus()
+
+            // Assert
+            assertThat(actual).isEqualTo(RESTRICTED)
+        }
+
         private val RESTRICTED = CollectiblesRegionStatus.Restricted(countryCode = null)
     }
 

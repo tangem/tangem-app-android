@@ -12,10 +12,18 @@ enum class OrderStep {
     AWAITING_KYC,
     ACCOUNT_ISSUE,
     ACCOUNT_ACTIVATION,
+    AWAITING_TERMS_ACCEPTANCE,
+    AWAITING_VERIFICATION_ACTION,
+    AWAITING_WALLET_SIGNATURE,
+    ISSUING,
+    BANK_ACCOUNT_REGISTRATION,
+    ROUTE_ISSUE,
+    AWAITING_TRANSFER,
     UNKNOWN,
     ;
 
     companion object {
+        @Suppress("CyclomaticComplexMethod")
         fun fromString(value: String?) = when (value?.uppercase(Locale.US)) {
             "AWAITING_DEPOSIT" -> AWAITING_DEPOSIT
             "AWAITING_SIGNATURE" -> AWAITING_SIGNATURE
@@ -26,6 +34,13 @@ enum class OrderStep {
             "AWAITING_KYC" -> AWAITING_KYC
             "ACCOUNT_ISSUE" -> ACCOUNT_ISSUE
             "ACCOUNT_ACTIVATION" -> ACCOUNT_ACTIVATION
+            "AWAITING_TERMS_ACCEPTANCE" -> AWAITING_TERMS_ACCEPTANCE
+            "AWAITING_VERIFICATION_ACTION" -> AWAITING_VERIFICATION_ACTION
+            "AWAITING_WALLET_SIGNATURE" -> AWAITING_WALLET_SIGNATURE
+            "ISSUING" -> ISSUING
+            "BANK_ACCOUNT_REGISTRATION" -> BANK_ACCOUNT_REGISTRATION
+            "ROUTE_ISSUE" -> ROUTE_ISSUE
+            "AWAITING_TRANSFER" -> AWAITING_TRANSFER
             else -> UNKNOWN
         }
     }

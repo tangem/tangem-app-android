@@ -3,6 +3,7 @@ package com.tangem.features.foryou.impl.model.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchainsdk.compatibility.ETHEREUM_COIN_ID
 import com.tangem.blockchainsdk.compatibility.l2BlockchainsCoinIds
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -14,7 +15,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts

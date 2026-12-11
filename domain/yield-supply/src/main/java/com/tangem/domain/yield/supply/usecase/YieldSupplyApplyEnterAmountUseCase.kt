@@ -138,7 +138,6 @@ class YieldSupplyApplyEnterAmountUseCase(
         val yieldSupplyStatus = cryptoCurrencyStatus.value.yieldSupply
 
         yieldSupplyStatus?.effectiveProtocolBalance?.let { return Either.Right(it) }
-        if (yieldSupplyStatus?.isInitialized == false) return Either.Right(BigDecimal.ZERO)
 
         // Unlike the fee plan, an unreadable module balance is not assumed empty here: that would count the module's
         // funds as liquid and enter more than the wallet holds, reverting the batch.

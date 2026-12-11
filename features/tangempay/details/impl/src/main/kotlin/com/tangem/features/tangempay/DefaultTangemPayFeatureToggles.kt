@@ -25,4 +25,10 @@ internal class DefaultTangemPayFeatureToggles(
 
     override val isReduceMainDependenciesEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED)
+
+    override val isEurBankWithdrawEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20276_EUR_BANK_WITHDRAW_ENABLED)
+
+    override val isPlasticDeliveryDateEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20269_PAY_PLASTIC_DELIVERY_DATE_ENABLED)
 }

@@ -2,11 +2,8 @@ package com.tangem.features.feed.nav
 
 import com.tangem.core.navigation.Route
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.domain.markets.PreselectedMarketsInterval
-import com.tangem.domain.markets.PreselectedMarketsOrder
-import com.tangem.domain.markets.PreselectedTokenDetailsSection
-import com.tangem.domain.markets.TokenMarketParams
-import com.tangem.domain.markets.TokenMarketInfo
+import com.tangem.domain.markets.*
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.domain.news.model.NewsListConfig
@@ -95,10 +92,14 @@ interface FeedRoute : Route {
         override val isSingleInstance: Boolean get() = true
     }
 
+    /**
+     * @property selectedAccountIds accounts the summary's swap is narrowed down to; `null` — every account
+     */
     @Serializable
     data class TokenSummary(
         val token: Token,
         val selectedTokenPeriodId: String? = null,
+        val selectedAccountIds: Set<AccountId>? = null,
     ) : FeedRoute {
 
         /**

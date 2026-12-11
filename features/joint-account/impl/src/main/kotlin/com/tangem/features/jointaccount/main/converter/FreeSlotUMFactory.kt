@@ -1,6 +1,6 @@
 package com.tangem.features.jointaccount.main.converter
 
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -39,7 +39,7 @@ internal class FreeSlotUMFactory(
 
         JointAccountMembersUM.MemberUM.FreeSlot(
             id = "slot_$slot",
-            title = resourceReference(CoreUiR.string.joint_account_invite_members_member),
+            title = resourceReference(CoreResR.string.joint_account_invite_members_member),
             status = status,
             action = slotAction(slot = slot, status = status, input = input),
         )
@@ -59,13 +59,13 @@ internal class FreeSlotUMFactory(
         val time = DateTimeFormatters.timeFormatter.print(expiresAt)
 
         return when (expiresAt.toLocalDate()) {
-            today -> resourceReference(CoreUiR.string.joint_account_invite_members_until_today, wrappedList(time))
+            today -> resourceReference(CoreResR.string.joint_account_invite_members_until_today, wrappedList(time))
             today.plusDays(1) -> resourceReference(
-                id = CoreUiR.string.joint_account_invite_members_until_tomorrow,
+                id = CoreResR.string.joint_account_invite_members_until_tomorrow,
                 formatArgs = wrappedList(time),
             )
             else -> resourceReference(
-                id = CoreUiR.string.joint_account_invite_members_until,
+                id = CoreResR.string.joint_account_invite_members_until,
                 formatArgs = wrappedList(dateTimeFormatter().print(expiresAt)),
             )
         }

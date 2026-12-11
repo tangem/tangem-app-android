@@ -9,19 +9,24 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.PolymarketUrlBuilder
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
+import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
+import com.tangem.features.polymarket.impl.common.positions.conditionIdsByAssetId
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
-import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketEventChartController
 import com.tangem.features.polymarket.impl.details.model.transformer.PolymarketEventDetailsContentTransformer
@@ -30,6 +35,7 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
 import com.tangem.features.polymarket.impl.navigation.kind
+import com.tangem.features.polymarket.impl.quickorder.PolymarketEventOrders
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -65,6 +71,8 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     private val polymarketFeatureToggles: PolymarketFeatureToggles,
     private val analyticsEventHandler: AnalyticsEventHandler,
     getPriceHistoryUseCase: GetPolymarketPriceHistoryUseCase,
+    observeHeldPositions: ObservePolymarketHeldPositionsUseCase,
+    observeQuotes: ObservePolymarketLiveQuotesUseCase,
     currentTimeProvider: CurrentTimeProvider,
 ) : Model() {
 
@@ -89,11 +97,47 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     )
     val chartState = chartController.state
 
+    private val positions = PolymarketEventPositions(
+        scope = modelScope,
+        userWalletId = params.userWalletId,
+        observeHeldPositions = observeHeldPositions,
+        observeQuotes = observeQuotes,
+    )
+
+    private val liveQuotes = PolymarketEventDetailsLiveQuotes(
+        scope = modelScope,
+        observeQuotes = observeQuotes,
+    )
+
+    private val orders = PolymarketEventOrders(
+        userWalletId = params.userWalletId,
+        router = router,
+        messageSender = messageSender,
+        regionAccess = regionAccess,
+        isQuickOrderEnabled = { polymarketFeatureToggles.isPolymarketFastOrdersEnabled },
+        orderOrigin = PredictionsAnalytics.Origin.eventDetails(params.analyticsOrigin.category),
+    )
+    val quickOrderNavigation = orders.quickOrderNavigation
+
     init {
         if (!params.isAnalyticsOpenedReported) {
             analyticsEventHandler.send(
-                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+                PredictionsAnalyticsEvent.EventScreenOpened(
+                    origin = params.analyticsOrigin,
+                    event = params.analyticsEvent,
+                ),
             )
+        }
+        modelScope.launch {
+            positions.state.collect { if (uiState.value is PolymarketEventDetailsUM.Content) refreshContent() }
+        }
+        modelScope.launch {
+            liveQuotes.state.collect {
+                if (uiState.value is PolymarketEventDetailsUM.Content) {
+                    if (isResumed) updateChart(isRestUpdate = false)
+                    refreshContent()
+                }
+            }
         }
         load()
     }
@@ -109,12 +153,15 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         if (redirectToOwnScreen()) return
         chartController.onResume()
         if (uiState.value is PolymarketEventDetailsUM.Content) startPolling(refreshNow = true)
+        updateLiveSources()
     }
 
     fun onPause() {
         isResumed = false
         pollJob.cancel()
         chartController.onPause()
+        positions.pause()
+        liveQuotes.pause()
     }
 
     private fun load() {
@@ -176,12 +223,49 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         if (ownScreenRoute() != null) {
             pollJob.cancel()
             chartController.onPause()
+            positions.pause()
+            positions.follow(emptyMap())
+            liveQuotes.pause()
+            liveQuotes.follow(emptySet())
             redirectToOwnScreen()
             return
         }
-        chartController.update(loaded)
+        updateLiveSources()
+        updateChart(isRestUpdate = true)
         refreshContent()
     }
+
+    private fun updateChart(isRestUpdate: Boolean) {
+        val loaded = event ?: return
+        chartController.update(
+            event = loaded,
+            quotes = if (isTrackingPositions()) liveQuotes.state.value else emptyMap(),
+            isRestUpdate = isRestUpdate,
+        )
+    }
+
+    private fun isTrackingPositions(): Boolean =
+        event?.tracksLivePositions(isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled) == true
+
+    private fun updateLiveSources() {
+        val loaded = event
+        if (loaded == null || !isTrackingPositions()) {
+            positions.pause()
+            positions.follow(emptyMap())
+            liveQuotes.pause()
+            liveQuotes.follow(emptySet())
+            return
+        }
+        positions.follow(loaded.markets.asSequence().conditionIdsByAssetId())
+        liveQuotes.follow(loaded.tradableAssetIds())
+        if (isResumed) {
+            positions.resume()
+            liveQuotes.resume()
+        }
+    }
+
+    private fun heldOutcomes(): PolymarketHeldOutcomes =
+        if (isTrackingPositions()) positions.state.value else PolymarketHeldOutcomes()
 
     /**
      * The route that opens the loaded event on a screen of its own, when it has one. A caller that knew the kind
@@ -228,6 +312,9 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             onClosedMarketsClick = ::onClosedMarketsClick,
             onReadMoreClick = ::onReadMoreClick,
             onResolutionSourceClick = urlOpener::openUrl,
+            quotes = if (isTrackingPositions()) liveQuotes.state.value else emptyMap(),
+            held = heldOutcomes(),
+            onCashOutClick = ::onCashOutClick,
         )
     }
 
@@ -237,16 +324,29 @@ internal class PolymarketEventDetailsModel @Inject constructor(
     }
 
     private fun onOutcomeClick(marketId: String, assetId: String) {
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
+        val loaded = event
+        val market = loaded?.markets?.find { it.id == marketId }
+        orders.buy(
+            eventTitle = market?.quickOrderTitle(eventTitle = loaded.title)?.takeIf { isTrackingPositions() },
+            eventId = params.eventId,
+            marketId = marketId,
+            assetId = assetId,
+            market = null,
+            analyticsEvent = loaded?.let(PredictionsAnalytics.EventProperties::from) ?: params.analyticsEvent,
+        )
+    }
 
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                userWalletId = params.userWalletId,
-                eventId = params.eventId,
-                marketId = marketId,
-                assetId = assetId,
-                orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory),
-            ),
+    private fun onCashOutClick(bet: PolymarketBetUM) {
+        if (!isTrackingPositions()) return
+        val loaded = event
+        val market = loaded?.markets?.find { it.id == bet.marketId } ?: return
+        val eventTitle = market.quickOrderTitle(eventTitle = loaded.title)
+        orders.cashOut(
+            eventTitle = eventTitle,
+            held = positions.state.value,
+            assetId = bet.assetId,
+            market = market,
+            analyticsEvent = PredictionsAnalytics.EventProperties.from(loaded),
         )
     }
 

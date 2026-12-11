@@ -9,6 +9,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.state.BottomSheetState
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
@@ -26,7 +27,6 @@ import com.tangem.features.feed.crypto.categories.MarketCategoryFilterController
 import com.tangem.features.feed.crypto.categories.MarketCategoryResolver
 import com.tangem.features.feed.crypto.categories.MarketCategorySelection
 import com.tangem.features.feed.crypto.categories.MarketCategorySelectorRoute
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.features.feed.crypto.model.converter.TotalMarketCapConverter
 import com.tangem.features.feed.crypto.model.entity.FeedCryptoTabBottomSheetConfig
 import com.tangem.features.feed.crypto.model.list.MarketPulseBatchFlowManager
@@ -217,6 +217,7 @@ internal class CryptoFeedTabModel @Inject constructor(
         val selection = filter.categoryId
             ?.let { resolveCategory(categoryId = it) }
             ?.let { MarketCategorySelection(category = it) }
+            ?: MarketCategorySelection().takeIf { filter.shouldResetFilters }
 
         if (selection != null && selection != categoryFilterController.selection.value) {
             // applying it drives both the chip and the reload, through the controller's own collector

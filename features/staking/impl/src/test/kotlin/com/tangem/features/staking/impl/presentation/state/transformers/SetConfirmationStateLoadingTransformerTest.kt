@@ -3,6 +3,7 @@ package com.tangem.features.staking.impl.presentation.state.transformers
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.amountScreen.models.AmountState
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -13,7 +14,6 @@ import com.tangem.domain.staking.model.StakingIntegration
 import com.tangem.domain.staking.model.common.RewardSchedule
 import com.tangem.domain.staking.model.stakekit.Yield
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.features.staking.impl.fixtures.stakeKitIntegration
 import com.tangem.features.staking.impl.presentation.state.FeeState

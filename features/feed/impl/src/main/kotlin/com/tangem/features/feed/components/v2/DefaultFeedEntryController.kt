@@ -50,7 +50,13 @@ internal class DefaultFeedEntryController @Inject constructor() : FeedEntryContr
     private fun FeedEntryRequest.toFilter(): FeedEntryFilter? {
         val tabId = section?.tabId ?: return null
 
-        return FeedEntryFilter(tabId = tabId, categoryId = categoryId, earnType = earnType, sheet = sheet)
-            .takeIf { it.categoryId != null || it.earnType != null || it.sheet != null }
+        return FeedEntryFilter(
+            tabId = tabId,
+            categoryId = categoryId,
+            earnType = earnType,
+            sheet = sheet,
+            shouldResetFilters = shouldResetFilters,
+        )
+            .takeIf { it.categoryId != null || it.earnType != null || it.sheet != null || it.shouldResetFilters }
     }
 }

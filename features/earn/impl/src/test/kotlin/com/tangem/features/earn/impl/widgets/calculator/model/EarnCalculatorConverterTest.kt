@@ -1,6 +1,7 @@
 package com.tangem.features.earn.impl.widgets.calculator.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -17,7 +18,6 @@ import com.tangem.core.ui.res.generated.icons.ic_info_16
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.widgets.calculator.ui.state.EarnCalculatorUM
 import com.tangem.features.earn.impl.widgets.calculator.ui.state.EarnProjectionBarUM
 import com.tangem.features.earn.product.api.product.DefaultEarnProjection
@@ -79,6 +79,21 @@ internal class EarnCalculatorConverterTest {
             // Assert
             assertThat(actual.total).isEqualTo(stringReference("$20,913.23"))
             assertThat(actual.earned).isEqualTo(stringReference("+$413.23"))
+        }
+
+        @Test
+        fun `GIVEN a negative rate WHEN convert THEN earned carries a minus and no plus`() {
+            // Arrange
+            val input = CalculatorInput.Default.copy(initialFiat = BigDecimal(2500), monthlyTopUpFiat = BigDecimal.ZERO)
+            val result = DefaultEarnProjection(netRate = BigDecimal("-0.12"))
+                .project(input.initialFiat, input.monthlyTopUpFiat, EarnHorizon.Year1)
+
+            // Act
+            val actual = convert(input = input.copy(horizon = EarnHorizon.Year1), result = result)
+
+            // Assert
+            assertThat(actual.earned).isEqualTo(stringReference("-$300.00"))
+            assertThat(actual.total).isEqualTo(stringReference("$2,200.00"))
         }
 
         @Test
@@ -343,6 +358,32 @@ internal class EarnCalculatorConverterTest {
 
             // Assert
             assertThat(actual.map { it.height }.toSet()).containsExactly(0f)
+        }
+
+        @Test
+        fun `GIVEN a negative rate WHEN convert THEN every bar is empty`() {
+            // Arrange
+            val input = CalculatorInput.Default
+            val result = projectionOf("-0.12").project(input.initialFiat, input.monthlyTopUpFiat, input.horizon)
+
+            // Act
+            val actual = convert(input = input, result = result).bars
+
+            // Assert
+            assertThat(actual.map { it.height }.toSet()).containsExactly(0f)
+        }
+
+        @Test
+        fun `GIVEN a negative rate WHEN convert THEN bar earned texts carry a minus`() {
+            // Arrange
+            val input = CalculatorInput.Default.copy(initialFiat = BigDecimal(2500), monthlyTopUpFiat = BigDecimal.ZERO)
+            val result = projectionOf("-0.12").project(input.initialFiat, input.monthlyTopUpFiat, EarnHorizon.Year1)
+
+            // Act
+            val actual = convert(input = input.copy(horizon = EarnHorizon.Year1), result = result).bars
+
+            // Assert
+            assertThat(actual.last().earned).isEqualTo(stringReference("-$300.00"))
         }
 
         @Test

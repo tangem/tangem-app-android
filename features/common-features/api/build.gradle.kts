@@ -24,9 +24,10 @@ dependencies {
     api(projects.domain.models)
 
     /* Project - Core */
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     api(projects.core.decompose)
     api(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /* Decompose */

@@ -1,5 +1,8 @@
 package com.tangem.features.polymarket.impl.onboarding.model
 
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
@@ -12,12 +15,10 @@ import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.media.VideoFrameSize
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.res.R
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.interactor.CheckNewPolymarketAccountAllowedInteractor
@@ -26,7 +27,6 @@ import com.tangem.domain.polymarket.interactor.RunPolymarketOnboardingInteractor
 import com.tangem.domain.polymarket.model.PolymarketEntry
 import com.tangem.domain.polymarket.model.PolymarketNewAccountAllowance
 import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
-import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.stories.GetStoryContentUseCase
 import com.tangem.domain.stories.ShouldShowStoriesInteractor
 import com.tangem.domain.stories.models.StoryContentIds
@@ -37,13 +37,19 @@ import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.analytics.toAccountSetupAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkGate
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.onboarding.PolymarketOnboardingBottomSheetConfig
 import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
+import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketOnlyWalletFinder
+import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketOnlyWalletFinder.WalletOffer
+import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketWalletChoiceModel
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
+import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Deferred
@@ -56,7 +62,8 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Model of the entry gate. The wallet is already settled by `PolymarketEntryModel`.
+ * Model of the entry gate. The wallet is already settled by `PolymarketEntryModel`, or — when the gate opens
+ * without one — picked from Welcome, which then goes on with that wallet without showing itself again.
  *
  * Opening the gate prompts for nothing: an undetermined wallet lands on Welcome with an idle button rather than
  * an unasked-for card prompt, and the full decision is taken when the user presses it.
@@ -78,18 +85,25 @@ internal class PolymarketOnboardingModel @Inject constructor(
     private val fastTradingHandover: PolymarketOnboardingFastTradingHandover,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val walletLinkGate: PolymarketWalletLinkGate,
+    private val onlyWalletFinder: PolymarketOnlyWalletFinder,
     videoFactory: LoopingVideoController.Factory,
     override val dispatchers: CoroutineDispatcherProvider,
-) : Model() {
+) : Model(), PolymarketWalletChoiceModel.Callback {
 
     private val params = paramsContainer.require<PolymarketOnboardingParams>()
-    private val userWalletId: UserWalletId = params.userWalletId
     private val entrySourceConsumer = params.entrySourceConsumer
 
-    private val onPolymarketTermsClick: () -> Unit = {
-        urlOpener.openUrl(PolymarketLegalUrls.polymarketTerms)
-    }
-    private val onTangemTermsClick: () -> Unit = { urlOpener.openUrl(PolymarketLegalUrls.TANGEM_TERMS) }
+    val bottomSheetNavigation = SlotNavigation<PolymarketOnboardingBottomSheetConfig>()
+
+    private val umFactory = PolymarketOnboardingUMFactory(
+        onPolymarketTermsClick = { urlOpener.openUrl(PolymarketLegalUrls.polymarketTerms) },
+        onTangemTermsClick = { urlOpener.openUrl(PolymarketLegalUrls.TANGEM_TERMS) },
+        onRegionRestrictionsDismiss = ::dismissRegionRestrictions,
+        onFastTradingToggle = ::toggleFastTrading,
+        onFastTradingFaqShown = ::setFastTradingFaqShown,
+        isFastTradingOffered = { featureToggles.isPolymarketFastOrdersEnabled },
+    )
 
     val uiState: StateFlow<PolymarketOnboardingUM>
         field = MutableStateFlow<PolymarketOnboardingUM>(PolymarketOnboardingUM.Resolving)
@@ -111,7 +125,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
         get() = heroVideo.state
 
     init {
-        resolveEntry()
+        val userWalletId = params.userWalletId
+        if (userWalletId != null) resolveEntry(userWalletId) else openWalletChoiceWelcome()
     }
 
     fun onCloseClick() {
@@ -127,7 +142,59 @@ internal class PolymarketOnboardingModel @Inject constructor(
         super.onDestroy()
     }
 
-    private fun resolveEntry() {
+    override fun onWalletChosen(userWalletId: UserWalletId, isAdded: Boolean) {
+        bottomSheetNavigation.dismiss()
+        startWithWallet(userWalletId = userWalletId, isAdded = isAdded)
+    }
+
+    private fun startWithWallet(userWalletId: UserWalletId, isAdded: Boolean) {
+        val current = uiState.value as? PolymarketOnboardingUM.Action ?: return
+        if (current.isInProgress) return
+
+        uiState.value = current.copyInProgress(isInProgress = true)
+
+        modelScope.launch {
+            if (!walletLinkGate.ensureLinked(userWalletId)) {
+                TangemLogger.i("Onboarding: chosen wallet $userWalletId not linked; staying on Welcome")
+                stopStarting()
+                return@launch
+            }
+
+            // "Added" is this device's record only: the BFF may have demoted the account or a 401 dropped the
+            // credentials since, so the wallet passes the gate's own resolution rather than going straight to Main
+            if (isAdded) {
+                resolveEntry(userWalletId)
+            } else {
+                params.walletContextActivator.activateWalletContext(userWalletId)
+                setUpAccount(userWalletId)
+            }
+        }.saveIn(onboardingJob)
+    }
+
+    override fun onWalletChoiceDismiss() {
+        bottomSheetNavigation.dismiss()
+    }
+
+    private fun openWalletChoiceWelcome() {
+        uiState.value = umFactory.welcome(onActionClick = ::openWalletChoice)
+        analyticsEventHandler.send(PredictionsAnalyticsEvent.OnboardingScreenOpened(source = params.welcomeSource))
+        prefetchStory()
+    }
+
+    private fun openWalletChoice() {
+        val current = uiState.value as? PolymarketOnboardingUM.Action ?: return
+        if (current.isInProgress) return
+
+        modelScope.launch {
+            when (val offer = onlyWalletFinder.find()) {
+                WalletOffer.None -> reportFailure()
+                is WalletOffer.Only -> startWithWallet(userWalletId = offer.userWalletId, isAdded = offer.isAdded)
+                WalletOffer.Choice -> bottomSheetNavigation.activate(PolymarketOnboardingBottomSheetConfig.WalletChoice)
+            }
+        }
+    }
+
+    private fun resolveEntry(userWalletId: UserWalletId) {
         modelScope.launch {
             val result = resolvePolymarketEntryInteractor.withoutPrompting(userWalletId)
 
@@ -137,23 +204,24 @@ internal class PolymarketOnboardingModel @Inject constructor(
 
             result.fold(
                 ifLeft = {
-                    uiState.value = welcome(isInProgress = false)
+                    uiState.value = umFactory.welcome(onActionClick = { startOnboarding(userWalletId) })
                     analyticsEventHandler.send(
                         PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
                     )
                     reportFailure()
                 },
-                ifRight = { entry -> renderEntry(entry) },
+                ifRight = { entry -> renderEntry(entry, userWalletId) },
             )
         }
     }
 
-    private fun renderEntry(entry: PolymarketEntry) {
+    private fun renderEntry(entry: PolymarketEntry, userWalletId: UserWalletId) {
+        val onActionClick = { startOnboarding(userWalletId) }
         when (entry) {
             is PolymarketEntry.Onboard -> {
-                uiState.value = welcome(
-                    isInProgress = false,
-                    actionButtonText = startButtonText(status = entry.status),
+                uiState.value = umFactory.welcome(
+                    onActionClick = onActionClick,
+                    actionButtonText = umFactory.startButtonText(status = entry.status),
                 )
                 analyticsEventHandler.send(
                     PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
@@ -161,50 +229,55 @@ internal class PolymarketOnboardingModel @Inject constructor(
                 prefetchStory()
             }
             PolymarketEntry.Undetermined -> {
-                uiState.value = welcome(isInProgress = false)
+                uiState.value = umFactory.welcome(onActionClick = onActionClick)
                 analyticsEventHandler.send(
                     PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
                 )
                 prefetchStory()
             }
             PolymarketEntry.Reconnect -> {
-                uiState.value = reconnect()
+                uiState.value = umFactory.reconnect(onActionClick = onActionClick)
                 analyticsEventHandler.send(
                     PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
                 )
             }
-            PolymarketEntry.Onboarded -> openFeed()
+            PolymarketEntry.Onboarded -> openFeed(userWalletId)
         }
     }
 
-    private fun startOnboarding() {
+    private fun startOnboarding(userWalletId: UserWalletId) {
         val current = uiState.value as? PolymarketOnboardingUM.Action ?: return
         if (current.isInProgress) return
 
         uiState.value = current.copyInProgress(isInProgress = true)
 
-        modelScope.launch {
-            val allowance = checkNewPolymarketAccountAllowed(userWalletId)
+        modelScope.launch { setUpAccount(userWalletId) }.saveIn(onboardingJob)
+    }
 
-            ensureActive()
+    private suspend fun CoroutineScope.setUpAccount(userWalletId: UserWalletId) {
+        val allowance = checkNewPolymarketAccountAllowed(userWalletId)
 
-            allowance.toAccountSetupAnalyticsEvent()?.let(analyticsEventHandler::send)
+        ensureActive()
 
-            when (allowance) {
-                PolymarketNewAccountAllowance.ALLOWED -> Unit
-                PolymarketNewAccountAllowance.REGION_BLOCKED -> {
-                    showRegionRestrictions()
-                    return@launch
-                }
-                PolymarketNewAccountAllowance.UNDETERMINED -> {
-                    stopStarting()
-                    reportRetryableFailure(resourceReference(R.string.prediction_onboarding_error_region_unknown))
-                    return@launch
-                }
+        allowance.toAccountSetupAnalyticsEvent()?.let(analyticsEventHandler::send)
+
+        when (allowance) {
+            PolymarketNewAccountAllowance.ALLOWED -> Unit
+            PolymarketNewAccountAllowance.REGION_BLOCKED -> {
+                showRegionRestrictions()
+                return
             }
+            PolymarketNewAccountAllowance.UNDETERMINED -> {
+                stopStarting()
+                reportRetryableFailure(
+                    message = resourceReference(R.string.prediction_onboarding_error_region_unknown),
+                    userWalletId = userWalletId,
+                )
+                return
+            }
+        }
 
-            runOnboarding()
-        }.saveIn(onboardingJob)
+        runOnboarding(userWalletId)
     }
 
     private fun showRegionRestrictions() {
@@ -214,19 +287,14 @@ internal class PolymarketOnboardingModel @Inject constructor(
         }
 
         stopStarting()
-        messageSender.send(
-            DialogMessage(
-                title = resourceReference(R.string.prediction_region_restrictions_title),
-                message = resourceReference(R.string.prediction_region_restrictions_subtitle),
-            ),
-        )
+        messageSender.send(regionRestrictionsMessage())
     }
 
     private fun dismissRegionRestrictions() {
         updateWelcome { it.copy(isRegionRestrictionsShown = false) }
     }
 
-    private suspend fun CoroutineScope.runOnboarding() {
+    private suspend fun CoroutineScope.runOnboarding(userWalletId: UserWalletId) {
         val isFastTradingRequested = (uiState.value as? PolymarketOnboardingUM.Welcome)?.fastTrading?.isEnabled == true
         var isResultReported = false
 
@@ -238,7 +306,7 @@ internal class PolymarketOnboardingModel @Inject constructor(
                     analyticsEventHandler.send(event)
                 }
             }
-            render(progress)
+            render(progress, userWalletId)
         }
 
         if (!isResultReported) {
@@ -262,18 +330,18 @@ internal class PolymarketOnboardingModel @Inject constructor(
         updateWelcome { welcome -> welcome.copy(fastTrading = welcome.fastTrading?.copy(isFaqShown = isShown)) }
     }
 
-    private fun render(progress: PolymarketOnboardingProgress) {
+    private fun render(progress: PolymarketOnboardingProgress, userWalletId: UserWalletId) {
         when (progress) {
             PolymarketOnboardingProgress.AwaitingSignature,
             is PolymarketOnboardingProgress.Working,
             -> updateAction { it.copyInProgress(isInProgress = true) }
             is PolymarketOnboardingProgress.Ready -> {
                 fastTradingHandover.accept(userWalletId, progress.fastTrading)
-                completeOnboarding(isNewAccount = progress.isNewAccount)
+                completeOnboarding(userWalletId = userWalletId, isNewAccount = progress.isNewAccount)
             }
             is PolymarketOnboardingProgress.Failed -> {
                 stopStarting()
-                reportFailure(progress)
+                reportFailure(failure = progress, userWalletId = userWalletId)
             }
         }
     }
@@ -297,104 +365,50 @@ internal class PolymarketOnboardingModel @Inject constructor(
         messageSender.send(SnackbarMessage(resourceReference(R.string.common_something_went_wrong)))
     }
 
-    private fun reportFailure(failure: PolymarketOnboardingProgress.Failed) {
+    private fun reportFailure(failure: PolymarketOnboardingProgress.Failed, userWalletId: UserWalletId) {
         val message = failure.error.toFailureMessage() ?: return
 
         if (failure.isRetryable) {
-            reportRetryableFailure(message)
+            reportRetryableFailure(message = message, userWalletId = userWalletId)
         } else {
             messageSender.send(DialogMessage(message = message))
         }
     }
 
-    private fun reportRetryableFailure(message: TextReference) {
-        messageSender.send(
-            DialogMessage(
-                message = message,
-                title = resourceReference(R.string.common_something_went_wrong),
-                firstActionBuilder = {
-                    EventMessageAction(
-                        title = resourceReference(R.string.alert_button_try_again),
-                        onClick = ::startOnboarding,
-                    )
-                },
-                secondActionBuilder = { cancelAction() },
-            ),
-        )
+    private fun reportRetryableFailure(message: TextReference, userWalletId: UserWalletId) {
+        messageSender.send(retryableOnboardingFailureMessage(message = message) { startOnboarding(userWalletId) })
     }
 
-    private fun welcome(
-        isInProgress: Boolean,
-        actionButtonText: TextReference = resourceReference(R.string.prediction_onboarding_start_button),
-        isRegionRestrictionsShown: Boolean = false,
-    ) = PolymarketOnboardingUM.Welcome(
-        isInProgress = isInProgress,
-        actionButtonText = actionButtonText,
-        onActionClick = ::startOnboarding,
-        onPolymarketTermsClick = onPolymarketTermsClick,
-        onTangemTermsClick = onTangemTermsClick,
-        isRegionRestrictionsShown = isRegionRestrictionsShown,
-        onRegionRestrictionsDismiss = ::dismissRegionRestrictions,
-        fastTrading = PolymarketOnboardingUM.FastTrading(
-            isEnabled = true,
-            onToggle = ::toggleFastTrading,
-            isFaqShown = false,
-            onInfoClick = { setFastTradingFaqShown(isShown = true) },
-            onFaqDismiss = { setFastTradingFaqShown(isShown = false) },
-        ).takeIf { featureToggles.isPolymarketFastOrdersEnabled },
-    )
-
-    private fun reconnect() = PolymarketOnboardingUM.Reconnect(
-        isInProgress = false,
-        actionButtonText = resourceReference(R.string.prediction_onboarding_reconnect_button),
-        onActionClick = ::startOnboarding,
-        onPolymarketTermsClick = onPolymarketTermsClick,
-        onTangemTermsClick = onTangemTermsClick,
-    )
-
-    private fun startButtonText(status: PolymarketWalletStatus): TextReference = when (status) {
-        PolymarketWalletStatus.NOT_CREATED -> resourceReference(R.string.prediction_onboarding_start_button)
-        else -> resourceReference(R.string.common_continue)
-    }
-
-    private fun openFeed() {
+    private fun openFeed(userWalletId: UserWalletId, isAfterOnboarding: Boolean = false) {
+        if (isAfterOnboarding) params.entrySourceConsumer.setNext(PredictionsAnalytics.EntrySource.Onboarding)
         router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId))
     }
 
-    private fun completeOnboarding(isNewAccount: Boolean) {
+    private fun completeOnboarding(userWalletId: UserWalletId, isNewAccount: Boolean) {
         modelScope.launch {
-            if (isNewAccount) reportAccountCreated()
+            if (isNewAccount) messageSender.send(accountCreatedMessage())
 
             when {
-                !isNewAccount -> openFeed()
-                isRemoteStoryReady -> openFeedWithRemoteStoryIfNotShown()
+                !isNewAccount -> openFeed(userWalletId, isAfterOnboarding = true)
+                isRemoteStoryReady -> openFeedWithRemoteStoryIfNotShown(userWalletId)
                 isStoryAvailable() -> {
                     router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
-                    openFeed()
+                    openFeed(userWalletId, isAfterOnboarding = true)
                 }
-                else -> openFeed()
+                else -> openFeed(userWalletId, isAfterOnboarding = true)
             }
         }
     }
 
-    private suspend fun openFeedWithRemoteStoryIfNotShown() {
+    private suspend fun openFeedWithRemoteStoryIfNotShown(userWalletId: UserWalletId) {
         if (!shouldShowStoriesInteractor.isNotShownYet(STORY_ID)) {
-            openFeed()
+            openFeed(userWalletId, isAfterOnboarding = true)
             return
         }
 
         remoteOnboardingStory.markLegacyStoryShown()
+        params.entrySourceConsumer.setNext(PredictionsAnalytics.EntrySource.Onboarding)
         router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId), PolymarketRoute.OnboardingStory)
-    }
-
-    private fun reportAccountCreated() {
-        messageSender.send(
-            SnackbarMessage(
-                message = resourceReference(R.string.account_create_success_message),
-                startIconId = CoreUiR.drawable.ic_success_20,
-                isIconTinted = false,
-            ),
-        )
     }
 
     private fun prefetchStory() {

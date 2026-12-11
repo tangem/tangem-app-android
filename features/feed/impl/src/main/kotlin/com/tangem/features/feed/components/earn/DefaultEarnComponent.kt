@@ -36,6 +36,7 @@ import com.tangem.features.feed.components.feed.FeedBottomSheetRoute
 import com.tangem.features.feed.model.earn.EarnModel
 import com.tangem.features.feed.ui.earn.EarnContent
 import kotlinx.serialization.Serializable
+import com.tangem.core.res.R as CoreResR
 
 internal class DefaultEarnComponent(
     appComponentContext: AppComponentContext,
@@ -56,7 +57,7 @@ internal class DefaultEarnComponent(
     override fun Title(bottomSheetState: State<BottomSheetState>) {
         val state by earnModel.state.collectAsStateWithLifecycle()
         TangemTopBar(
-            title = resourceReference(R.string.earn_title),
+            title = resourceReference(CoreResR.string.earn_title),
             type = TangemTopBarType.Default,
             startContent = {
                 Icon(

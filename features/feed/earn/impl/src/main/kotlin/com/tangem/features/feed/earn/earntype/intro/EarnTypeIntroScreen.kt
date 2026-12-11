@@ -39,6 +39,7 @@ import com.tangem.domain.models.earn.PreselectedEarnType
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun EarnTypeIntroScreen(
@@ -82,7 +83,7 @@ internal fun EarnTypeIntroScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
-                text = resourceReference(R.string.common_continue),
+                text = resourceReference(CoreResR.string.common_continue),
                 onClick = onContinueClick,
             )
         }

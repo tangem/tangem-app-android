@@ -7,6 +7,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultMode
@@ -16,12 +17,16 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountName
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
+import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.EarnAmount
 import com.tangem.features.earn.product.api.session.EarnFeeSelection
 import com.tangem.features.earn.vault.impl.product.VaultMinDeposit
 import com.tangem.features.earn.vault.impl.product.vaultOfferId
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLocks
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
@@ -72,6 +77,9 @@ internal abstract class VaultSessionTestBase {
     protected val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     protected val toggles: EarnFeatureToggles = mockk()
     protected val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase = mockk()
+    protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    protected val usdValuation: EarnUsdValuation = mockk()
+    protected var depositLocks = VaultDepositLocks()
     protected val accountName = AccountName.DefaultMain.toUM().value
 
     private var nowMillis = NOW_MILLIS
@@ -109,13 +117,18 @@ internal abstract class VaultSessionTestBase {
             getUserWalletUseCase,
             toggles,
             getAccountCurrencyStatusUseCase,
+            analyticsEventHandler,
+            usdValuation,
         )
         nowMillis = NOW_MILLIS
+        depositLocks = VaultDepositLocks()
+        coEvery { usdValuation.bucket(any(), any()) } returns null
         every { toggles.isGauntletVaultEnabled } returns true
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(userWallet.walletId, currency) } returns None
         every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(state))
         every { getUserWalletUseCase(userWallet.walletId) } returns Either.Right(userWallet)
         coEvery { minDeposit.of(userWallet.walletId, currency) } returns BigDecimal("0.01")
+        coEvery { minDeposit.of(userWallet.walletId, currency, any()) } returns BigDecimal("0.01")
         coEvery { vaultFetcher(any()) } returns Either.Right(Unit)
         coEvery { transactions.prepareDeposit(userWallet, any(), any()) } returns Either.Right(batch)
         every { transactions.build(batch, any()) } returns Either.Right(steps)
@@ -134,6 +147,9 @@ internal abstract class VaultSessionTestBase {
         getUserWalletUseCase = getUserWalletUseCase,
         toggles = toggles,
         sentResults = VaultSentResults(getAccountCurrencyStatusUseCase),
+        analyticsEventHandler = analyticsEventHandler,
+        usdValuation = usdValuation,
+        depositLocks = depositLocks,
         timeProvider = timeProvider,
     )
 
@@ -156,6 +172,7 @@ internal abstract class VaultSessionTestBase {
             preparation = EarnVaultDepositPreparation(
                 batch = VaultBatchTestFactory.createBatch(steps).copy(batchId = batchId),
                 amount = amount,
+                amountUnits = amount.movePointRight(DECIMALS).toBigInteger(),
             ),
         )
     }
@@ -175,6 +192,7 @@ internal abstract class VaultSessionTestBase {
                 batch = VaultBatchTestFactory.createBatch(steps, mode).copy(batchId = batchId),
                 expectedAmount = expectedAmount,
                 minAmount = expectedAmount,
+                minAmountUnits = expectedAmount.movePointRight(DECIMALS).toBigInteger(),
                 unwrapAmount = unwrapAmount,
             ),
             market = state.market,
@@ -183,7 +201,18 @@ internal abstract class VaultSessionTestBase {
         )
     }
 
-    private companion object {
+    protected companion object {
+        const val DECIMALS = 18
         const val NOW_MILLIS = 1_764_324_000_000L
+        val OFFER_ANALYTICS = EarnProductAnalytics(
+            category = "Vault",
+            product = "Vault",
+            params = mapOf("Vault" to "gteth", "Network" to "ethereum"),
+        )
+        val DEPOSIT_TX = EarnTxAnalytics(params = mapOf("Transaction Type" to "Deposit"))
+        val PARTIAL_WITHDRAW_TX = EarnTxAnalytics(
+            params = mapOf("Transaction Type" to "Withdraw"),
+            confirmedParams = mapOf("Withdraw Type" to "Partial"),
+        )
     }
 }

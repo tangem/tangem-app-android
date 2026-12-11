@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Instant
@@ -70,7 +71,7 @@ internal class PolymarketSoccerSportsTest {
         // Assert
         val header = event.sportsUM(game)
         assertThat(header).isEqualTo(event.sportsUM(null).copy(
-            homeScore = "3", awayScore = "1", period = "2H", isLive = true,
+            homeScore = "3", awayScore = "1", period = "2H", isLiveBadgeShown = true,
         ))
         assertThat(values.last().events.getValue("main")).isEqualTo(game)
         assertThat(scores.subscriptionCount.value).isEqualTo(0)
@@ -111,7 +112,7 @@ internal class PolymarketSoccerSportsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["HT", "POST", "CAN", "INT", "AB"])
+    @ValueSource(strings = ["HT", "POST", "CAN", "INT", "AB", "SUS"])
     fun `GIVEN a nonterminal period WHEN rendered THEN phase is not mistaken for completion`(period: String) {
         // Arrange
         val event = soccerEvent(emptyList())
@@ -124,7 +125,24 @@ internal class PolymarketSoccerSportsTest {
         val header = event.sportsUM(game)
 
         // Assert
-        assertThat(header.isLive).isEqualTo(period == "HT")
+        assertThat(header.isLiveBadgeShown).isEqualTo(period == "HT")
+        assertThat(header.period).isEqualTo(period)
+    }
+
+    @ParameterizedTest
+    @CsvSource("1H, true", "HT, true", "CAN, false", "POST, false", "INT, false", "AB, false", "SUS, false", "sus, false")
+    fun `GIVEN a live REST event without a socket game WHEN rendered THEN stopped periods hide the Live badge`(
+        period: String,
+        isLiveBadgeShown: Boolean,
+    ) {
+        // Arrange
+        val event = soccerEvent(emptyList()).copy(period = period)
+
+        // Act
+        val header = event.sportsUM(null)
+
+        // Assert
+        assertThat(header.isLiveBadgeShown).isEqualTo(isLiveBadgeShown)
         assertThat(header.period).isEqualTo(period)
     }
 

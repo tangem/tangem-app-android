@@ -13,13 +13,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.account.AccountTitle
 import com.tangem.common.ui.account.AccountTitleUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.tooltip.TangemTooltip
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.walletconnect.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WcPortfolioItem(portfolioName: AccountTitleUM, modifier: Modifier = Modifier) {
@@ -27,7 +28,7 @@ internal fun WcPortfolioItem(portfolioName: AccountTitleUM, modifier: Modifier =
         var isTooltipEnabled by remember { mutableStateOf(false) }
         Icon(
             modifier = Modifier.size(24.dp),
-            painter = painterResource(R.drawable.ic_wallet_new_24),
+            painter = painterResource(CoreUiR.drawable.ic_wallet_new_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.accent.blue,
         )

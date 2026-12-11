@@ -29,6 +29,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.jointaccount.supportednetworks.ui.state.JointSupportedNetworksUM
 import com.tangem.features.jointaccount.supportednetworks.ui.state.JointSupportedNetworksUM.NetworkItemUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @Composable
@@ -42,7 +43,7 @@ internal fun JointSupportedNetworksBottomSheet(state: JointSupportedNetworksUM) 
         scrollableContent = false,
         title = {
             TangemModal.TopNavigation(
-                title = resourceReference(CoreUiR.string.common_supported_networks),
+                title = resourceReference(CoreResR.string.common_supported_networks),
                 onClose = state.onDismiss,
             )
         },
@@ -95,7 +96,7 @@ private fun Footer(onGotItClick: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_got_it),
+            text = resourceReference(CoreResR.string.common_got_it),
             onClick = onGotItClick,
         )
     }
@@ -137,7 +138,7 @@ private fun JointSupportedNetworksContentPreview() {
     TangemThemePreviewRedesign {
         Column(modifier = Modifier.background(TangemTheme.colors3.bg.secondary)) {
             TangemModal.TopNavigation(
-                title = resourceReference(CoreUiR.string.common_supported_networks),
+                title = resourceReference(CoreResR.string.common_supported_networks),
                 onClose = {},
             )
             JointSupportedNetworksContent(

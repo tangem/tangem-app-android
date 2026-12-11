@@ -20,6 +20,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.messagebubble.TangemMessageBubble
 import com.tangem.core.ui.ds2.util.TangemPriceChange
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -33,17 +34,17 @@ import com.tangem.features.polymarket.impl.common.ui.polymarketPnlColor
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Summary
 
 @Composable
-internal fun PolymarketPositionSummary(state: Summary, modifier: Modifier = Modifier) {
+internal fun PolymarketPositionSummary(state: Summary, isBalanceHidden: Boolean, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PolymarketCardIcon(iconUrl = state.iconUrl, modifier = Modifier.padding(bottom = 16.dp).size(72.dp))
-        PositionPnl(state.pnl)
+        PositionPnl(state.pnl.copy(value = state.pnl.value.orMaskWithStars(isBalanceHidden)))
         state.currentValue?.let { currentValue ->
             Text(
-                text = currentValue.resolveReference(),
+                text = currentValue.orMaskWithStars(isBalanceHidden).resolveReference(),
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
                 textAlign = TextAlign.Center,
@@ -69,7 +70,10 @@ internal fun PolymarketPositionSummary(state: Summary, modifier: Modifier = Modi
             state.payout?.let { payout ->
                 TangemBadge(
                     modifier = Modifier.alignBy(FirstBaseline),
-                    text = resourceReference(R.string.prediction_positions_payout, wrappedList(payout)),
+                    text = resourceReference(
+                        R.string.prediction_positions_payout,
+                        wrappedList(payout.orMaskWithStars(isBalanceHidden)),
+                    ),
                     status = TangemBadge.Status.Warning,
                     size = TangemBadge.Size.X6,
                 )

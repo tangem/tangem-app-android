@@ -30,6 +30,7 @@ import com.tangem.common.ui.account.AccountIconPreviewData
 import com.tangem.common.ui.account.PortfolioSelectRow
 import com.tangem.common.ui.account.PortfolioSelectUM
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.res.R
 import com.tangem.core.res.getStringSafe
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerH16
@@ -52,12 +53,11 @@ import com.tangem.core.ui.test.ReferralProgramScreenTestTags
 import com.tangem.domain.models.account.AccountName
 import com.tangem.feature.referral.domain.models.ExpectedAward
 import com.tangem.feature.referral.domain.models.ExpectedAwards
-import com.tangem.feature.referral.models.DemoModeException
 import com.tangem.feature.referral.models.ReferralStateHolder
 import com.tangem.feature.referral.models.ReferralStateHolder.*
-import com.tangem.feature.referral.presentation.R
 import kotlinx.coroutines.launch
 import java.util.UUID
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Referral program screen for participant and non-participant
@@ -129,7 +129,7 @@ private fun ReferralContent(
 private fun Header() {
     Column {
         Image(
-            painter = painterResource(R.drawable.ill_businessman_3d),
+            painter = painterResource(CoreUiR.drawable.ill_businessman_3d),
             contentDescription = null,
             modifier = Modifier
                 .padding(horizontal = 32.dp)
@@ -184,9 +184,9 @@ private fun ReferralInfo(stateHolder: ReferralStateHolder, onAgreementClick: () 
         }
 
         is ReferralInfoState.Loading -> {
-            LoadingCondition(iconResId = R.drawable.ic_tether_24)
+            LoadingCondition(iconResId = CoreUiR.drawable.ic_tether_24)
             SpacerH32()
-            LoadingCondition(iconResId = R.drawable.ic_discount_28)
+            LoadingCondition(iconResId = CoreUiR.drawable.ic_discount_28)
         }
     }
 }
@@ -200,7 +200,7 @@ private fun Conditions(state: ReferralInfoContentState) {
 
 @Composable
 private fun ConditionForYou(state: ReferralInfoContentState) {
-    Condition(iconResId = R.drawable.ic_tether_24) {
+    Condition(iconResId = CoreUiR.drawable.ic_tether_24) {
         when (state) {
             is ReferralInfoState.ParticipantContent -> InfoForYou(
                 award = state.award,
@@ -218,7 +218,7 @@ private fun ConditionForYou(state: ReferralInfoContentState) {
 
 @Composable
 private fun ConditionForYourFriend(discount: String) {
-    Condition(iconResId = R.drawable.ic_discount_28) {
+    Condition(iconResId = CoreUiR.drawable.ic_discount_28) {
         InfoForYourFriend(discount = discount)
     }
 }
@@ -404,7 +404,6 @@ private fun NonParticipateAccountAwardBlock(accountAward: AccountAward) {
 
 private fun Resources.getMessageForErrorSnackbar(throwable: Throwable): String {
     return when {
-        throwable is DemoModeException -> getStringSafe(R.string.alert_demo_feature_disabled)
         throwable.cause != null -> {
             getStringSafe(R.string.referral_error_failed_to_load_info_with_reason, requireNotNull(throwable.cause))
         }
@@ -431,7 +430,7 @@ private fun Preview_ReferralScreen_Participant() {
                     url = "",
                     expectedAwards = null,
                 ),
-                errorSnackbar = ErrorSnackbar(DemoModeException()) {},
+                errorSnackbar = ErrorSnackbar(IllegalStateException("Preview")) {},
                 analytics = Analytics(
                     onAgreementClicked = {},
                     onCopyClicked = {},
@@ -503,7 +502,7 @@ private fun Preview_ReferralScreen_NonParticipant() {
                     discount = "10%",
                     url = "",
                     onParticipateClicked = {},
-                    participateButtonIcon = R.drawable.ic_tangem_24,
+                    participateButtonIcon = CoreUiR.drawable.ic_tangem_24,
                 ),
                 errorSnackbar = null,
                 analytics = Analytics(
@@ -532,7 +531,7 @@ internal val accountReward
             id = UUID.randomUUID().toString(),
             iconState = CurrencyIconState.TokenIcon(
                 url = null,
-                topBadgeIconResId = R.drawable.img_tron_22,
+                topBadgeIconResId = CoreUiR.drawable.img_tron_22,
                 fallbackTint = TangemColorPalette.Black,
                 fallbackBackground = TangemColorPalette.Meadow,
                 isGrayscale = false,
@@ -565,7 +564,7 @@ private fun Preview_ReferralScreen_NonParticipantAccount() {
                     discount = "10%",
                     url = "",
                     onParticipateClicked = {},
-                    participateButtonIcon = R.drawable.ic_tangem_24,
+                    participateButtonIcon = CoreUiR.drawable.ic_tangem_24,
                     accountAward = accountReward,
                 ),
                 errorSnackbar = null,

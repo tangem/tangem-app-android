@@ -1,18 +1,18 @@
 package com.tangem.features.tangempay.withdraw.bank.amount.state
 
-import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.model.AmountSelection
 import com.tangem.features.tangempay.withdraw.bank.amount.model.AmountSheet
 import com.tangem.features.tangempay.withdraw.bank.amount.model.BankWithdrawAmountValidator.Result
 import com.tangem.features.tangempay.withdraw.bank.amount.model.NetworkFeeState
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.AmountFieldUM
+import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteItemUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteRowUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SheetUM
@@ -22,6 +22,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSource
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourceIcon
 import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.model.isRailLocked
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
@@ -34,8 +35,6 @@ internal class TangemPayBankWithdrawAmountUMFactory(
     private val callbacks: Callbacks,
 ) {
 
-    private val iconConverter = CryptoCurrencyToIconStateConverter(shouldGrayscaleTestnet = false)
-
     private val from = BankWithdrawFromFactory.create(sourceAccount)
 
     private val isTokenSelectable = when (sourceAccount) {
@@ -44,6 +43,9 @@ internal class TangemPayBankWithdrawAmountUMFactory(
     }
 
     private val isNetworkFeeCharged = sourceAccount.isNetworkFeeCharged
+
+    private val partnerDisclaimer = PartnerDisclaimerUM(onLinkClick = callbacks.onPartnerLinkClick)
+        .takeIf { sourceAccount.isEurAccount }
 
     fun create(
         draft: BankWithdrawDraft,
@@ -58,6 +60,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
                 header = header,
                 from = from,
                 currencySymbol = selection.currency.symbol,
+                partnerDisclaimer = partnerDisclaimer,
                 onBackClick = callbacks.onBackClick,
             )
             NetworkFeeState.Unreachable -> TangemPayBankWithdrawAmountUM.Unreachable(
@@ -79,6 +82,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
                 route = createRouteRow(selection = selection, isRailLocked = draft.isRailLocked),
                 isContinueEnabled = selection.isContinueEnabled,
                 sheet = createSheet(sheet = sheet, selection = selection, isBalanceHidden = isBalanceHidden),
+                partnerDisclaimer = partnerDisclaimer,
                 onBackClick = callbacks.onBackClick,
                 onContinueClick = callbacks.onContinueClick,
             )
@@ -119,7 +123,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
         currency: Currency,
         isBalanceHidden: Boolean,
     ): SourceRowUM = SourceRowUM(
-        icon = iconConverter.convert(source.token),
+        icon = BankWithdrawSourceIcon.create(source),
         symbol = source.token.symbol,
         subtitle = createSourceSubtitle(source = source, currency = currency, isBalanceHidden = isBalanceHidden),
         onMaxClick = callbacks.onMaxClick,
@@ -157,7 +161,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
                 items = selection.sources.map { source ->
                     TokenItemUM(
                         id = source.id,
-                        icon = iconConverter.convert(source.token),
+                        icon = BankWithdrawSourceIcon.create(source),
                         symbol = source.token.symbol,
                         subtitle = createSourceSubtitle(
                             source = source,
@@ -210,5 +214,6 @@ internal class TangemPayBankWithdrawAmountUMFactory(
         val onSheetDismiss: () -> Unit,
         val onContinueClick: () -> Unit,
         val onRetryClick: () -> Unit,
+        val onPartnerLinkClick: (url: String) -> Unit,
     )
 }

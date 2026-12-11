@@ -1,7 +1,9 @@
 package com.tangem.features.earn.vault.impl.di
 
+import com.tangem.domain.earn.offer.EarnVaultOffersSupplier
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
 import com.tangem.features.earn.vault.impl.contribution.VaultContributionProvider
+import com.tangem.features.earn.vault.impl.offer.DefaultEarnVaultOffersSupplier
 import com.tangem.features.earn.vault.impl.supplier.DefaultVaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.DefaultVaultProducer
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
@@ -28,6 +30,9 @@ internal interface VaultSupplierBindsModule {
     @Binds
     @IntoSet
     fun bindContributionProvider(impl: VaultContributionProvider): BalanceContributionProvider
+
+    @Binds
+    fun bindEarnVaultOffersSupplier(impl: DefaultEarnVaultOffersSupplier): EarnVaultOffersSupplier
 }
 
 @Module

@@ -8,7 +8,7 @@ import com.tangem.common.constants.TestConstants.SVS_SEED_PHRASE_12
 import com.tangem.common.constants.TestConstants.USER_TOKENS_API_SCENARIO
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.scenarios.*
 import com.tangem.screens.*
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -165,7 +165,7 @@ class GaslessSendViaSwapTest : BaseTestCase() {
     fun checkSendViaSwapFinalScreenAndSendTest() {
         val exchangeStatusScenario = "exchange_status_provider"
         val changellyStatusState = "Changelly"
-        val swapHistoryTitle = getResourceString(CoreUiR.string.common_swapping)
+        val swapHistoryTitle = getResourceString(CoreResR.string.common_swapping)
 
         setupHooks().run {
             step("Set WireMock scenario '$USER_TOKENS_API_SCENARIO' to '$hotWalletTokensState'") {

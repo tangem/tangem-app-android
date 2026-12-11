@@ -2,6 +2,7 @@ package com.tangem.features.swap.v2.impl.amount.model.transformers
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.express.models.ExpressRateType
@@ -69,6 +70,26 @@ internal class SwapAmountSetQuotesTransformerTest {
 
         // Assert
         assertThat(result.selectedQuote.provider).isEqualTo(restrictedProvider)
+    }
+
+    @Test
+    fun `GIVEN quote worse than best WHEN transform THEN diff percent starts with hyphen minus`() {
+        // Arrange
+        val bestQuote = quote(provider = availableProvider, toAmount = "100.00")
+        val worseQuote = quote(provider = restrictedProvider, toAmount = "95.00")
+        val transformer = buildTransformer(quotes = listOf(bestQuote, worseQuote))
+
+        // Act
+        val result = transformer.transform(buildContentState()) as SwapAmountUM.Content
+
+        // Assert
+        val worseDiff = result.swapQuotes
+            .filterIsInstance<SwapQuoteUM.Content>()
+            .first { it.provider == restrictedProvider }
+            .diffPercent
+        assertThat(worseDiff).isEqualTo(
+            DifferencePercent.Diff(isPositive = false, percent = stringReference("-5.00%")),
+        )
     }
 
     private fun buildTransformer(quotes: List<SwapQuoteUM>) = SwapAmountSetQuotesTransformer(

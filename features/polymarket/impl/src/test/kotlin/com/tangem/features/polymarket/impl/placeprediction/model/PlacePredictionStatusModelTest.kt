@@ -308,14 +308,17 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN a sell closes the whole position WHEN close clicked THEN main is shown instead of the sold position`() =
+    fun `GIVEN a sell from position details closes the whole position WHEN close clicked THEN main is shown`() =
         runTest {
             // Arrange
             val held = BigDecimal("51.234567")
             coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote(shares = held).right()
             coEvery { placeOrderUseCase(any(), any(), any()) } returns
                 createPlaceResult(makingAmount = held, takingAmount = BigDecimal("43.55")).right()
-            val amountModel = createAmountModel(testScope = this, params = SELL_PARAMS)
+            val amountModel = createAmountModel(
+                testScope = this,
+                params = SELL_PARAMS.copy(shouldReturnToMainOnFullClose = true),
+            )
             advanceUntilIdle()
             amountModel.onResume()
             amountModel.onAmountChange(value = held.toPlainString())
@@ -333,29 +336,26 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN the position shrank before signing WHEN a sell takes the rest AND close clicked THEN main is shown`() =
+    fun `GIVEN a sell from outside position details closes the whole position WHEN close clicked THEN it pops back`() =
         runTest {
             // Arrange
-            val rest = BigDecimal("12.8")
-            coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote(shares = rest).right()
+            val held = BigDecimal("51.234567")
+            coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote(shares = held).right()
             coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                createPlaceResult(makingAmount = rest, takingAmount = BigDecimal("11.01")).right()
+                createPlaceResult(makingAmount = held, takingAmount = BigDecimal("43.55")).right()
             val amountModel = createAmountModel(testScope = this, params = SELL_PARAMS)
             advanceUntilIdle()
             amountModel.onResume()
-            amountModel.onAmountChange(value = "12.80")
+            amountModel.onAmountChange(value = held.toPlainString())
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-            coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
-                createPosition(size = rest).right()
             val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
 
             // Act
             model.onCloseClick()
 
             // Assert
-            verify(exactly = 1) {
-                router.popTo(PolymarketRoute.Main(userWalletId = USER_WALLET_ID), onComplete = any())
-            }
+            verify(exactly = 1) { router.pop(onComplete = any()) }
+            verify(exactly = 0) { router.popTo(any<PolymarketRoute.Main>(), onComplete = any()) }
         }
 
     private fun placeAndCreateStatusModel(

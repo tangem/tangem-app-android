@@ -24,7 +24,7 @@ import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsCategory
 import com.tangem.features.polymarket.impl.category.ui.state.PolymarketCategoryUM
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
-import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedOrders
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedController
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryFilterUMConverter
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryTabUMConverter
@@ -84,6 +84,17 @@ internal class PolymarketCategoryModel @Inject constructor(
             ),
         )
 
+    private val feedOrders: PolymarketFeedOrders = PolymarketFeedOrders(
+        userWalletId = params.userWalletId,
+        router = router,
+        messageSender = messageSender,
+        regionAccess = regionAccess,
+        toggles = featureToggles,
+        orderOrigin = { PredictionsAnalytics.Origin.categoryScreen(params.category.toAnalyticsCategory()) },
+    )
+
+    val quickOrderNavigation = feedOrders.quickOrderNavigation
+
     private val feed = PolymarketFeedController(
         scope = modelScope,
         dispatchers = dispatchers,
@@ -94,10 +105,12 @@ internal class PolymarketCategoryModel @Inject constructor(
         isSportsEnabled = isSportsEnabled,
         eventConverter = PolymarketEventUMConverter(
             onEventClick = ::openEvent,
-            onOutcomeClick = ::openOutcome,
+            onOutcomeClick = feedOrders::buy,
             isPhaseTwoEnabled = isPhaseTwoEnabled,
             isSportsEnabled = isSportsEnabled,
             cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
+            onGameOutcomeClick = feedOrders::buyInGame,
+            onCryptoOutcomeClick = feedOrders::buyInCryptoWindow,
         ),
         onStaleData = staleReporter::report,
         shouldCacheFeeds = false,
@@ -215,20 +228,8 @@ internal class PolymarketCategoryModel @Inject constructor(
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = selectedCategory().label,
-                analyticsCategory = params.category.toAnalyticsCategory(),
-            ),
-        )
-    }
-
-    private fun openOutcome(eventId: String, marketId: String, assetId: String) {
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                userWalletId = params.userWalletId,
-                eventId = eventId,
-                marketId = marketId,
-                assetId = assetId,
-                orderOrigin = PredictionsAnalytics.OrderOrigin.feed(params.category.toAnalyticsCategory()),
+                analyticsOrigin = PredictionsAnalytics.Origin.categoryScreen(params.category.toAnalyticsCategory()),
+                analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
             ),
         )
     }

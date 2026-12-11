@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.text.applyBladeBrush
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
@@ -26,7 +27,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.*
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.features.feed.crypto.ui.state.MarketIndexStatus
 import com.tangem.features.feed.crypto.ui.state.MarketIndexUM
 import com.tangem.features.feed.crypto.ui.state.TotalMarketCapUM

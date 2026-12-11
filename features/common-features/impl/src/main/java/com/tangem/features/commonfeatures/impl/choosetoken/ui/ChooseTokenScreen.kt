@@ -45,6 +45,7 @@ import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.common.ui.extensions.getActiveIconRes
 import com.tangem.common.ui.tokens.NonContentItemContent
 import com.tangem.common.ui.tokens.SlideInItemVisibility
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.toBoxSize
@@ -80,6 +81,7 @@ import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.ds2.tokenrow.Network
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow as TangemTokenRowV2
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
@@ -99,7 +101,6 @@ import com.tangem.features.commonfeatures.api.choosetoken.model.TokenListUMData
 import com.tangem.features.commonfeatures.api.choosetoken.model.TokenRowItemUM
 import com.tangem.features.commonfeatures.api.choosetoken.model.WalletListUM
 import com.tangem.features.commonfeatures.api.choosetoken.model.WalletTabUM
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.choosetoken.market.state.SwapMarketState
 import com.tangem.features.commonfeatures.impl.choosetoken.predefined.state.PredefinedTokenItemUM
 import com.tangem.features.commonfeatures.impl.choosetoken.predefined.state.PredefinedTokensUM
@@ -158,7 +159,7 @@ private fun AppBar(title: TextReference, onBackClick: () -> Unit, modifier: Modi
     AppBarWithBackButton(
         text = title.resolveReference(),
         onBackClick = onBackClick,
-        iconRes = com.tangem.common.ui.R.drawable.ic_back_24,
+        iconRes = com.tangem.core.ui.R.drawable.ic_back_24,
         modifier = modifier
             .statusBarsPadding()
             .height(56.dp),
@@ -790,7 +791,7 @@ private fun AccountTail(isExpanded: Boolean, onClick: () -> Unit, modifier: Modi
                     modifier = Modifier
                         .offset(x = 2.dp)
                         .size(16.dp),
-                    painter = painterResource(id = R.drawable.ic_minimize_24),
+                    painter = painterResource(id = CoreUiR.drawable.ic_minimize_24),
                     tint = TangemTheme.colors3.icon.tertiary,
                     contentDescription = null,
                 )
@@ -813,7 +814,7 @@ private fun AccountExpandButton(modifier: Modifier = Modifier) {
     ) {
         Icon(
             modifier = Modifier.size(20.dp),
-            painter = painterResource(id = R.drawable.ic_chewron_down_20),
+            painter = painterResource(id = CoreUiR.drawable.ic_chewron_down_20),
             tint = TangemTheme.colors3.icon.primary,
             contentDescription = null,
         )
@@ -943,7 +944,7 @@ private fun LazyListScope.emptyTokensList(modifier: Modifier = Modifier) {
                     modifier = Modifier
                         .size(64.dp)
                         .align(Alignment.CenterHorizontally),
-                    painter = painterResource(id = R.drawable.ic_no_token_44),
+                    painter = painterResource(id = CoreUiR.drawable.ic_no_token_44),
                     colorFilter = ColorFilter.tint(TangemTheme.colors3.icon.tertiary),
                     contentDescription = null,
                 )

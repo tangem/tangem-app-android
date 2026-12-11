@@ -7,12 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_plus_28
 import com.tangem.features.allservices.api.AllServicesFeatureEntry
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedIconTile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +31,7 @@ internal class ServicesBlockComponent(
         FeedIconTile(
             title = stringResourceSafe(R.string.all_services_title),
             shape = CircleShape,
-            onClick = { router.push(AllServicesFeatureEntry) },
+            onClick = { router.push(AllServicesFeatureEntry()) },
             modifier = modifier,
         ) {
             Icon(

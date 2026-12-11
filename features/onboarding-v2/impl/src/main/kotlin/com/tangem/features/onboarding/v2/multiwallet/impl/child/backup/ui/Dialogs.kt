@@ -1,8 +1,9 @@
 package com.tangem.features.onboarding.v2.multiwallet.impl.child.backup.ui
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.backup.ui.state.MultiWalletBackupUMDialog
+import com.tangem.sdk.R as CardSdkR
 
 internal fun resetBackupCardDialog(onReset: () -> Unit, onDismiss: () -> Unit, onDismissClick: () -> Unit) =
     MultiWalletBackupUMDialog(
@@ -21,7 +22,7 @@ internal fun resetBackupCardDialog(onReset: () -> Unit, onDismiss: () -> Unit, o
 
 internal fun backupCardAttestationFailedDialog(onDismiss: () -> Unit) = MultiWalletBackupUMDialog(
     title = resourceReference(R.string.common_error),
-    bodyText = resourceReference(R.string.issuer_signature_loading_failed),
+    bodyText = resourceReference(CardSdkR.string.issuer_signature_loading_failed),
     confirmText = resourceReference(R.string.common_ok),
     cancelText = null,
     isWarningCancelColor = true,

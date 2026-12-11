@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -14,6 +15,7 @@ dependencies {
 
     /** Core */
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.decompose)
     implementation(projects.core.utils)
     implementation(projects.core.navigation)
@@ -38,7 +40,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Api */
     implementation(projects.features.qrScanning.api)

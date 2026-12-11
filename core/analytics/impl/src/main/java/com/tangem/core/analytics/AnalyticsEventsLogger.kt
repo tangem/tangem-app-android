@@ -9,17 +9,22 @@ internal class AnalyticsEventsLogger(
     private val name: String,
 ) : EventLogger, ExceptionLogger {
 
-    override fun logEvent(event: String, params: Map<String, String>) {
-        TangemLogger.d(prettyPrint(event = event, params = params))
+    override fun logEvent(event: String, params: Map<String, String>, numericParams: Map<String, Double>) {
+        TangemLogger.d(prettyPrint(event = event, params = params, numericParams = numericParams))
     }
 
     override fun logException(error: Throwable, params: Map<String, String>) {
         TangemLogger.e(prettyPrint(event = "error", params = params), error)
     }
 
-    private fun prettyPrint(event: String, params: Map<String, String>): String {
+    private fun prettyPrint(
+        event: String,
+        params: Map<String, String>,
+        numericParams: Map<String, Double> = emptyMap(),
+    ): String {
         val paramsJson = JSONObject()
         params.forEach { (key, value) -> paramsJson.put(key, value) }
+        numericParams.forEach { (key, value) -> if (value.isFinite()) paramsJson.put(key, value) }
 
         return JSONObject()
             .put("client", name)

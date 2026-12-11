@@ -21,6 +21,7 @@ internal sealed interface PolymarketPositionsPreviewUM {
         val hasMoreActive: Boolean = false,
         override val hasFinished: Boolean = false,
         val onRetry: (() -> Unit)? = null,
+        val isBalanceHidden: Boolean = false,
     ) : PolymarketPositionsPreviewUM
 
     data class Error(

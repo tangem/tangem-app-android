@@ -5,11 +5,8 @@ import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
-import com.tangem.features.foryou.impl.entity.EarnOpportunitiesUM
-import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
-import com.tangem.features.foryou.impl.entity.ForYouUM
-import com.tangem.features.foryou.impl.entity.PortfolioReviewUM
-import com.tangem.features.foryou.impl.entity.asSingleForYouGroup
+import com.tangem.features.foryou.impl.entity.*
+import com.tangem.features.foryou.model.ForYouPeriod
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.jupiter.api.Test
@@ -185,6 +182,43 @@ internal class ApplyExpandedAssetsTransformerTest {
         assertThat(earn.tokenList.flatMap { it.items }.single().isExpanded).isTrue()
     }
 
+    @Test
+    fun `GIVEN expandable Other row id in expanded set WHEN transform THEN Other expands and others stay collapsed`() {
+        // Arrange
+        val state = state(
+            portfolioItems = listOf(listItem(id = "btc"), listItem(id = "for_you_other_assets")),
+        )
+        val transformer = ApplyExpandedAssetsTransformer(
+            expandedAssetIds = setOf("for_you_other_assets"),
+            section = ApplyExpandedAssetsTransformer.Section.PortfolioReview,
+        )
+
+        // Act
+        val result = transformer.transform(state)
+
+        // Assert
+        val items = (result.portfolioReviewUM as PortfolioReviewUM.Content).tokenList
+        assertThat(items.map { it.tokenRowUM.id to it.isExpanded })
+            .containsExactly("btc" to false, "for_you_other_assets" to true)
+            .inOrder()
+    }
+
+    @Test
+    fun `GIVEN non-expandable Other row WHEN its id is in expanded set THEN it stays collapsed`() {
+        // Arrange — the flat Other row (toggle off) must ignore a stale expanded id
+        val state = state(portfolioItems = listOf(listItem(id = "for_you_other_assets", isExpandable = false)))
+        val transformer = ApplyExpandedAssetsTransformer(
+            expandedAssetIds = setOf("for_you_other_assets"),
+            section = ApplyExpandedAssetsTransformer.Section.PortfolioReview,
+        )
+
+        // Act
+        val result = transformer.transform(state)
+
+        // Assert
+        assertThat(result).isSameInstanceAs(state)
+    }
+
     private fun listItem(
         id: String,
         isExpanded: Boolean = false,
@@ -217,8 +251,11 @@ internal class ApplyExpandedAssetsTransformerTest {
             onAllEarnTokensClick = {},
         ),
         notifications = persistentListOf(),
-        periodPickerUM = persistentListOf(),
+        periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+        periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = {}),
         portfolioFilter = TangemFilterItemUM.Loading(id = "portfolio_selector"),
+        earnPortfolioFilter = TangemFilterItemUM.Loading(id = "earn_portfolio_selector"),
+        isRedesignEnabled = true,
     )
 
     private fun loadingState(
@@ -236,7 +273,10 @@ internal class ApplyExpandedAssetsTransformerTest {
             tokenList = earnItems.toPersistentList().asSingleForYouGroup(),
         ),
         notifications = persistentListOf(),
-        periodPickerUM = persistentListOf(),
+        periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+        periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = {}),
         portfolioFilter = TangemFilterItemUM.Loading(id = "portfolio_selector"),
+        earnPortfolioFilter = TangemFilterItemUM.Loading(id = "earn_portfolio_selector"),
+        isRedesignEnabled = true,
     )
 }

@@ -11,12 +11,14 @@ import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketActivity
 import com.tangem.domain.polymarket.model.PolymarketActivity.RedeemResult
 import com.tangem.domain.polymarket.model.PolymarketActivity.Type
 import com.tangem.domain.polymarket.model.PolymarketActivityFilter
 import com.tangem.domain.polymarket.model.PolymarketActivityState
 import com.tangem.domain.polymarket.usecase.CreatePolymarketActivitySessionUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.history.PolymarketHistoryComponent
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.Content
@@ -26,6 +28,8 @@ import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
@@ -40,6 +44,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import java.io.File
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class PolymarketHistoryModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
@@ -48,6 +53,7 @@ internal class PolymarketHistoryModel @Inject constructor(
     createSession: CreatePolymarketActivitySessionUseCase,
     private val exportActivity: PolymarketActivityExport,
     private val messageSender: UiMessageSender,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketHistoryComponent.Params>()
@@ -76,6 +82,9 @@ internal class PolymarketHistoryModel @Inject constructor(
         )
 
     init {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(modelScope)
         modelScope.launch {
             session.state.collectLatest { state ->
                 val content = content(state)
@@ -183,21 +192,29 @@ internal class PolymarketHistoryModel @Inject constructor(
     }
 
     private fun openDetails(activity: PolymarketActivity) {
-        val openPrediction = activity.market?.event?.let { it.parentEventId ?: it.eventId }
-            ?.takeIf(String::isNotBlank)
-            ?.let { eventId ->
-                {
-                    dismissDetails()
-                    router.push(
-                        PolymarketRoute.EventDetails(
-                            eventId = eventId,
-                            userWalletId = params.userWalletId,
-                            marketId = activity.market?.marketId,
-                            assetId = activity.order?.assetId,
+        val activityEvent = activity.market?.event
+        val targetEventId = activityEvent?.let { it.parentEventId ?: it.eventId }?.takeIf(String::isNotBlank)
+        val openPrediction = if (activityEvent != null && targetEventId != null) {
+            {
+                dismissDetails()
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = targetEventId,
+                        userWalletId = params.userWalletId,
+                        marketId = activity.market?.marketId,
+                        assetId = activity.order?.assetId,
+                        analyticsOrigin = PredictionsAnalytics.Origin.Activity,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = targetEventId,
+                            slug = activityEvent.slug.takeIf { activityEvent.parentEventId == null },
+                            type = activityEvent.eventType,
                         ),
-                    )
-                }
+                    ),
+                )
             }
+        } else {
+            null
+        }
         uiState.update { it.copy(details = detailsConverter.convert(activity, openPrediction)) }
     }
 

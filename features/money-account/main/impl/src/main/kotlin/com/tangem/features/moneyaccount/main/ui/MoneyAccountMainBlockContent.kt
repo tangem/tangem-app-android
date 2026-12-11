@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.text.applyBladeBrush
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -32,7 +33,6 @@ import com.tangem.core.ui.res.generated.icons.ic_cloud_exclamation_20
 import com.tangem.core.ui.test.MoneyAccountTestTags
 import com.tangem.core.ui.utils.dashedBorder
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
-import com.tangem.features.moneyaccount.main.impl.R
 import com.tangem.utils.StringsSigns.DASH_SIGN
 
 @Composable
@@ -50,6 +50,7 @@ internal fun MoneyAccountMainBlockContent(
         is MoneyAccountMainUM.Onboarding -> MoneyAccountRow(
             isGrouped = isGrouped,
             subtitle = state.subtitle,
+            isActionRequired = state.isActionRequired,
             modifier = modifier,
             onClick = state.onClick,
         )
@@ -314,7 +315,15 @@ private class MoneyAccountMainBlockContentPreviewParameterProvider :
     CollectionPreviewParameterProvider<MoneyAccountMainUM>(
         collection = listOf(
             MoneyAccountMainUM.Unavailable,
-            MoneyAccountMainUM.Onboarding(subtitle = TextReference.Str("Activating…"), onClick = {}),
+            MoneyAccountMainUM.Onboarding(
+                subtitle = TextReference.Str("Activating…"),
+                onClick = {},
+            ),
+            MoneyAccountMainUM.Onboarding(
+                subtitle = resourceReference(R.string.tangempay_action_required_title),
+                isActionRequired = true,
+                onClick = {},
+            ),
             MoneyAccountMainUM.Failed(subtitle = TextReference.Str("Failed"), onClick = {}),
             MoneyAccountMainUM.Content(
                 subtitle = TextReference.Str("Polygon network"),

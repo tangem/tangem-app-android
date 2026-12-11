@@ -79,6 +79,7 @@ internal fun PolymarketPositionsScreen(state: PolymarketPositionsUM, modifier: M
                             content = content,
                             listState = listState,
                             contentPadding = contentPadding,
+                            isBalanceHidden = state.isBalanceHidden,
                             onRefreshRetry = state.onRefreshRetry,
                         )
                         Content.Loading -> PositionsLoadingState(contentPadding)
@@ -94,7 +95,11 @@ internal fun PolymarketPositionsScreen(state: PolymarketPositionsUM, modifier: M
                 }
             }
         }
-        PolymarketFinishedPositionSheet(state = state.finishedPosition, onDismiss = state.onFinishedPositionDismiss)
+        PolymarketFinishedPositionSheet(
+            state = state.finishedPosition,
+            isBalanceHidden = state.isBalanceHidden,
+            onDismiss = state.onFinishedPositionDismiss,
+        )
     }
 }
 
@@ -164,6 +169,7 @@ private fun PositionsList(
     content: Content.Data,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    isBalanceHidden: Boolean,
     onRefreshRetry: (() -> Unit)?,
 ) {
     val nextPage = content.nextPage
@@ -184,7 +190,11 @@ private fun PositionsList(
             item(key = "refresh_error", contentType = "retry") { PositionsRetry(onRefreshRetry) }
         }
         items(items = content.positions, key = { "position:${it.id}" }, contentType = { "position" }) { position ->
-            PolymarketPositionCard(state = position, modifier = Modifier.fillMaxWidth())
+            PolymarketPositionCard(
+                state = position,
+                isBalanceHidden = isBalanceHidden,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         when (nextPage) {
             NextPage.Loading -> item(key = "next_page", contentType = "loader") {

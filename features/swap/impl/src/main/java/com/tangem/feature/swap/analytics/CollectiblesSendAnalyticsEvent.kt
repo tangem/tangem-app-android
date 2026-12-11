@@ -1,11 +1,6 @@
 package com.tangem.feature.swap.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PROVIDER
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_TOKEN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SEND_BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SEND_TOKEN
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import java.math.BigDecimal
@@ -61,3 +56,9 @@ internal class CollectiblesSendAnalyticsEvent private constructor(
         }
     }
 }
+
+private const val PROVIDER = "Provider"
+private const val SEND_TOKEN = "Send Token"
+private const val RECEIVE_TOKEN = "Receive Token"
+private const val SEND_BLOCKCHAIN = "Send Blockchain"
+private const val RECEIVE_BLOCKCHAIN = "Receive Blockchain"

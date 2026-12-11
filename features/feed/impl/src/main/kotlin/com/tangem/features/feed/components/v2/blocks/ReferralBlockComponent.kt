@@ -15,6 +15,7 @@ import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -22,14 +23,13 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
 import com.tangem.features.feed.components.v2.blocks.model.ReferralBlockModel
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedPromoCard
 import com.tangem.features.feed.ui.v2.FeedPromoCardSkeleton
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Invitation into the referral programme, and the wallet chooser it opens when the programme is open to
@@ -44,8 +44,6 @@ internal class ReferralBlockComponent(
     private val model: ReferralBlockModel = getOrCreateModel()
 
     override val size: FeedBlock.Size = FeedBlock.Size.Large
-
-    override val productCard: ProductCard = ProductCard.ReferAFriend
 
     override val isVisible: StateFlow<Boolean> = model.isVisible
 
@@ -93,8 +91,7 @@ internal class ReferralBlockComponent(
     }
 
     private fun onClick() {
-        blocksAnalytics.onProductCardClicked(productCard)
-        model.onClick()
+        blocksAnalytics.onProductCardClick(blockKey = KEY, open = model::onClick)
     }
 
     private fun walletSelectorChild(componentContext: ComponentContext): ComposableBottomSheetComponent =
@@ -118,15 +115,15 @@ internal class ReferralBlockComponent(
 }
 
 /** Fixed in the copy by design — the programme's award is not read from the backend here. */
-private const val REFERRAL_AWARD = "$5"
+private const val REFERRAL_AWARD = "$10"
 
 @Composable
 private fun ReferralIcon() {
     FeedBlockIconBadge(background = TangemTheme.colors3.bg.accent.red) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_gift_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_gift_24),
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier.size(size = 24.dp),
         )
     }

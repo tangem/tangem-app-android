@@ -1,5 +1,7 @@
 package com.tangem.features.tangempay.model
 
+import com.tangem.core.res.R
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
@@ -16,7 +18,6 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.navigation.url.UrlOpener
-import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -183,7 +184,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     private suspend fun activateUsdAccount(userWalletId: UserWalletId) {
         uiState.update { TangemPayOnboardingScreenState.IssuingUsdAccount }
-        issueMoneyAccount(userWalletId).fold(
+        issueMoneyAccount(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD).fold(
             ifLeft = { error ->
                 back()
                 if (error != IssueMoneyAccountError.UserCancelled) {
@@ -198,7 +199,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
             ifRight = {
                 router.replaceCurrent(
                     TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
-                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD,
                     ),
                 )
             },

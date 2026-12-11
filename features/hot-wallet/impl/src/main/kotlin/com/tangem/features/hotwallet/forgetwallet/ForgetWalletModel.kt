@@ -3,6 +3,7 @@ package com.tangem.features.hotwallet.forgetwallet
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
+import com.tangem.core.res.R
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.features.details.component.DetailsFeatureEntry
 import com.tangem.features.introduction.IntroductionFeatureEntry
@@ -32,7 +33,6 @@ import com.tangem.domain.wallets.usecase.DeleteWalletUseCase
 import com.tangem.features.hotwallet.ForgetWalletComponent
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.forgetwallet.entity.ForgetWalletUM
-import com.tangem.features.hotwallet.impl.R
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching

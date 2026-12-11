@@ -30,7 +30,7 @@ dependencies {
     // endregion
 
     // region Core modules
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     api(projects.core.utils)
     // endregion
 
@@ -50,5 +50,6 @@ dependencies {
 
     // region Tests
     testImplementation(projects.test.core)
+    testImplementation(tangemDeps.hot.core)
     // endregion
 }

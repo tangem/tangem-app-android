@@ -26,6 +26,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.earn.flow.impl.ui.state.EarnConfirmUM
+import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockComponent
 
 @Composable
@@ -50,12 +51,14 @@ internal fun EarnConfirmContent(
         bottomExtraTop = if (hasBottomHint) {
             {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    state.legal?.let { legal ->
-                        LegalCaption(
+                    when (val legal = state.legal) {
+                        is EarnLegalUM.Documents -> LegalCaption(
                             onTermsOfServiceClick = { legal.onClick(legal.termsOfUseUrl) },
                             onPrivacyPolicyClick = { legal.onClick(legal.privacyPolicyUrl) },
                             termsTitleRes = R.string.common_terms_of_use,
                         )
+                        is EarnLegalUM.Agreement -> EarnAgreementCaption(legal)
+                        null -> Unit
                     }
                     state.stepLabel?.let { stepLabel -> EarnSecondaryText(text = stepLabel) }
                 }

@@ -21,6 +21,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.marketprice.PriceChangeType
@@ -29,6 +30,7 @@ import com.tangem.core.ui.event.consumedEvent
 import com.tangem.core.ui.event.triggeredEvent
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
@@ -65,7 +67,6 @@ import com.tangem.features.feed.components.market.details.AddFundsSlotRoute
 import com.tangem.features.feed.components.market.details.AddToPortfolioSlotRoute
 import com.tangem.features.feed.components.market.details.DefaultMarketsTokenDetailsComponent
 import com.tangem.features.feed.components.market.details.analytics.MarketTokenAnalyticsEvent
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.model.converter.ShortArticleToArticleConfigUMConverter
 import com.tangem.features.feed.model.market.details.analytics.MarketDetailsAnalyticsEvent
 import com.tangem.features.feed.model.market.details.converter.DescriptionConverter
@@ -122,6 +123,18 @@ internal class MarketsTokenDetailsModel @Inject constructor(
     private var userCountry: UserCountry? = null
     private var isScrollToSectionHandled = false
     private val params = paramsContainer.require<DefaultMarketsTokenDetailsComponent.Params>()
+    private val initialInterval = when (params.preselectedInterval) {
+        PreselectedMarketsInterval.W1 -> PriceChangeInterval.WEEK
+        PreselectedMarketsInterval.D30 -> PriceChangeInterval.MONTH
+        PreselectedMarketsInterval.H24,
+        null,
+        -> PriceChangeInterval.H24
+    }
+    private val initialPercent = when (initialInterval) {
+        PriceChangeInterval.WEEK -> params.token.tokenQuotes.weekPercent
+        PriceChangeInterval.MONTH -> params.token.tokenQuotes.monthPercent
+        else -> params.token.tokenQuotes.h24Percent
+    }
     private val analyticsEventBuilder = MarketDetailsAnalyticsEvent.EventBuilder(token = params.token)
 
     private val currentAppCurrency = getSelectedAppCurrencyUseCase()
@@ -209,12 +222,12 @@ internal class MarketsTokenDetailsModel @Inject constructor(
         chartData = MarketChartData.NoData.Loading
 
         updateLook { marketChartLook ->
-            val percentChangeType = params.token.tokenQuotes.h24Percent.percentChangeType()
+            val percentChangeType = initialPercent.percentChangeType()
 
             marketChartLook.copy(
                 type = percentChangeType.toChartType(),
                 isMinMaxLook = true,
-                xAxisFormatter = MarketsDateTimeFormatters.getChartXFormatterByInterval(PriceChangeInterval.H24),
+                xAxisFormatter = MarketsDateTimeFormatters.getChartXFormatterByInterval(initialInterval),
                 yAxisFormatter = { value ->
                     value.format {
                         fiat(
@@ -227,9 +240,12 @@ internal class MarketsTokenDetailsModel @Inject constructor(
         }
     }
 
+    /** `false` while [currentQuotes] holds the zero placeholder of a screen opened without a price */
+    private val hasCurrentPrice = MutableStateFlow(params.token.tokenQuotes.currentPrice != null)
+
     private val currentQuotes = MutableStateFlow(
         TokenQuotes(
-            currentPrice = params.token.tokenQuotes.currentPrice,
+            currentPrice = params.token.tokenQuotes.currentPrice ?: BigDecimal.ZERO,
             h24ChangePercent = params.token.tokenQuotes.h24Percent,
             weekChangePercent = params.token.tokenQuotes.weekPercent,
             monthChangePercent = params.token.tokenQuotes.monthPercent,
@@ -269,18 +285,18 @@ internal class MarketsTokenDetailsModel @Inject constructor(
             regionRestriction = regionRestriction,
             tokenName = params.token.name,
             symbol = params.token.symbol,
-            priceText = params.token.tokenQuotes.currentPrice.format {
+            priceText = params.token.tokenQuotes.currentPrice?.format {
                 fiat(
                     fiatCurrencyCode = currentAppCurrency.value.code,
                     fiatCurrencySymbol = currentAppCurrency.value.symbol,
                 ).price()
-            },
-            priceAnnotated = params.token.tokenQuotes.currentPrice.toMarketsTokenDetailsPriceAnnotated(
+            }.orEmpty(),
+            priceAnnotated = params.token.tokenQuotes.currentPrice?.toMarketsTokenDetailsPriceAnnotated(
                 currentAppCurrency.value,
-            ),
-            dateTimeText = resourceReference(R.string.common_today),
-            priceChangePercentText = params.token.tokenQuotes.h24Percent?.format { percent() },
-            priceChangeType = params.token.tokenQuotes.h24Percent.percentChangeType(),
+            ) ?: stringReference(""),
+            dateTimeText = getDefaultDateTimeString(initialInterval),
+            priceChangePercentText = initialPercent?.format { percent() },
+            priceChangeType = initialPercent.percentChangeType(),
             iconUrl = params.token.imageUrl,
             chartState = MarketsTokenDetailsUM.ChartState(
                 dataProducer = chartDataProducer,
@@ -288,7 +304,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
                 status = MarketsTokenDetailsUM.ChartState.Status.LOADING,
                 onMarkerPointSelected = ::onMarkerPointSelected,
             ),
-            selectedInterval = PriceChangeInterval.H24,
+            selectedInterval = initialInterval,
             onSelectedIntervalChange = ::onSelectedIntervalChange,
             isMarkerSet = false,
             body = MarketsTokenDetailsUM.Body.Loading,
@@ -319,6 +335,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
         currentQuotes = currentQuotes,
         lastUpdatedTimestamp = lastUpdatedTimestamp,
         currentTokenInfo = currentTokenInfo,
+        hasCurrentPrice = hasCurrentPrice,
         onPricePerformanceIntervalChanged = { interval ->
             analyticsEventHandler.send(
                 analyticsEventBuilder.intervalChanged(
@@ -515,6 +532,12 @@ internal class MarketsTokenDetailsModel @Inject constructor(
     private fun initialLoad() {
         loadInfo()
         loadChart(state.value.selectedInterval)
+        startQuotesUpdates()
+    }
+
+    /** A screen opened without a price fetches it at once instead of waiting a whole timer tick */
+    private fun startQuotesUpdates() {
+        if (!hasCurrentPrice.value) loadQuotes()
         modelScope.loadQuotesWithTimer(QUOTES_UPDATE_INTERVAL_MILLIS)
     }
 
@@ -709,6 +732,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
 
         currentTokenInfo.value = newInfo
         currentQuotes.value = newInfo.quotes
+        hasCurrentPrice.value = true
 
         val percent = newInfo.quotes.getPercentByInterval(interval = state.value.selectedInterval)
 
@@ -830,20 +854,25 @@ internal class MarketsTokenDetailsModel @Inject constructor(
             )
         } ?: getDefaultDateTimeString(currentState.selectedInterval)
 
-        val amountForPrice = price ?: currentQuotes.value.currentPrice
-        val priceText = amountForPrice.format {
+        val isCurrentPriceKnown = hasCurrentPrice.value
+        val amountForPrice = resolveMarkerPrice(
+            selectedPrice = price,
+            currentPrice = currentQuotes.value.currentPrice,
+            isCurrentPriceKnown = isCurrentPriceKnown,
+        )
+        val priceText = amountForPrice?.format {
             fiat(
                 fiatCurrencySymbol = currentAppCurrency.value.symbol,
                 fiatCurrencyCode = currentAppCurrency.value.code,
             ).price()
-        }
+        }.orEmpty()
 
-        val percent = price?.let { bigDecimal ->
-            getChangePercentBetween(
-                previousPrice = bigDecimal,
-                currentPrice = currentQuotes.value.currentPrice,
-            )
-        } ?: currentQuotes.value.getPercentByInterval(currentState.selectedInterval)
+        val percent = resolveMarkerPercent(
+            selectedPrice = price,
+            currentPrice = currentQuotes.value.currentPrice,
+            isCurrentPriceKnown = isCurrentPriceKnown,
+            intervalPercent = currentQuotes.value.getPercentByInterval(currentState.selectedInterval),
+        )
 
         val percentText = percent?.format { percent() }.orEmpty()
 
@@ -852,7 +881,8 @@ internal class MarketsTokenDetailsModel @Inject constructor(
                 isMarkerSet = markerTimestamp != null,
                 dateTimeText = dateTimeText,
                 priceText = priceText,
-                priceAnnotated = amountForPrice.toMarketsTokenDetailsPriceAnnotated(currentAppCurrency.value),
+                priceAnnotated = amountForPrice?.toMarketsTokenDetailsPriceAnnotated(currentAppCurrency.value)
+                    ?: stringReference(""),
                 priceChangePercentText = percentText,
                 priceChangeType = percent.percentChangeType(),
             )
@@ -898,7 +928,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
             currentState.body is MarketsTokenDetailsUM.Body.Nothing
         ) {
             loadInfo()
-            modelScope.loadQuotesWithTimer(QUOTES_UPDATE_INTERVAL_MILLIS)
+            startQuotesUpdates()
         }
     }
 

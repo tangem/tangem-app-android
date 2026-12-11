@@ -7,6 +7,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultTransaction
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionErrorCode
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionStatus
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionType
+import com.tangem.grow.datasource.earnvault.models.EarnVaultModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionErrorCodeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionStatusDto
@@ -21,6 +22,8 @@ internal class EarnVaultTransactionConverter @Inject constructor() :
 
     override fun convert(value: Input): Either<EarnVaultError.Parsing, EarnVaultTransaction> = either {
         val dto = value.dto
+        // Only shown to the user: a malformed date must not hide the transaction's status from the tracker
+        val expectedBy = dto.expectedBy?.let(::instantOrNull)
         EarnVaultTransaction(
             id = dto.id,
             vaultId = dto.vaultId,
@@ -30,11 +33,18 @@ internal class EarnVaultTransactionConverter @Inject constructor() :
             status = dto.status.toDomain(),
             txHash = dto.txHash,
             settlementTxHash = dto.settlementTxHash,
-            // Only shown to the user: a malformed date must not hide the transaction's status from the tracker
-            expectedBy = dto.expectedBy?.let(::instantOrNull),
+            expectedBy = expectedBy,
             completedAt = dto.completedAt?.let(::instantOrNull),
             errorCode = dto.errorCode?.toDomain() ?: EarnVaultTransactionErrorCode.UNKNOWN,
+            isQueued = isQueued(dto.withdrawMode, expectedBy),
         )
+    }
+
+    /** An instant withdrawal may carry a settlement time too, so it decides only when the mode is unknown */
+    private fun isQueued(mode: EarnVaultModeDto?, expectedBy: Instant?): Boolean = when (mode) {
+        EarnVaultModeDto.QUEUED -> true
+        EarnVaultModeDto.INSTANT -> false
+        EarnVaultModeDto.UNKNOWN, null -> expectedBy != null
     }
 
     private fun instantOrNull(value: String): Instant? = runCatching { Instant.parse(value) }.getOrNull()

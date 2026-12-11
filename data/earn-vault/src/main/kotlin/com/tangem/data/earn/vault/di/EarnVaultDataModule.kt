@@ -3,6 +3,8 @@ package com.tangem.data.earn.vault.di
 import com.tangem.data.earn.vault.DefaultEarnVaultContractReader
 import com.tangem.data.earn.vault.DefaultEarnVaultRepository
 import com.tangem.data.earn.vault.DefaultEarnVaultUnwrapDismissStore
+import com.tangem.data.earn.vault.EarnVaultHeldPositionsStore
+import com.tangem.data.earn.vault.HeldPositionsByWallet
 import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.datasource.utils.create
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
@@ -34,7 +36,21 @@ internal interface EarnVaultDataModule {
     @IntoSet
     fun bindUnwrapDismissCleaner(impl: DefaultEarnVaultUnwrapDismissStore): UserWalletDataCleaner
 
+    @Binds
+    @IntoSet
+    fun bindHeldPositionsCleaner(impl: EarnVaultHeldPositionsStore): UserWalletDataCleaner
+
     companion object {
+
+        @Provides
+        @Singleton
+        fun provideHeldPositionsStore(dataStoreFactory: AppDataStoreFactory): EarnVaultHeldPositionsStore =
+            EarnVaultHeldPositionsStore(
+                dataStore = dataStoreFactory.create<HeldPositionsByWallet>(
+                    defaultValue = emptyMap(),
+                    fileName = "earn_vault_held_positions",
+                ),
+            )
 
         @Provides
         @Singleton

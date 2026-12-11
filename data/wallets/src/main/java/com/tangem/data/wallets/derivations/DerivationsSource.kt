@@ -1,7 +1,7 @@
 package com.tangem.data.wallets.derivations
 
 import com.tangem.common.card.EllipticCurve
-import com.tangem.domain.card.common.TapWorkarounds.hasOldStyleDerivation
+import com.tangem.domain.card.common.extensions.hasOldStyleDerivation
 import com.tangem.domain.models.scan.KeyWalletPublicKey
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWallet

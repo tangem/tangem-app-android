@@ -1,6 +1,7 @@
 package com.tangem.domain.tangempay.model
 
 import com.tangem.domain.models.account.TangemPayTariffPlanTransition
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 
 sealed interface CustomerOrderRequest {
 
@@ -29,7 +30,16 @@ sealed interface CustomerOrderRequest {
 
     data class SmartContractIssue(val chainId: Long) : CustomerOrderRequest
 
-    data class AccountIssueBanking(val depositCredentials: MoneyAccountDepositCredentials) : CustomerOrderRequest
+    data class AccountIssueBankingUsd(val depositCredentials: MoneyAccountDepositCredentials) : CustomerOrderRequest
+
+    data class AccountIssueBankingEur(
+        val depositCredentials: MoneyAccountDepositCredentials,
+    ) : CustomerOrderRequest
+
+    data class BankOfframpMoonpay(
+        val productInstanceId: String,
+        val recipient: BankOfframpRecipient,
+    ) : CustomerOrderRequest
 
     data class Onboarding(
         val tariffPlanTransition: TariffPlanTransition?,

@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.account.AccountIconPreviewData
 import com.tangem.common.ui.account.AccountTitleUM
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheet
@@ -31,11 +32,11 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.walletconnect.connections.entity.VerifiedDAppState
 import com.tangem.features.walletconnect.connections.ui.WcAppInfoItem
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.common.WcNetworkInfoUM
 import com.tangem.features.walletconnect.transaction.entity.common.WcTransactionAppInfoContentUM
 import com.tangem.features.walletconnect.transaction.entity.sign.WcSignTransactionItemUM
 import com.tangem.features.walletconnect.transaction.ui.common.*
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun WcSignTransactionModalBottomSheetContent(
@@ -54,7 +55,7 @@ internal fun WcSignTransactionModalBottomSheetContent(
         onBack = onBack,
         title = {
             TangemModalBottomSheetTitle(
-                title = resourceReference(R.string.wc_transaction_flow_title),
+                title = resourceReference(CoreResR.string.wc_transaction_flow_title),
                 endIconRes = R.drawable.ic_close_24,
                 onEndClick = onDismiss,
             )
@@ -71,7 +72,7 @@ internal fun WcSignTransactionModalBottomSheetContent(
                         .fillMaxWidth()
                         .animateContentSize(),
                 ) {
-                    WcSmallTitleItem(R.string.wc_request_from)
+                    WcSmallTitleItem(CoreResR.string.wc_request_from)
                     WcAppInfoItem(
                         iconUrl = state.appInfo.appIcon,
                         title = state.appInfo.appName,
@@ -97,7 +98,7 @@ internal fun WcSignTransactionModalBottomSheetContent(
                 modifier = Modifier.padding(16.dp),
                 onDismiss = state.onDismiss,
                 onClickActiveButton = state.onSign,
-                activeButtonText = resourceReference(R.string.common_sign),
+                activeButtonText = resourceReference(CoreResR.string.common_sign),
                 isLoading = state.isLoading,
                 walletInteractionIcon = state.walletInteractionIcon,
                 validationResult = state.validationResult,
@@ -157,7 +158,7 @@ private fun WcSignTransactionBottomSheetPreview(
             containerColor = TangemTheme.colors3.bg.primary,
             title = {
                 TangemModalBottomSheetTitle(
-                    title = resourceReference(R.string.wallet_connect_title),
+                    title = resourceReference(CoreResR.string.wallet_connect_title),
                     endIconRes = R.drawable.ic_close_24,
                     onEndClick = {},
                     startIconRes = null,

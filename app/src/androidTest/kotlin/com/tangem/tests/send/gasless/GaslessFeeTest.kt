@@ -5,7 +5,7 @@ import com.tangem.common.constants.TestConstants.ETHEREUM_RECIPIENT_ADDRESS
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.scenarios.enterAmountAndOpenSendConfirm
 import com.tangem.scenarios.enterRecipientAndOpenSendConfirm
 import com.tangem.scenarios.openSendScreen

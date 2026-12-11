@@ -27,6 +27,7 @@ import com.tangem.core.ui.res.LocalMainBottomSheetColor
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.foryou.impl.entity.ForYouUM
+import com.tangem.features.foryou.impl.entity.forYouPeriodFilter
 import com.tangem.features.foryou.impl.entity.forYouPeriodPickerItems
 import com.tangem.features.foryou.impl.model.ForYouNotification
 import com.tangem.features.foryou.impl.ui.preview.ForYouEarnOpportunitiesPreviewData
@@ -86,8 +87,11 @@ internal fun ForYouContent(
 
         ForYouPortfolioReview(
             portfolioReviewUM = forYouUM.portfolioReviewUM,
+            periodFilter = forYouUM.periodFilter,
             periodPickerUM = forYouUM.periodPickerUM,
             portfolioFilter = forYouUM.portfolioFilter,
+            periodDropdown = forYouUM.periodDropdown,
+            isRedesignEnabled = forYouUM.isRedesignEnabled,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
 
@@ -95,6 +99,8 @@ internal fun ForYouContent(
 
         ForYouEarnOpportunities(
             earnOpportunitiesUM = forYouUM.earnOpportunities,
+            portfolioFilter = forYouUM.earnPortfolioFilter,
+            isRedesignEnabled = forYouUM.isRedesignEnabled,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
 
@@ -132,6 +138,7 @@ private class ForYouContentPreviewProvider : PreviewParameterProvider<ForYouUM> 
                 earnOpportunities = ForYouEarnOpportunitiesPreviewData.tokensRewards,
                 portfolioReviewUM = ForYouPortfolioReviewPreviewData.reviewContent,
                 periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+                periodFilter = forYouPeriodFilter(selected = ForYouPeriod.Day, onClick = {}),
                 // Active state on purpose: ForYouPortfolioReview's own preview covers the inactive chip.
                 portfolioFilter = TangemFilterItemUM.Active(
                     id = "portfolio_selector",
@@ -140,6 +147,12 @@ private class ForYouContentPreviewProvider : PreviewParameterProvider<ForYouUM> 
                     onClick = {},
                     onClearClick = {},
                 ),
+                earnPortfolioFilter = TangemFilterItemUM.Inactive(
+                    id = "earn_portfolio_selector",
+                    label = stringReference("All accounts"),
+                    onClick = {},
+                ),
+                isRedesignEnabled = true,
             ),
         )
 }

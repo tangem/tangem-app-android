@@ -1,6 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.compose.compiler)
     id("configuration")
 }
 
@@ -11,8 +12,8 @@ android {
 dependencies {
     /** Core */
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     api(projects.core.decompose)
 
     /** Domain */
@@ -29,4 +30,5 @@ dependencies {
     testImplementation(projects.test.core)
     testImplementation(projects.domain.models)
     testImplementation(deps.kotlin.immutable.collections)
+    testImplementation(deps.arrow.core)
 }

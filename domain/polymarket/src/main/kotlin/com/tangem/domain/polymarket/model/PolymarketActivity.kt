@@ -51,6 +51,7 @@ data class PolymarketActivity(
         val image: String?,
         val endDate: Instant?,
         val parentEventId: String? = null,
+        val eventType: String? = null,
     )
 }
 

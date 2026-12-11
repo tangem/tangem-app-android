@@ -1,5 +1,6 @@
 package com.tangem.domain.feedback.models
 
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 
 /**
@@ -77,6 +78,7 @@ sealed interface FeedbackEmailType {
         data class MoneyAccountRequest(
             override val walletMetaInfo: WalletMetaInfo,
             override val customerId: String,
+            val currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
         ) : TangemPay()
 
         data class FailedIssueCard(

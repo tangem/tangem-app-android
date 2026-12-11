@@ -14,7 +14,7 @@ internal class DefaultAllServicesComponentFactory @Inject constructor(
     override fun create(context: AppComponentContext, entry: AllServicesFeatureEntry): ComposableContentComponent {
         return allServicesComponentFactory.create(
             context = context,
-            params = Unit,
+            params = AllServicesComponent.Params(scrollTo = entry.category),
         )
     }
 }

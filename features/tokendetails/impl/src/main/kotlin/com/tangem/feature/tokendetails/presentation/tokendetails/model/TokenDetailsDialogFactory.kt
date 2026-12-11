@@ -3,13 +3,13 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.model
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.tokendetails.impl.R
 import javax.inject.Inject
 
 @ModelScoped

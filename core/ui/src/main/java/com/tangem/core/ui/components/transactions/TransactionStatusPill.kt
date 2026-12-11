@@ -60,6 +60,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cross_16
 import com.tangem.core.ui.res.generated.icons.ic_success_16
+import com.tangem.core.res.R as CoreResR
 
 private const val IDENTICON_INLINE_ID = "pill_identicon"
 private const val PROVIDER_INLINE_ID = "pill_provider"
@@ -126,13 +127,13 @@ private fun PillText(
     // A failed pill with an amount reads "<action> <amount> <symbol> failed" — the template wraps the whole body,
     // which the failed state paints in one color anyway, so it needs no span split.
     val failedBody = if (isFailed && amount != null) {
-        stringResourceSafe(R.string.common_action_failed, state.failedBody(isBalanceHidden))
+        stringResourceSafe(CoreResR.string.common_action_failed, state.failedBody(isBalanceHidden))
     } else {
         null
     }
     val address = (state.subtitle as? PillSubtitle.Address)?.takeIf { !isFailed }
     val addressTemplate = address?.let {
-        stringResourceSafe(R.string.transaction_history_to_inline_address, it.rawAddress)
+        stringResourceSafe(CoreResR.string.transaction_history_to_inline_address, it.rawAddress)
     }
     val provider = (state.subtitle as? PillSubtitle.Provider)?.takeIf { !isFailed }
     val providerTemplate = provider?.let {

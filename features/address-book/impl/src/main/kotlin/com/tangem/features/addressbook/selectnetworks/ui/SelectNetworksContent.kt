@@ -25,7 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -42,6 +42,7 @@ import com.tangem.core.ui.res.generated.icons.ic_search_24
 import com.tangem.features.addressbook.selectnetworks.ui.state.SelectNetworksUM
 import com.tangem.features.addressbook.selectnetworks.ui.state.SelectNetworksUM.NetworkItemUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun SelectNetworksContent(state: SelectNetworksUM, modifier: Modifier = Modifier) {
@@ -254,14 +255,14 @@ private fun Preview_SelectNetworksContent() {
                         id = "ethereum",
                         name = "Ethereum",
                         symbol = "ETH",
-                        iconResId = R.drawable.img_eth_22,
+                        iconResId = CoreUiR.drawable.img_eth_22,
                         isSelected = true,
                         onCheckedChange = {},
                     ),
                     NetworkItemUM(
                         id = "bsc",
                         name = "BNB Smart Chain",
-                        iconResId = R.drawable.img_bsc_22,
+                        iconResId = CoreUiR.drawable.img_bsc_22,
                         isSelected = false,
                         symbol = "BNB",
                         onCheckedChange = {},
@@ -269,7 +270,7 @@ private fun Preview_SelectNetworksContent() {
                     NetworkItemUM(
                         id = "polygon",
                         name = "Polygon",
-                        iconResId = R.drawable.img_polygon_22,
+                        iconResId = CoreUiR.drawable.img_polygon_22,
                         isSelected = true,
                         symbol = "POL",
                         onCheckedChange = {},

@@ -11,6 +11,7 @@ import com.tangem.common.ui.amountScreen.models.AmountFieldModel
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.format.bigdecimal.crypto
@@ -34,6 +35,7 @@ import com.tangem.domain.transaction.models.AssetRequirementsCondition
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
 import com.tangem.feature.swap.converters.SwapProviderResolver
 import com.tangem.feature.swap.converters.SwapProviderStateBuilder
+import com.tangem.feature.swap.domain.ResolvedFlow
 import com.tangem.feature.swap.domain.models.ExpressDataError
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.*
@@ -42,7 +44,6 @@ import com.tangem.feature.swap.model.*
 import com.tangem.feature.swap.models.*
 import com.tangem.feature.swap.models.SwapButton.Mode
 import com.tangem.feature.swap.models.states.*
-import com.tangem.feature.swap.presentation.R
 import com.tangem.feature.swap.utils.formatToUIRepresentation
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.utils.Provider
@@ -826,6 +827,9 @@ internal class StateBuilder(
         expressDataError: ExpressDataError,
         additionalBadge: ProviderState.AdditionalBadge,
         swapFee: SwapFee?,
+        enteredAmount: BigDecimal?,
+        feeAdjustedFlow: ResolvedFlow?,
+        isMinimumMissedByFee: Boolean,
     ): SwapStateHolder {
         if (uiStateHolder.sendCardData !is SwapCardState.SwapCardData) return uiStateHolder
         if (uiStateHolder.receiveCardData !is SwapCardState.SwapCardData) return uiStateHolder
@@ -833,9 +837,12 @@ internal class StateBuilder(
 
         val notifications = notificationsFactory.getQuotesErrorStateNotifications(
             expressDataError = expressDataError,
-            fromToken = fromSwapCurrencyStatus.currency,
+            fromStatus = fromSwapCurrencyStatus.status,
             balanceStatus = balanceStatus,
             swapFee = swapFee,
+            enteredAmount = enteredAmount,
+            quoteFlow = feeAdjustedFlow,
+            isMinimumMissedByFee = isMinimumMissedByFee,
         )
 
         val providerState = getProviderStateForError(
@@ -1242,6 +1249,7 @@ internal class StateBuilder(
         dataState: SwapProcessDataState,
         txUrl: String,
         onExploreClick: () -> Unit,
+        onStatusClick: () -> Unit,
     ): SwapStateHolder {
         val fromSwapCurrencyStatus = requireNotNull(dataState.fromSwapCurrencyStatus)
         val toSwapCurrencyStatus = requireNotNull(dataState.toSwapCurrencyStatus)
@@ -1258,7 +1266,7 @@ internal class StateBuilder(
                 txUrl = txUrl,
                 providerName = stringReference(providerState?.name.orEmpty()),
                 providerType = stringReference(providerState?.type.orEmpty()),
-                shouldShowStatusButton = false,
+                shouldShowStatusButton = providerState?.type == ExchangeProviderType.CEX.providerName,
                 isTransferMode = false,
                 providerIcon = providerState?.iconUrl.orEmpty(),
                 rate = providerState?.subtitle ?: TextReference.EMPTY,
@@ -1272,7 +1280,7 @@ internal class StateBuilder(
                 fromTokenIconState = iconStateConverter.convert(fromSwapCurrencyStatus.status),
                 toTokenIconState = iconStateConverter.convert(toSwapCurrencyStatus.status),
                 navigationUM = swapSuccessNavigation(txUrl = txUrl, exploreClick = onExploreClick),
-                onStatusButtonClick = {},
+                onStatusButtonClick = onStatusClick,
             ),
         )
     }
@@ -1392,33 +1400,6 @@ internal class StateBuilder(
             notification = SwapNotificationUM.Error.FCAWarningList.takeIf { isAnyFCABadge },
             availableFilters = availableFilters,
         )
-    }
-
-    fun updateProvidersSheetSource(
-        source: ChooseProviderSheetSource,
-        pricesLowerBest: Map<String, Float>,
-        tokenSwapInfoForProviders: Map<String, TokenSwapInfo>,
-    ): ChooseProviderSheetSource {
-        fun updateState(providerState: ProviderState): ProviderState {
-            val tokenInfo = tokenSwapInfoForProviders[providerState.id]
-            return if (providerState is ProviderState.Content && tokenInfo != null) {
-                providerState.copy(
-                    subtitle = SwapProviderStateBuilder.buildSelectableSubtitle(tokenInfo),
-                    percentLowerThenBest = if (
-                        providerState.additionalBadge == ProviderState.AdditionalBadge.Unavailable
-                    ) {
-                        PercentDifference.Empty
-                    } else {
-                        pricesLowerBest[providerState.id]?.let { percent ->
-                            PercentDifference.Value(percent)
-                        } ?: PercentDifference.Value(0f)
-                    },
-                )
-            } else {
-                providerState
-            }
-        }
-        return source.copy(allProviders = source.allProviders.map(::updateState).toImmutableList())
     }
 
     private fun formatSwapFeeForSuccess(swapFee: SwapFee, isFeeSponsored: Boolean): TextReference {

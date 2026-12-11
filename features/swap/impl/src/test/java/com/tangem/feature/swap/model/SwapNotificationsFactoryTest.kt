@@ -1,11 +1,11 @@
 package com.tangem.feature.swap.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.TransferERC20TokenCallData
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.format.bigdecimal.crypto
@@ -25,6 +25,8 @@ import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
+import com.tangem.feature.swap.domain.ResolvedFlow
+import com.tangem.feature.swap.domain.models.ExpressDataError
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
@@ -709,6 +711,158 @@ internal class SwapNotificationsFactoryTest {
                 expectedCryptoAmounts = listOf(BigDecimal("0.01").format { crypto(symbol = "ETH", decimals = 18) }),
             ),
         )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FeeCoverageBannerOnError {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN quote error WHEN notifications built THEN coverage banner follows the flow that cut the amount`(
+            model: ErrorFeeCoverageModel,
+        ) {
+            // Arrange
+            val factory = SwapNotificationsFactory(
+                actions = actions,
+                isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
+                appCurrencyProvider = appCurrencyProvider,
+                isMaxFeeCoverageEnabled = Provider { model.isToggleOn },
+            )
+            val fromStatus = buildQuotesLoadedState(
+                providerType = ExchangeProviderType.CEX,
+                balanceStatus = SwapBalanceStatus.Pending,
+                fromFiatRate = BigDecimal.ONE,
+            ).fromTokenInfo.swapCurrencyStatus.status
+            val swapFee = buildSwapFee().copy(
+                fee = Fee.Common(Amount(currencySymbol = "ETH", value = BigDecimal("0.01"), decimals = 18)),
+            )
+
+            // Act
+            val notifications = factory.getQuotesErrorStateNotifications(
+                expressDataError = ExpressDataError.ExchangeTooSmallAmountError(
+                    code = 2250,
+                    amount = SwapAmount(BigDecimal("51"), 6),
+                ),
+                fromStatus = fromStatus,
+                balanceStatus = model.balanceStatus,
+                swapFee = swapFee,
+                enteredAmount = BigDecimal("53"),
+                quoteFlow = model.quoteFlow,
+                isMinimumMissedByFee = false,
+            )
+
+            // Assert
+            val banners = notifications.filterIsInstance<NotificationUM.Warning.FeeCoverageNotification>()
+            assertThat(banners.map { it.cryptoAmount }).isEqualTo(model.expectedCryptoAmounts)
+        }
+
+        private fun provideTestModels(): List<ErrorFeeCoverageModel> {
+            val cut = SwapBalanceStatus.FeeAdjustedAmount(SwapAmount(BigDecimal(QUOTED), 6))
+            val cutAmount = listOf(BigDecimal("3").format { crypto(symbol = "USDT", decimals = 6) })
+            val fee = listOf(BigDecimal("0.01").format { crypto(symbol = "ETH", decimals = 18) })
+            return listOf(
+                ErrorFeeCoverageModel(
+                    name = "GIVEN CEX-like cut THEN the cut, as in the confirm state",
+                    balanceStatus = cut,
+                    quoteFlow = ResolvedFlow.CexLike,
+                    expectedCryptoAmounts = cutAmount,
+                ),
+                ErrorFeeCoverageModel(
+                    name = "GIVEN DEX-like cut THEN the fee, as in the confirm state",
+                    balanceStatus = cut,
+                    quoteFlow = ResolvedFlow.DexLike,
+                    expectedCryptoAmounts = fee,
+                ),
+                ErrorFeeCoverageModel(
+                    name = "GIVEN toggle off THEN the fee as before",
+                    balanceStatus = cut,
+                    quoteFlow = ResolvedFlow.CexLike,
+                    isToggleOn = false,
+                    expectedCryptoAmounts = fee,
+                ),
+                ErrorFeeCoverageModel(
+                    name = "GIVEN no cut THEN no banner",
+                    balanceStatus = SwapBalanceStatus.Pending,
+                    quoteFlow = null,
+                    expectedCryptoAmounts = emptyList(),
+                ),
+            )
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class MinimumMissedByFee {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN amount too small WHEN notifications built THEN subtitle says whether the fee caused it`(
+            model: MinimumSubtitleModel,
+        ) {
+            // Arrange
+            val factory = SwapNotificationsFactory(
+                actions = actions,
+                isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
+                appCurrencyProvider = appCurrencyProvider,
+                isMaxFeeCoverageEnabled = Provider { true },
+            )
+            val fromStatus = buildQuotesLoadedState(
+                providerType = ExchangeProviderType.CEX,
+                balanceStatus = SwapBalanceStatus.Pending,
+                fromFiatRate = BigDecimal.ONE,
+            ).fromTokenInfo.swapCurrencyStatus.status
+
+            // Act
+            val notifications = factory.getQuotesErrorStateNotifications(
+                expressDataError = ExpressDataError.ExchangeTooSmallAmountError(
+                    code = 2250,
+                    amount = SwapAmount(BigDecimal("51"), 6),
+                ),
+                fromStatus = fromStatus,
+                balanceStatus = SwapBalanceStatus.Pending,
+                swapFee = null,
+                enteredAmount = BigDecimal("53"),
+                quoteFlow = null,
+                isMinimumMissedByFee = model.isMinimumMissedByFee,
+            )
+
+            // Assert
+            val subtitles = notifications.filterIsInstance<SwapNotificationUM.Error.MinimalAmountError>()
+                .map { it.config.subtitle }
+            assertThat(subtitles).containsExactly(model.expectedSubtitle)
+        }
+
+        private fun provideTestModels() = listOf(
+            MinimumSubtitleModel(
+                name = "GIVEN fee cut caused it THEN the balance after the fee is named",
+                isMinimumMissedByFee = true,
+                expectedSubtitle = resourceReference(R.string.warning_express_too_minimal_amount_after_fee_description),
+            ),
+            MinimumSubtitleModel(
+                name = "GIVEN entered amount itself too small THEN the amount should change",
+                isMinimumMissedByFee = false,
+                expectedSubtitle = resourceReference(R.string.warning_express_wrong_amount_description),
+            ),
+        )
+    }
+
+    data class MinimumSubtitleModel(
+        val name: String,
+        val isMinimumMissedByFee: Boolean,
+        val expectedSubtitle: TextReference,
+    ) {
+        override fun toString() = name
+    }
+
+    data class ErrorFeeCoverageModel(
+        val name: String,
+        val balanceStatus: SwapBalanceStatus,
+        val quoteFlow: ResolvedFlow?,
+        val expectedCryptoAmounts: List<String>,
+        val isToggleOn: Boolean = true,
+    ) {
+        override fun toString() = name
     }
 
     data class FeeCoverageModel(

@@ -2,7 +2,7 @@ package com.tangem.features.txhistory.joint.requests.ui
 
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.TransactionItem
 import com.tangem.core.ui.components.transactions.TxHistoryDateHeader
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM

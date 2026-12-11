@@ -22,16 +22,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.common.ui.R
 import com.tangem.common.ui.expressStatus.state.ExpressLinkUM
 import com.tangem.common.ui.expressStatus.state.ExpressStatusItemState
 import com.tangem.common.ui.expressStatus.state.ExpressStatusItemUM
 import com.tangem.common.ui.expressStatus.state.ExpressStatusUM
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Block with express statuses
@@ -213,10 +214,10 @@ private fun StepSeparator() {
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
 private fun Preview_ExchangeStatusBlock() {
     val state = ExpressStatusUM(
-        title = resourceReference(R.string.express_exchange_status_title),
+        title = resourceReference(CoreResR.string.express_exchange_status_title),
         link = ExpressLinkUM.Content(
             icon = R.drawable.ic_alert_24,
-            text = resourceReference(R.string.common_go_to_provider),
+            text = resourceReference(CoreResR.string.common_go_to_provider),
             onClick = {},
         ),
         statuses = persistentListOf(

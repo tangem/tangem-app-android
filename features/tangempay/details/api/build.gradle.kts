@@ -21,5 +21,6 @@ dependencies {
 
     /** Other */
     api(deps.arrow.core)
+    api(deps.kotlin.coroutines)
     implementation(deps.androidx.annotation)
 }

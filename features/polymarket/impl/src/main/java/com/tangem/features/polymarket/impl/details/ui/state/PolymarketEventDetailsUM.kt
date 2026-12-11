@@ -4,7 +4,9 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.components.marketprice.PriceChangeState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.polymarket.impl.common.PolymarketResolutionSourceUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * State of the event-details screen.
@@ -57,6 +59,7 @@ internal sealed interface PolymarketEventDetailsUM {
         val resolutionSource: PolymarketResolutionSourceUM? = null,
         val onResolutionSourceClick: (String) -> Unit = {},
         val categoryLabel: TextReference? = null,
+        val onCashOutClick: (PolymarketBetUM) -> Unit = {},
     ) : PolymarketEventDetailsUM
 }
 
@@ -92,6 +95,7 @@ internal data class PolymarketDetailsMarketUM(
     val volume: TextReference,
     val iconUrl: String?,
     val outcomes: ImmutableList<PolymarketDetailsOutcomeUM>,
+    val bets: ImmutableList<PolymarketBetUM> = persistentListOf(),
 )
 
 /**
@@ -108,4 +112,5 @@ internal data class PolymarketDetailsOutcomeUM(
     val title: TextReference,
     val price: TextReference,
     val onClick: () -> Unit,
+    val hasPrediction: Boolean = false,
 )

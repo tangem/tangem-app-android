@@ -20,11 +20,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.messagebubble.TangemMessageBubble
 import com.tangem.core.ui.ds2.util.TangemPriceChange
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.PredictionTestTags
@@ -37,7 +42,11 @@ import com.tangem.features.polymarket.impl.positions.ui.preview.PolymarketPositi
 import com.tangem.features.polymarket.impl.positions.ui.state.PolymarketPositionUM
 
 @Composable
-internal fun PolymarketPositionCard(state: PolymarketPositionUM, modifier: Modifier = Modifier) {
+internal fun PolymarketPositionCard(
+    state: PolymarketPositionUM,
+    isBalanceHidden: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier = modifier.testTag(PredictionTestTags.POSITION_CARD)) {
         PolymarketEventCardFrame(
             title = state.title,
@@ -45,7 +54,7 @@ internal fun PolymarketPositionCard(state: PolymarketPositionUM, modifier: Modif
             onClick = state.onClick,
         ) {
             Spacer(modifier = Modifier.size(8.dp))
-            PositionValues(state = state)
+            PositionValues(state = state, isBalanceHidden = isBalanceHidden)
         }
         state.glowVariant?.let { variant ->
             TangemGlowRing(
@@ -59,7 +68,7 @@ internal fun PolymarketPositionCard(state: PolymarketPositionUM, modifier: Modif
 }
 
 @Composable
-private fun PositionValues(state: PolymarketPositionUM) {
+private fun PositionValues(state: PolymarketPositionUM, isBalanceHidden: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -74,7 +83,10 @@ private fun PositionValues(state: PolymarketPositionUM) {
         )
 
         if (state.priceChange != null) {
-            PositionPnl(state = state.priceChange, modifier = Modifier.weight(1f).alignBy(FirstBaseline))
+            PositionPnl(
+                state = state.priceChange.copy(value = state.priceChange.value.orMaskWithStars(isBalanceHidden)),
+                modifier = Modifier.weight(1f).alignBy(FirstBaseline),
+            )
         } else {
             Spacer(modifier = Modifier.weight(1f))
         }
@@ -83,17 +95,17 @@ private fun PositionValues(state: PolymarketPositionUM) {
         if (result != null) {
             TangemBadge(
                 modifier = Modifier.alignBy(FirstBaseline),
-                text = result.text,
-                variant = result.variant,
-                status = result.status,
-                size = result.size,
-                iconStart = result.iconStart,
-                iconEnd = result.iconEnd,
+                text = result.text(isBalanceHidden),
+                variant = result.badge.variant,
+                status = result.badge.status,
+                size = result.badge.size,
+                iconStart = result.badge.iconStart,
+                iconEnd = result.badge.iconEnd,
             )
         } else if (state.currentValue != null) {
             Text(
                 modifier = Modifier.alignBy(FirstBaseline),
-                text = state.currentValue.resolveReference(),
+                text = state.currentValue.orMaskWithStars(isBalanceHidden).resolveReference(),
                 color = TangemTheme.colors3.text.primary,
                 style = TangemTheme.typography3.caption.medium,
                 maxLines = 1,
@@ -101,6 +113,14 @@ private fun PositionValues(state: PolymarketPositionUM) {
             )
         }
     }
+}
+
+private fun PolymarketPositionUM.Result.text(isBalanceHidden: Boolean): TextReference {
+    val amount = amount ?: return badge.text
+    return resourceReference(
+        R.string.prediction_positions_result_amount,
+        wrappedList(badge.text, amount.orMaskWithStars(isBalanceHidden)),
+    )
 }
 
 @Composable
@@ -157,7 +177,7 @@ private fun PositionCardPreviewCanvas(state: PolymarketPositionUM) {
                 .background(TangemTheme.colors3.bg.primary)
                 .padding(16.dp),
         ) {
-            PolymarketPositionCard(state = state)
+            PolymarketPositionCard(state = state, isBalanceHidden = false)
         }
     }
 }

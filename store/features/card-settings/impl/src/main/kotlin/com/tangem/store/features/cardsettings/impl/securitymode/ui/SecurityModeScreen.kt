@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import kotlinx.collections.immutable.toImmutableList
-import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.store.features.cardsettings.impl.common.DetailsMainButton
 import com.tangem.store.features.cardsettings.impl.common.DetailsRadioButtonElement

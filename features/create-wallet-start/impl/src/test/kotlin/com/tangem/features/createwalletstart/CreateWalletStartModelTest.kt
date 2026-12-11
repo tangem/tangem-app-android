@@ -7,11 +7,10 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -33,9 +32,11 @@ import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.*
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,6 +45,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CreateWalletStartModelTest {
@@ -61,6 +63,7 @@ internal class CreateWalletStartModelTest {
     private val tangemShopOpener: TangemShopOpener = mockk(relaxed = true)
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
     private val addressSyncAvailability: AddressSyncAvailability = mockk()
 
@@ -123,7 +126,9 @@ internal class CreateWalletStartModelTest {
         verify { trackingContextProxy.addHotWalletContext() }
         verify {
             analyticsEventHandler.send(
-                match<OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet> { true },
+                onboardingAnalyticsEvents.buttonMobileWallet(
+                    source = AnalyticsParam.ScreensSources.CreateWalletIntro.value,
+                ),
             )
         }
         verify { uiMessageSender.send(match<DialogMessage> { true }) }
@@ -144,7 +149,7 @@ internal class CreateWalletStartModelTest {
             verify { trackingContextProxy.addHotWalletContext() }
             verify {
                 analyticsEventHandler.send(
-                    match<OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet> { true },
+                    match { it.event == "buttonMobileWallet" },
                 )
             }
             verify {
@@ -408,20 +413,20 @@ internal class CreateWalletStartModelTest {
         assert(
             state.featureItems == persistentListOf(
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_shield_check_16,
+                    iconResId = CoreUiR.drawable.ic_shield_check_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_seamless),
                 ),
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_flash_16,
+                    iconResId = CoreUiR.drawable.ic_flash_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_one_tap),
                 ),
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_stack_fill_new_16,
+                    iconResId = CoreUiR.drawable.ic_stack_fill_new_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_assets),
                 ),
             )
         )
-        assert(state.imageResId == R.drawable.img_mobile_wallet)
+        assert(state.imageResId == CoreUiR.drawable.img_mobile_wallet)
         assert(state.primaryButtonText == resourceReference(R.string.welcome_create_wallet_mobile_title))
         assert(state.otherMethodTitle == resourceReference(R.string.welcome_create_wallet_use_hardware_title))
         assert(state.otherMethodDescription == resourceReference(R.string.welcome_create_wallet_use_hardware_description))
@@ -445,6 +450,7 @@ internal class CreateWalletStartModelTest {
             tangemShopOpener = tangemShopOpener,
             trackingContextProxy = trackingContextProxy,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
             appsFlyerRepository = appsFlyerRepository,
             addressSyncAvailability = addressSyncAvailability,
         )

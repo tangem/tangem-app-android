@@ -1,7 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -17,7 +17,7 @@ dependencies {
     implementation(projects.features.yieldSupply.api)
 
     /** Core */
-    implementation(projects.core.analytics.models)
+    implementation(projects.core.analytics)
     implementation(projects.core.navigation)
 
     /** Domain */
@@ -36,7 +36,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.test.core)

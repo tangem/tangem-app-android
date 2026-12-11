@@ -44,6 +44,13 @@ interface EarnProduct {
     val howItWorks: EarnHowItWorks?
         get() = null
 
+    /** The looping clip the Yield Picker plays above the product's card; `null` leaves the plain poster */
+    val heroVideo: EarnHeroVideo?
+        get() = null
+
+    /** The analytics of the offer [Params.productId]: hosts send every event about the offer with its params */
+    fun analytics(params: Params): EarnProductAnalytics = analytics
+
     /** A flow action opened from outside the product screens, e.g. from a notice on the token page */
     fun flowAction(id: String): EarnFlowAction? = null
 
@@ -85,4 +92,20 @@ data class EarnSummaries(
 
 data class EarnProvider(val title: TextReference, val icon: ImageReference)
 
-data class EarnLegal(val termsOfUseUrl: String, val privacyPolicyUrl: String)
+data class EarnHeroVideo(val lightUrl: String, val darkUrl: String) {
+
+    fun url(isDarkTheme: Boolean): String = if (isDarkTheme) darkUrl else lightUrl
+}
+
+sealed interface EarnLegal {
+
+    /** The provider's own documents, agreed to on every confirmation */
+    data class Documents(val termsOfUseUrl: String, val privacyPolicyUrl: String) : EarnLegal
+
+    /** The curator's terms next to Tangem's, agreed to on a deposit only */
+    data class CuratorTerms(
+        val curatorName: String,
+        val curatorTermsUrl: String,
+        val tangemTermsUrl: String,
+    ) : EarnLegal
+}

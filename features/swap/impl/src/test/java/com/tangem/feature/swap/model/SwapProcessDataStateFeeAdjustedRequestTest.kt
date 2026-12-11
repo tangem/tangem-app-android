@@ -3,10 +3,14 @@ package com.tangem.feature.swap.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.feature.swap.createQuotesLoadedState
 import com.tangem.feature.swap.createSwapCurrencyStatus
+import com.tangem.feature.swap.createTokenSwapInfo
+import com.tangem.feature.swap.domain.ResolvedFlow
+import com.tangem.feature.swap.domain.models.ExpressDataError
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
+import com.tangem.feature.swap.domain.models.ui.SwapState
 import com.tangem.feature.swap.mcp.createCoin
 import com.tangem.feature.swap.mcp.createToken
 import com.tangem.test.core.ProvideTestModels
@@ -31,6 +35,39 @@ internal class SwapProcessDataStateFeeAdjustedRequestTest {
         slippage = null,
         isCustomSlippageSupported = false,
     )
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RequestFlow {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN entered amount quoted WHEN fee cuts it THEN request keeps the flow of the quote`(
+            model: RequestFlowModel,
+        ) {
+            // Arrange
+            val state = createQuotesLoadedState(
+                provider = provider.copy(type = model.providerType),
+                fromAmount = ENTERED,
+                from = from,
+                to = to,
+                balanceStatus = feeAdjusted("0.99"),
+            )
+
+            // Act
+            val actual = dataState().withFeeAdjustedRequestFor(state)?.feeAdjustedRequest?.quoteFlow
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expectedFlow)
+        }
+
+        private fun provideTestModels() = listOf(
+            RequestFlowModel(providerType = ExchangeProviderType.CEX, expectedFlow = ResolvedFlow.CexLike),
+            RequestFlowModel(providerType = ExchangeProviderType.DEX, expectedFlow = ResolvedFlow.DexLike),
+        )
+    }
+
+    data class RequestFlowModel(val providerType: ExchangeProviderType, val expectedFlow: ResolvedFlow)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -230,12 +267,144 @@ internal class SwapProcessDataStateFeeAdjustedRequestTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FeeAdjustedAmountFor {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun feeAdjustedAmountFor(model: ErrorAmountModel) {
+            // Arrange
+            val dataState = dataState(requestedAmount = model.requestedAmount)
+            val error = SwapState.SwapError(
+                fromTokenInfo = createTokenSwapInfo(amount = model.quotedAmount, status = from),
+                error = ExpressDataError.ExchangeTooSmallAmountError(code = 2250, amount = SwapAmount.zeroSwapAmount()),
+                balanceStatus = SwapBalanceStatus.Pending,
+            )
+
+            // Act
+            val actual = dataState.feeAdjustedAmountFor(error)?.value
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected?.let(::BigDecimal))
+        }
+
+        private fun provideTestModels() = listOf(
+            ErrorAmountModel(
+                name = "GIVEN cut amount requested WHEN error answers it THEN cut amount",
+                requestedAmount = "0.99",
+                quotedAmount = "0.99",
+                expected = "0.99",
+            ),
+            ErrorAmountModel(
+                name = "GIVEN no cut requested WHEN error answers the entered amount THEN null",
+                quotedAmount = ENTERED,
+                expected = null,
+            ),
+            ErrorAmountModel(
+                name = "GIVEN cut amount requested WHEN error answers the older request THEN null",
+                requestedAmount = "0.99",
+                quotedAmount = ENTERED,
+                expected = null,
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class IsMinimumMissedByFeeCut {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun isMinimumMissedByFeeCut(model: MissedMinimumModel) {
+            // Arrange
+            val dataState = dataState(requestedAmount = model.requestedAmount)
+            val error = SwapState.SwapError(
+                fromTokenInfo = createTokenSwapInfo(amount = model.quotedAmount, status = from),
+                error = model.error,
+                balanceStatus = SwapBalanceStatus.Pending,
+            )
+
+            // Act
+            val actual = dataState.isMinimumMissedByFeeCut(error)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            MissedMinimumModel(
+                name = "GIVEN cut amount below minimum WHEN entered amount meets it THEN true",
+                requestedAmount = "0.99",
+                quotedAmount = "0.99",
+                error = tooSmall(minimum = "0.995"),
+                expected = true,
+            ),
+            MissedMinimumModel(
+                name = "GIVEN cut amount below minimum WHEN minimum equals entered amount THEN true",
+                requestedAmount = "0.99",
+                quotedAmount = "0.99",
+                error = tooSmall(minimum = ENTERED),
+                expected = true,
+            ),
+            MissedMinimumModel(
+                name = "GIVEN cut amount below minimum WHEN entered amount is below it too THEN false",
+                requestedAmount = "0.99",
+                quotedAmount = "0.99",
+                error = tooSmall(minimum = "1.5"),
+                expected = false,
+            ),
+            MissedMinimumModel(
+                name = "GIVEN no cut WHEN entered amount below minimum THEN false",
+                quotedAmount = ENTERED,
+                error = tooSmall(minimum = "1.5"),
+                expected = false,
+            ),
+            MissedMinimumModel(
+                name = "GIVEN cut amount WHEN error is the maximum THEN false",
+                requestedAmount = "0.99",
+                quotedAmount = "0.99",
+                error = ExpressDataError.ExchangeTooBigAmountError(
+                    code = 2251,
+                    amount = SwapAmount(BigDecimal("0.5"), DECIMALS),
+                ),
+                expected = false,
+            ),
+            MissedMinimumModel(
+                name = "GIVEN cut amount requested WHEN error answers the older request THEN false",
+                requestedAmount = "0.99",
+                quotedAmount = ENTERED,
+                error = tooSmall(minimum = "0.995"),
+                expected = false,
+            ),
+        )
+
+        private fun tooSmall(minimum: String) = ExpressDataError.ExchangeTooSmallAmountError(
+            code = 2250,
+            amount = SwapAmount(BigDecimal(minimum), DECIMALS),
+        )
+    }
+
+    data class MissedMinimumModel(
+        val name: String,
+        val quotedAmount: String,
+        val error: ExpressDataError,
+        val expected: Boolean,
+        val requestedAmount: String? = null,
+    ) {
+        override fun toString() = name
+    }
+
     private fun dataState(requestedAmount: String? = null) = SwapProcessDataState(
         fromSwapCurrencyStatus = from,
         toSwapCurrencyStatus = to,
         amount = ENTERED,
         feeAdjustedRequest = requestedAmount?.let {
-            FeeAdjustedRequest(quoteKey = SlippageQuoteKey(from, to, ENTERED), amount = it)
+            FeeAdjustedRequest(
+                quoteKey = SlippageQuoteKey(from, to, ENTERED),
+                amount = it,
+                quoteFlow = ResolvedFlow.CexLike,
+            )
         },
     )
 
@@ -259,6 +428,15 @@ internal class SwapProcessDataStateFeeAdjustedRequestTest {
         val expected: Boolean,
         val requestedAmount: String? = null,
         val quoteProvider: SwapProvider = provider,
+    ) {
+        override fun toString() = name
+    }
+
+    data class ErrorAmountModel(
+        val name: String,
+        val quotedAmount: String,
+        val expected: String?,
+        val requestedAmount: String? = null,
     ) {
         override fun toString() = name
     }

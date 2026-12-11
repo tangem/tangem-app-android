@@ -6,20 +6,26 @@ import com.tangem.common.ui.amountScreen.AmountScreenClickIntents
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.res.R
+import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
+import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.format.bigdecimal.crypto
+import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.api.ui.EarnRowUM
 import com.tangem.features.earn.flow.api.EarnFlowProduct
+import com.tangem.features.earn.flow.impl.ui.state.EarnLegalLinkUM
+import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnRow
@@ -320,6 +326,36 @@ internal class EarnFlowConverterTest {
         }
 
         @Test
+        fun `GIVEN withdrawal WHEN amount THEN provider icon heads the balance row`() {
+            // Arrange
+            val product = testFlowProduct.copy(
+                provider = testFlowProduct.provider.copy(icon = ImageReference.Res(PROVIDER_ICON)),
+            )
+
+            // Act
+            val actual = amount(action = Withdraw(), product = product).amountState as AmountState.Data
+
+            // Assert
+            assertThat(actual.tokenIconState).isEqualTo(
+                CurrencyIconState.CoinIcon(
+                    url = null,
+                    fallbackResId = PROVIDER_ICON,
+                    isGrayscale = false,
+                    shouldShowCustomBadge = false,
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN deposit WHEN amount THEN currency icon heads the balance row`() {
+            // Act
+            val actual = amount(action = Deposit()).amountState as AmountState.Data
+
+            // Assert
+            assertThat(actual.tokenIconState).isEqualTo((validAmountState() as AmountState.Data).tokenIconState)
+        }
+
+        @Test
         fun `GIVEN empty amount state WHEN amount THEN state stays empty`() {
             // Act
             val actual = amount(amountState = AmountState.Empty)
@@ -437,6 +473,30 @@ internal class EarnFlowConverterTest {
         }
 
         @Test
+        fun `GIVEN estimated plan WHEN confirm THEN crypto amount is approximate`() {
+            // Arrange
+            val exact = confirm(plan = TestPlan(isEstimate = false)).amountCrypto
+
+            // Act
+            val actual = confirm(plan = TestPlan(isEstimate = true)).amountCrypto
+
+            // Assert
+            assertThat(actual).isEqualTo(stringReference("≈ ${(exact as TextReference.Str).value}"))
+        }
+
+        @Test
+        fun `GIVEN plan paying out another token WHEN confirm THEN crypto amount has its symbol`() {
+            // Act
+            val actual = confirm(plan = TestPlan(amountSymbol = "WETH")).amountCrypto
+
+            // Assert
+            val expected = BigDecimal("0.5").format {
+                crypto("WETH", testStatus().currency.decimals, ignoreSymbolPosition = true)
+            }
+            assertThat(actual).isEqualTo(stringReference(expected))
+        }
+
+        @Test
         fun `GIVEN wallet icon WHEN confirm THEN primary ends with it`() {
             // Act
             val actual = confirm(walletIcon = CoreUiR.drawable.ic_tangem_24).primary
@@ -544,15 +604,50 @@ internal class EarnFlowConverterTest {
         fun `GIVEN product with legal links WHEN confirm THEN legal opens each document`() {
             // Arrange
             val opened = mutableListOf<String>()
-            val product = testFlowProduct.copy(legal = EarnLegal(termsOfUseUrl = "tos", privacyPolicyUrl = "pp"))
+            val product = testFlowProduct.copy(
+                legal = EarnLegal.Documents(termsOfUseUrl = "tos", privacyPolicyUrl = "pp"),
+            )
 
             // Act
-            val legal = requireNotNull(confirm(product = product, onLegalClick = { opened += it }).legal)
+            val legal = confirm(product = product, onLegalClick = { opened += it }).legal as EarnLegalUM.Documents
             legal.onClick(legal.termsOfUseUrl)
             legal.onClick(legal.privacyPolicyUrl)
 
             // Assert
             assertThat(opened).containsExactly("tos", "pp").inOrder()
+        }
+
+        @Test
+        fun `GIVEN curator terms and deposit WHEN confirm THEN agreement names curator and Tangem terms`() {
+            // Arrange
+            val opened = mutableListOf<String>()
+            val product = testFlowProduct.copy(legal = CURATOR_TERMS)
+
+            // Act
+            val legal = confirm(action = Deposit(), product = product, onLegalClick = { opened += it }).legal
+                as EarnLegalUM.Agreement
+            legal.links.forEach { legal.onClick(it.url) }
+
+            // Assert
+            val curatorTerms = resourceReference(R.string.earn_vault_curator_terms, wrappedList("Gauntlet"))
+            val tangemTerms = resourceReference(R.string.common_tangem_terms)
+            assertThat(legal.caption).isEqualTo(
+                resourceReference(R.string.earn_vault_terms_agreement, wrappedList(curatorTerms, tangemTerms)),
+            )
+            assertThat(legal.links).containsExactly(
+                EarnLegalLinkUM(title = curatorTerms, url = "https://curator/tos"),
+                EarnLegalLinkUM(title = tangemTerms, url = "https://tangem/tos"),
+            ).inOrder()
+            assertThat(opened).containsExactly("https://curator/tos", "https://tangem/tos").inOrder()
+        }
+
+        @Test
+        fun `GIVEN curator terms and withdrawal WHEN confirm THEN no legal line`() {
+            // Act
+            val actual = confirm(action = Withdraw(), product = testFlowProduct.copy(legal = CURATOR_TERMS)).legal
+
+            // Assert
+            assertThat(actual).isNull()
         }
 
         @Test
@@ -612,9 +707,15 @@ internal class EarnFlowConverterTest {
 }
 
 private const val TEST_EXPLORER_URL = "https://etherscan.io/tx/0xhash"
+private const val PROVIDER_ICON = 42
 private val PLAN_NOTICE = stringReference("From the plan")
 private val ACTION_NOTICE = stringReference("From the action")
 private val EARNINGS_LABEL = stringReference("Projected earnings")
+private val CURATOR_TERMS = EarnLegal.CuratorTerms(
+    curatorName = "Gauntlet",
+    curatorTermsUrl = "https://curator/tos",
+    tangemTermsUrl = "https://tangem/tos",
+)
 
 private fun testHowItWorks() = EarnHowItWorks(
     title = stringReference("How it works"),

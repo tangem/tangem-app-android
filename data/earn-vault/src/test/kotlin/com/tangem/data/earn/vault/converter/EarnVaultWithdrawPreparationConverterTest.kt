@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import java.math.BigInteger
 
 internal class EarnVaultWithdrawPreparationConverterTest {
 
@@ -21,7 +22,7 @@ internal class EarnVaultWithdrawPreparationConverterTest {
     private val converter = EarnVaultWithdrawPreparationConverter(batchConverter)
 
     @Test
-    fun `GIVEN amounts in minimal units WHEN convert THEN amounts are in token units`() {
+    fun `GIVEN amounts in minimal units WHEN convert THEN amounts are in token units and min also in units`() {
         // Arrange
         val response = createPrepareResponse()
             .copy(expectedAmount = "1500000", minAmount = "1400000", unwrapAmount = "5")
@@ -34,6 +35,7 @@ internal class EarnVaultWithdrawPreparationConverterTest {
             batch = batchConverter.convert(response).getOrNull()!!,
             expectedAmount = BigDecimal("1.500000"),
             minAmount = BigDecimal("1.400000"),
+            minAmountUnits = BigInteger("1400000"),
             unwrapAmount = BigDecimal("0.000005"),
         )
         assertThat(actual).isEqualTo(expected.right())

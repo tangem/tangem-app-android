@@ -23,6 +23,7 @@ import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.token.TokenItem
@@ -46,7 +47,6 @@ import com.tangem.features.send.feeselector.component.token.FeeTokenSelectorInte
 import com.tangem.features.send.feeselector.component.token.StubFeeTokenSelectorIntents
 import com.tangem.features.send.feeselector.component.token.entity.FeeTokenItemState
 import com.tangem.features.send.feeselector.component.token.entity.FeeTokenSelectorUM
-import com.tangem.features.send.impl.R
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList

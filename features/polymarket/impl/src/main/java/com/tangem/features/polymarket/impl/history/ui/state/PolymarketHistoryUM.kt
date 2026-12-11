@@ -16,6 +16,7 @@ internal data class PolymarketHistoryUM(
     val filterKey: String = "ALL",
     val pullToRefreshConfig: PullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
     val isExporting: Boolean = false,
+    val isBalanceHidden: Boolean = false,
     val details: PolymarketActivityDetailsUM? = null,
     val onDismissDetails: () -> Unit = {},
 ) {

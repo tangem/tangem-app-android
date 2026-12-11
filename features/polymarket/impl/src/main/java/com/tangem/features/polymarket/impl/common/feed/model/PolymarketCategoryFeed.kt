@@ -8,6 +8,8 @@ import com.tangem.domain.polymarket.model.PolymarketEventsListConfig
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedScrollPosition
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableSharedFlow
 
@@ -28,6 +30,11 @@ internal class PolymarketCategoryFeed(
     override val events: Flow<List<PolymarketEvent>> = batchFlow.state
         .map { state -> state.data.flatMap { it.data.events }.distinctBy(PolymarketEvent::id) }
 
+    override val loadedEvents: Flow<List<PolymarketEvent>> = batchFlow.state
+        .filter { state -> state.status.hasLoadedPages() }
+        .map { state -> state.data.flatMap { it.data.events }.distinctBy(PolymarketEvent::id) }
+        .distinctUntilChanged()
+
     override val visibleEventIds = MutableStateFlow(emptySet<String>())
 
     override val isLiveWindowsList = config.filter in WINDOW_LENGTHS
@@ -38,6 +45,8 @@ internal class PolymarketCategoryFeed(
     override var windowsReadAtMillis: Long? = null
 
     override fun reloadPages() = poller.refreshLoadedPagesAhead()
+
+    override fun refreshAfterReconnect() = poller.refreshLoadedPages()
 }
 
 private val WINDOW_LENGTHS = setOf(

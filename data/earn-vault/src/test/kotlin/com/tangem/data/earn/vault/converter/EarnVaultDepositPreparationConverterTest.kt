@@ -8,6 +8,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.math.BigInteger
 
 internal class EarnVaultDepositPreparationConverterTest {
 
@@ -15,17 +16,24 @@ internal class EarnVaultDepositPreparationConverterTest {
     private val converter = EarnVaultDepositPreparationConverter(batchConverter)
 
     @Test
-    fun `GIVEN valid batch WHEN convert THEN preparation carries the requested amount`() {
+    fun `GIVEN valid batch WHEN convert THEN preparation carries the requested amount and its units`() {
         // Arrange
         val response = createPrepareResponse()
 
         // Act
-        val actual = converter.convert(EarnVaultDepositPreparationConverter.Input(response, BigDecimal("2.5")))
+        val actual = converter.convert(
+            EarnVaultDepositPreparationConverter.Input(
+                response = response,
+                amount = BigDecimal("2.5"),
+                amountUnits = BigInteger("2500000"),
+            ),
+        )
 
         // Assert
         val expected = EarnVaultDepositPreparation(
             batch = batchConverter.convert(response).getOrNull()!!,
             amount = BigDecimal("2.5"),
+            amountUnits = BigInteger("2500000"),
         )
         assertThat(actual).isEqualTo(expected.right())
     }
@@ -36,7 +44,9 @@ internal class EarnVaultDepositPreparationConverterTest {
         val response = createPrepareResponse(steps = emptyList())
 
         // Act
-        val actual = converter.convert(EarnVaultDepositPreparationConverter.Input(response, BigDecimal.ONE))
+        val actual = converter.convert(
+            EarnVaultDepositPreparationConverter.Input(response, BigDecimal.ONE, BigInteger.ONE),
+        )
 
         // Assert
         assertThat(actual).isEqualTo(EarnVaultError.InvalidPreparation("No steps").left())

@@ -28,7 +28,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.PaymentAccountIcon
 import com.tangem.core.ui.components.atoms.text.EllipsisText
@@ -57,6 +57,7 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
 import com.tangem.core.ui.res.generated.icons.ic_card_20
 import com.tangem.core.ui.res.generated.icons.ic_cross_20
 import com.tangem.core.ui.test.TransactionHistoryItemTestTags
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun TransactionItem(state: TransactionItemUM, isBalanceHidden: Boolean, modifier: Modifier = Modifier) {
@@ -458,7 +459,7 @@ private fun PortfolioAvatar(avatar: ContentSubtitle.PortfolioAvatar, shape: Shap
             is ContentSubtitle.PortfolioAvatar.Resource -> Icon(
                 imageVector = ImageVector.vectorResource(id = avatar.resId),
                 contentDescription = null,
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
                 modifier = Modifier.size(10.dp),
             )
         }
@@ -667,7 +668,7 @@ private fun Preview_TransactionItem_Send_Contact() {
                         direction = ContentSubtitle.Direction.TO,
                         contactName = "Mom",
                         avatar = ContentSubtitle.PortfolioAvatar.Resource(
-                            resId = R.drawable.ic_user_24,
+                            resId = CoreUiR.drawable.ic_user_24,
                             color = Color(0xFF32CB77),
                         ),
                     ),
@@ -716,7 +717,7 @@ private fun Preview_TransactionItem_YieldWithdraw() {
                     subtitle = ContentSubtitle.Provider(
                         direction = ContentSubtitle.Direction.FROM,
                         name = stringReference("Aave"),
-                        iconResId = R.drawable.img_aave_22,
+                        iconResId = CoreUiR.drawable.img_aave_22,
                     ),
                 ),
                 TransactionItemUM.Content(
@@ -730,7 +731,7 @@ private fun Preview_TransactionItem_YieldWithdraw() {
                     subtitle = ContentSubtitle.Provider(
                         direction = ContentSubtitle.Direction.FROM,
                         name = stringReference("Aave"),
-                        iconResId = R.drawable.img_aave_22,
+                        iconResId = CoreUiR.drawable.img_aave_22,
                     ),
                 ),
             ),
@@ -794,7 +795,7 @@ private fun Preview_TransactionItem_Express() {
                         symbol = "POL",
                         icon = CurrencyIconState.CoinIcon(
                             url = null,
-                            fallbackResId = R.drawable.ic_custom_token_44,
+                            fallbackResId = CoreUiR.drawable.ic_custom_token_44,
                             isGrayscale = false,
                             shouldShowCustomBadge = false,
                         ),
@@ -840,7 +841,7 @@ private fun Preview_TransactionItem_Express() {
 private fun Preview_TransactionItem_Express_Owner() {
     val tokenIcon = CurrencyIconState.CoinIcon(
         url = null,
-        fallbackResId = R.drawable.ic_custom_token_44,
+        fallbackResId = CoreUiR.drawable.ic_custom_token_44,
         isGrayscale = false,
         shouldShowCustomBadge = false,
     )
@@ -899,7 +900,7 @@ private fun Preview_TransactionItem_Express_Owner() {
 private fun Preview_TransactionItem_Express_Foreign_Owner() {
     val tokenIcon = CurrencyIconState.CoinIcon(
         url = null,
-        fallbackResId = R.drawable.ic_custom_token_44,
+        fallbackResId = CoreUiR.drawable.ic_custom_token_44,
         isGrayscale = false,
         shouldShowCustomBadge = false,
     )

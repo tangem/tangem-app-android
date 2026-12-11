@@ -20,5 +20,6 @@ internal enum class TesterScreen {
     BACKEND_AUTH_STATUS,
     SELL_REDIRECT_GENERATOR,
     SOCIAL_LOGIN,
-    EARN_FLOW,
+    DEEP_LINKS,
+    DEEP_LINKS_AND_PUSHES,
 }

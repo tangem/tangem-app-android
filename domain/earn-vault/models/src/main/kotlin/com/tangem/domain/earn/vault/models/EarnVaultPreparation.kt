@@ -44,14 +44,18 @@ data class EarnVaultBatch(
     val steps: List<EarnVaultStep>,
 )
 
+/** [amountUnits] is [amount] in the token's minimal units, as the batch's calls carry it */
 data class EarnVaultDepositPreparation(
     val batch: EarnVaultBatch,
     val amount: BigDecimal,
+    val amountUnits: BigInteger,
 )
 
+/** [minAmountUnits] is [minAmount] in the token's minimal units, as the batch's calls carry it */
 data class EarnVaultWithdrawPreparation(
     val batch: EarnVaultBatch,
     val expectedAmount: BigDecimal,
     val minAmount: BigDecimal,
+    val minAmountUnits: BigInteger,
     val unwrapAmount: BigDecimal?,
 )

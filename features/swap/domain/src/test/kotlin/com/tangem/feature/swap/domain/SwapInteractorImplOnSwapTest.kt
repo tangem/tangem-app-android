@@ -34,7 +34,6 @@ import com.tangem.feature.swap.domain.models.ui.SwapFee
 import com.tangem.feature.swap.domain.models.ui.SwapTransactionState
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
@@ -63,7 +62,6 @@ internal class SwapInteractorImplOnSwapTest : SwapInteractorImplTestBase() {
 
     @BeforeEach
     fun setup() {
-        every { isDemoCardUseCase(any()) } returns false
         // CEX path: return early on a Left so we only observe the getExchangeData side-effect.
         coEvery {
             repository.getExchangeData(
@@ -738,7 +736,6 @@ internal class SwapInteractorImplOnSwapTest : SwapInteractorImplTestBase() {
         )
     }
 
-    /** Backed by an explicit [UserWallet.Hot] mock so the `is UserWallet.Cold` demo check is false. */
     private fun hotStatus(): SwapCurrencyStatus {
         val hotWallet = mockk<UserWallet.Hot>(relaxed = true)
         return buildSwapCurrencyStatus(networkRawId = ethNetwork).let {

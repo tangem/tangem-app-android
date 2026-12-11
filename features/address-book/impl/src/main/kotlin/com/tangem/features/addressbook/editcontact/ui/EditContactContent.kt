@@ -24,7 +24,7 @@ import androidx.compose.ui.util.fastForEach
 import com.tangem.common.ui.account.AccountIcon
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.common.ui.account.getUiColor
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.block.BlockCard
@@ -52,6 +52,7 @@ import com.tangem.features.addressbook.editcontact.ui.state.ValidatedAddress
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun EditContactContent(state: EditContactUM, modifier: Modifier = Modifier) {
@@ -307,7 +308,7 @@ private fun WalletChevronIcon() {
             .padding(start = 4.dp)
             .size(20.dp),
         tint = TangemTheme.colors3.icon.secondary,
-        imageVector = ImageVector.vectorResource(id = R.drawable.ic_select_18_24),
+        imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_select_18_24),
         contentDescription = null,
     )
 }

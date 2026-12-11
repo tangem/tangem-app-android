@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Stable
@@ -157,7 +157,7 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
     }
 
     private fun shareMessage(address: String) = resourceReference(
-        id = CoreUiR.string.joint_account_confirm_address_share_message,
+        id = CoreResR.string.joint_account_confirm_address_share_message,
         formatArgs = wrappedList(address),
     )
 
@@ -269,8 +269,8 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
         analyticsEventHandler.send(event)
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.common_error),
-                message = resourceReference(CoreUiR.string.common_something_went_wrong),
+                title = resourceReference(CoreResR.string.common_error),
+                message = resourceReference(CoreResR.string.common_something_went_wrong),
             ),
         )
     }

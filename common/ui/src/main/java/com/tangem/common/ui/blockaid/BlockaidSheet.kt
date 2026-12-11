@@ -35,7 +35,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_20
 import com.tangem.core.ui.res.generated.icons.ic_warning_28_filled
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 data class BlockaidSheetUM(
     val title: TextReference,
@@ -60,16 +60,16 @@ data class BlockaidSheetUM(
     companion object {
 
         fun risky(primaryButton: ButtonUM, secondaryButton: ButtonUM, onClose: () -> Unit) = BlockaidSheetUM(
-            title = resourceReference(CoreUiR.string.joint_blockaid_risky_title),
-            body = resourceReference(CoreUiR.string.joint_blockaid_risky_body),
+            title = resourceReference(CoreResR.string.joint_blockaid_risky_title),
+            body = resourceReference(CoreResR.string.joint_blockaid_risky_body),
             secondaryButton = secondaryButton,
             primaryButton = primaryButton,
             onClose = onClose,
         )
 
         fun malicious(primaryButton: ButtonUM, onClose: () -> Unit) = BlockaidSheetUM(
-            title = resourceReference(CoreUiR.string.joint_blockaid_malicious_title),
-            body = resourceReference(CoreUiR.string.joint_blockaid_malicious_body),
+            title = resourceReference(CoreResR.string.joint_blockaid_malicious_title),
+            body = resourceReference(CoreResR.string.joint_blockaid_malicious_body),
             secondaryButton = null,
             primaryButton = primaryButton,
             onClose = onClose,
@@ -198,14 +198,14 @@ private fun Preview_BlockaidSheetContent() {
     TangemThemePreviewRedesign {
         BlockaidSheetContent(
             state = BlockaidSheetUM(
-                title = resourceReference(CoreUiR.string.joint_blockaid_risky_title),
-                body = resourceReference(CoreUiR.string.joint_blockaid_risky_body),
+                title = resourceReference(CoreResR.string.joint_blockaid_risky_title),
+                body = resourceReference(CoreResR.string.joint_blockaid_risky_body),
                 secondaryButton = BlockaidSheetUM.ButtonUM(
-                    text = resourceReference(CoreUiR.string.joint_blockaid_decline_transaction),
+                    text = resourceReference(CoreResR.string.joint_blockaid_decline_transaction),
                     onClick = {},
                 ),
                 primaryButton = BlockaidSheetUM.ButtonUM(
-                    text = resourceReference(CoreUiR.string.joint_blockaid_sign_anyway),
+                    text = resourceReference(CoreResR.string.joint_blockaid_sign_anyway),
                     hasTangemIcon = true,
                     onClick = {},
                 ),

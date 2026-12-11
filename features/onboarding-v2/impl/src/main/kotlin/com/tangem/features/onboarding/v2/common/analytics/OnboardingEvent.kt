@@ -17,7 +17,21 @@ sealed class OnboardingEvent(
         class ScreenOpened : Backup("Backup Screen Opened")
         class Started : Backup("Backup Started")
         class Skipped : Backup("Backup Skipped")
-        class SettingAccessCodeStarted : Backup("Setting Access Code Started")
+        class CreateAccessCodeScreenOpened(source: AccessCodeSource) : Backup(
+            event = "Create Access Code Screen Opened",
+            params = mapOf(AnalyticsParam.SOURCE to source.value),
+        )
+
+        class SettingAccessCodeStarted(source: AccessCodeSource? = null) : Backup(
+            event = "Setting Access Code Started",
+            params = source?.let { mapOf(AnalyticsParam.SOURCE to it.value) }.orEmpty(),
+        )
+
+        class AccessCodeSet(source: AccessCodeSource) : Backup(
+            event = "Access Code Set",
+            params = mapOf(AnalyticsParam.SOURCE to source.value),
+        )
+
         class AccessCodeEntered : Backup("Access Code Entered")
         class AccessCodeReEntered : Backup("Access Code Re-entered")
 
@@ -45,6 +59,11 @@ sealed class OnboardingEvent(
             event = "Notice - Backup Canceled",
             params = mapOf("Action" to "Cancel"),
         )
+
+        enum class AccessCodeSource(val value: String) {
+            Onboarding("Onboarding"),
+            WalletSettingsBackup("Wallet Settings Backup"),
+        }
     }
 
     sealed class Twins(

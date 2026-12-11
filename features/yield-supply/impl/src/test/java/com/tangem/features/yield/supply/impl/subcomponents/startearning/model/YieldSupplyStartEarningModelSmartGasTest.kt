@@ -21,13 +21,18 @@ import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
+import com.tangem.domain.tokens.repository.CurrencyChecksRepository
+import com.tangem.domain.transaction.GaslessTransactionRepository
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.AvailableFeeTokens
 import com.tangem.domain.transaction.models.GaslessFeePlan
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.models.YieldModuleSameTokenRule
+import com.tangem.domain.transaction.usecase.gasless.GetAvailableFeeTokensUseCase
+import com.tangem.domain.yield.supply.YieldSupplyTransactionRepository
 import com.tangem.domain.yield.supply.models.YieldSupplyPendingStatus
+import com.tangem.domain.yield.supply.usecase.YieldSupplyApplyEnterAmountUseCase
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
@@ -41,6 +46,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.math.BigInteger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -476,7 +482,7 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
                 network = any(),
                 sentCurrencyStatus = any(),
                 nativeFeeAmount = any(),
-                enteringYieldTokenId = any(),
+                hiddenFeeTokenId = any(),
             )
         } returns AvailableFeeTokens(tokens = listOf(nativeFeeStatus)).right()
 
@@ -486,6 +492,46 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
 
         // Assert
         assertThat(model.uiState.value.isFeeCurrencySelectable).isFalse()
+    }
+
+    /** Runs the real fee token list and enter-amount check: the case [REDACTED_TASK_KEY]'s mocks could not catch. */
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN entered token is the only Smart Gas token WHEN fee loaded THEN offered only if module takes an amount`(
+        isEnterAmountSupported: Boolean,
+    ) = runTest {
+        // Arrange
+        stubBatchEstimate(nativeFee().right())
+        val yieldSupplyTransactionRepository: YieldSupplyTransactionRepository = mockk()
+        coEvery {
+            yieldSupplyTransactionRepository.supportsEnterWithAmount(userWalletId, token.network)
+        } returns isEnterAmountSupported
+        val gaslessTransactionRepository: GaslessTransactionRepository = mockk()
+        coEvery { gaslessTransactionRepository.getSupportedTokens(network = any()) } returns setOf(token)
+        val currencyChecksRepository: CurrencyChecksRepository = mockk()
+        coEvery { currencyChecksRepository.isNetworkSupportedForGaslessTx(any()) } returns true
+        every { accountStatusList.flattenPersonalCurrencies() } returns listOf(nativeFeeStatus, cryptoCurrencyStatus)
+        every {
+            with(CryptoCurrencyStatusOperations) { accountStatusList.getCoinStatus(any<Network>()) }
+        } returns nativeFeeStatus.some()
+
+        // Act
+        val model = createModel(
+            feeTokensUseCase = GetAvailableFeeTokensUseCase(
+                singleAccountStatusListSupplier = accountStatusListSupplier,
+                nonPortfolioCurrenciesProvider = mockk(),
+                gaslessTransactionRepository = gaslessTransactionRepository,
+                currencyChecksRepository = currencyChecksRepository,
+                isTronGaslessSupportedUseCase = mockk(),
+            ),
+            enterAmountUseCase = YieldSupplyApplyEnterAmountUseCase(yieldSupplyTransactionRepository),
+        )
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.isFeeCurrencySelectable).isEqualTo(isEnterAmountSupported)
+        val params = checkNotNull(model.createFeeSelectorParams(callback = mockk()))
+        assertThat(params.hiddenFeeTokenId).isEqualTo(token.id.takeUnless { isEnterAmountSupported })
     }
 
     @Test
@@ -554,6 +600,26 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
                     YieldSupplyNotificationData(feeValue = null, feeError = model.shownError),
                 )
             }
+        }
+
+    @Test
+    fun `GIVEN entered token hidden and picked token fails WHEN fee selector params created THEN it stays hidden`() =
+        runTest {
+            // Arrange
+            stubBatchEstimate(nativeFee().right())
+            coEvery { applyEnterAmountUseCase.supportsEnterAmount(any(), any(), any()) } returns false
+            stubPickedEstimate(usdcStatus, GetFeeError.UnknownError.left())
+            val model = createModel()
+            advanceUntilIdle()
+            model.onFeeCurrencyPicked(usdcStatus)
+            advanceUntilIdle()
+
+            // Act
+            val params = checkNotNull(model.createFeeSelectorParams(callback = mockk()))
+
+            // Assert
+            assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
+            assertThat(params.hiddenFeeTokenId).isEqualTo(token.id)
         }
 
     @ParameterizedTest
@@ -665,34 +731,6 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
         val feeUM = model.uiState.value.yieldSupplyFeeUM as YieldSupplyFeeUM.Content
         assertThat(feeUM.gaslessFee).isEqualTo(gaslessFee(token.id))
         assertThat(model.feeCryptoCurrencyStatusFlow.value).isEqualTo(cryptoCurrencyStatus)
-    }
-
-    @ParameterizedTest
-    @MethodSource("enterAmountSupport")
-    fun `GIVEN module enter amount support WHEN fee loaded THEN entered token offered only if supported`(
-        isSupported: Boolean,
-    ) = runTest {
-        // Arrange
-        stubBatchEstimate(nativeFee().right())
-        coEvery { applyEnterAmountUseCase.supportsEnterAmount(any(), any(), any()) } returns isSupported
-        val expectedTokenId = token.id.takeIf { isSupported }
-
-        // Act
-        val model = createModel()
-        advanceUntilIdle()
-
-        // Assert
-        val params = checkNotNull(model.createFeeSelectorParams(callback = mockk()))
-        assertThat(params.enteringYieldTokenId).isEqualTo(expectedTokenId)
-        coVerify {
-            getAvailableFeeTokensUseCase(
-                userWallet = any(),
-                network = any(),
-                sentCurrencyStatus = any(),
-                nativeFeeAmount = any(),
-                enteringYieldTokenId = expectedTokenId,
-            )
-        }
     }
 
     @Test
@@ -836,9 +874,6 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
     private companion object {
         const val GASLESS_HASH = "0xgasless"
         val TOKEN_FEE = BigDecimal("0.5")
-
-        @JvmStatic
-        fun enterAmountSupport() = listOf(true, false)
 
         @JvmStatic
         fun pickedTokenCannotPayErrors() = listOf(

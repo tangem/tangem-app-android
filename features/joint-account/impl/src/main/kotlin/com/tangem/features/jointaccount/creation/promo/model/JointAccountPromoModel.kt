@@ -1,6 +1,7 @@
 package com.tangem.features.jointaccount.creation.promo.model
 
 import androidx.compose.runtime.Stable
+import com.tangem.common.TangemSiteUrlBuilder
 import com.tangem.common.ui.account.accountLimitReachedDialog
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -8,6 +9,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -26,8 +28,22 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.Lim
 import com.tangem.features.jointaccount.creation.model.JointAccountCreationChildParams
 import com.tangem.features.jointaccount.creation.navigation.JointAccountCreationRoute
 import com.tangem.features.jointaccount.creation.promo.ui.state.JointAccountPromoUM
-import com.tangem.features.jointaccount.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.ui.message.dialog.Dialogs
+import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
+import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
+import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
+import com.tangem.domain.wallets.models.CreateHotWalletError
+import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.hot.sdk.model.HotAuth
+import com.tangem.hot.sdk.model.MnemonicType
+import com.tangem.utils.logging.TangemLogger
+import com.tangem.utils.coroutines.runSuspendCatching
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -40,16 +56,25 @@ import javax.inject.Inject
  */
 @Stable
 @ModelScoped
+@Suppress("LongParameterList")
 internal class JointAccountPromoModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     paramsContainer: ParamsContainer,
     private val router: Router,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val messageSender: UiMessageSender,
+    private val urlOpener: UrlOpener,
+    private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
+    private val createHotWalletUseCase: CreateHotWalletUseCase,
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase,
+    private val appsFlyerRepository: AppsFlyerRepository,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     accountWalletPickerFactory: AccountWalletPicker.Factory,
 ) : Model() {
 
     private val params = paramsContainer.require<JointAccountCreationChildParams>()
+
+    private val logger = TangemLogger.withTag(tag = "JointAccountShortFlow")
 
     val uiState: StateFlow<JointAccountPromoUM>
         field = MutableStateFlow(createState())
@@ -58,6 +83,9 @@ internal class JointAccountPromoModel @Inject constructor(
 
     init {
         analyticsEventHandler.send(JointAccountAnalyticsEvent.IntroScreenOpened(source = params.source))
+        if (params.isShortFlow) {
+            analyticsEventHandler.send(JointAccountAnalyticsEvent.ShortFlowScreenOpened())
+        }
         walletPicker.picks
             .onEach { pick ->
                 when (pick) {
@@ -109,8 +137,21 @@ internal class JointAccountPromoModel @Inject constructor(
                 description = resourceReference(R.string.joint_account_onboarding_approvals_description),
             ),
         ),
+        legal = if (params.isShortFlow) {
+            JointAccountPromoUM.LegalUM(
+                onTermsOfServiceClick = { urlOpener.openUrl(TangemSiteUrlBuilder.TERMS_OF_SERVICE_URL) },
+                onPrivacyPolicyClick = { urlOpener.openUrl(TangemSiteUrlBuilder.PRIVACY_POLICY_URL) },
+            )
+        } else {
+            null
+        },
+        continueText = if (params.isShortFlow) {
+            resourceReference(R.string.common_create_account)
+        } else {
+            resourceReference(R.string.common_continue)
+        },
         onContinueClick = ::onContinueClick,
-        onCloseClick = ::onCloseClick,
+        onCloseClick = if (params.isShortFlow) null else ::onCloseClick,
     )
 
     private fun onContinueClick() {
@@ -119,6 +160,10 @@ internal class JointAccountPromoModel @Inject constructor(
             return
         }
         if (uiState.value.isContinueLoading) return
+        if (params.isShortFlow) {
+            createMobileWallet()
+            return
+        }
 
         modelScope.launch {
             uiState.update { it.copy(isContinueLoading = true) }
@@ -139,6 +184,72 @@ internal class JointAccountPromoModel @Inject constructor(
         }
     }
 
+    private fun createMobileWallet() {
+        if (!isHotWalletCreationSupported()) {
+            logger.i(messageString = "Mobile wallet creation is not supported")
+            messageSender.send(
+                Dialogs.hotWalletCreationNotSupportedDialog(isHotWalletCreationSupported.getLeastVersionName()),
+            )
+            router.replaceAll(IntroductionFeatureEntry())
+            return
+        }
+
+        uiState.update { it.copy(isContinueLoading = true) }
+        modelScope.launch {
+            createHotWalletUseCase(auth = HotAuth.NoAuth, mnemonicType = MnemonicType.Words12).fold(
+                ifLeft = ::onMobileWalletCreationError,
+                ifRight = { userWallet ->
+                    logger.i(messageString = "Mobile wallet created")
+                    sendWalletCreated(userWallet.walletId)
+                    uiState.update { it.copy(isContinueLoading = false) }
+                    continueWith(userWallet.walletId)
+                },
+            )
+        }
+    }
+
+    private fun onMobileWalletCreationError(error: CreateHotWalletError) {
+        logger.e(
+            messageString = "Failed to create mobile wallet: $error",
+            throwable = (error as? CreateHotWalletError.Failed)?.cause,
+        )
+        val message = when (error) {
+            CreateHotWalletError.LimitReached -> {
+                analyticsEventHandler.send(
+                    NoticeMobileWalletLimit(
+                        type = NoticeMobileWalletLimit.Type.Create,
+                        limit = NoticeMobileWalletLimit.Limit.MobileWallets,
+                    ),
+                )
+                Dialogs.hotWalletsLimitReachedDialog()
+            }
+            is CreateHotWalletError.Failed -> DialogMessage(
+                title = resourceReference(R.string.common_something_went_wrong),
+                message = resourceReference(R.string.common_unknown_error),
+            )
+        }
+        uiState.update { it.copy(isContinueLoading = false) }
+        messageSender.send(message)
+    }
+
+    private suspend fun sendWalletCreated(userWalletId: UserWalletId) {
+        analyticsEventHandler.send(
+            onboardingAnalyticsEvents.walletCreatedSuccessfully(
+                source = AnalyticsParam.ScreensSources.CreateWalletIntro,
+                creationType = ExternalOnboardingAnalyticsEvents.WalletCreationType.NewSeed,
+                seedPhraseLength = SEED_PHRASE_LENGTH,
+                passPhraseState = AnalyticsParam.EmptyFull.Empty,
+                referralId = readReferralId(),
+                isFirstMobileWallet = isFirstMobileWalletUseCase(userWalletId),
+            ),
+        )
+    }
+
+    private suspend fun readReferralId(): String? =
+        runSuspendCatching { appsFlyerRepository.getConversionData()?.refcode }
+            .onFailure { error -> logger.e(messageString = "Failed to read the referral", throwable = error) }
+            .getOrNull()
+
     private fun showLimitReached() {
         analyticsEventHandler.send(JointAccountAnalyticsEvent.NoticeAccountsLimitReached(LimitSource.Create))
         messageSender.send(accountLimitReachedDialog(limit = AccountList.MAX_JOINT_ACCOUNTS_COUNT))
@@ -149,7 +260,12 @@ internal class JointAccountPromoModel @Inject constructor(
         router.push(JointAccountCreationRoute.Config)
     }
 
-    private fun onCloseClick() {
+    fun onCloseClick() {
+        if (uiState.value.isContinueLoading) return
         router.pop()
+    }
+
+    private companion object {
+        const val SEED_PHRASE_LENGTH = 12
     }
 }

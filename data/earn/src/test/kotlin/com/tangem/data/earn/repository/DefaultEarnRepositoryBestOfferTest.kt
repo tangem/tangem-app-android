@@ -50,6 +50,7 @@ internal class DefaultEarnRepositoryBestOfferTest {
         earnFilterStore = EarnFilterStore(),
         earnErrorResolver = DefaultEarnErrorResolver(),
         excludedBlockchains = ExcludedBlockchains(),
+        vaultOffersSupplier = mockk(),
     )
 
     @BeforeEach

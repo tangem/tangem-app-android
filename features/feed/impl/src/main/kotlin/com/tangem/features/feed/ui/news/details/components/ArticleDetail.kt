@@ -32,6 +32,7 @@ import com.tangem.features.feed.ui.news.details.state.RelatedArticleUM
 import com.tangem.features.feed.ui.news.details.state.RelatedTokensUM
 import dev.chrisbanes.haze.HazeState
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.res.R as CoreResR
 
 private val ARTICLE_DETAIL_PAGER_HEIGHT = 32.dp
 
@@ -150,7 +151,7 @@ private fun ArticleDetailLikeButton(isLiked: Boolean, onLikeClick: () -> Unit) {
 
     TangemButton(
         modifier = Modifier.padding(horizontal = 24.dp),
-        text = resourceReference(R.string.news_like),
+        text = resourceReference(CoreResR.string.news_like),
         variant = TangemButton.Variant.Secondary,
         onClick = {
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -173,7 +174,7 @@ private fun ArticleDetailRelatedSourcesHeader() {
     SpacerH(16.dp)
     Text(
         modifier = Modifier.padding(horizontal = 24.dp),
-        text = stringResourceSafe(R.string.news_sources),
+        text = stringResourceSafe(CoreResR.string.news_sources),
         style = TangemTheme.typography3.heading.small,
         color = TangemTheme.colors3.text.primary,
     )

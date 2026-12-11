@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.txhistory.details
 import android.text.format.DateFormat
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -12,7 +13,6 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_up_24
 import com.tangem.core.ui.res.generated.icons.ic_percent_backward_24
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.features.tangempay.collateralTransaction
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.spendTransaction
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
@@ -25,6 +25,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.util.Locale
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayTxHistoryDetailsConverterTest {
@@ -101,7 +102,7 @@ internal class TangemPayTxHistoryDetailsConverterTest {
 
         // Assert
         assertThat(actual.iconState)
-            .isEqualTo(TangemIconUM.Url(url = HTTPS_ICON_URL, fallbackRes = R.drawable.ic_category_24))
+            .isEqualTo(TangemIconUM.Url(url = HTTPS_ICON_URL, fallbackRes = CoreUiR.drawable.ic_category_24))
     }
 
     @Test
@@ -117,7 +118,7 @@ internal class TangemPayTxHistoryDetailsConverterTest {
         assertThat(icon).isInstanceOf(TangemIconUM.Icon::class.java)
         assertThat(icon).isEqualTo(
             TangemIconUM.Icon(
-                iconRes = R.drawable.ic_category_24,
+                iconRes = CoreUiR.drawable.ic_category_24,
                 tintReference = requireNotNull((icon as TangemIconUM.Icon).tint),
             ),
         )

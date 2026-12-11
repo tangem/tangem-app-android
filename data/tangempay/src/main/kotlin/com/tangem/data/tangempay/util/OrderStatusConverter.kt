@@ -5,6 +5,7 @@ import com.tangem.domain.tangempay.model.OrderStatus
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.logging.TangemLogger
 
+@Deprecated("Use TangemPayOrderConverter")
 internal object OrderStatusConverter : Converter<OrderResponse.Result.Status, OrderStatus> {
     override fun convert(value: OrderResponse.Result.Status): OrderStatus {
         return when (value) {

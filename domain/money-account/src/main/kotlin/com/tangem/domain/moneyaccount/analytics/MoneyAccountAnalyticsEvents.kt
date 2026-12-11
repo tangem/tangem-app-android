@@ -1,11 +1,18 @@
 package com.tangem.domain.moneyaccount.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.OneTimeAnalyticsEvent
+import com.tangem.domain.models.account.MoneyAccountCurrency
+import com.tangem.domain.models.account.TangemPayTariffPlan
+import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.ProductSet
 import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.utils.annotations.RemoveWithToggle
 import java.math.BigDecimal
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 sealed class MoneyAccountAnalyticsEvents(
     categoryName: String,
@@ -28,6 +35,41 @@ sealed class MoneyAccountAnalyticsEvents(
             currency?.let { put("currency", it) }
             put("additional_verification_notice", additionalVerificationNotice.value)
         },
+    )
+
+    data class OpenAccountScreenOpened(
+        val currency: MoneyAccountCurrency,
+        val plan: TangemPayTariffPlan?,
+        val products: ProductSet?,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Open Account Screen Opened",
+        params = buildMap {
+            putAll(accountCurrencyParams(currency))
+            plan?.let { put("plan", if (it.isBasicTier) "basic" else "plus") }
+            products?.let { put("products", it.value) }
+        },
+    )
+
+    data class AccountTermsScreenOpened(val currency: MoneyAccountCurrency) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Account Terms Screen Opened",
+        params = accountCurrencyParams(currency),
+    )
+
+    data class AccountActionRequiredShown(
+        val currency: MoneyAccountCurrency,
+        val kind: ActionRequiredKind,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Account Action Required Shown",
+        params = accountCurrencyParams(currency) + ("kind" to kind.value),
+    )
+
+    data class AccountVerifiedScreenOpened(val currency: MoneyAccountCurrency) : MoneyAccountAnalyticsEvents(
+        categoryName = CASH_ACCOUNT_CATEGORY,
+        event = "Account Verified Screen Opened",
+        params = accountCurrencyParams(currency),
     )
 
     class AddFundsClicked : MoneyAccountAnalyticsEvents(
@@ -193,6 +235,26 @@ sealed class MoneyAccountAnalyticsEvents(
         params = railParams(rail) + ("reason" to reason.value),
     )
 
+    /** Once per order, from whichever place reads the result first, also after the app restarts. */
+    data class OfframpRecipientCheckFinished(
+        val orderId: String,
+        val rail: BankRail,
+        val result: RecipientCheckResult,
+        val shownOn: RecipientCheckScreen,
+        val waitBand: RecipientCheckWaitBand,
+    ) : MoneyAccountAnalyticsEvents(
+        categoryName = TRANSFER_CATEGORY,
+        event = "VA Offramp Recipient Check Finished",
+        params = railParams(rail) + mapOf(
+            "result" to result.value,
+            "shown_on" to shownOn.value,
+            "wait_band" to waitBand.value,
+        ) + result.reason?.let { mapOf("reason" to it) }.orEmpty(),
+    ), OneTimeAnalyticsEvent {
+
+        override val oneTimeEventId: String = "$id $orderId"
+    }
+
     data class SendConfirmed(val amountBand: AmountBand, val method: SendMethod) : MoneyAccountAnalyticsEvents(
         categoryName = TRANSFER_CATEGORY,
         event = "VA Send Confirmed",
@@ -242,6 +304,11 @@ sealed class MoneyAccountAnalyticsEvents(
         }
     }
 
+    enum class ActionRequiredKind(val value: String) {
+        INFORMATION("information"),
+        ADDRESS_PROOF("address_proof"),
+    }
+
     enum class AddFundsMethod(val value: String) {
         WALLET("wallet"),
         EXTERNAL_WALLET("external_wallet"),
@@ -257,6 +324,7 @@ sealed class MoneyAccountAnalyticsEvents(
         BANK_TRANSFER_ACH("bank_transfer_ach"),
         BANK_TRANSFER_WIRE("bank_transfer_wire"),
         BANK_TRANSFER_SPEI("bank_transfer_spei"),
+        BANK_TRANSFER_SEPA("bank_transfer_sepa"),
         ;
 
         companion object {
@@ -264,6 +332,7 @@ sealed class MoneyAccountAnalyticsEvents(
                 BankRail.ACH -> BANK_TRANSFER_ACH
                 BankRail.WIRE -> BANK_TRANSFER_WIRE
                 BankRail.SPEI -> BANK_TRANSFER_SPEI
+                BankRail.SEPA -> BANK_TRANSFER_SEPA
             }
         }
     }
@@ -271,10 +340,15 @@ sealed class MoneyAccountAnalyticsEvents(
     enum class DepositCurrency(val value: String) {
         USD("usd"),
         MXN("mxn"),
+        EUR("eur"),
         ;
 
         companion object {
-            fun of(credentials: BankCredentials): DepositCurrency = if (credentials.isSpei) MXN else USD
+            fun of(credentials: BankCredentials): DepositCurrency = when {
+                credentials.isSpei -> MXN
+                credentials.isSepa -> EUR
+                else -> USD
+            }
 
             fun singleOf(credentials: List<BankCredentials>): DepositCurrency? =
                 credentials.map(::of).distinct().singleOrNull()
@@ -284,10 +358,15 @@ sealed class MoneyAccountAnalyticsEvents(
     enum class DepositRail(val value: String) {
         ACH_WIRE("ach_wire"),
         SPEI("spei"),
+        SEPA("sepa"),
         ;
 
         companion object {
-            fun of(credentials: BankCredentials): DepositRail = if (credentials.isSpei) SPEI else ACH_WIRE
+            fun of(credentials: BankCredentials): DepositRail = when {
+                credentials.isSpei -> SPEI
+                credentials.isSepa -> SEPA
+                else -> ACH_WIRE
+            }
         }
     }
 
@@ -302,6 +381,34 @@ sealed class MoneyAccountAnalyticsEvents(
         ABOVE_BALANCE("above_balance"),
         QUOTE_UNAVAILABLE("quote_unavailable"),
         QUOTE_EXPIRED("quote_expired"),
+    }
+
+    /** The partner gives no reason for a refusal yet, so every refusal is `unspecified`. */
+    enum class RecipientCheckResult(val value: String, val reason: String?) {
+        READY(value = "ready", reason = null),
+        REFUSED(value = "refused", reason = "unspecified"),
+    }
+
+    enum class RecipientCheckScreen(val value: String) {
+        WAIT_SCREEN("wait_screen"),
+        BANNER("banner"),
+    }
+
+    enum class RecipientCheckWaitBand(val value: String) {
+        UNDER_30_SECONDS("<30s"),
+        FROM_30_SECONDS_TO_1_HOUR("30s-1h"),
+        FROM_1_HOUR_TO_24_HOURS("1h-24h"),
+        OVER_24_HOURS(">24h"),
+        ;
+
+        companion object {
+            fun of(wait: Duration): RecipientCheckWaitBand = when {
+                wait < 30.seconds -> UNDER_30_SECONDS
+                wait < 1.hours -> FROM_30_SECONDS_TO_1_HOUR
+                wait <= 24.hours -> FROM_1_HOUR_TO_24_HOURS
+                else -> OVER_24_HOURS
+            }
+        }
     }
 
     enum class AmountBand(val value: String) {
@@ -329,6 +436,13 @@ sealed class MoneyAccountAnalyticsEvents(
         const val CASH_ACCOUNT_CATEGORY = "Cash Account"
         const val TRANSFER_CATEGORY = "VA Transfer"
 
+        fun accountCurrencyParams(currency: MoneyAccountCurrency): Map<String, String> = mapOf(
+            "currency" to when (currency) {
+                MoneyAccountCurrency.USD -> "usd"
+                MoneyAccountCurrency.EUR -> "eur"
+            },
+        )
+
         fun currencyParams(currency: DepositCurrency?): Map<String, String> =
             currency?.let { mapOf("currency" to it.value) }.orEmpty()
 
@@ -336,6 +450,7 @@ sealed class MoneyAccountAnalyticsEvents(
             BankRail.ACH -> mapOf("rail" to "ach")
             BankRail.WIRE -> mapOf("rail" to "wire")
             BankRail.SPEI -> mapOf("rail" to "spei")
+            BankRail.SEPA -> mapOf("rail" to "sepa")
             null -> emptyMap()
         }
 

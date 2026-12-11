@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.arkivanov.essenty.lifecycle.doOnPause
 import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.context.AppComponentContext
@@ -26,6 +27,7 @@ internal class PlacePredictionSummaryComponent(
 
     init {
         lifecycle.doOnResume { model.onResume() }
+        lifecycle.doOnPause { model.onPause() }
     }
 
     override fun isSubmitting(): Boolean = model.isSubmitting()

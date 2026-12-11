@@ -138,7 +138,7 @@ fun TangemSwitch(
                     .offset(x = knobOffset)
                     .size(width = KnobWidth, height = 16.dp)
                     .clip(CircleShape)
-                    .background(TangemTheme.colors3.icon.staticDark),
+                    .background(TangemTheme.colors3.icon.staticDark.primary),
             )
         }
     }

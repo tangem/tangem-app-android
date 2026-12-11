@@ -61,10 +61,6 @@ internal class WalletStateController @Inject constructor() {
         uiState.update { getInitialState() }
     }
 
-    fun getWalletState(userWalletId: UserWalletId): WalletState? {
-        return value.wallets.firstOrNull { it.walletCardState.id == userWalletId }
-    }
-
     fun getWalletUM(userWalletId: UserWalletId): WalletUM? {
         return value.wallets2.firstOrNull { it.walletsBalanceUM.id == userWalletId }
     }
@@ -74,14 +70,6 @@ internal class WalletStateController @Inject constructor() {
 
         return value.wallets.firstOrNull {
             it.walletCardState.id == walletId && it.walletCardState.id == selectedWalletId
-        }
-    }
-
-    fun getWalletUMIfSelected(walletId: UserWalletId): WalletUM? {
-        val selectedWalletId = getSelectedWalletId()
-
-        return value.wallets2.firstOrNull {
-            it.walletsBalanceUM.id == walletId && it.walletsBalanceUM.id == selectedWalletId
         }
     }
 

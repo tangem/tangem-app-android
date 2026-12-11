@@ -9,6 +9,7 @@ import com.tangem.common.extensions.calculateHashCode
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse.GroupType
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse.GroupType.NONE
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse.SortType
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -20,6 +21,7 @@ data class UserTokensResponse(
     @Json(name = "group") val group: GroupType,
     @Json(name = "sort") val sort: SortType,
     @Json(name = "tokens") val tokens: List<Token> = emptyList(),
+    @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED", "With its writes in the addresses enricher and the saver")
     @Json(name = "notifyStatus") val notifyStatus: Boolean? = null,
     @SerialName("name") @Json(name = "name") val walletName: String? = null,
     @SerialName("type") @Json(name = "type") val walletType: WalletType? = null,

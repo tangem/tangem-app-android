@@ -1,6 +1,6 @@
 package com.tangem.core.media
 
-import android.view.SurfaceView
+import android.view.View
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -62,13 +62,13 @@ internal class DefaultLoopingVideoPlayer(
         player.addListener(playerListener)
     }
 
-    override fun attachSurface(surfaceView: SurfaceView) {
-        if (!surfaceBinding.attach(surfaceView)) return
+    override fun attachSurface(videoView: View) {
+        if (!surfaceBinding.attach(videoView)) return
         prepareIfReady()
     }
 
-    override fun detachSurface(surfaceView: SurfaceView) {
-        surfaceBinding.detach(surfaceView)
+    override fun detachSurface(videoView: View) {
+        surfaceBinding.detach(videoView)
     }
 
     override fun markSourceReady() {

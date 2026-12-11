@@ -100,6 +100,20 @@ internal class TransactionErrorDialogFactoryTest {
         verify(exactly = 0) { onCancel() }
     }
 
+    @Test
+    fun `GIVEN a demo card error WHEN created THEN the shared demo mode dialog confirms with popBackStack`() {
+        // Act
+        val dialog = factory.create(
+            error = SendTransactionError.DemoCardError,
+            popBackStack = popBackStack,
+            onFailedTxEmailClick = onFailedTxEmailClick,
+            onCancel = onCancel,
+        )
+
+        // Assert
+        assertThat(dialog).isEqualTo(demoModeDialogMessage(onConfirmClick = popBackStack))
+    }
+
     private fun provideTestModels() = listOf(
         CloseModel(error = TANGEM_SDK_ERROR, expectedCancelCalls = 1),
         CloseModel(

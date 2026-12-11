@@ -88,7 +88,7 @@ private fun RateHeader(state: EarnApyChartUM, modifier: Modifier = Modifier) {
             )
         }
 
-        val average = state.average
+        val average = state.average?.takeIf { state.isAverageInHeader }
         if (average != null) {
             Column(modifier = Modifier.weight(1f)) {
                 RateTitle(title = average.title)

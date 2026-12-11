@@ -37,15 +37,29 @@ internal fun Project.configureUnitTests() {
         addTestListener(TestSuiteLogger(path))
     }
 
-    // Test source sets inherit the main kapt processors, but no unit test uses generated code.
-    tasks.named { it.isUnitTestKaptTask() }.configureEach { enabled = false }
+    // Test source sets inherit the main KSP processors. No unit test uses Hilt-generated code, but some need Moshi
+    // adapters generated from test sources (SerializeNullsFactoryTest), so only Hilt is dropped, and a task left
+    // without processors is disabled: KSP fails on an empty processor classpath.
+    configurations.named { it.isUnitTestKspProcessorClasspath() }.configureEach {
+        HILT_PROCESSOR_GROUPS.forEach { exclude(mapOf("group" to it)) }
+    }
+    tasks.named { it.isUnitTestKspTask() }.configureEach {
+        val processors = project.configurations.getByName(name + PROCESSOR_CLASSPATH_SUFFIX).allDependencies
+        enabled = processors.any { it.group !in HILT_PROCESSOR_GROUPS }
+    }
 }
 
-private fun String.isUnitTestKaptTask(): Boolean {
-    return startsWith("kapt") && (endsWith("UnitTestKotlin") || this in JVM_TEST_KAPT_TASKS)
+private fun String.isUnitTestKspTask(): Boolean {
+    return startsWith("ksp") && (endsWith("UnitTestKotlin") || this == JVM_TEST_KSP_TASK)
 }
 
-private val JVM_TEST_KAPT_TASKS = setOf("kaptGenerateStubsTestKotlin", "kaptTestKotlin")
+private fun String.isUnitTestKspProcessorClasspath(): Boolean {
+    return endsWith(PROCESSOR_CLASSPATH_SUFFIX) && removeSuffix(PROCESSOR_CLASSPATH_SUFFIX).isUnitTestKspTask()
+}
+
+private const val JVM_TEST_KSP_TASK = "kspTestKotlin"
+private const val PROCESSOR_CLASSPATH_SUFFIX = "ProcessorClasspath"
+private val HILT_PROCESSOR_GROUPS = listOf("com.google.dagger", "androidx.hilt")
 
 private fun Project.unitTestMaxHeapSize(): String? {
     // `:` separates a key from its value in .properties files.

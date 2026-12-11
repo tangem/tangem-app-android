@@ -18,4 +18,7 @@ interface PolymarketFeatureToggles {
 
     /** The american football match screen. Depends on no other toggle, the soccer one included. */
     val isPolymarketAmericanFootballMatchEnabled: Boolean
+
+    /** Compact "My predictions" row with active and resolved counts on the Polymarket main screen. */
+    val isPolymarketMainScreenEnabled: Boolean
 }

@@ -1,7 +1,9 @@
 package com.tangem.features.foryou.impl.components.state
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -39,13 +41,16 @@ internal sealed class DonutChartUM(
     open val donutSegmentList: ImmutableList<DonutSegmentUM>,
 ) {
     /**
+     * @property totalAmount value in the center of the ring
      * @property onSegmentTap invoked on every tap inside the chart — a selection, a deselection by tapping
      * the same segment again, and a tap that misses the ring alike. Repeated taps are not deduplicated.
+     * @property caption line under [totalAmount]
      */
     data class Loaded(
-        val totalAmount: String,
+        val totalAmount: TextReference,
         override val donutSegmentList: ImmutableList<DonutSegmentUM>,
         val onSegmentTap: () -> Unit,
+        val caption: TextReference = resourceReference(R.string.market_chart_bubble_total_value),
     ) : DonutChartUM(donutSegmentList = donutSegmentList)
 
     data class NoData(

@@ -8,6 +8,7 @@ import com.tangem.domain.models.earn.EarnError
 import com.tangem.domain.models.earn.EarnNetwork
 import com.tangem.domain.models.earn.EarnRewardType
 import com.tangem.domain.models.earn.EarnToken
+import com.tangem.domain.models.earn.EarnTokenVault
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.network.Network
@@ -24,7 +25,7 @@ import io.mockk.mockk
  */
 
 internal fun createEarnToken(
-    apy: String = "0.055",
+    apy: String? = "0.055",
     networkId: String = "ethereum",
     rewardType: EarnRewardType = EarnRewardType.APY,
     type: EarnType = EarnType.STAKING,
@@ -33,6 +34,7 @@ internal fun createEarnToken(
     tokenName: String = "Ethereum",
     tokenAddress: String? = null,
     decimalCount: Int? = null,
+    vault: EarnTokenVault? = null,
 ): EarnToken = EarnToken(
     apy = apy,
     networkId = networkId,
@@ -43,6 +45,7 @@ internal fun createEarnToken(
     tokenName = tokenName,
     tokenAddress = tokenAddress,
     decimalCount = decimalCount,
+    vault = vault,
 )
 
 internal fun createNetwork(

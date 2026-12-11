@@ -3,9 +3,11 @@ package com.tangem.features.earn.vault.impl.session
 import arrow.core.Either
 import com.tangem.domain.earn.vault.EarnVaultRepository
 import com.tangem.domain.earn.vault.models.EarnVaultError
+import com.tangem.domain.earn.vault.models.EarnVaultTransactionStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.product.api.session.EarnTxStatus
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLocks
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,7 @@ internal data class VaultTrackTarget(
 
 internal class VaultTxTracking @Inject constructor(
     private val repository: EarnVaultRepository,
+    private val depositLocks: VaultDepositLocks,
 ) {
 
     /**
@@ -41,6 +44,7 @@ internal class VaultTxTracking @Inject constructor(
                 val transaction = poll(target, transactionId)
                 if (transaction != null) {
                     transactionId = transaction.id
+                    if (transaction.status == EarnVaultTransactionStatus.FAILED) depositLocks.release(target.txHash)
                     emit(transaction.toTxStatus(target.currency, target.context))
                     if (transaction.status.isFinal) break
                 }

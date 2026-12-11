@@ -22,6 +22,7 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
     private var selectedPeriod = content.initialPeriod
     private var request: Request? = null
     private var lastLiveUpdate: Long? = null
+    private var lastReloadAttempt: Long? = null
     private var livePoints = emptyMap<PolymarketChartOutcome.Key, List<Point>>()
     private val lastQuotes = mutableMapOf<PolymarketChartOutcome.Key, Point>()
     private var hasFailure = false
@@ -51,6 +52,7 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
         cache[period]?.let { displayed = it }
         livePoints = emptyMap()
         lastLiveUpdate = null
+        lastReloadAttempt = null
         reload(nowMillis)
     }
 
@@ -67,6 +69,7 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
         request = null
         if (history == null || history.points.keys.none { key -> content.outcomes.any { it.key == key } }) {
             selectedPeriod = displayed?.period ?: selectedPeriod
+            lastReloadAttempt = nowMillis
             publish(nowMillis, hasFailure = true)
             return
         }
@@ -88,6 +91,7 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
             }
         }
         lastLiveUpdate = null
+        lastReloadAttempt = null
         publish(nowMillis, hasFailure = content.outcomes.any { it.key !in history.points })
     }
 
@@ -110,13 +114,14 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
             selectedPeriod = updated.initialPeriod
             livePoints = emptyMap()
             lastLiveUpdate = null
+            lastReloadAttempt = null
             reload(nowMillis)
             return
         }
         if (content.isClosed) lastQuotes.clear()
+        cache.keys.retainAll(content.periods)
+        displayed = displayed?.takeIf { it.period in content.periods }
         if (selectedPeriod !in content.periods) {
-            displayed = displayed?.takeIf { it.period in content.periods }
-            cache.keys.retainAll(content.periods)
             selectPeriod(content.initialPeriod, nowMillis)
             return
         }
@@ -141,7 +146,10 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
     private fun refreshLivePoints(nowMillis: Long, quoteTimestampsMillis: Map<PolymarketChartOutcome.Key, Long?>) {
         val loaded = displayed
         if (request == null && loaded != null && !content.isClosed) {
-            val previousUpdate = if (streamsLive()) lastLiveUpdate ?: loaded.loadedAt else loaded.loadedAt
+            val previousUpdate = maxOf(
+                if (streamsLive()) lastLiveUpdate ?: loaded.loadedAt else loaded.loadedAt,
+                lastReloadAttempt ?: Long.MIN_VALUE,
+            )
             if (nowMillis - previousUpdate >= loaded.fidelityMillis) {
                 preserveLivePoints(nowMillis)
                 livePoints = emptyMap()
@@ -178,12 +186,19 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
         val recorded = livePoints.toMutableMap()
         updates.forEach { (key, point) ->
             val previous = livePoints[key].orEmpty()
-            val points = if (streamsLive()) previous + point else listOf(point)
+            val points = if (streamsLive()) previous.appendLivePoint(point) else listOf(point)
             val cutoff = nowMillis - LIVE_WINDOW.inWholeMilliseconds
             recorded[key] = points.filter { it.timestampMillis >= cutoff }
         }
         livePoints = recorded
         lastLiveUpdate = nowMillis
+    }
+
+    private fun List<Point>.appendLivePoint(point: Point): List<Point> {
+        val last = lastOrNull() ?: return listOf(point)
+        val isSameBucket = last.timestampMillis / LIVE_POINT_BUCKET_MILLIS ==
+            point.timestampMillis / LIVE_POINT_BUCKET_MILLIS
+        return if (isSameBucket) dropLast(1) + point else this + point
     }
 
     private fun streamsLive(period: PolymarketChartPeriod = selectedPeriod): Boolean =
@@ -258,6 +273,7 @@ class PolymarketEventChartSession(initialContent: PolymarketChartContent) {
 
     internal companion object {
         const val CLOCK_SKEW_TOLERANCE_MILLIS = 5_000L
+        private const val LIVE_POINT_BUCKET_MILLIS = 1_000L
         private const val STALE_BUCKETS = 2
         private val LIVE_WINDOW = 1.hours
     }

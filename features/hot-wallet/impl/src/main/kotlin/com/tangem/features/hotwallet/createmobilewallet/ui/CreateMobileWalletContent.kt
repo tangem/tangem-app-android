@@ -18,7 +18,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
@@ -31,6 +31,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.hotwallet.createmobilewallet.entity.CreateMobileWalletUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +62,7 @@ internal fun CreateMobileWalletContent(state: CreateMobileWalletUM, modifier: Mo
             Icon(
                 modifier = Modifier
                     .fillMaxWidth(),
-                painter = painterResource(R.drawable.ic_create_mobile_wallet_56),
+                painter = painterResource(CoreUiR.drawable.ic_create_mobile_wallet_56),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
             )
@@ -83,21 +84,21 @@ internal fun CreateMobileWalletContent(state: CreateMobileWalletUM, modifier: Mo
                     .padding(top = 32.dp),
                 title = stringResourceSafe(R.string.hw_create_keys_title),
                 description = stringResourceSafe(R.string.hw_create_keys_description),
-                iconRes = R.drawable.ic_protect_24,
+                iconRes = CoreUiR.drawable.ic_protect_24,
             )
             FeatureBlock(
                 modifier = Modifier
                     .padding(top = 24.dp),
                 title = stringResourceSafe(R.string.hw_create_seed_title),
                 description = stringResourceSafe(R.string.hw_create_seed_description),
-                iconRes = R.drawable.ic_seed_phrase_24,
+                iconRes = CoreUiR.drawable.ic_seed_phrase_24,
             )
             FeatureBlock(
                 modifier = Modifier
                     .padding(top = 24.dp),
                 title = stringResourceSafe(R.string.hw_create_upgrade_title),
                 description = stringResourceSafe(R.string.hw_create_upgrade_description),
-                iconRes = R.drawable.ic_tangem_card_24,
+                iconRes = CoreUiR.drawable.ic_tangem_card_24,
             )
         }
         val termsTemplate = stringResourceSafe(R.string.onboarding_create_wallet_term_of_conditions_text)

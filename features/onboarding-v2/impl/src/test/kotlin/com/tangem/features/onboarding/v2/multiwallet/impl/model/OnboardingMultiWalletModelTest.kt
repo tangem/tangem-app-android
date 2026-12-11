@@ -2,6 +2,8 @@ package com.tangem.features.onboarding.v2.multiwallet.impl.model
 
 import arrow.core.right
 import com.tangem.common.card.Card
+import com.tangem.core.res.R
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.common.card.FirmwareVersion as SdkFirmwareVersion
@@ -23,8 +25,6 @@ import com.tangem.domain.onboarding.repository.OnboardingRepository
 import com.tangem.domain.wallets.usecase.GetCardImageUseCase
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.onboarding.v2.TitleProvider
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.title.OnboardingTitle

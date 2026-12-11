@@ -3,13 +3,13 @@ package com.tangem.features.details.utils
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.details.entity.DetailsItemUM
-import com.tangem.features.details.impl.R
 import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.walletconnect.components.WalletConnectFeatureEntry
 import com.tangem.store.features.appsettings.api.AppSettingsFeatureEntry
@@ -18,6 +18,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.ui.R as CoreUiR
 
 private const val TANGEM_PAY_ITEM_ID = "get_tangem_pay"
 
@@ -129,7 +130,7 @@ internal class ItemsBuilder @Inject constructor(
                 id = "buy_tangem_wallet",
                 block = BlockUM(
                     text = resourceReference(R.string.details_buy_wallet),
-                    iconRes = R.drawable.ic_tangem_24,
+                    iconRes = CoreUiR.drawable.ic_tangem_24,
                     onClick = onBuyClick,
                 ),
             ),
@@ -144,7 +145,7 @@ internal class ItemsBuilder @Inject constructor(
                     id = "app_settings",
                     block = BlockUM(
                         text = resourceReference(R.string.app_settings_title),
-                        iconRes = R.drawable.ic_settings_24,
+                        iconRes = CoreUiR.drawable.ic_settings_24,
                         onClick = { router.push(AppSettingsFeatureEntry) },
                     ),
                 ),
@@ -160,7 +161,7 @@ internal class ItemsBuilder @Inject constructor(
                     id = "contact_support",
                     block = BlockUM(
                         text = resourceReference(R.string.common_contact_support),
-                        iconRes = R.drawable.ic_comment_24,
+                        iconRes = CoreUiR.drawable.ic_comment_24,
                         onClick = onSupportClick,
                     ),
                 ),
@@ -171,7 +172,7 @@ internal class ItemsBuilder @Inject constructor(
                     id = "disclaimer",
                     block = BlockUM(
                         text = resourceReference(R.string.disclaimer_title),
-                        iconRes = R.drawable.ic_text_24,
+                        iconRes = CoreUiR.drawable.ic_text_24,
                         onClick = { router.push(DisclaimerFeatureEntry(isTosAccepted = true)) },
                     ),
                 ),
@@ -183,7 +184,7 @@ internal class ItemsBuilder @Inject constructor(
         id = TANGEM_PAY_ITEM_ID,
         block = BlockUM(
             text = resourceReference(R.string.tangempay_get_tangem_pay),
-            iconRes = R.drawable.ic_tangem_pay_24,
+            iconRes = CoreUiR.drawable.ic_tangem_pay_24,
             onClick = onClick,
         ),
     )

@@ -2,10 +2,7 @@ package com.tangem.features.tangempay.withdraw.bank.success
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
 import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
@@ -31,18 +28,20 @@ internal class TangemPayBankWithdrawSuccessComponent(
     // instance keeper holds it so an Activity recreation does not move the date to "now".
     private val shownAt: Long = instanceKeeper.getOrCreateSimple(key = SHOWN_AT_KEY) { System.currentTimeMillis() }
 
+    private val shownDraft: BankWithdrawDraft = instanceKeeper.getOrCreateSimple(key = SHOWN_DRAFT_KEY) {
+        params.draft.value
+    }
+
+    private val state = TangemPayBankWithdrawSuccessUMFactory.create(
+        draft = shownDraft,
+        sourceAccount = params.sourceAccount,
+        shownAt = shownAt,
+        onCloseClick = params.onDoneClick,
+    )
+
     @Composable
     override fun Content(modifier: Modifier) {
-        val draft by params.draft.collectAsStateWithLifecycle()
         BackHandler(onBack = params.onDoneClick)
-        val state = remember(draft) {
-            TangemPayBankWithdrawSuccessUMFactory.create(
-                draft = draft,
-                sourceAccount = params.sourceAccount,
-                shownAt = shownAt,
-                onCloseClick = params.onDoneClick,
-            )
-        }
         TangemPayBankWithdrawSuccessScreen(state = state, modifier = modifier)
     }
 
@@ -54,5 +53,6 @@ internal class TangemPayBankWithdrawSuccessComponent(
 
     private companion object {
         const val SHOWN_AT_KEY = "shownAt"
+        const val SHOWN_DRAFT_KEY = "shownDraft"
     }
 }

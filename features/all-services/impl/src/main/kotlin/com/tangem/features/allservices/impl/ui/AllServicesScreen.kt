@@ -4,9 +4,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,6 +23,7 @@ import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.AllServicesTestTags
+import com.tangem.features.allservices.api.AllServicesCategory
 import com.tangem.features.allservices.impl.entries.AllServicesEntry
 import com.tangem.features.allservices.impl.entries.AllServicesSection
 import com.tangem.features.allservices.impl.ui.state.AllServicesUM
@@ -57,7 +61,10 @@ internal fun AllServicesScreen(
                 visibleEntries.takeIf { it.isNotEmpty() }?.let { section to it }
             }
 
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
+            val listState = rememberLazyListState()
+            ScrollToSection(state = state, visibleSections = visibleSections, listState = listState)
+
+            LazyColumn(modifier = Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
                 item(key = "header", contentType = "header") {
                     AllServicesHeader(onAddWalletClick = onAddWalletClick, onBuyTangemClick = state.onBuyTangemClick)
                 }
@@ -66,6 +73,39 @@ internal fun AllServicesScreen(
         },
     )
 }
+
+/**
+ * Waits for the requested section to become visible: its entries may still be deciding their visibility on the first
+ * frame. A section that never shows leaves the catalog at the top.
+ */
+@Composable
+private fun ScrollToSection(
+    state: AllServicesUM,
+    visibleSections: List<Pair<AllServicesSection, List<AllServicesEntry>>>,
+    listState: LazyListState,
+) {
+    val target = state.scrollTo ?: return
+    val index = sectionStartIndex(visibleSections = visibleSections, target = target) ?: return
+
+    LaunchedEffect(target, index) {
+        listState.animateScrollToItem(index)
+        state.onScrolled()
+    }
+}
+
+private fun sectionStartIndex(
+    visibleSections: List<Pair<AllServicesSection, List<AllServicesEntry>>>,
+    target: AllServicesCategory,
+): Int? {
+    var index = HEADER_ITEMS_COUNT
+    visibleSections.forEach { (section, entries) ->
+        if (section.category == target) return index
+        index += entries.size + if (section.title != null) 1 else 0
+    }
+    return null
+}
+
+private const val HEADER_ITEMS_COUNT = 1
 
 private fun LazyListScope.section(section: AllServicesSection, entries: List<AllServicesEntry>) {
     section.title?.let { title ->

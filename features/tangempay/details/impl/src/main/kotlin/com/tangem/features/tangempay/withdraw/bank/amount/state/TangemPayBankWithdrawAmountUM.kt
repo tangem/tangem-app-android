@@ -23,6 +23,7 @@ internal sealed interface TangemPayBankWithdrawAmountUM {
         val route: RouteRowUM,
         val isContinueEnabled: Boolean,
         val sheet: SheetUM,
+        val partnerDisclaimer: PartnerDisclaimerUM?,
         override val onBackClick: () -> Unit,
         val onContinueClick: () -> Unit,
     ) : TangemPayBankWithdrawAmountUM
@@ -32,6 +33,7 @@ internal sealed interface TangemPayBankWithdrawAmountUM {
         override val header: BankWithdrawHeaderUM,
         val from: BankWithdrawFromUM,
         val currencySymbol: String,
+        val partnerDisclaimer: PartnerDisclaimerUM?,
         override val onBackClick: () -> Unit,
     ) : TangemPayBankWithdrawAmountUM
 
@@ -60,6 +62,9 @@ internal sealed interface TangemPayBankWithdrawAmountUM {
         val onMaxClick: () -> Unit,
         val onClick: (() -> Unit)?,
     )
+
+    @Immutable
+    data class PartnerDisclaimerUM(val onLinkClick: (url: String) -> Unit)
 
     /** [onClick] is null when the backend offers a single rail: the row is then static and shows no chevron. */
     @Immutable

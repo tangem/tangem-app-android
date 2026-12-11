@@ -5,6 +5,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
@@ -14,6 +15,8 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPredic
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.toStatusRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +32,9 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     private val urlOpener: UrlOpener,
     override val dispatchers: CoroutineDispatcherProvider,
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
-    buttonStyleFactory: PlacePredictionButtonStyle.Factory,
+    signingFactory: PlacePredictionSigning.Factory,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
+    getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model(), PlacePredictionSummaryIntents {
 
     private val order = paramsContainer.require<PreparedPrediction>()
@@ -39,7 +43,7 @@ internal class PlacePredictionSummaryModel @Inject constructor(
     val uiState: StateFlow<PlacePredictionUM>
         field = MutableStateFlow(order.state)
 
-    private val buttonStyle = buttonStyleFactory.create(
+    private val signing = signingFactory.create(
         userWalletId = params.userWalletId,
         uiState = uiState,
         scope = modelScope,
@@ -58,8 +62,18 @@ internal class PlacePredictionSummaryModel @Inject constructor(
         heading = PredictionFeeSheetUM.Heading.Fee,
     )
 
+    init {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(modelScope)
+    }
+
     fun onResume() {
-        buttonStyle.checkSessionKey()
+        signing.start()
+    }
+
+    fun onPause() {
+        signing.stop()
     }
 
     override fun onFeeClick() {
@@ -78,13 +92,12 @@ internal class PlacePredictionSummaryModel @Inject constructor(
         modelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val result = orderSubmitter.submit(
                 prepared = order,
-                preference = buttonStyle.signingPreference(confirmedWith = confirmedWith),
-                onKeyLost = buttonStyle::onSessionKeyLost,
+                confirmedWith = confirmedWith,
+                onKeyLost = signing::onSessionKeyLost,
             )
             if (result == null) {
-                buttonStyle.onPlacementFailed()
+                signing.recheck()
                 uiState.update { it.copy(holdResetKey = it.holdResetKey + 1) }
-                buttonStyle.applyIfIdle()
                 return@launch
             }
             router.replaceAll(order.toStatusRoute(result = result, current = uiState.value))

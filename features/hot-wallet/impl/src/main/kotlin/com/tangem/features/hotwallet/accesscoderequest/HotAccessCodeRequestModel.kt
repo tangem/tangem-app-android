@@ -1,9 +1,9 @@
 package com.tangem.features.hotwallet.accesscoderequest
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.PinTextColor
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -19,7 +19,7 @@ import com.tangem.domain.wallets.hot.HotWalletPasswordRequester
 import com.tangem.domain.wallets.usecase.DeleteWalletUseCase
 import com.tangem.features.hotwallet.accesscode.ACCESS_CODE_LENGTH
 import com.tangem.features.hotwallet.accesscoderequest.entity.HotAccessCodeRequestUM
-import com.tangem.features.hotwallet.impl.R
+import com.tangem.features.welcome.analytics.ExternalSignInAnalyticsEvents
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -44,6 +44,7 @@ internal class HotAccessCodeRequestModel @Inject constructor(
     private val deleteWalletUseCase: DeleteWalletUseCase,
     private val canUseBiometryUseCase: CanUseBiometryUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val signInAnalyticsEvents: ExternalSignInAnalyticsEvents,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
 ) : Model() {
 
@@ -136,7 +137,7 @@ internal class HotAccessCodeRequestModel @Inject constructor(
         onAccessCodeChange = ::onAccessCodeChange,
         accessCode = "",
         useBiometricClick = {
-            analyticsEventHandler.send(SignIn.ButtonBiometricSignIn())
+            analyticsEventHandler.send(signInAnalyticsEvents.buttonBiometricSignIn())
             dismissState()
             result.value = HotWalletPasswordRequester.Result.UseBiometry
         },

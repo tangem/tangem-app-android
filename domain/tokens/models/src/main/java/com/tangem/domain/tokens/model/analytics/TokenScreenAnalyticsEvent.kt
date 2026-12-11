@@ -1,16 +1,11 @@
 package com.tangem.domain.tokens.model.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_FROM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACTION
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BALANCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.CURRENCY
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.STATUS
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.TYPE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.VALUE
 import com.tangem.core.analytics.models.MobileContextExcluded
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 
@@ -320,3 +315,9 @@ sealed class TokenScreenAnalyticsEvent(
         }
     }
 }
+
+private const val VALUE = "Value"
+private const val TYPE = "Type"
+private const val STATUS = "Status"
+private const val ACTION = "Action"
+private const val ACCOUNT_DERIVATION_FROM = "Account Derivation (from)"

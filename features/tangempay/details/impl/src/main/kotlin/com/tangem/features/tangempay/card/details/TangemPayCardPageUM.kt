@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.tangempay.TangemPayCardState
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.card.gpay.AddToGoogleWalletButtonState
 import com.tangem.features.tangempay.card.gpay.AddToWalletBlockState
 import kotlinx.collections.immutable.ImmutableList
@@ -29,7 +30,10 @@ internal sealed interface TangemPayCardDeliveryUM {
 
     data object Issuing : TangemPayCardDeliveryUM
 
-    data class OnItsWay(val onGotCardClick: () -> Unit) : TangemPayCardDeliveryUM
+    data class OnItsWay(
+        val description: TangemPayDeliveryLineUM?,
+        val onGotCardClick: () -> Unit,
+    ) : TangemPayCardDeliveryUM
 }
 
 @Immutable

@@ -4,7 +4,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
@@ -35,6 +34,7 @@ import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
 import com.tangem.features.introduction.impl.ui.state.IntroductionUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.storiesv2.StoriesV2PendingAction
 import com.tangem.features.storiesv2.StoriesV2Result
 import com.tangem.store.features.adoffer.api.AdOfferService
@@ -64,6 +64,7 @@ internal class IntroductionModel @Inject constructor(
     paramsContainer: ParamsContainer,
     videoFactory: LoopingVideoController.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val entryReasonTracker: IntroductionEntryReasonTracker,
     private val router: Router,
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
@@ -119,6 +120,7 @@ internal class IntroductionModel @Inject constructor(
         scope = modelScope,
         router = router,
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         hotWalletFeatureToggles = hotWalletFeatureToggles,
         resolveCloudRestoreBackups = resolveCloudRestoreBackups,
         socialLoginProvider = socialLoginHandler::provider,
@@ -429,7 +431,7 @@ internal class IntroductionModel @Inject constructor(
         // Released only if no wallet gets saved: a saved wallet installs its own context in place of this one.
         trackingContextProxy.addHotWalletContext()
         analyticsEventHandler.send(
-            OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet(
+            onboardingAnalyticsEvents.buttonMobileWallet(
                 source = AnalyticsParam.ScreensSources.CreateWalletIntro.value,
             ),
         )

@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.ui.preview
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PredictionOrderFees
@@ -149,7 +150,7 @@ internal object PlacePredictionPreviewIntents :
 internal val PreviewMarketHeader = MarketHeaderUM(
     title = "Will Uzbekistan win the 2026 FIFA World Cup?",
     imageUrl = null,
-    outcomeTitle = "No",
+    outcomeTitle = stringReference("No"),
     outcomePrice = "85¢",
     resolutionDateMillis = RESOLUTION_AT,
 )
@@ -163,10 +164,10 @@ internal val PreviewBuyOrder: OrderSideUM = OrderSideUM.Buy(
 )
 
 internal val PreviewAmountPresets = persistentListOf(
+    AmountPresetUM(label = "\$20", amount = "20"),
     AmountPresetUM(label = "\$100", amount = "100"),
     AmountPresetUM(label = "\$500", amount = "500"),
-    AmountPresetUM(label = "\$1000", amount = "1000"),
-    AmountPresetUM(label = "\$5000", amount = "5000"),
+    AmountPresetUM(label = "\$1,000", amount = "1000"),
 )
 
 private fun previewState(

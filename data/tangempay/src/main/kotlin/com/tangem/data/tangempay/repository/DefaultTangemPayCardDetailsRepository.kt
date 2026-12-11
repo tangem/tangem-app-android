@@ -306,6 +306,7 @@ internal class DefaultTangemPayCardDetailsRepository @Inject constructor(
         cardFrozenStateStore.store(cardId, state)
     }
 
+    @Deprecated("Use TangemPayOrderRepository.getOrder from the order framework")
     override suspend fun getOrderInfo(
         userWalletId: UserWalletId,
         orderId: String,

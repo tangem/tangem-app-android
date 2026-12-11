@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -37,7 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -47,7 +48,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.fields.AmountTextField
 import com.tangem.core.ui.components.fields.TangemAmountTextFieldColors
@@ -69,9 +74,10 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.core.ui.utils.rememberDecimalFormat
+import com.tangem.features.tangempay.common.MoonpayEurDisclaimer
 import com.tangem.features.tangempay.common.TangemPayReloadContent
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM
+import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.PartnerDisclaimerUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.RouteRowUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SheetUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.SourceRowUM
@@ -125,7 +131,8 @@ private fun ColumnScope.AmountContent(state: TangemPayBankWithdrawAmountUM.Conte
     ) {
         AmountCard(
             from = state.from,
-            amountSlot = { AmountInput(amount = state.amount, modifier = Modifier.weight(1f)) },
+            amountSlot = { AmountField(amount = state.amount) },
+            errorSlot = state.amount.error?.let { error -> { AmountError(error = error) } },
             sourceSlot = {
                 SourceRow(
                     source = state.source,
@@ -137,6 +144,7 @@ private fun ColumnScope.AmountContent(state: TangemPayBankWithdrawAmountUM.Conte
             route = state.route,
             onClick = state.route.onClick?.let { onRouteClick -> { dismissKeyboardThen(onRouteClick) } },
         )
+        state.partnerDisclaimer?.let { disclaimer -> PartnerDisclaimer(disclaimer = disclaimer) }
     }
     TangemFooter(
         windowInsets = WindowInsets(0),
@@ -158,21 +166,29 @@ private fun ColumnScope.AmountLoading(state: TangemPayBankWithdrawAmountUM.Loadi
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .padding(top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AmountCard(
             from = state.from,
-            amountSlot = {
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    AmountPlaceholder(currencySymbol = state.currencySymbol)
-                }
-            },
+            amountSlot = { AmountPlaceholder(currencySymbol = state.currencySymbol) },
             sourceSlot = { SourceRowShimmer() },
         )
         RouteRowShimmer()
+        state.partnerDisclaimer?.let { disclaimer -> PartnerDisclaimer(disclaimer = disclaimer) }
     }
+}
+
+@Composable
+private fun PartnerDisclaimer(disclaimer: PartnerDisclaimerUM) {
+    MoonpayEurDisclaimer(
+        onLinkClick = disclaimer.onLinkClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+    )
 }
 
 @Composable
@@ -212,28 +228,60 @@ private fun rememberDismissKeyboardThen(): (action: () -> Unit) -> Unit {
 
 private const val KEYBOARD_HIDE_TIMEOUT_MILLIS = 500L
 
+/**
+ * The amount sits where it would without an error, and the error hangs below it, so typing never moves the amount; the
+ * card grows only by the part of the error that doesn't fit above the source row.
+ */
 @Composable
 private fun AmountCard(
     from: BankWithdrawFromUM,
-    amountSlot: @Composable ColumnScope.() -> Unit,
+    amountSlot: @Composable () -> Unit,
     sourceSlot: @Composable () -> Unit,
+    errorSlot: (@Composable () -> Unit)? = null,
 ) {
-    Column(
+    Layout(
+        contents = listOf(
+            { BankFromRow(from = from, balance = null) },
+            amountSlot,
+            errorSlot ?: {},
+            {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        thickness = 1.dp,
+                        color = TangemTheme.colors3.border.secondary,
+                    )
+                    sourceSlot()
+                }
+            },
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .height(268.dp)
+            .heightIn(min = 268.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(TangemTheme.colors3.bg.secondary),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        BankFromRow(from = from, balance = null)
-        amountSlot()
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            thickness = 1.dp,
-            color = TangemTheme.colors3.border.secondary,
-        )
-        sourceSlot()
+    ) { measurables, constraints ->
+        val (fromRowMeasurables, amountMeasurables, errorMeasurables) = measurables
+        val cardWidth = constraints.maxWidth
+        val rowConstraints = Constraints(maxWidth = cardWidth)
+        val amountConstraints = rowConstraints.offset(horizontal = -2 * 16.dp.roundToPx())
+        val fromRow = fromRowMeasurables.single().measure(rowConstraints)
+        val amount = amountMeasurables.single().measure(amountConstraints)
+        val error = errorMeasurables.singleOrNull()?.measure(amountConstraints)
+        val source = measurables.last().single().measure(rowConstraints)
+
+        val heightWithoutError = maxOf(constraints.minHeight, fromRow.height + amount.height + source.height)
+        val amountY = (fromRow.height + heightWithoutError - source.height - amount.height) / 2
+        val errorY = amountY + amount.height
+        val errorBottom = errorY + (error?.height ?: 0)
+        val cardHeight = constraints.constrainHeight(maxOf(heightWithoutError, errorBottom + source.height))
+        layout(width = cardWidth, height = cardHeight) {
+            fun Placeable.placeCentered(y: Int) = placeRelative(x = (cardWidth - width) / 2, y = y)
+            fromRow.placeCentered(y = 0)
+            amount.placeCentered(y = amountY)
+            error?.placeCentered(y = errorY)
+            source.placeCentered(y = cardHeight - source.height)
+        }
     }
 }
 
@@ -269,23 +317,6 @@ private fun RouteRowShimmer() {
 
 // The keyboard is requested once the screen's entrance transition has settled, as on the Send amount field.
 private const val AMOUNT_FOCUS_DELAY_MILLIS = 200L
-
-@Composable
-private fun AmountInput(amount: TangemPayBankWithdrawAmountUM.AmountFieldUM, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        AmountField(amount = amount)
-        val error = amount.error
-        if (error != null) {
-            AmountError(error = error, modifier = Modifier.withoutLayoutHeight())
-        }
-    }
-}
 
 @Composable
 private fun AmountField(amount: TangemPayBankWithdrawAmountUM.AmountFieldUM) {
@@ -332,18 +363,13 @@ private fun AmountField(amount: TangemPayBankWithdrawAmountUM.AmountFieldUM) {
 private fun AmountError(error: TextReference, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier
-            .padding(top = 8.dp)
+            .padding(vertical = 8.dp)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         text = error.resolveReference(),
         style = TangemTheme.typography3.caption.medium,
         color = TangemTheme.colors3.text.status.error,
         textAlign = TextAlign.Center,
     )
-}
-
-private fun Modifier.withoutLayoutHeight(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(width = placeable.width, height = 0) { placeable.place(x = 0, y = 0) }
 }
 
 @Composable
@@ -411,13 +437,24 @@ private fun TangemPayBankWithdrawAmountScreenPreview(
     }
 }
 
+@Preview(showBackground = true, widthDp = 360, heightDp = 780, fontScale = 1f)
+@Preview(showBackground = true, widthDp = 360, heightDp = 780, fontScale = 2f)
+@Composable
+private fun TangemPayBankWithdrawAmountScreenErrorPreview() {
+    TangemThemePreviewRedesign {
+        TangemPayBankWithdrawAmountScreen(state = TangemPayBankWithdrawAmountPreviewData.contentWithError)
+    }
+}
+
 private class AmountPreviewProvider : PreviewParameterProvider<TangemPayBankWithdrawAmountUM> {
     override val values: Sequence<TangemPayBankWithdrawAmountUM> = sequenceOf(
         TangemPayBankWithdrawAmountPreviewData.empty,
         TangemPayBankWithdrawAmountPreviewData.content,
         TangemPayBankWithdrawAmountPreviewData.contentWithError,
         TangemPayBankWithdrawAmountPreviewData.moneyAccount,
+        TangemPayBankWithdrawAmountPreviewData.eurAccount,
         TangemPayBankWithdrawAmountPreviewData.loading,
+        TangemPayBankWithdrawAmountPreviewData.eurAccountLoading,
         TangemPayBankWithdrawAmountPreviewData.feeUnreachable,
     )
 }

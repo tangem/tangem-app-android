@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.card.pin
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.transformer.Transformer
 
 internal class PinCodeChangeTransformer(

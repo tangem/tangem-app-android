@@ -56,7 +56,7 @@ import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsTopAppBarUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsTopAppBarUM.TitleState
 import kotlinx.collections.immutable.*
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun TokenDetailsTopBar(topAppBarUM: TokenDetailsTopAppBarUM, modifier: Modifier = Modifier) {
@@ -200,7 +200,7 @@ private fun TokenDetailsTitle(titleState: TitleState) {
             AdaptiveTokenWithSecondaryRow(
                 tokenName = titleState.tokenName,
                 secondaryName = titleState.walletName,
-                template = formattedTitleTemplate(CoreUiR.string.token_details_toolbar_title_token_in_wallet),
+                template = formattedTitleTemplate(CoreResR.string.token_details_toolbar_title_token_in_wallet),
                 appearance = appearance,
                 icon = {
                     TangemDeviceIcon(
@@ -214,7 +214,7 @@ private fun TokenDetailsTitle(titleState: TitleState) {
             AdaptiveTokenWithSecondaryRow(
                 tokenName = titleState.tokenName,
                 secondaryName = titleState.accountName.resolveAnnotatedReference().toString(),
-                template = formattedTitleTemplate(CoreUiR.string.token_details_toolbar_title_token_in_account),
+                template = formattedTitleTemplate(CoreResR.string.token_details_toolbar_title_token_in_account),
                 appearance = appearance,
                 icon = {
                     AccountIcon(

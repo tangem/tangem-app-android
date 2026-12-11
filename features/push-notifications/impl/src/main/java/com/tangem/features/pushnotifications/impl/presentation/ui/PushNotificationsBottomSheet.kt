@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH28
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -23,6 +23,7 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.utils.requestPermission
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun PushNotificationsBottomSheet(config: TangemBottomSheetConfig, content: @Composable () -> Unit) {
@@ -30,7 +31,7 @@ internal fun PushNotificationsBottomSheet(config: TangemBottomSheetConfig, conte
         config = config,
         title = {
             TangemModalBottomSheetTitle(
-                endIconRes = R.drawable.ic_close_24,
+                endIconRes = CoreUiR.drawable.ic_close_24,
                 onEndClick = config.onDismissRequest,
             )
         },
@@ -57,16 +58,16 @@ internal fun PushNotificationsContent(
 
     Column(modifier = Modifier.background(TangemTheme.colors3.bg.primary)) {
         ShowcaseContent(
-            headerIconRes = R.drawable.ic_notification_56,
+            headerIconRes = CoreUiR.drawable.ic_notification_56,
             headerText = resourceReference(R.string.user_push_notification_agreement_header),
             showcaseItems = persistentListOf(
                 ShowcaseItemModel(
-                    iconRes = R.drawable.ic_notification_square_24,
+                    iconRes = CoreUiR.drawable.ic_notification_square_24,
                     title = resourceReference(R.string.user_push_notification_agreement_argument_one_title),
                     subTitle = resourceReference(R.string.user_push_notification_agreement_argument_one_subtitle),
                 ),
                 ShowcaseItemModel(
-                    iconRes = R.drawable.ic_stars_24,
+                    iconRes = CoreUiR.drawable.ic_stars_24,
                     title = resourceReference(argumentTwoTitleRes),
                     subTitle = resourceReference(argumentTwoSubtitleRes),
                 ),

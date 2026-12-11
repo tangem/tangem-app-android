@@ -4,7 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -59,6 +59,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.util.Currency
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
@@ -266,7 +267,7 @@ internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
             assertThat(message.captured).isEqualTo(
                 SnackbarMessage(
                     message = resourceReference(R.string.common_unknown_error),
-                    startIconId = R.drawable.ic_alert_circle_24,
+                    startIconId = CoreUiR.drawable.ic_alert_circle_24,
                 ),
             )
             verify { router wasNot Called }

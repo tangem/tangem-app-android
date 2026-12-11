@@ -53,8 +53,6 @@ class StorePreferencesKeys @Inject constructor() {
 
     val balanceHidingSettingsKey: Preferences.Key<String> = stringPreferencesKey(name = "balanceHidingSettings")
 
-    val walletsScrollPreviewKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "walletsScrollPreview")
-
     val walletsBalancesStatesKey: Preferences.Key<String> = stringPreferencesKey(name = "walletsBalancesStates")
 
     val wasTwinsOnboardingShownKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "twinsOnboardingShown")
@@ -109,6 +107,8 @@ class StorePreferencesKeys @Inject constructor() {
     val walletCreationTimestampKey: Preferences.Key<String> = stringPreferencesKey(name = "walletCreationTimestamp")
 
     val hasHadFirstTopUpKey: Preferences.Key<String> = stringPreferencesKey(name = "hasHadFirstTopUp")
+
+    val firstMobileWalletIdKey: Preferences.Key<String> = stringPreferencesKey(name = "firstMobileWalletId")
 
     val upgradeBalanceThresholdReachedKey: Preferences.Key<String> =
         stringPreferencesKey(name = "upgradeBalanceThresholdReached")

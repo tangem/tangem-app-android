@@ -10,6 +10,7 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.common.getValidatorsCount
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableAnalyticsEvent
+import com.tangem.core.res.R
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.common.ui.amountScreen.converters.AmountReduceByTransformer.ReduceByData
@@ -62,6 +63,7 @@ import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.model.stakekit.transaction.StakingTransaction
 import com.tangem.domain.staking.model.stakingBalanceData
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.tokens.*
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.CreateTransferTransactionUseCase
@@ -73,7 +75,6 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.approval.api.GiveApprovalComponent
 import com.tangem.features.marketing.api.MarketingBannerRequest
 import com.tangem.features.staking.api.StakingComponent
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.analytics.StakingParamsInterceptor
 import com.tangem.features.staking.impl.analytics.utils.StakingAnalyticSender
 import com.tangem.features.staking.impl.navigation.InnerStakingRouter
@@ -159,6 +160,7 @@ internal class StakingModel @Inject constructor(
     private val innerRouter: InnerStakingRouter,
     private val messageSender: UiMessageSender,
     private val router: Router,
+    private val stakingFeatureToggles: StakingFeatureToggles,
 ) : Model(), StakingClickIntents {
 
     val uiState: StateFlow<StakingUiState> = stateController.uiState
@@ -208,6 +210,8 @@ internal class StakingModel @Inject constructor(
     private var stakingActions: List<StakingAction> = emptyList()
     private var feeCryptoCurrencyStatus: CryptoCurrencyStatus? = null
     private var minimumTransactionAmount: EnterAmountBoundary? = null
+    private var feeError: GetFeeError? = null
+    private var stakingFeeError: StakingError? = null
     val isBalanceHiddenFlow: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
@@ -443,6 +447,8 @@ internal class StakingModel @Inject constructor(
     }
 
     override fun getFee() {
+        feeError = null
+        stakingFeeError = null
         stateController.update(
             SetConfirmationStateLoadingTransformer(
                 integration = integration,
@@ -453,6 +459,8 @@ internal class StakingModel @Inject constructor(
         modelScope.launch {
             feeLoader.getFee(
                 onStakingFee = { gasEstimate, isFeeApproximate ->
+                    // A composite estimate reports its failed parts before the summed fee
+                    stakingFeeError = null
                     stateController.update(
                         SetConfirmationStateAssentTransformer(
                             appCurrencyProvider = Provider { currentAppCurrency.value },
@@ -464,9 +472,10 @@ internal class StakingModel @Inject constructor(
                     )
                     launchTransactionValidation()
                 },
-                onStakingFeeError = { stakingFeeError ->
-                    stakingEventFactory.createStakingErrorAlert(stakingFeeError)
-                    stateController.update(SetConfirmationStateResetAssentTransformer(cryptoCurrencyStatus))
+                onStakingFeeError = { error ->
+                    stakingFeeError = error
+                    stateController.update(AddStakingErrorTransformer)
+                    updateNotifications()
                 },
                 onFeeError = { error ->
                     analyticsEventHandler.send(
@@ -474,8 +483,9 @@ internal class StakingModel @Inject constructor(
                             errorCode = "GetFeeError",
                         ),
                     )
+                    feeError = error
                     stateController.update(AddStakingErrorTransformer)
-                    updateNotifications(error)
+                    updateNotifications()
                 },
                 onApprovalFee = { fee ->
                     stateController.update(
@@ -523,8 +533,9 @@ internal class StakingModel @Inject constructor(
             },
             onApprovalFee = { },
             onFeeError = { error ->
+                feeError = error
                 stateController.update(SetConfirmationStateResetAssentTransformer(cryptoCurrencyStatus))
-                updateNotifications(error)
+                updateNotifications()
             },
         )
 
@@ -616,6 +627,7 @@ internal class StakingModel @Inject constructor(
                 InnerConfirmationStakingState.ASSENT -> {
                     if (!isApprovalInProgress) {
                         stakingStateRouter.onPrevClick()
+                        stakingAnalyticSender.resetShownNotifications()
                         stateController.update(
                             SetConfirmationStateResetAssentTransformer(cryptoCurrencyStatus = cryptoCurrencyStatus),
                         )
@@ -890,7 +902,7 @@ internal class StakingModel @Inject constructor(
         }
     }
 
-    private fun updateNotifications(feeError: GetFeeError? = null, stakingError: StakingError? = null) {
+    private fun updateNotifications() {
         modelScope.launch {
             val confirmationState = value.confirmationState as? StakingStates.ConfirmationState.Data
             val feeState = confirmationState?.feeState as? FeeState.Content
@@ -945,11 +957,20 @@ internal class StakingModel @Inject constructor(
                     isSubtractAvailable = isAmountSubtractAvailable,
                     isApprovalInProgress = isApprovalInProgress,
                     feeError = if (hasRentWarning) null else feeError,
-                    stakingError = if (hasRentWarning) null else stakingError,
+                    stakingError = if (hasRentWarning) null else stakingFeeError,
                     integration = integration,
                 ),
             )
+            stakingAnalyticSender.sendShownNotifications(
+                notifications = shownConfirmationNotifications(),
+                cryptoCurrencyStatus = cryptoCurrencyStatus,
+            )
         }
+    }
+
+    private fun shownConfirmationNotifications(): List<NotificationUM> {
+        if (value.currentStep != StakingStep.Confirmation) return emptyList()
+        return (value.confirmationState as? StakingStates.ConfirmationState.Data)?.notifications.orEmpty()
     }
 
     override fun onAmountReduceByClick(
@@ -1177,24 +1198,6 @@ internal class StakingModel @Inject constructor(
                 },
             )
         }
-    }
-
-    override fun onActivateTonAccountNotificationShow() {
-        analyticsEventHandler.send(
-            StakingAnalyticsEvent.UninitializedAddress(
-                token = cryptoCurrencyStatus.currency.symbol,
-            ),
-        )
-    }
-
-    override fun onNotEnoughFeeNotificationShow() {
-        analyticsEventHandler.send(
-            StakingAnalyticsEvent.NotEnoughFee(
-                token = cryptoCurrencyStatus.currency.symbol,
-                blockchain = cryptoCurrencyStatus.currency.network.name,
-                balance = AnalyticsParam.TokenBalanceState.fromAmount(cryptoCurrencyStatus.value.amount),
-            ),
-        )
     }
 
     override fun onActivateTonAccountClick() {
@@ -1516,6 +1519,7 @@ internal class StakingModel @Inject constructor(
             ),
             feeFooter = resourceReference(R.string.staking_give_permission_fee_footer),
             isHoldToConfirm = value.shouldShowHoldToConfirmButton,
+            isExactApprovalOnly = stakingFeatureToggles.isTransactionValidationV2Enabled,
             callback = approvalCallback,
         )
     }

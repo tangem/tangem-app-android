@@ -15,8 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -85,10 +86,14 @@ internal fun PredictionYouVoteLabel(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun PredictionOutcomeBadge(title: String, accent: PolymarketOutcomeAccent, modifier: Modifier = Modifier) {
+internal fun PredictionOutcomeBadge(
+    title: TextReference,
+    accent: PolymarketOutcomeAccent,
+    modifier: Modifier = Modifier,
+) {
     TangemBadge(
         modifier = modifier,
-        text = stringReference(title),
+        text = title,
         status = accent.toBadgeStatus(),
         size = TangemBadge.Size.X4,
     )
@@ -125,7 +130,7 @@ private fun PredictionOrderHeaderPreview() {
             )
             PredictionOrderHeader(
                 market = PreviewMarketHeader.copy(
-                    outcomeTitle = "Uzbekistan national team",
+                    outcomeTitle = stringReference("Uzbekistan national team"),
                     outcomeAccent = PolymarketOutcomeAccent.Info,
                     entryPrice = "85¢",
                     outcomePrice = "86¢",
@@ -134,7 +139,7 @@ private fun PredictionOrderHeaderPreview() {
             PredictionOrderHeader(
                 modifier = Modifier.width(240.dp),
                 market = PreviewMarketHeader.copy(
-                    outcomeTitle = "Uzbekistan national football team",
+                    outcomeTitle = stringReference("Uzbekistan national football team"),
                     outcomeAccent = PolymarketOutcomeAccent.Info,
                     entryPrice = "85.5¢",
                     outcomePrice = "86.5¢",

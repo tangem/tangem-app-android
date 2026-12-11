@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.model
 
 import androidx.compose.ui.text.SpanStyle
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.styledResourceReference

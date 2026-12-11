@@ -18,6 +18,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.pluralStringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 fun GroupedUserAssetItem(item: UserAssetItemUM.Grouped, modifier: Modifier = Modifier) {
@@ -49,7 +50,11 @@ fun GroupedUserAssetItem(item: UserAssetItemUM.Grouped, modifier: Modifier = Mod
 
                 Text(
                     modifier = Modifier.layoutId(TangemRowLayoutId.START_BOTTOM),
-                    text = pluralStringResourceSafe(R.plurals.common_tokens_count, item.tokensCount, item.tokensCount),
+                    text = pluralStringResourceSafe(
+                        CoreResR.plurals.common_tokens_count,
+                        item.tokensCount,
+                        item.tokensCount,
+                    ),
                     style = TangemTheme.typography2.captionMedium12,
                     color = TangemTheme.colors3.text.secondary,
                     maxLines = 1,

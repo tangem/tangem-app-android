@@ -19,7 +19,7 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
@@ -30,6 +30,7 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SelectSwapProviderBottomSheetTestTags
 import com.tangem.features.swap.v2.impl.chooseprovider.entity.SwapProviderState
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Deprecated("Use ProviderChooseCrypto with new design")
 @Composable
@@ -140,7 +141,7 @@ private fun ErrorProviderIcon(modifier: Modifier = Modifier) {
     ) {
         Icon(
             modifier = Modifier.matchParentSize(),
-            painter = painterResource(id = R.drawable.ic_custom_token_44),
+            painter = painterResource(id = CoreUiR.drawable.ic_custom_token_44),
             contentDescription = null,
         )
     }

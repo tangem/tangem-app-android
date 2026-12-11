@@ -23,7 +23,7 @@ internal class CollectiblesConfirmOrderSheetComponent(
     override fun dismiss() {
         when (params.config) {
             is CollectiblesConfirmOrderBottomSheetConfig.PackUnopened -> params.onExplorePacks()
-            CollectiblesConfirmOrderBottomSheetConfig.LowInventory -> params.onDismiss()
+            is CollectiblesConfirmOrderBottomSheetConfig.LowInventory -> params.onDismiss()
             CollectiblesConfirmOrderBottomSheetConfig.RefundOnTheWay -> params.onExplorePacks()
             is CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback -> params.onOpenAgain()
             is CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted -> params.onDismiss()
@@ -37,7 +37,8 @@ internal class CollectiblesConfirmOrderSheetComponent(
                 onOpenPackClick = { params.onOpenPack(config.txId) },
                 onDismiss = whileShown(params.onExplorePacks),
             )
-            CollectiblesConfirmOrderBottomSheetConfig.LowInventory -> CollectiblesLowInventorySheet(
+            is CollectiblesConfirmOrderBottomSheetConfig.LowInventory -> CollectiblesLowInventorySheet(
+                isTurboEnabled = config.isTurboEnabled,
                 onEnableTurboModeClick = params.onEnableTurboMode,
                 onExplorePacksClick = params.onExplorePacks,
                 onDismiss = params.onDismiss,

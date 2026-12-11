@@ -1,10 +1,10 @@
 package com.tangem.feature.tokendetails.presentation.tokendetails.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.models.StatusSource
-import com.tangem.features.tokendetails.impl.R
 import io.mockk.clearMocks
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi

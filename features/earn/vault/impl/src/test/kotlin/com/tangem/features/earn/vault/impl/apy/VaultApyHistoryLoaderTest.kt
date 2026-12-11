@@ -3,7 +3,10 @@ package com.tangem.features.earn.vault.impl.apy
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
 import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
 import com.tangem.domain.earn.vault.models.EarnVaultApyPoint
@@ -76,7 +79,7 @@ internal class VaultApyHistoryLoaderTest {
     }
 
     @Test
-    fun `GIVEN fee WHEN load THEN positive points and average before fee and negative as is`() = runTest {
+    fun `GIVEN fee WHEN load THEN positive points before fee, negative as is and average of the shown points`() = runTest {
         // Arrange
         repository.apyHistory = history(
             points = listOf(
@@ -101,7 +104,7 @@ internal class VaultApyHistoryLoaderTest {
                     rate = EarnProductRate(fraction = BigDecimal("-0.01"), type = EarnRateType.APY),
                 ),
             ),
-            average = BigDecimal("0.05882352941176471"),
+            average = BigDecimal("0.024411764705882355"),
         )
         assertThat(actual.getOrNull()).isEqualTo(expected)
     }
@@ -128,12 +131,16 @@ internal class VaultApyHistoryLoaderTest {
     }
 
     @Test
-    fun `GIVEN loader WHEN periods read THEN 1M 3M 6M`() {
+    fun `GIVEN loader WHEN periods read THEN 1M 3M 6M with short month labels`() {
         // Act
-        val actual = VaultApyPeriods.All.map(EarnPeriod::id)
+        val actual = VaultApyPeriods.All
 
         // Assert
-        assertThat(actual).containsExactly("1M", "3M", "6M").inOrder()
+        assertThat(actual).containsExactly(
+            EarnPeriod(id = "1M", label = resourceReference(R.string.earn_calculator_axis_months, wrappedList(1))),
+            EarnPeriod(id = "3M", label = resourceReference(R.string.earn_calculator_axis_months, wrappedList(3))),
+            EarnPeriod(id = "6M", label = resourceReference(R.string.earn_calculator_axis_months, wrappedList(6))),
+        ).inOrder()
     }
 
     data class PeriodModel(val id: String, val expected: EarnVaultApyPeriod)

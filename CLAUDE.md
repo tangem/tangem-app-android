@@ -75,12 +75,13 @@ Exception: `// Arrange`, `// Act`, `// Assert` in unit tests are required — se
 ## Other Rules
 
 - Unit testing: @.claude/rules/unit-testing.md
-- Analytics events — every added/changed event ships unit tests, creating the test file if it doesn't exist: @.claude/rules/analytics-testing.md
+- Analytics events — live in the owner feature's modules; every added/changed event ships unit tests, creating the test file if it doesn't exist: @.claude/rules/analytics.md
 - Feature Kit (how a feature plugs into the app, which shape to use): @.claude/rules/feature-kit.md
 - Decompose child contexts (`child(key)` / `childByContext`, never `this`): @.claude/rules/codestyle/decompose-child-context.md
 - Navigation (feature entries, factories, `Router`, deep links): @.claude/rules/navigation.md
 - Logging (`TangemLogger`; prefer `i`/`e` — only these persist to the log file): @.claude/rules/codestyle/logging.md
 - Drawable/image resource naming: @.claude/rules/codestyle/drawable-naming.md
+- Naming (Hilt modules, `Default*` implementations, analytics classes; index of the other naming rules): @.claude/rules/codestyle/naming.md
 - Tangem SDKs and `libs/` wrappers: @.claude/rules/tangem-sdk.md
 - Domain models reference: @.claude/rules/domain/core-models.md
 - Domain components (suppliers, fetchers, use cases): @.claude/rules/domain/core-components.md
@@ -178,7 +179,7 @@ duplication for new code. References: `ScanFailsModel`, `AppSettingsModel`.
 - **Local storage:** `AppPreferencesStore` for key-value pairs, `DataStore` for larger data
 - **Async:** Kotlin Coroutines + Flow. Inject `CoroutineDispatcherProvider` (from `core/utils`) instead of using `Dispatchers.*` directly — provides `main`, `mainImmediate`, `io`, `default`, `single`
 - **Error handling:** Arrow's `Either<Error, Success>` pattern throughout domain/data layers. `DataError` sealed hierarchy for domain errors. See `domain/core/CLAUDE.md` for the LCE pattern
-- **Analytics:** `AnalyticsEvent(category, event, params)` in `core/analytics/models/`. Feature events are sealed class hierarchies extending `AnalyticsEvent`. Send via injected `AnalyticsEventHandler`. New/changed events require unit tests — see `.claude/rules/analytics-testing.md`
+- **Analytics:** mechanism, `Basic` and shared `AnalyticsParam` in `core/analytics/` (package `com.tangem.core.analytics.models`). Feature events are sealed classes extending `AnalyticsEvent` in the owner feature's modules (`internal` in `impl` by default), with param keys as private constants. Send via injected `AnalyticsEventHandler`. Ownership and test rules: `.claude/rules/analytics.md`
 - **Feature toggles:** `FeatureTogglesManager` in `core/config-toggles/`. See `core/config-toggles/CLAUDE.md`.
 - **Transaction history:** background sync (fetchers → Room) and reading (one merged timeline) are decoupled — a fetcher never calls the screen back. The whole pipeline, the row model and the extension checklists live in one doc: `data/txhistory/CLAUDE.md` (`domain/txhistory` and `features/txhistory` only point at it)
 - **Supported languages:** `SupportedLanguages` in `core/utils/` defines the app's supported locales: en, ru, de, fr, it, ja, uk, zh, es. `getCurrentSupportedLanguageCode()` returns the device locale if supported, otherwise falls back to English. Used by API calls that accept a language parameter
@@ -188,6 +189,7 @@ duplication for new code. References: `ScanFailsModel`, `AppSettingsModel`.
 - **Gradle 8.14.1**, AGP 8.10.1, Kotlin 2.1.10
 - **Version catalogs:** `gradle/dependencies.toml` (external/third-party dependencies) and `gradle/tangem_dependencies.toml` (in-house Tangem SDK dependencies)
 - **Convention plugin:** `plugins/configuration/` — applies Detekt, configures test settings, generates environment configs and feature toggles
+- **Compose:** a module that declares `@Composable` functions applies `alias(deps.plugins.kotlin.compose.compiler)` in its own `plugins { }`; the convention plugin then turns on `buildFeatures.compose`. A module that only extends `ComposableContentComponent` or uses Compose runtime annotations (`@Immutable`, `@Stable`) doesn't need it
 - **Custom Detekt rules:** `plugins/detekt-rules/`. Detekt configuration is in the `tangem-android-tools` git submodule. Key rule: `UnsafeStringResourceUsage` — prevents direct `stringResource()` / `pluralStringResource()` calls; use the `Safe`-suffixed variants instead
 - **Localization:** Managed via [Lokalise](https://lokalise.com). Update strings by running `python3 lokalize.py`. Adding/changing string keys — use the `lokalise-strings` skill (`.claude/skills/lokalise-strings/SKILL.md`)
 - **GitHub Packages auth:** Requires `gpr.user` and `gpr.key` in `local.properties` for Tangem SDK dependencies. The MeaWallet SDK is read with the same token from `tangem-developments`, so it also needs `read:packages` and SAML SSO for that org; without them Google Wallet push provisioning builds as a no-op (see `.claude/rules/tangem-sdk.md`)

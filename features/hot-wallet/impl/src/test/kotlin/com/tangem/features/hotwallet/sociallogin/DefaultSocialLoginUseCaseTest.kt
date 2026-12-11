@@ -37,6 +37,7 @@ import com.tangem.features.hotwallet.SocialLoginOutcome
 import com.tangem.features.hotwallet.SocialLoginStage
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImportError
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImporter
+import com.tangem.features.hotwallet.restoresync.HotWalletRestoreSyncer
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.hot.sdk.model.SeedPhrasePrivateInfo
@@ -49,6 +50,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.Runs
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -80,6 +82,7 @@ internal class DefaultSocialLoginUseCaseTest {
     private val readSocialBackupUseCase: ReadSocialBackupUseCase = mockk(relaxed = true)
     private val mnemonicRepository: MnemonicRepository = mockk()
     private val hotWalletImporter: HotWalletImporter = mockk()
+    private val hotWalletRestoreSyncer: HotWalletRestoreSyncer = mockk(relaxUnitFun = true)
     private val registerRestoredWalletUseCase: RegisterRestoredWalletUseCase = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val revokeSocialRecoveryUseCase: RevokeSocialRecoveryUseCase = mockk()
@@ -124,6 +127,7 @@ internal class DefaultSocialLoginUseCaseTest {
         exportSeedPhraseUseCase = exportSeedPhraseUseCase,
         mnemonicRepository = mnemonicRepository,
         hotWalletImporter = hotWalletImporter,
+        hotWalletRestoreSyncer = hotWalletRestoreSyncer,
         getHotWalletAdditionRestrictionUseCase = getHotWalletAdditionRestrictionUseCase,
         appCoroutineScope = mockk<AppCoroutineScope>(relaxed = true),
     )
@@ -144,6 +148,7 @@ internal class DefaultSocialLoginUseCaseTest {
             getSocialBackupInfoUseCase,
             mnemonicRepository,
             hotWalletImporter,
+            hotWalletRestoreSyncer,
             registerRestoredWalletUseCase,
             getUserWalletUseCase,
             revokeSocialRecoveryUseCase,
@@ -464,6 +469,35 @@ internal class DefaultSocialLoginUseCaseTest {
             registerRestoredWalletUseCase(restoredWallet)
             hotWalletImporter.save(any(), savedRestoredWallet, false)
         }
+    }
+
+    @Test
+    fun `GIVEN identity owns a wallet WHEN signIn THEN restore sync starts after the save without a code`() = runTest {
+        // Arrange
+        bindIdentity()
+
+        // Act
+        useCase.signIn(PROVIDER) { CONSENT }
+
+        // Assert
+        coVerifyOrder {
+            hotWalletImporter.save(any(), savedRestoredWallet, false)
+            hotWalletRestoreSyncer.onAuthSettled(RESTORED_WALLET_ID, null)
+        }
+    }
+
+    @Test
+    fun `GIVEN the restored wallet cannot be listed WHEN signIn THEN restore sync not started`() = runTest {
+        // Arrange
+        bindIdentity()
+        coEvery { hotWalletImporter.save(any(), savedRestoredWallet, any()) } returns
+            HotWalletImportError.Unknown().left()
+
+        // Act
+        useCase.signIn(PROVIDER) { CONSENT }
+
+        // Assert
+        verify(exactly = 0) { hotWalletRestoreSyncer.onAuthSettled(any(), any()) }
     }
 
     @Test

@@ -2,7 +2,14 @@ package com.tangem.features.polymarket.impl.search.model.transformer
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.core.ui.extensions.stringReference
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchListState
+import com.tangem.domain.polymarket.model.PolymarketSportsState
+import com.tangem.domain.polymarket.model.PolymarketTeam
+import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import java.math.BigDecimal
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
@@ -33,15 +40,75 @@ internal class PolymarketSearchContentTransformerTest {
     private fun transform(
         state: PolymarketSearchBatchListState,
         isQueryActive: Boolean = true,
+        isSportsEnabled: Boolean = false,
+        sports: PolymarketSportsState = PolymarketSportsState(emptyMap()),
+        quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
     ): PolymarketSearchUM = PolymarketSearchContentTransformer(
         batchListState = state,
         isQueryActive = isQueryActive,
         eventUMConverter = PolymarketEventUMConverter(
-            onEventClick = {}, onOutcomeClick = { _, _, _ -> }, isPhaseTwoEnabled = false, isSportsEnabled = false,
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> },
+            isPhaseTwoEnabled = false,
+            isSportsEnabled = isSportsEnabled,
         ),
         onReloadClick = { reloadClicks++ },
         onNextPageRetryClick = { nextPageRetryClicks++ },
+        sports = sports,
+        quotes = quotes,
     ).transform(prevState = PREV_STATE)
+
+    @Test
+    fun `GIVEN a live game among the results WHEN transform THEN its card shows the score and the live price`() {
+        // Arrange
+        val state = PolymarketSearchBatchListState(
+            data = listOf(Batch(key = 0, data = listOf(LIVE_MATCH))),
+            status = PaginationStatus.EndOfPagination,
+        )
+
+        // Act
+        val actual = transform(
+            state = state,
+            isSportsEnabled = true,
+            sports = PolymarketSportsState(mapOf(LIVE_MATCH.id to LIVE_GAME)),
+            quotes = mapOf(
+                "home" to PolymarketLiveQuote(
+                    assetId = "home",
+                    bestAsk = BigDecimal("0.7"),
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            ),
+        )
+
+        // Assert
+        val card = (actual.content as PolymarketSearchUM.ContentUM.Results).events.single()
+        assertThat(card.sports?.let { listOf(it.homeScore, it.awayScore, it.period) })
+            .isEqualTo(listOf("1", "2", "Q3"))
+        assertThat(card.rows.single().outcomes.map { it.price })
+            .containsExactly(stringReference("70¢"), stringReference("40¢"))
+    }
+
+    @Test
+    fun `GIVEN sports off WHEN a live game is transformed THEN its card keeps the REST rows`() {
+        // Arrange
+        val state = PolymarketSearchBatchListState(
+            data = listOf(Batch(key = 0, data = listOf(LIVE_MATCH))),
+            status = PaginationStatus.EndOfPagination,
+        )
+
+        // Act
+        val actual = transform(
+            state = state,
+            isSportsEnabled = false,
+            sports = PolymarketSportsState(mapOf(LIVE_MATCH.id to LIVE_GAME)),
+        )
+
+        // Assert
+        val card = (actual.content as PolymarketSearchUM.ContentUM.Results).events.single()
+        assertThat(card.sports).isNull()
+        assertThat(card.rows.single().outcomes.map { it.price })
+            .containsExactly(stringReference("40¢"), stringReference("60¢"))
+    }
 
     @Test
     fun `GIVEN an inactive query WHEN transform THEN the prompt hides whatever the pagination holds`() {
@@ -214,6 +281,23 @@ internal class PolymarketSearchContentTransformerTest {
     )
 
     private companion object {
+        val HOME = PolymarketTeam("Warriors", "gsw", null, null, "home")
+        val AWAY = PolymarketTeam("Detroit Lions", "det", "Lions", null, "away")
+        val LIVE_MATCH = createPolymarketEvent(
+            id = "match",
+            markets = listOf(
+                createPolymarketMarket(
+                    outcomes = listOf(
+                        createPolymarketOutcome(assetId = "away", title = "Lions", probability = BigDecimal("0.4")),
+                        createPolymarketOutcome(assetId = "home", title = "Warriors", probability = BigDecimal("0.6")),
+                    ),
+                ),
+            ),
+        ).copy(gameId = "11", teams = listOf(AWAY, HOME))
+        val LIVE_GAME = PolymarketSportsState.Game(
+            gameId = "11", score = PolymarketSportsState.Score(2, 1), period = "Q3", isLive = true, isEnded = false,
+            home = PolymarketSportsState.Team(HOME, 1), away = PolymarketSportsState.Team(AWAY, 0), isStale = false,
+        )
         val PREV_STATE = PolymarketSearchUM(
             query = "uzb",
             onQueryChange = {},

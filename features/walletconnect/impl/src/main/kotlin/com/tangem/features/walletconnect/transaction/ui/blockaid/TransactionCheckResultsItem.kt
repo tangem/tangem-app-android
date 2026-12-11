@@ -14,10 +14,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.approve.WcSpendAllowanceUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.BlockAidNotificationUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangeUM
@@ -26,6 +26,7 @@ import com.tangem.features.walletconnect.transaction.entity.blockaid.WcSendRecei
 import com.tangem.features.walletconnect.transaction.ui.approve.WcSpendAllowanceItem
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TransactionCheckResultsItem(
@@ -112,15 +113,15 @@ private class TransactionCheckResultsItemProvider : PreviewParameterProvider<WcS
             estimatedWalletChanges = WcEstimatedWalletChangesUM(
                 items = persistentListOf(
                     WcEstimatedWalletChangeUM(
-                        iconRes = R.drawable.ic_send_new_24,
+                        iconRes = CoreUiR.drawable.ic_send_new_24,
                         title = resourceReference(R.string.common_send),
-                        description = "- 42 USDT",
+                        description = stringReference("- 42 USDT"),
                         tokenIconUrl = "https://tangem.com",
                     ),
                     WcEstimatedWalletChangeUM(
-                        iconRes = R.drawable.ic_receive_new_24,
+                        iconRes = CoreUiR.drawable.ic_receive_new_24,
                         title = resourceReference(R.string.common_receive),
-                        description = "+ 1,131.46 MATIC",
+                        description = stringReference("+ 1,131.46 MATIC"),
                         tokenIconUrl = "https://tangem.com",
                     ),
                 ),
@@ -148,9 +149,9 @@ private class TransactionCheckResultsItemProvider : PreviewParameterProvider<WcS
             estimatedWalletChanges = WcEstimatedWalletChangesUM(
                 items = persistentListOf(
                     WcEstimatedWalletChangeUM(
-                        iconRes = R.drawable.ic_send_new_24,
+                        iconRes = CoreUiR.drawable.ic_send_new_24,
                         title = resourceReference(R.string.common_send),
-                        description = "- 5 ETH",
+                        description = stringReference("- 5 ETH"),
                         tokenIconUrl = "https://tangem.com",
                     ),
                 ),

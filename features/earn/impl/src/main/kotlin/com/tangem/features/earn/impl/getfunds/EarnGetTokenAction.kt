@@ -2,13 +2,13 @@ package com.tangem.features.earn.impl.getfunds
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.tangem.core.res.R
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_down_20
 import com.tangem.core.ui.res.generated.icons.ic_card_20
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState.ActionState
-import com.tangem.features.earn.impl.R
 
 internal enum class EarnGetTokenAction(
     val icon: ImageVector,

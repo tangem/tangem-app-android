@@ -31,6 +31,47 @@ internal class DefaultPolymarketDepositWalletDeriverTest {
         assertThat(dw).isEqualTo("0xdf1a31b50D3F99d4460ACC1Bc99aB2e09BCcC538")
     }
 
+    @Test
+    fun `GIVEN two different owners WHEN deriveDepositWallet THEN returns two different DWs`() {
+        // Act
+        val first = deriver.deriveDepositWallet("0xd22b712FAA5f28ebCc3D75aE5356ce8ea2D18F71")
+        val second = deriver.deriveDepositWallet("0x47b7eBE053a75d81cb6F2CC815d077e5057345e5")
+
+        // Assert
+        assertThat(first).isEqualTo("0x5B69409F9bF5034107D361ab3Ac944CF3C74f7D3")
+        assertThat(second).isEqualTo("0xD6aCb4e9B654e2fD440f490977ED9b686D5D86eb")
+    }
+
+    @Test
+    fun `GIVEN owner already derived WHEN deriveDepositWallet again THEN returns the cached DW`() {
+        // Arrange
+        val owner = "0x0491eb219E3D2d05aEF0C35D1079c0a55b19bd2B"
+        val first = deriver.deriveDepositWallet(owner)
+
+        // Act
+        val second = deriver.deriveDepositWallet(owner)
+
+        // Assert
+        assertThat(second).isSameInstanceAs(first)
+    }
+
+    @Test
+    fun `GIVEN an invalid owner WHEN deriveDepositWallet twice THEN both calls throw and a valid owner still derives`() {
+        // Arrange
+        val freshDeriver = DefaultPolymarketDepositWalletDeriver()
+        val invalidOwner = "0xZZ"
+
+        // Act
+        val firstFailure = runCatching { freshDeriver.deriveDepositWallet(invalidOwner) }
+        val secondFailure = runCatching { freshDeriver.deriveDepositWallet(invalidOwner) }
+        val dw = freshDeriver.deriveDepositWallet("0x0491eb219E3D2d05aEF0C35D1079c0a55b19bd2B")
+
+        // Assert
+        assertThat(firstFailure.exceptionOrNull()).isInstanceOf(NumberFormatException::class.java)
+        assertThat(secondFailure.exceptionOrNull()).isInstanceOf(NumberFormatException::class.java)
+        assertThat(dw).isEqualTo("0xdf1a31b50D3F99d4460ACC1Bc99aB2e09BCcC538")
+    }
+
     internal data class Vector(val owner: String, val expectedDw: String)
 
     /**

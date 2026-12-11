@@ -42,6 +42,19 @@ internal class BankAccountDetailsFormValuesTest {
     }
 
     @Test
+    fun `GIVEN SEPA details WHEN toFormValues THEN account number shown as IBAN`() {
+        // Arrange
+        val details = bankAccount(accountNumber = "DE89370400440532013000", rail = BankRail.SEPA).details
+
+        // Act
+        val actual = details.toFormValues()
+
+        // Assert
+        assertThat(actual).containsEntry(BankWithdrawFormField.Iban, "DE89370400440532013000")
+        assertThat(actual).doesNotContainKey(BankWithdrawFormField.AccountNumber)
+    }
+
+    @Test
     fun `GIVEN business details WHEN toFormValues THEN business name instead of first and last name`() {
         // Arrange
         val details = bankAccount(beneficiary = Beneficiary.Business(name = "Arasaka")).details

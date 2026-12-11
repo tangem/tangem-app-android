@@ -2,6 +2,7 @@ package com.tangem.features.earn.impl.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -12,7 +13,6 @@ import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_16
 import com.tangem.features.earn.api.overview.EarnProductRate
-import com.tangem.features.earn.impl.R
 
 /** A campaign without a reward component has nothing to announce, so a zero rate shows no badge. */
 internal fun EarnProductRate?.toIncentiveUM(onClick: () -> Unit): EarnIncentiveUM? {

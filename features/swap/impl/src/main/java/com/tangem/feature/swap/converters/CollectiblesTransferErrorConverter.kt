@@ -1,6 +1,6 @@
 package com.tangem.feature.swap.converters
 
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.collectibles.CollectiblesAccountError

@@ -94,7 +94,7 @@ internal class DefaultEarnFlowComponent @AssistedInject constructor(
                 confirmUM?.let { um ->
                     EarnConfirmContent(
                         state = um,
-                        title = model.action.confirmTitle(params.flowProduct.title),
+                        title = um.title,
                         feeBlock = feeBlock,
                         onBack = model::onBack,
                         onClose = model::onClose,

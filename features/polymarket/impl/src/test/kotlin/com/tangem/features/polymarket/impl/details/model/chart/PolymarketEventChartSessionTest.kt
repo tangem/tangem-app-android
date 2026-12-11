@@ -8,6 +8,8 @@ import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbability
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import java.time.Duration
+import java.time.Instant
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import org.junit.jupiter.api.Test
@@ -316,6 +318,119 @@ internal class PolymarketEventChartSessionTest {
         // Assert
         assertThat(withMissingQuote).isEqualTo(before)
         assertThat(session.state.value.request?.period).isEqualTo(PolymarketChartPeriod.Hour)
+    }
+
+    @Test
+    fun `GIVEN 6h shown and 1w in flight WHEN 6h ages out and 1w fails THEN 1w stays selected and 6h is not restored`() {
+        // Arrange
+        val marketStart = Instant.ofEpochMilli(NOW)
+        val beforeThreshold = marketStart.plus(Duration.ofDays(30).minusMinutes(1)).toEpochMilli()
+        val afterThreshold = marketStart.plus(Duration.ofDays(30).plusMinutes(1)).toEpochMilli()
+        val event = createPolymarketEvent(
+            markets = listOf(createPolymarketMarket(startDate = marketStart.toString())),
+        )
+        val underMonth = PolymarketChartContent.create(event, beforeThreshold)
+        val overMonth = PolymarketChartContent.create(event, afterThreshold, previous = underMonth)
+        val session = PolymarketEventChartSession(underMonth)
+        session.selectPeriod(PolymarketChartPeriod.SixHours, beforeThreshold)
+        session.apply(session.state.value.request!!, history, beforeThreshold)
+        session.selectPeriod(PolymarketChartPeriod.Week, beforeThreshold)
+        val weekRequest = session.state.value.request!!
+
+        // Act
+        session.refresh(overMonth, afterThreshold)
+        val whileLoading = session.state.value.chart
+        session.apply(weekRequest, null, afterThreshold)
+
+        // Assert
+        assertThat(whileLoading).isEqualTo(PolymarketProbabilityChart.State.Loading)
+        assertThat(session.state.value.selectedPeriod).isEqualTo(PolymarketChartPeriod.Week)
+        assertThat(session.state.value.chart).isEqualTo(PolymarketProbabilityChart.State.NoData)
+        assertThat(session.state.value.hasFailure).isTrue()
+    }
+
+    @Test
+    fun `GIVEN displayed chart whose periodic reload fails WHEN rapid refreshes arrive THEN reload backs off for fidelity`() {
+        // Arrange
+        val event = createPolymarketEvent(
+            isLive = true,
+            markets = listOf(
+                createPolymarketMarket(
+                    outcomes = listOf(createPolymarketOutcome(probability = "0.6".toBigDecimal())),
+                ),
+            ),
+        )
+        val live = PolymarketChartContent.create(event, NOW)
+        val session = PolymarketEventChartSession(live)
+        session.reload(NOW)
+        session.apply(session.state.value.request!!, history, NOW)
+        session.refresh(live, NOW + 60_000, quoteTimestampsMillis = emptyMap())
+        val failedRequest = session.state.value.request!!
+        session.apply(failedRequest, null, NOW + 60_000)
+
+        // Act
+        session.refresh(live, NOW + 60_300, quoteTimestampsMillis = emptyMap())
+        val duringBackoff = session.state.value.request
+        session.refresh(live, NOW + 120_000, quoteTimestampsMillis = emptyMap())
+
+        // Assert
+        assertThat(duringBackoff).isNull()
+        assertThat(session.state.value.request?.period).isEqualTo(PolymarketChartPeriod.Hour)
+    }
+
+    @Test
+    fun `GIVEN live hour chart WHEN multiple ticks arrive within one second THEN points coalesce per second`() {
+        // Arrange
+        val live1 = PolymarketChartContent.create(
+            createPolymarketEvent(
+                isLive = true,
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(probability = "0.60".toBigDecimal())),
+                    ),
+                ),
+            ),
+            NOW,
+        )
+        val live2 = PolymarketChartContent.create(
+            createPolymarketEvent(
+                isLive = true,
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(probability = "0.63".toBigDecimal())),
+                    ),
+                ),
+            ),
+            NOW,
+            previous = live1,
+        )
+        val live3 = PolymarketChartContent.create(
+            createPolymarketEvent(
+                isLive = true,
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(probability = "0.67".toBigDecimal())),
+                    ),
+                ),
+            ),
+            NOW,
+            previous = live2,
+        )
+        val session = PolymarketEventChartSession(live1)
+        session.reload(NOW)
+        session.apply(session.state.value.request!!, history, NOW)
+
+        // Act
+        session.refresh(live1, NOW + 1_100)
+        session.refresh(live2, NOW + 1_700)
+        session.refresh(live3, NOW + 2_200)
+
+        // Assert
+        val chart = session.state.value.chart as PolymarketProbabilityChart.State.Content
+        assertThat(chart.series.single().points.drop(2)).containsExactly(
+            Point(NOW + 1_700, 0.63),
+            Point(NOW + 2_200, 0.67),
+        ).inOrder()
     }
 
     private fun loaded(): PolymarketEventChartSession = PolymarketEventChartSession(content).apply {

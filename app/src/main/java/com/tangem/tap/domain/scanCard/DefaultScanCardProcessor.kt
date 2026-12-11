@@ -7,13 +7,12 @@ import com.tangem.common.doOnSuccess
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.toWrappedList
 import com.tangem.core.ui.message.dialog.Dialogs
@@ -25,6 +24,7 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.onboarding.WasTwinsOnboardingShownUseCase
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.sdk.extensions.localizedDescriptionRes
@@ -41,6 +41,7 @@ import javax.inject.Inject
 internal class DefaultScanCardProcessor @Inject constructor(
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val trackingContextProxy: TrackingContextProxy,
     private val scanFailsCounter: ScanFailsCounter,
     private val router: Router,
@@ -129,7 +130,7 @@ internal class DefaultScanCardProcessor @Inject constructor(
         error: TangemSdkError.CardVerificationFailed,
         onClosed: () -> Unit,
     ) {
-        analyticsEventHandler.send(event = OnboardingAnalyticsEvent.Error.OfflineAttestationFailed(analyticsSource))
+        analyticsEventHandler.send(event = onboardingAnalyticsEvents.offlineAttestationFailed(analyticsSource))
 
         val resource = error.localizedDescriptionRes()
         val resId = resource.resId ?: R.string.common_unknown_error

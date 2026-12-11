@@ -13,10 +13,14 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
+import com.tangem.domain.polymarket.model.PolymarketCryptoPriceFeed
+import com.tangem.domain.polymarket.model.PolymarketCryptoPricePoint
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceSeries
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
@@ -65,8 +69,9 @@ import java.math.BigDecimal
 internal class PolymarketCryptoEventModelTest {
 
     private val getEvent: GetPolymarketEventUseCase = mockk()
+    private val priceFlow = MutableStateFlow(PolymarketCryptoPriceSeries())
     private val observePrices: ObservePolymarketCryptoPricesUseCase = mockk {
-        every { this@mockk(any(), any()) } returns MutableStateFlow(PolymarketCryptoPriceSeries())
+        every { this@mockk(any(), any()) } returns priceFlow
     }
     private val quoteFlow = MutableStateFlow(emptyMap<String, PolymarketLiveQuote>())
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
@@ -80,6 +85,10 @@ internal class PolymarketCryptoEventModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns isBalanceHidden
+    }
     private val models = mutableListOf<PolymarketCryptoEventModel>()
     private val quickOrders = mutableMapOf<PolymarketCryptoEventModel, FakeSlotHost<PolymarketQuickOrderConfig>>()
 
@@ -214,9 +223,10 @@ internal class PolymarketCryptoEventModelTest {
             assertThat(up.quickBet).isNull()
             assertThat(up.isEnabled to down.isEnabled).isEqualTo(true to false)
             assertThat(down.quickBet?.map { it.action }).containsExactly(
-                Action.Buy(amount = BigDecimal(10)),
-                Action.Buy(amount = BigDecimal(25)),
-                Action.Buy(amount = BigDecimal(50)),
+                Action.Buy(amount = BigDecimal(20)),
+                Action.Buy(amount = BigDecimal(100)),
+                Action.Buy(amount = BigDecimal(500)),
+                Action.Buy(amount = BigDecimal(1_000)),
                 Action.Buy(amount = null),
             ).inOrder()
             assertThat(model.quickOrder()).isNull()
@@ -232,7 +242,7 @@ internal class PolymarketCryptoEventModelTest {
 
         // Act
         model.onQuickBetDismiss()
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
@@ -240,7 +250,7 @@ internal class PolymarketCryptoEventModelTest {
     }
 
     @ParameterizedTest
-    @CsvSource(value = ["25", "null"], nullValues = ["null"])
+    @CsvSource(value = ["20", "null"], nullValues = ["null"])
     fun `GIVEN another window chosen WHEN a stake is picked THEN the sheet opens with it for the window on screen`(
         amount: BigDecimal?,
     ) = runModelTest {
@@ -268,6 +278,7 @@ internal class PolymarketCryptoEventModelTest {
                     assetId = "down-2",
                     amount = amount,
                     closesAtMillis = cryptoWindowStart(3),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(tradableEvent(index = 2)),
                 ),
                 eventTitle = "Bitcoin Up or Down 2",
                 windowEndMillis = cryptoWindowStart(3),
@@ -302,15 +313,51 @@ internal class PolymarketCryptoEventModelTest {
                         positionId = positionId,
                         marketId = "market-1",
                         closesAtMillis = cryptoWindowStart(2),
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(
                             PredictionsAnalytics.Category.None,
                         ),
+                        analyticsEvent = PredictionsAnalytics.EventProperties.from(tradableEvent(index = 1)),
                     ),
                     eventTitle = "Bitcoin Up or Down 1",
                     windowEndMillis = cryptoWindowStart(2),
                 ),
             )
         }
+
+    @Test
+    fun `GIVEN an open cash out menu WHEN balances get hidden THEN its amount is masked`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val positionId = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1")
+        heldFlow.value = PolymarketHeldPositions(shares = mapOf(positionId to heldShares(positionId)))
+        val model = createModel(this)
+        model.onResume()
+        runCurrent()
+        model.onOutcomeClick(assetId = "up-1")
+        quoteFlow.value = mapOf(
+            "up-1" to PolymarketLiveQuote(
+                assetId = "up-1",
+                bestBid = BigDecimal("0.5"),
+                status = PolymarketLiveQuote.Status.LIVE,
+            ),
+        )
+        advanceTimeBy(QUOTE_INTERVAL_MILLIS)
+        runCurrent()
+        val shownTitle = model.outcomes().first().quickBet?.last()?.title
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(shownTitle).isEqualTo(
+            resourceReference(R.string.prediction_crypto_cash_out_amount, wrappedList("$5.00")),
+        )
+        val cashOut = model.outcomes().first().quickBet?.last()
+        assertThat(cashOut?.title).isEqualTo(
+            resourceReference(R.string.prediction_crypto_cash_out_amount, wrappedList("***")),
+        )
+    }
 
     @Test
     fun `GIVEN a held outcome awaiting confirmation WHEN the menu opens THEN cashing out is off AND a pick of it opens nothing`() =
@@ -370,7 +417,7 @@ internal class PolymarketCryptoEventModelTest {
         // Act
         advanceTimeBy(CRYPTO_WINDOW_MILLIS)
         runCurrent()
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(model.outcomes()).isEmpty()
@@ -388,7 +435,7 @@ internal class PolymarketCryptoEventModelTest {
 
         // Act
         advanceTimeBy(CRYPTO_WINDOW_MILLIS)
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(offered).isNotNull()
@@ -422,7 +469,7 @@ internal class PolymarketCryptoEventModelTest {
         model.onOutcomeClick(assetId = "down-1")
 
         // Act
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(model.quickOrder()).isNull()
@@ -511,6 +558,82 @@ internal class PolymarketCryptoEventModelTest {
     }
 
     @Test
+    fun `GIVEN price stream and REST both turn stale together WHEN offline THEN snackbar is deduplicated through shared reporter`() =
+        runModelTest {
+            // Arrange
+            val feed = PolymarketCryptoPriceFeed(
+                channel = "price.crypto.twap",
+                symbol = "btcusd",
+                provider = "chainlink",
+                windowSeconds = 60,
+            )
+            val event = createCryptoEvent(index = 1, priceFeed = feed)
+            coEvery { getEvent(WALLET, "w1") } returns event.right()
+            val model = createModel(this)
+            model.onResume()
+            priceFlow.value = PolymarketCryptoPriceSeries(
+                points = listOf(PolymarketCryptoPricePoint(duringCryptoWindow(1) - 2_000, BigDecimal("100"))),
+                status = PolymarketCryptoPriceSeries.Status.LIVE,
+            )
+            runCurrent()
+            coEvery { getEvent(WALLET, "w1") } returns PolymarketEventError.Network.left()
+
+            // Act
+            priceFlow.value = priceFlow.value.copy(status = PolymarketCryptoPriceSeries.Status.STALE)
+            advanceTimeBy(POLL_INTERVAL_MILLIS + RETRY_DELAY_MILLIS)
+            runCurrent()
+
+            // Assert
+            val content = model.uiState.value as PolymarketCryptoEventUM.Content
+            assertThat(content.isLive).isFalse()
+            verify(exactly = 1) {
+                messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
+            }
+        }
+
+    @Test
+    fun `GIVEN price stream recovers from stale WHEN a second outage happens immediately THEN snackbar is shown again`() =
+        runModelTest {
+            // Arrange
+            val feed = PolymarketCryptoPriceFeed(
+                channel = "price.crypto.twap",
+                symbol = "btcusd",
+                provider = "chainlink",
+                windowSeconds = 60,
+            )
+            coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1, priceFeed = feed).right()
+            val model = createModel(this)
+            model.onResume()
+            priceFlow.value = PolymarketCryptoPriceSeries(
+                points = listOf(PolymarketCryptoPricePoint(duringCryptoWindow(1) - 3_000, BigDecimal("100"))),
+                status = PolymarketCryptoPriceSeries.Status.LIVE,
+            )
+            runCurrent()
+
+            // Act
+            priceFlow.value = priceFlow.value.copy(status = PolymarketCryptoPriceSeries.Status.STALE)
+            runCurrent()
+            priceFlow.value = PolymarketCryptoPriceSeries(
+                points = listOf(
+                    PolymarketCryptoPricePoint(duringCryptoWindow(1) - 3_000, BigDecimal("100")),
+                    PolymarketCryptoPricePoint(duringCryptoWindow(1) - 2_000, BigDecimal("101")),
+                ),
+                status = PolymarketCryptoPriceSeries.Status.LIVE,
+            )
+            runCurrent()
+            val afterRecovery = model.uiState.value as PolymarketCryptoEventUM.Content
+            priceFlow.value = priceFlow.value.copy(status = PolymarketCryptoPriceSeries.Status.STALE)
+            runCurrent()
+
+            // Assert
+            assertThat(afterRecovery.isLive).isTrue()
+            assertThat((model.uiState.value as PolymarketCryptoEventUM.Content).isLive).isFalse()
+            verify(exactly = 2) {
+                messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
+            }
+        }
+
+    @Test
     fun `GIVEN content WHEN read more, the source and back are tapped THEN each does its own`() = runTest {
         // Arrange
         coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
@@ -532,11 +655,14 @@ internal class PolymarketCryptoEventModelTest {
     @Test
     fun `GIVEN crypto event opened WHEN resumed repeatedly THEN EventScreenOpened is sent once`() = runModelTest {
         // Arrange
-        val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+        val origin = PredictionsAnalytics.Origin.discovery(
+            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+        )
+        val eventProps = PredictionsAnalytics.EventProperties(id = "w1", slug = "btc-5m", type = "crypto_up_down")
         coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
 
         // Act
-        val model = createModel(this, analyticsCategory = category)
+        val model = createModel(this, analyticsOrigin = origin, analyticsEvent = eventProps)
         model.onResume()
         runCurrent()
         model.onPause()
@@ -545,7 +671,9 @@ internal class PolymarketCryptoEventModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(PredictionsAnalyticsEvent.EventScreenOpened(category = category))
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(origin = origin, event = eventProps),
+            )
         }
     }
 
@@ -566,29 +694,34 @@ internal class PolymarketCryptoEventModelTest {
     }
 
     @Test
-    fun `GIVEN crypto event with category WHEN quick bet buy picked THEN quick order receives EventDetails origin`() =
+    fun `GIVEN crypto event with category WHEN quick bet buy picked THEN quick order receives EventDetails origin and event properties`() =
         runModelTest {
             // Arrange
             val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
-            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
-            val model = createModel(this, analyticsCategory = category)
+            val origin = PredictionsAnalytics.Origin.discovery(category)
+            val shown = tradableEvent(index = 1)
+            coEvery { getEvent(WALLET, "w1") } returns shown.right()
+            val model = createModel(this, analyticsOrigin = origin)
             model.onResume()
             runCurrent()
             model.onOutcomeClick(assetId = "up-1")
 
             // Act
-            model.onQuickBetClick(assetId = "up-1", action = Action.Buy(amount = BigDecimal(10)))
+            model.onQuickBetClick(assetId = "up-1", action = Action.Buy(amount = BigDecimal(20)))
 
             // Assert
             assertThat(model.quickOrder()?.order?.orderOrigin)
-                .isEqualTo(PredictionsAnalytics.OrderOrigin.eventDetails(category))
+                .isEqualTo(PredictionsAnalytics.Origin.eventDetails(category))
+            assertThat(model.quickOrder()?.order?.analyticsEvent)
+                .isEqualTo(PredictionsAnalytics.EventProperties.from(shown))
         }
 
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         startMillis: Long = duringCryptoWindow(1),
-        analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = "w1"),
         isAnalyticsOpenedReported: Boolean = false,
     ) = PolymarketCryptoEventModel(
         paramsContainer = MutableParamsContainer(
@@ -596,7 +729,8 @@ internal class PolymarketCryptoEventModelTest {
                 eventId = "w1",
                 userWalletId = WALLET,
                 categoryLabel = "Crypto",
-                analyticsCategory = analyticsCategory,
+                analyticsOrigin = analyticsOrigin,
+                analyticsEvent = analyticsEvent,
                 isAnalyticsOpenedReported = isAnalyticsOpenedReported,
             ),
         ),
@@ -612,6 +746,7 @@ internal class PolymarketCryptoEventModelTest {
         regionAccess = regionAccess,
         urlOpener = urlOpener,
         analyticsEventHandler = analyticsEventHandler,
+        getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
     ).also { model ->
         models.add(model)
         quickOrders[model] = FakeSlotHost(model.quickOrderNavigation)

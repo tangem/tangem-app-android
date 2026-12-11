@@ -22,6 +22,7 @@ import com.tangem.core.ui.decompose.ComposableDialogComponent
 import com.tangem.core.ui.extensions.trackUserInteraction
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.tokens.model.details.TokenAction
+import com.tangem.feature.referral.api.ReferralMainButtonComponent
 import com.tangem.feature.wallet.child.managetokens.AddAndManageBottomSheetComponent
 import com.tangem.feature.wallet.child.organizetokens.OrganizeTokensComponent
 import com.tangem.feature.wallet.child.tokenActions.DefaultTokenActionsComponent
@@ -72,6 +73,7 @@ internal class WalletComponent @AssistedInject constructor(
     tangemPayAccountsBlockComponentFactory: TangemPayAccountsBlockComponent.Factory,
     moneyAccountMainBlockComponentFactory: MoneyAccountMainBlockComponent.Factory,
     polymarketWalletBlockComponentFactory: PolymarketWalletBlockComponent.Factory,
+    referralMainButtonComponentFactory: ReferralMainButtonComponent.Factory,
     private val tangemPayTransactionBottomSheetComponentFactory: TangemPayTransactionBottomSheetComponent.Factory,
     private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     private val renameWalletComponentFactory: RenameWalletComponent.Factory,
@@ -120,6 +122,13 @@ internal class WalletComponent @AssistedInject constructor(
     private val polymarketWalletBlockComponent by lazy {
         polymarketWalletBlockComponentFactory.create(
             context = child("polymarketWalletBlockComponent"),
+            params = Unit,
+        )
+    }
+
+    private val referralMainButtonComponent by lazy {
+        referralMainButtonComponentFactory.create(
+            context = child("referralMainButtonComponent"),
             params = Unit,
         )
     }
@@ -367,6 +376,7 @@ internal class WalletComponent @AssistedInject constructor(
         val uiState by model.uiState.collectAsStateWithLifecycle()
         val isShtorkaBlurEnabled by feedV2Component.isSheetBlurEnabled.collectAsStateWithLifecycle()
         val isShtorkaPartialExpansionSupported by feedV2Component.isPartialExpansionSupported.subscribeAsState()
+        val isReferralButtonVisible by referralMainButtonComponent.isVisible.collectAsStateWithLifecycle()
         WalletScreen(
             state = uiState,
             promoBannersBlockComponent = promoBannersBlockComponent,
@@ -377,6 +387,13 @@ internal class WalletComponent @AssistedInject constructor(
             },
             polymarketComponent = polymarketWalletBlockComponent,
             modifier = modifier.trackUserInteraction(model.userInteractionTracker),
+            topBarAccessory = if (isReferralButtonVisible) {
+                { onExpandedChange ->
+                    referralMainButtonComponent.Content(onExpandedChange = onExpandedChange, modifier = Modifier)
+                }
+            } else {
+                null
+            },
             isShtorkaBlurEnabled = { isShtorkaBlurEnabled },
             isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
             shtorkaAutoOpen = model.shtorkaAutoOpen.takeIf { walletFeatureToggles.isShtorkaAutoOpenEnabled },

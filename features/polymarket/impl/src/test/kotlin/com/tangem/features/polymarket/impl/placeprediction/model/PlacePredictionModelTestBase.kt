@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 
 import arrow.core.right
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -17,7 +18,13 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.usecase.CheckPredictionBuyRefusalUseCase
+import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
+import com.tangem.domain.polymarket.usecase.ConfirmPreparedSessionKeySigningUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
+import com.tangem.domain.polymarket.model.PredictionOrderSessionKeyWindow
+import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.approval.PolymarketContracts
@@ -49,9 +56,9 @@ import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderResult
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.domain.polymarket.model.PredictionSignedOrder
-import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
+import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
-import com.tangem.domain.polymarket.usecase.GetPredictionOrderSessionKeyWindowUseCase
+import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.AwaitPredictionOrderWindowEndUseCase
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
@@ -113,8 +120,12 @@ internal abstract class PlacePredictionModelTestBase {
     protected val signOrderInteractor: SignPredictionOrderInteractor = mockk()
     protected val placeOrderUseCase: PlacePredictionOrderUseCase = mockk()
     protected val awaitDelayedOrderUseCase: AwaitDelayedPredictionOrderUseCase = mockk()
-    protected val signingRouter: PolymarketOrderSigningRouter = mockk(relaxUnitFun = true)
+    protected val getSigningRoute: GetPredictionOrderSigningRouteUseCase = mockk()
+    protected val confirmPreparedSigning: ConfirmPreparedSessionKeySigningUseCase = mockk()
+    protected val operationRunner: PolymarketSessionKeyOperationRunner = mockk()
     protected val featureToggles: PolymarketFeatureToggles = mockk()
+    protected val sessionKeyWindow = MutableStateFlow<PredictionOrderSessionKeyWindow?>(null)
+    protected val observeSessionKeyWindowUseCase: ObservePredictionOrderSessionKeyWindowUseCase = mockk()
     protected val positionsRepository: PolymarketPositionsRepository = mockk()
     protected val fundingWindow: PredictionFundingWindow = mockk(relaxed = true)
     protected val reportOrderUseCase: ReportPolymarketOrderUseCase = mockk(relaxUnitFun = true)
@@ -133,13 +144,19 @@ internal abstract class PlacePredictionModelTestBase {
     protected var serverNowMillis: () -> Long = { nowMillis }
 
     protected val statusFlow = MutableStateFlow<PredictionAccountStatusValue>(value = activeStatus())
-    protected val isFundingOpen = MutableStateFlow(false)
+    protected val awaitingFundsFlow = MutableStateFlow(false)
+    protected val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PlacePredictionModelTestBase.isBalanceHidden
+    }
 
     protected val models = mutableListOf<Model>()
 
     @BeforeEach
     fun setUp() {
+        sessionKeyWindow.value = null
         clearMocks(
+            observeSessionKeyWindowUseCase,
             router,
             urlOpener,
             messageSender,
@@ -156,7 +173,9 @@ internal abstract class PlacePredictionModelTestBase {
             signOrderInteractor,
             placeOrderUseCase,
             awaitDelayedOrderUseCase,
-            signingRouter,
+            getSigningRoute,
+            confirmPreparedSigning,
+            operationRunner,
             featureToggles,
             positionsRepository,
             fundingWindow,
@@ -171,10 +190,11 @@ internal abstract class PlacePredictionModelTestBase {
         nowMillis = START_MILLIS
         serverNowMillis = { nowMillis }
         statusFlow.value = activeStatus()
-        isFundingOpen.value = false
+        awaitingFundsFlow.value = false
+        isBalanceHidden.value = false
         every { statusSupplier(userWalletId = USER_WALLET_ID) } returns statusFlow
         every { balancePoller.subscribe(userWalletId = any()) } returns emptyFlow()
-        every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
+        every { fundingWindow.isAwaitingFunds(USER_WALLET_ID) } returns awaitingFundsFlow
         coEvery { refreshRequisites(USER_WALLET_ID) } returns REQUISITES.right()
 
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent().right()
@@ -185,12 +205,12 @@ internal abstract class PlacePredictionModelTestBase {
         coEvery { getPriceUseCase(assetId = any(), side = any()) } returns BigDecimal("0.48").right()
         coEvery { checkGeoblockUseCase() } returns PolymarketGeoblock.ALLOWED.right()
         coEvery { signOrderInteractor(request = any()) } returns SIGNED_ORDER.right()
-        coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult().right()
+        coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns createPlaceResult().right()
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false
-        coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
-        coEvery { signingRouter.isOperationInFlight(userWalletId = any()) } returns false
+        every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns sessionKeyWindow
+        coEvery { operationRunner.isInFlight(userWalletId = any(), sessionKeyAddress = any()) } returns false
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
             createPosition().right()
     }
@@ -263,6 +283,7 @@ internal abstract class PlacePredictionModelTestBase {
                     ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
                     declines = PolymarketWalletLinkDeclines(),
                 ),
+                getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
             )
         }
 
@@ -302,8 +323,9 @@ internal abstract class PlacePredictionModelTestBase {
             urlOpener = urlOpener,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
             orderSubmitterFactory = createOrderSubmitterFactory(testScope),
-            buttonStyleFactory = createButtonStyleFactory(testScope.createTestingCoroutineDispatcherProvider()),
+            signingFactory = createSigningFactory(testScope.createTestingCoroutineDispatcherProvider()),
             quoteFreshness = createQuoteFreshness(),
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also(models::add)
 
     protected fun createOrderSubmitterFactory(
@@ -325,19 +347,25 @@ internal abstract class PlacePredictionModelTestBase {
             messageSender = messageSender,
             dispatchers = dispatchers,
             derivePolymarketAddressesUseCase = deriveAddressesUseCase,
-            getPolymarketBalanceInteractor = getBalanceInteractor,
             submitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
                 signOrder = signOrderInteractor,
                 placeOrder = placeOrderUseCase,
-                router = signingRouter,
-                stateService = mockk(relaxed = true),
+                syncShares = mockk(relaxUnitFun = true),
+                getSigningRoute = getSigningRoute,
+                confirmPreparedSigning = confirmPreparedSigning,
+                reportSessionKeyRefused = mockk(relaxUnitFun = true),
+                operationRunner = operationRunner,
                 clock = { serverNowMillis() },
             ),
             awaitDelayedPredictionOrderUseCase = awaitDelayedOrderUseCase,
-            positionsRepository = positionsRepository,
+            checkPredictionBuyRefusalUseCase = CheckPredictionBuyRefusalUseCase(getBalance = getBalanceInteractor),
+            checkPredictionSellRefusalUseCase = CheckPredictionSellRefusalUseCase(
+                positionsRepository = positionsRepository,
+            ),
             predictionFundingWindow = fundingWindow,
             reportPolymarketOrderUseCase = reportOrderUseCase,
             analyticsEventHandler = analyticsEventHandler,
+            featureToggles = featureToggles,
         )
     }
 
@@ -357,7 +385,7 @@ internal abstract class PlacePredictionModelTestBase {
         dispatchers = dispatchers,
         quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers, router = router),
         orderSubmitterFactory = orderSubmitterFactory,
-        buttonStyleFactory = createButtonStyleFactory(dispatchers = dispatchers),
+        signingFactory = createSigningFactory(dispatchers = dispatchers),
         quoteFreshness = createQuoteFreshness(),
         analyticsEventHandler = analyticsEventHandler,
     ).also(models::add)
@@ -368,24 +396,20 @@ internal abstract class PlacePredictionModelTestBase {
         analyticsEventHandler = analyticsEventHandler,
     )
 
-    protected fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =
-        object : PlacePredictionButtonStyle.Factory {
+    protected fun createSigningFactory(dispatchers: CoroutineDispatcherProvider) =
+        object : PlacePredictionSigning.Factory {
             override fun create(
                 userWalletId: UserWalletId,
                 uiState: MutableStateFlow<PlacePredictionUM>,
                 scope: CoroutineScope,
-            ) = PlacePredictionButtonStyle(
+            ) = PlacePredictionSigning(
                 userWalletId = userWalletId,
                 uiState = uiState,
                 scope = scope,
                 getUserWalletUseCase = getUserWalletUseCase,
                 featureToggles = featureToggles,
-                getPredictionOrderSessionKeyWindowUseCase = GetPredictionOrderSessionKeyWindowUseCase(
-                    router = signingRouter,
-                    sessionKeyStore = mockk { coEvery { heldAddress(any()) } returns null },
-                    stateService = mockk(),
-                    tradingStore = mockk(),
-                ),
+                observePredictionOrderSessionKeyWindowUseCase = observeSessionKeyWindowUseCase,
+                serverClock = { serverNowMillis() },
                 dispatchers = dispatchers,
             )
         }
@@ -521,7 +545,6 @@ internal abstract class PlacePredictionModelTestBase {
         const val ASSET_ID = "asset-1"
         const val NETWORK_RAW_ID = "polygon-ecosystem-token"
         val USER_WALLET_ID = UserWalletId("011")
-        val SIGNING_WINDOW: Duration = Duration.ofHours(1)
         const val CONDITION_ID = "condition-1"
         val POSITION_ID = PolymarketPositionId(conditionId = CONDITION_ID, assetId = ASSET_ID)
         val BUY_PARAMS = PlacePredictionComponent.Params.Buy(
@@ -543,6 +566,12 @@ internal abstract class PlacePredictionModelTestBase {
                 credentials = PolymarketApiCredentials(apiKey = "session", secret = "c2VjcmV0", passphrase = "pass"),
             ),
         )
+        val PREPARED_SIGNING = PreparedSessionKeySigning(
+            route = SESSION_ROUTE,
+            validUntil = Instant.ofEpochMilli(START_MILLIS) + Duration.ofHours(1) + Duration.ofMinutes(10),
+        )
+        val SIGNING_CLOSES_AT: Instant = PREPARED_SIGNING.validUntil - Duration.ofMinutes(10)
+        val SIGNING_WINDOW = PredictionOrderSessionKeyWindow(prepared = PREPARED_SIGNING, closesAt = SIGNING_CLOSES_AT)
 
         const val ORDER_ID = "0x6b2e"
         const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"

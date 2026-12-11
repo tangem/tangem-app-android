@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -24,7 +25,7 @@ dependencies {
     implementation(projects.libs.crypto)
 
     /** Core */
-    implementation(projects.core.analytics.models)
+    implementation(projects.core.analytics)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.res)
@@ -38,6 +39,7 @@ dependencies {
     implementation(projects.domain.appCurrency.models)
     implementation(projects.domain.balanceHiding)
     implementation(projects.domain.core)
+    implementation(projects.domain.earn)
     implementation(projects.domain.earnVault)
     implementation(projects.domain.earnVault.models)
     implementation(projects.domain.models)
@@ -63,10 +65,11 @@ dependencies {
     implementation(deps.compose.ui)
     implementation(deps.compose.ui.tooling)
     implementation(deps.lifecycle.compose)
+    implementation(deps.decompose)
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.test.core)

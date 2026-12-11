@@ -12,6 +12,7 @@ import com.tangem.common.ui.markets.tokenselector.TokenSelectorContentUM
 import com.tangem.common.ui.markets.tokenselector.TokenSelectorEmbeddedContent
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.bottomsheets.LocalTangemBottomSheetContentBottomInset
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
@@ -25,13 +26,13 @@ import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.tokensummary.model.SwapHolding
 import com.tangem.features.foryou.impl.tokensummary.swapchooser.model.SwapTokenChooserModel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SwapTokenChooserComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
@@ -68,7 +69,7 @@ internal class SwapTokenChooserComponent @AssistedInject constructor(
                     endContent = {
                         TangemButton(
                             modifier = Modifier.testTag(BaseBottomSheetTestTags.CLOSE_BUTTON),
-                            iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_close_24),
+                            iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_close_24),
                             onClick = { model.onDismiss() },
                             size = TangemButton.Size.X11,
                             variant = TangemButton.Variant.Secondary,

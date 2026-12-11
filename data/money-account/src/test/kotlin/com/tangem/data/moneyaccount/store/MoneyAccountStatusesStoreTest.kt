@@ -125,7 +125,7 @@ internal class MoneyAccountStatusesStoreTest {
             // Arrange
             val userWallets = MutableStateFlow<List<UserWallet>?>(null)
             val currencyFactory = mockk<MoneyAccountCurrencyFactory> {
-                every { create(any()) } answers {
+                every { create(any(), any()) } answers {
                     checkNotNull(userWallets.value) { "User wallets are not loaded" }
                     CRYPTO_CURRENCY
                 }
@@ -154,8 +154,8 @@ internal class MoneyAccountStatusesStoreTest {
         runTest {
             // Arrange
             val currencyFactory = mockk<MoneyAccountCurrencyFactory> {
-                every { create(WALLET_A) } throws IllegalArgumentException("Unable to find user wallet")
-                every { create(WALLET_B) } returns CRYPTO_CURRENCY
+                every { create(WALLET_A, any()) } throws IllegalArgumentException("Unable to find user wallet")
+                every { create(WALLET_B, any()) } returns CRYPTO_CURRENCY
             }
             val persistedStatuses = mapOf(
                 WALLET_A.stringValue to activeAccountDM(),

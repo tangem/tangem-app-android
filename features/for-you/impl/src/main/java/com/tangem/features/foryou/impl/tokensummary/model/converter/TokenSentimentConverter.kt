@@ -1,5 +1,6 @@
 package com.tangem.features.foryou.impl.tokensummary.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -17,7 +18,6 @@ import com.tangem.domain.markets.hasEnoughIndicatorsForOutlook
 import com.tangem.domain.markets.sentimentOutlook
 import com.tangem.domain.markets.sentimentScaleMax
 import com.tangem.domain.markets.totalSentimentScore
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.tokensummary.entity.IndicatorType
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM
@@ -75,6 +75,7 @@ internal class TokenSentimentConverter(
                 totalScore = value.totalSentimentScore(timeframe),
                 scaleMax = value.sentimentScaleMax(timeframe),
                 lastUpdate = buildLastUpdate(readings),
+                lastUpdateDate = lastUpdateDate(readings),
                 indicators = indicators,
                 isOutlookInfoVisible = true,
             )
@@ -98,6 +99,7 @@ internal class TokenSentimentConverter(
                 totalScore = value.totalSentimentScore(timeframe),
                 scaleMax = value.sentimentScaleMax(timeframe),
                 lastUpdate = buildLastUpdate(readings),
+                lastUpdateDate = lastUpdateDate(readings),
                 indicators = indicators.toImmutableList(),
             )
         }
@@ -165,13 +167,14 @@ internal class TokenSentimentConverter(
     }
 
     private fun buildLastUpdate(readings: List<Pair<IndicatorType, CoinIndicators.Reading>>): TextReference {
-        val lastUpdatedAt = readings.mapNotNull { (_, reading) -> reading.updatedAt }.maxOrNull()
-            ?: return TextReference.EMPTY
+        val date = lastUpdateDate(readings) ?: return TextReference.EMPTY
+        return resourceReference(R.string.token_summary_last_update_subtitle, wrappedList(date))
+    }
 
-        return resourceReference(
-            R.string.token_summary_last_update_subtitle,
-            wrappedList(lastUpdatedAt.millis.formatAsDateTime(DateTimeFormatters.dateDDMMYYYY)),
-        )
+    private fun lastUpdateDate(readings: List<Pair<IndicatorType, CoinIndicators.Reading>>): String? {
+        return readings.mapNotNull { (_, reading) -> reading.updatedAt }.maxOrNull()
+            ?.millis
+            ?.formatAsDateTime(DateTimeFormatters.dateDDMMYYYY)
     }
 
     private fun IndicatorType.toReadingType(): CoinIndicators.Reading.Type {

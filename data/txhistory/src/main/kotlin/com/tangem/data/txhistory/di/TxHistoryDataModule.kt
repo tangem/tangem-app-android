@@ -3,6 +3,7 @@ package com.tangem.data.txhistory.di
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.txhistory.cleaner.EarnVaultHistoryUserWalletDataCleaner
 import com.tangem.data.txhistory.cleaner.JointOperationHistoryUserWalletDataCleaner
+import com.tangem.data.txhistory.csv.MockCsvHistoryLoadManager
 import com.tangem.data.txhistory.fetcher.DefaultAppTxHistoryFetcher
 import com.tangem.data.txhistory.fetcher.DefaultTxHistoryFetcherUtils
 import com.tangem.data.txhistory.fetcher.TxHistoryFetcherUtils
@@ -11,11 +12,14 @@ import com.tangem.data.txhistory.repository.DefaultExpressHistoryRepository
 import com.tangem.data.txhistory.repository.DefaultJointOperationHistoryRepository
 import com.tangem.data.txhistory.repository.DefaultTxHistoryRepository
 import com.tangem.data.txhistory.repository.RefactoredTxHistoryRepository
+import com.tangem.data.txhistory.repository.DefaultNetworkReserveProvider
 import com.tangem.data.txhistory.repository.factory.DefaultTokenInfoRepository
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
+import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
 import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
 import com.tangem.domain.txhistory.list.HistoryTxListManager
 import com.tangem.domain.txhistory.repository.JointOperationHistoryRepository
+import com.tangem.domain.txhistory.repository.NetworkReserveProvider
 import com.tangem.domain.txhistory.repository.TokenInfoRepository
 import com.tangem.domain.txhistory.repository.TxHistoryRepository
 import com.tangem.domain.txhistory.repository.TxHistoryRepositoryV2
@@ -60,6 +64,10 @@ internal interface TxHistoryDataModule {
     fun provideTokenInfoRepository(default: DefaultTokenInfoRepository): TokenInfoRepository
 
     @Binds
+    @Singleton
+    fun provideNetworkReserveProvider(default: DefaultNetworkReserveProvider): NetworkReserveProvider
+
+    @Binds
     @IntoSet
     fun bindJointOperationHistoryUserWalletDataCleaner(
         impl: JointOperationHistoryUserWalletDataCleaner,
@@ -71,4 +79,8 @@ internal interface TxHistoryDataModule {
 
     @Binds
     fun provideHistoryTxListManagerFactory(default: DefaultHistoryTxListManager.Factory): HistoryTxListManager.Factory
+
+    @Binds
+    @Singleton
+    fun provideCsvHistoryLoadManager(default: MockCsvHistoryLoadManager): CsvHistoryLoadManager
 }

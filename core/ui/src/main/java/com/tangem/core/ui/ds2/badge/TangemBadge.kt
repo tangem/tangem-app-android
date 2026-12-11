@@ -395,27 +395,27 @@ private fun resolveColorTokens(variant: TangemBadge.Variant, status: TangemBadge
             TangemBadge.Status.Info -> BadgeColorTokens(
                 backgroundColor = colors.bg.status.info,
                 textColor = colors.text.staticDark.primary,
-                iconTint = colors.icon.staticDark,
+                iconTint = colors.icon.staticDark.primary,
             )
             TangemBadge.Status.Error -> BadgeColorTokens(
                 backgroundColor = colors.bg.status.error,
                 textColor = colors.text.staticDark.primary,
-                iconTint = colors.icon.staticDark,
+                iconTint = colors.icon.staticDark.primary,
             )
             TangemBadge.Status.Success -> BadgeColorTokens(
                 backgroundColor = colors.bg.status.success,
                 textColor = colors.text.staticDark.primary,
-                iconTint = colors.icon.staticDark,
+                iconTint = colors.icon.staticDark.primary,
             )
             TangemBadge.Status.Warning -> BadgeColorTokens(
                 backgroundColor = colors.bg.status.warning,
                 textColor = colors.text.staticDark.primary,
-                iconTint = colors.icon.staticDark,
+                iconTint = colors.icon.staticDark.primary,
             )
             TangemBadge.Status.Violet -> BadgeColorTokens(
                 backgroundColor = colors.bg.accent.violet,
                 textColor = colors.text.staticDark.primary,
-                iconTint = colors.icon.staticDark,
+                iconTint = colors.icon.staticDark.primary,
             )
         }
     }

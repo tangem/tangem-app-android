@@ -18,7 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.ds2.badge.TangemBadge
@@ -54,6 +54,7 @@ import com.tangem.features.polymarket.impl.placeprediction.ui.components.Predict
 import com.tangem.features.polymarket.impl.placeprediction.ui.components.PredictionPlaceButton
 import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PlacePredictionOrderPreviewProvider
 import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PreviewAmountPresets
+import com.tangem.features.polymarket.impl.placeprediction.ui.isTotalLoading
 import com.tangem.features.polymarket.impl.placeprediction.ui.totalText
 import com.tangem.features.polymarket.impl.quickorder.entity.PolymarketQuickOrderUM
 import com.tangem.features.polymarket.impl.quickorder.model.PolymarketQuickOrderIntents
@@ -162,7 +163,7 @@ private fun OrderDetails(
         PredictionOrderDetailsCard(
             slippage = order.slippage,
             total = order.totalText(),
-            isTotalLoading = order.quote is QuoteUM.Loading,
+            isTotalLoading = order.isTotalLoading(),
             onSlippageClick = intents::onSlippageClick.takeIf { isAdjustable },
             onTotalClick = intents::onFeeClick.takeIf { isAdjustable && order.canShowFeeBreakdown() },
         )

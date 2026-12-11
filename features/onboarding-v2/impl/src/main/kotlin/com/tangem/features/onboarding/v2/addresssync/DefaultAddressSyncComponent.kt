@@ -3,7 +3,6 @@ package com.tangem.features.onboarding.v2.addresssync
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,13 +73,12 @@ internal class DefaultAddressSyncComponent(
     @Composable
     override fun Content(modifier: Modifier) {
         BackHandler {
-            if (childStack.value.active.configuration == AddressSyncStep.SUCCESS) handleExit() else onBack()
-        }
-
-        val state by model.state.collectAsStateWithLifecycle()
-
-        LaunchedEffect(state) {
-            if (state == AddressSyncState.Exit) handleExit()
+            if (childStack.value.active.configuration == AddressSyncStep.SUCCESS) {
+                model.onIntent(AddressSyncIntent.ExitFromDone)
+                handleExit()
+            } else {
+                onBack()
+            }
         }
 
         AddressSyncContent(
@@ -121,11 +119,15 @@ internal class DefaultAddressSyncComponent(
                             model.onIntent(AddressSyncIntent.Sync)
                         },
                     )
-                    AddressSyncState.Exit -> AddressSyncLoading()
                 }
             }
             AddressSyncStep.SUCCESS -> ComposableContentComponent {
-                AddressSyncSuccessScreen(onFinishClick = ::handleExit)
+                AddressSyncSuccessScreen(
+                    onFinishClick = {
+                        model.onIntent(AddressSyncIntent.Finish)
+                        handleExit()
+                    },
+                )
             }
         }
     }
@@ -134,9 +136,9 @@ internal class DefaultAddressSyncComponent(
         return onboardingDesign.createAskBiometry(
             context = childContext,
             modelCallbacks = object : AskBiometryComponent.ModelCallbacks {
-                override fun onAllowed() = goTo(AddressSyncStep.ASK_NOTIFICATIONS)
+                override fun onAllowed() = model.onIntent(AddressSyncIntent.BiometryAnswered(isAllowed = true))
 
-                override fun onDenied() = goTo(AddressSyncStep.ASK_NOTIFICATIONS)
+                override fun onDenied() = model.onIntent(AddressSyncIntent.BiometryAnswered(isAllowed = false))
             },
         )
     }

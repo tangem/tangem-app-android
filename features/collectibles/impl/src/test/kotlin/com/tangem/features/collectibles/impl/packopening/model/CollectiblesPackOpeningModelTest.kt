@@ -588,11 +588,14 @@ internal class CollectiblesPackOpeningModelTest {
         verify(exactly = 0) { openCollectiblePackUseCase(any(), any(), any()) }
     }
 
-    @Test
-    fun `GIVEN low inventory WHEN approve tapped THEN its sheet is shown`() = runTest {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `GIVEN low inventory WHEN approve tapped THEN its sheet is shown with the turbo state`(
+        isTurboEnabled: Boolean,
+    ) = runTest {
         // Arrange
         every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(OpenPackStep.Failed.LowInventory)
-        val model = startModel()
+        val model = startModel(isTurboEnabled = isTurboEnabled)
         var shownSheet: CollectiblesConfirmOrderBottomSheetConfig? = null
         model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
 
@@ -601,11 +604,11 @@ internal class CollectiblesPackOpeningModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.LowInventory)
+        assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.LowInventory(isTurboEnabled))
     }
 
     @Test
-    fun `GIVEN turbo sold the card back WHEN approve tapped THEN the payout sheet is shown`() = runTest {
+    fun `GIVEN turbo sold the card back WHEN approve tapped THEN the payout sheet shows the price without the fee`() = runTest {
         // Arrange
         coEvery { getMachineUseCase(any(), any()) } returns createMachine(
             price = BigDecimal("50"),
@@ -625,7 +628,7 @@ internal class CollectiblesPackOpeningModelTest {
         assertThat(shownSheet).isEqualTo(
             CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback(
                 amount = "+" + usdc("42.5"),
-                price = usdc("51", minDecimals = 0),
+                price = usdc("50", minDecimals = 0),
                 cardImageUrl = "https://tangem.com/thumbnail.png",
                 cardTitle = "2024 #216 Pikachu",
             ),
@@ -1558,7 +1561,7 @@ internal class CollectiblesPackOpeningModelTest {
         @Test
         fun `GIVEN the region check fails WHEN sell back tapped THEN the sale starts`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
             coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
             val model = openPack()
 

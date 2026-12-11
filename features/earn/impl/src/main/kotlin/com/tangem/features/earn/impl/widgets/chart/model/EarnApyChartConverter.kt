@@ -7,7 +7,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.widgets.chart.EarnApyChartComponent
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyAverageUM
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyBarUM
@@ -149,6 +148,7 @@ internal class EarnApyChartConverter @Inject constructor() {
         onCalculatorClick = params.callback
             ?.takeIf { params.hasCalculator }
             ?.let { callback -> { callback.onCalculatorClick() } },
+        isAverageInHeader = params.isAverageInHeader,
     )
 
     private fun currentRate(rate: EarnProductRate?, locale: Locale): TextReference = if (rate == null) {
@@ -158,13 +158,13 @@ internal class EarnApyChartConverter @Inject constructor() {
     }
 
     private fun rateTitle(type: EarnRateType): TextReference = when (type) {
-        EarnRateType.APY -> resourceReference(R.string.yield_module_earn_sheet_current_apy_title)
-        EarnRateType.APR -> resourceReference(R.string.earn_chart_current_apr)
+        EarnRateType.APY -> resourceReference(CoreR.string.yield_module_earn_sheet_current_apy_title)
+        EarnRateType.APR -> resourceReference(CoreR.string.earn_chart_current_apr)
     }
 
     private fun averageTitle(type: EarnRateType): TextReference = when (type) {
-        EarnRateType.APY -> resourceReference(R.string.yield_module_incentive_chart_average_apy)
-        EarnRateType.APR -> resourceReference(R.string.earn_chart_average_apr)
+        EarnRateType.APY -> resourceReference(CoreR.string.yield_module_incentive_chart_average_apy)
+        EarnRateType.APR -> resourceReference(CoreR.string.earn_chart_average_apr)
     }
 
     private fun average(fraction: BigDecimal, type: EarnRateType, locale: Locale): EarnApyAverageUM {
@@ -173,7 +173,7 @@ internal class EarnApyChartConverter @Inject constructor() {
         return EarnApyAverageUM(
             value = fraction.toPercent(),
             text = resourceReference(
-                id = R.string.yield_module_rate_info_sheet_chart_average,
+                id = CoreR.string.yield_module_rate_info_sheet_chart_average,
                 formatArgs = wrappedList(rate),
             ),
             title = averageTitle(type),

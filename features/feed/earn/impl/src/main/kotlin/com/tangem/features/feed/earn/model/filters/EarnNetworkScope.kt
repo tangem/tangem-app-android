@@ -1,6 +1,6 @@
 package com.tangem.features.feed.earn.model.filters
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 

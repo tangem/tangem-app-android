@@ -2,6 +2,7 @@ package com.tangem.features.onramp.main.entity.factory
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
@@ -12,7 +13,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.onramp.model.OnrampCurrency
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.OnrampAmountButtonUMState
 import com.tangem.features.onramp.main.entity.OnrampMainComponentUM
 import com.tangem.features.onramp.main.entity.OnrampOffersBlockUM

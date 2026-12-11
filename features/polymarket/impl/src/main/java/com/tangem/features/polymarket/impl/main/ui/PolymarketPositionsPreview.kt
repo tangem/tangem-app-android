@@ -72,7 +72,7 @@ internal fun PolymarketPositionsPreview(
                 onReloadClick = state.onRetry,
             )
             is PolymarketPositionsPreviewUM.Content -> {
-                state.positions.forEach { PolymarketPositionCard(state = it) }
+                state.positions.forEach { PolymarketPositionCard(state = it, isBalanceHidden = state.isBalanceHidden) }
                 if (state.positions.isEmpty() && state.onRetry == null) {
                     PolymarketPositionsEmptyState()
                 }

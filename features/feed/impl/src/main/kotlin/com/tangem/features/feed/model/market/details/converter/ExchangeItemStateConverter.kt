@@ -1,5 +1,6 @@
 package com.tangem.features.feed.model.market.details.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.audits.AuditLabelUM
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.token.state.TokenItemState
@@ -10,8 +11,8 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.price
 import com.tangem.domain.markets.TokenMarketExchange
 import com.tangem.domain.markets.TokenMarketExchange.TrustScore
-import com.tangem.features.feed.impl.R
 import com.tangem.utils.converter.Converter
+import com.tangem.core.ui.R as CoreUiR
 
 /**
 * Converter from [TokenMarketExchange] to [TokenItemState]
@@ -25,7 +26,7 @@ internal object ExchangeItemStateConverter : Converter<TokenMarketExchange, Toke
             id = value.id,
             iconState = CurrencyIconState.CoinIcon(
                 url = value.imageUrl,
-                fallbackResId = R.drawable.ic_alert_24,
+                fallbackResId = CoreUiR.drawable.ic_alert_24,
                 isGrayscale = false,
                 shouldShowCustomBadge = false,
             ),

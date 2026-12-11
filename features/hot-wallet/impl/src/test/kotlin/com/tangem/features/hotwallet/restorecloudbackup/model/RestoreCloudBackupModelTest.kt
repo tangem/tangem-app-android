@@ -5,10 +5,9 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
@@ -31,8 +30,10 @@ import com.tangem.domain.cloudbackup.restore.CloudRestoreResult
 import com.tangem.domain.cloudbackup.restore.CloudRestoreResultHolder
 import com.tangem.features.hotwallet.restorecloudbackup.RestoreCloudBackupComponent
 import com.tangem.features.hotwallet.restorecloudbackup.entity.RestoreCloudBackupUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -56,6 +57,7 @@ internal class RestoreCloudBackupModelTest {
 
     private val restoreCloudBackupUseCase: RestoreCloudBackupUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val getBackupPasswordUseCase: GetBackupPasswordUseCase = mockk {
         coEvery { this@mockk.invoke() } returns null
     }
@@ -573,7 +575,7 @@ internal class RestoreCloudBackupModelTest {
             // Assert
             assertThat(model.uiState.value).isEqualTo(list)
             verify(exactly = 0) {
-                analyticsEventHandler.send(match<OnboardingAnalyticsEvent.Backup.EnterCloudBackupPasswordScreen> { true })
+                analyticsEventHandler.send(onboardingAnalyticsEvents.enterCloudBackupPasswordScreen())
             }
             model.onDestroy()
         }
@@ -592,7 +594,7 @@ internal class RestoreCloudBackupModelTest {
             assertThat(list.items.map { it.isAlreadyAdded }).containsExactly(true)
             verify(exactly = 1) {
                 analyticsEventHandler.send(
-                    OnboardingAnalyticsEvent.Backup.SelectCloudBackupScreen(backupCount = 1),
+                    onboardingAnalyticsEvents.selectCloudBackupScreen(backupCount = 1),
                 )
             }
             verify(exactly = 0) { callbacks.onBack() }
@@ -615,7 +617,7 @@ internal class RestoreCloudBackupModelTest {
                 assertThat(list.areAllAdded).isTrue()
                 verify(exactly = 1) {
                     analyticsEventHandler.send(
-                        OnboardingAnalyticsEvent.Backup.SelectCloudBackupScreen(backupCount = 2),
+                        onboardingAnalyticsEvents.selectCloudBackupScreen(backupCount = 2),
                     )
                 }
                 model.onDestroy()
@@ -746,6 +748,7 @@ internal class RestoreCloudBackupModelTest {
             hotWalletImporter = hotWalletImporter,
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
+            onboardingAnalyticsEvents = onboardingAnalyticsEvents,
             getBackupPasswordUseCase = getBackupPasswordUseCase,
             userWalletsListRepository = userWalletsListRepository,
         )
@@ -767,7 +770,7 @@ internal class RestoreCloudBackupModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(match<OnboardingAnalyticsEvent.Backup.WrongCloudBackupPassword> { true })
+            analyticsEventHandler.send(onboardingAnalyticsEvents.wrongCloudBackupPassword())
         }
         model.onDestroy()
     }
@@ -787,7 +790,7 @@ internal class RestoreCloudBackupModelTest {
         // Assert
         verify(exactly = 1) {
             analyticsEventHandler.send(
-                match<OnboardingAnalyticsEvent.Backup.ImportCloudBackupError> { it.params["Error Message"] == "Read error" },
+                onboardingAnalyticsEvents.importCloudBackupError(errorMessage = "Read error"),
             )
         }
         model.onDestroy()
@@ -801,7 +804,7 @@ internal class RestoreCloudBackupModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(match<OnboardingAnalyticsEvent.Backup.EnterCloudBackupPasswordScreen> { true })
+            analyticsEventHandler.send(onboardingAnalyticsEvents.enterCloudBackupPasswordScreen())
         }
         model.onDestroy()
     }

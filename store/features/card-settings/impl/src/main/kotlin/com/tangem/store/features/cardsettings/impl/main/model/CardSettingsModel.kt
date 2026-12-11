@@ -196,7 +196,7 @@ internal class CardSettingsModel @Inject constructor(
         when (item) {
             is CardInfoUM.ChangeAccessCode -> {
                 analyticsEventHandler.send(
-                    CardSettingsAnalyticsEvent.ButtonChangeUserCode(AnalyticsParam.UserCode.AccessCode),
+                    CardSettingsAnalyticsEvent.ButtonChangeUserCode(CardSettingsAnalyticsEvent.UserCode.AccessCode),
                 )
                 changeAccessCode()
             }
@@ -252,7 +252,11 @@ internal class CardSettingsModel @Inject constructor(
             return@launch
         }
 
-        when (val result = tangemSdkManager.setAccessCode(scanResponse.card.cardId)) {
+        val result = tangemSdkManager.setAccessCode(
+            cardId = scanResponse.card.cardId,
+            analyticsSource = AnalyticsParam.ScreensSources.CardSettings,
+        )
+        when (result) {
             is CompletionResult.Success -> analyticsEventHandler.send(CardSettingsAnalyticsEvent.UserCodeChanged())
             is CompletionResult.Failure -> {
                 TangemLogger.e("Failed to change access code: ${result.error}")

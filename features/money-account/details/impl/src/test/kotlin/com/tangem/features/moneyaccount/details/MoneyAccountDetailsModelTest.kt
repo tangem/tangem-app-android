@@ -3,6 +3,7 @@ package com.tangem.features.moneyaccount.details
 import arrow.core.left
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
+import androidx.annotation.StringRes
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -12,13 +13,13 @@ import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
@@ -79,7 +80,6 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
@@ -102,7 +102,10 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -200,6 +203,208 @@ internal class MoneyAccountDetailsModelTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AccountCurrency {
+
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN model created THEN title and network follow the currency`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Act
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(detailsModel.uiState.value.title).isEqualTo(model.expectedTitle)
+            assertThat(detailsModel.uiState.value.subtitle).isEqualTo(model.expectedSubtitle)
+            detailsModel.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN add funds clicked THEN options sheet opens for the currency product`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            val openedSheets = detailsModel.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.uiState.value.onAddFundsClick()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                MoneyAccountDetailsNavigation.AddFundsOptions(
+                    depositAddress = DEPOSIT_ADDRESS,
+                    product = model.expectedProduct,
+                ),
+            )
+            detailsModel.onDestroy()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideCurrencyModels")
+        fun `GIVEN account currency WHEN support clicked from menu THEN email carries the currency`(
+            model: CurrencyModel,
+        ) = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.menuItem(resourceReference(R.string.tangempay_pay_support)).onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase(
+                    supportEmailType(currency = model.currency),
+                    PaySupportContext(
+                        source = PaySupportSource.MONEY_ACCOUNT_MENU,
+                        customerId = CUSTOMER_ID,
+                        details = listOf(model.expectedSupportCurrencyLine),
+                    ),
+                )
+            }
+            detailsModel.onDestroy()
+        }
+
+        private fun provideCurrencyModels() = listOf(
+            CurrencyModel(
+                currency = MoneyAccountCurrency.USD,
+                expectedTitle = resourceReference(R.string.virtual_account_title),
+                expectedSubtitle = resourceReference(R.string.tangempay_usdc_on_polygon_network),
+                expectedProduct = TangemPayProduct.BANKING_ACCOUNT,
+                expectedSupportCurrencyLine = "Account currency: USD",
+            ),
+            CurrencyModel(
+                currency = MoneyAccountCurrency.EUR,
+                expectedTitle = resourceReference(R.string.money_account_eur_main_name),
+                expectedSubtitle = resourceReference(R.string.tangempay_eurc_on_base_network),
+                expectedProduct = TangemPayProduct.BANKING_ACCOUNT_EUR,
+                expectedSupportCurrencyLine = "Account currency: EUR",
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class YieldSupply {
+
+        @ParameterizedTest
+        @MethodSource("provideYieldSupplyModels")
+        fun `GIVEN active account WHEN loaded THEN yield supply is hosted only for the usd account`(
+            model: YieldSupplyModel,
+        ) = runTest {
+            // Act
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(detailsModel.uiState.value.yieldSupplyCurrency).isEqualTo(model.expectedCurrency)
+            detailsModel.onDestroy()
+        }
+
+        private fun provideYieldSupplyModels() = listOf(
+            YieldSupplyModel(currency = MoneyAccountCurrency.USD, expectedCurrency = token),
+            YieldSupplyModel(currency = MoneyAccountCurrency.EUR, expectedCurrency = null),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PendingWithdrawals {
+
+        @ParameterizedTest
+        @MethodSource("providePendingWithdrawalsModels")
+        fun `GIVEN active account WHEN loaded THEN pending withdrawals are hosted only for the eur account`(
+            model: PendingWithdrawalsModel,
+        ) = runTest {
+            // Act
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = model.currency)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(detailsModel.uiState.value.pendingWithdrawalsProductInstanceId)
+                .isEqualTo(model.expectedProductInstanceId)
+            detailsModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN eur account WHEN transfer confirmation requested THEN withdraw hub resumes the order`() = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.onConfirmTransferClick(orderId = ORDER_ID)
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    MoneyAccountDetailsRoute.WithdrawHub(
+                        productInstanceId = PRODUCT_INSTANCE_ID,
+                        resumeOrderId = ORDER_ID,
+                    ),
+                    any(),
+                )
+            }
+            detailsModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN eur account WHEN rejected transfer opened THEN withdraw hub reopens the refusal`() = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.onRejectedTransferClick(orderId = ORDER_ID)
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    MoneyAccountDetailsRoute.WithdrawHub(
+                        productInstanceId = PRODUCT_INSTANCE_ID,
+                        rejectedOrderId = ORDER_ID,
+                    ),
+                    any(),
+                )
+            }
+            detailsModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN eur account WHEN pulled to refresh THEN pending withdrawals asked to refresh`() = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            val refreshes = mutableListOf<Unit>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                detailsModel.pendingWithdrawalsRefreshes.toList(refreshes)
+            }
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.pullToRefresh()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(refreshes).hasSize(1)
+            detailsModel.onDestroy()
+        }
+
+        private fun providePendingWithdrawalsModels() = listOf(
+            PendingWithdrawalsModel(currency = MoneyAccountCurrency.USD, expectedProductInstanceId = null),
+            PendingWithdrawalsModel(
+                currency = MoneyAccountCurrency.EUR,
+                expectedProductInstanceId = PRODUCT_INSTANCE_ID,
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class AddFunds {
 
         @ParameterizedTest
@@ -216,9 +421,7 @@ internal class MoneyAccountDetailsModelTest {
             detailsModel.uiState.value.onAddFundsClick()
 
             // Assert
-            assertThat(openedSheets).containsExactly(
-                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = model.expectedDepositAddress),
-            )
+            assertThat(openedSheets).containsExactly(usdAddFundsOptions(depositAddress = model.expectedDepositAddress))
             verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsClicked>()) }
             detailsModel.onDestroy()
         }
@@ -237,7 +440,7 @@ internal class MoneyAccountDetailsModelTest {
 
                 // Assert
                 assertThat(openedSheets).containsExactly(
-                    MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                    usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 )
                 verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsClicked>()) }
                 model.onDestroy()
@@ -262,7 +465,7 @@ internal class MoneyAccountDetailsModelTest {
                 // Assert
                 assertThat(openedBeforeDelay).isEmpty()
                 assertThat(openedSheets).containsExactly(
-                    MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                    usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 )
                 model.onDestroy()
             }
@@ -315,7 +518,7 @@ internal class MoneyAccountDetailsModelTest {
 
             // Assert
             assertThat(openedSheets).containsExactly(
-                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 null,
                 MoneyAccountDetailsNavigation.Receive(receiveConfig()),
             ).inOrder()
@@ -423,17 +626,39 @@ internal class MoneyAccountDetailsModelTest {
             model.uiState.value.onAddFundsClick()
 
             // Act
-            model.onBankDetailsClick()
+            model.onBankDetailsClick(TangemPayProduct.BANKING_ACCOUNT)
 
             // Assert
             assertThat(openedSheets).containsExactly(
-                MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                usdAddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
                 null,
             ).inOrder()
-            verify(exactly = 1) { router.push(MoneyAccountDetailsRoute.BankDetails(), any()) }
+            verify(exactly = 1) {
+                router.push(MoneyAccountDetailsRoute.BankDetails(product = TangemPayProduct.BANKING_ACCOUNT), any())
+            }
             verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsBankDetailsShown>()) }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN EUR options sheet WHEN bank details clicked THEN EUR account details opened`() =
+            runTest {
+                // Arrange
+                val model = createModel(activeAccount(balance = balance()))
+                advanceUntilIdle()
+
+                // Act
+                model.onBankDetailsClick(TangemPayProduct.BANKING_ACCOUNT_EUR)
+
+                // Assert
+                verify(exactly = 1) {
+                    router.push(
+                        MoneyAccountDetailsRoute.BankDetails(product = TangemPayProduct.BANKING_ACCOUNT_EUR),
+                        any(),
+                    )
+                }
+                model.onDestroy()
+            }
 
         @Test
         fun `GIVEN bank details loaded WHEN reported THEN sheet replaced by details screen and bank details event sent`() =
@@ -498,7 +723,7 @@ internal class MoneyAccountDetailsModelTest {
                         PaySupportContext(
                             source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
                             customerId = CUSTOMER_ID,
-                            details = emptyList(),
+                            details = listOf("Account currency: USD"),
                         ),
                     )
                 }
@@ -557,7 +782,7 @@ internal class MoneyAccountDetailsModelTest {
                         PaySupportContext(
                             source = PaySupportSource.MONEY_ACCOUNT_MENU,
                             customerId = CUSTOMER_ID,
-                            details = emptyList(),
+                            details = listOf("Account currency: USD"),
                         ),
                     )
                 }
@@ -571,7 +796,7 @@ internal class MoneyAccountDetailsModelTest {
             advanceUntilIdle()
 
             // Act
-            model.menuItem(stringReference("Terms and Limits")).onClick()
+            model.menuItem(resourceReference(R.string.money_account_menu_item_terms)).onClick()
 
             // Assert
             verify(exactly = 1) {
@@ -582,6 +807,54 @@ internal class MoneyAccountDetailsModelTest {
             verify(exactly = 1) { urlOpener.openUrl(match { it.startsWith(TERMS_URL) }) }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN EUR account WHEN menu built THEN MoonPay terms and privacy precede support`() = runTest {
+            // Arrange
+            val model = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+
+            // Act
+            val titles = model.uiState.value.menuItems.map { it.title }
+
+            // Assert
+            assertThat(titles).containsExactly(
+                resourceReference(R.string.money_account_menu_item_terms_of_use),
+                resourceReference(R.string.money_account_menu_item_privacy_policy),
+                resourceReference(R.string.tangempay_pay_support),
+            ).inOrder()
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN EUR account menu WHEN document clicked THEN MoonPay page opened without analytics`(
+            model: EurDocumentModel,
+        ) = runTest {
+            // Arrange
+            val detailsModel = createModel(activeAccount(balance = balance()), currency = MoneyAccountCurrency.EUR)
+            advanceUntilIdle()
+            clearMocks(analytics, answers = false)
+
+            // Act
+            detailsModel.menuItem(resourceReference(model.title)).onClick()
+
+            // Assert
+            verify(exactly = 1) { urlOpener.openUrl(model.expectedUrl) }
+            verify(exactly = 0) { analytics.send(any()) }
+            detailsModel.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            EurDocumentModel(
+                title = R.string.money_account_menu_item_terms_of_use,
+                expectedUrl = "https://www.moonpay.com/en-gb/legal/terms",
+            ),
+            EurDocumentModel(
+                title = R.string.money_account_menu_item_privacy_policy,
+                expectedUrl = "https://www.moonpay.com/legal/privacy_policy",
+            ),
+        )
 
         @Test
         fun `GIVEN account screen WHEN menu opened THEN account menu event sent`() = runTest {
@@ -666,7 +939,7 @@ internal class MoneyAccountDetailsModelTest {
                 expectedContext = PaySupportContext(
                     source = PaySupportSource.MONEY_ACCOUNT_MENU,
                     customerId = CUSTOMER_ID,
-                    details = emptyList(),
+                    details = listOf("Account currency: USD"),
                 ),
             ),
             SupportRoutingModel(
@@ -678,7 +951,7 @@ internal class MoneyAccountDetailsModelTest {
                 expectedContext = PaySupportContext(
                     source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
                     customerId = CUSTOMER_ID,
-                    details = emptyList(),
+                    details = listOf("Account currency: USD"),
                 ),
             ),
         )
@@ -1598,7 +1871,7 @@ internal class MoneyAccountDetailsModelTest {
             // Assert
             val banner = detailsModel.uiState.value.messageBanner
             assertThat(banner?.title).isEqualTo(model.expectedTitle)
-            assertThat(banner?.secondaryButton != null).isEqualTo(model.hasRenewButton)
+            assertThat(banner?.primaryButton != null).isEqualTo(model.hasRenewButton)
             assertThat(detailsModel.uiState.value.isAddFundsEnabled).isEqualTo(model.isAddFundsEnabled)
             assertThat(detailsModel.uiState.value.isSendEnabled).isEqualTo(model.isSendEnabled)
             assertThat(detailsModel.uiState.value.isBalanceUnavailable).isEqualTo(model.isBalanceUnavailable)
@@ -1619,7 +1892,7 @@ internal class MoneyAccountDetailsModelTest {
             advanceUntilIdle()
 
             // Assert
-            val icon = requireNotNull(model.uiState.value.messageBanner?.secondaryButton).iconEnd
+            val icon = requireNotNull(model.uiState.value.messageBanner?.primaryButton).iconEnd
             if (isColdWallet) {
                 assertThat(icon).isInstanceOf(TangemIconUM.Icon::class.java)
             } else {
@@ -1643,7 +1916,7 @@ internal class MoneyAccountDetailsModelTest {
             // Assert
             coVerify(exactly = 1) { moneyAccountStatusFetcher(userWalletId) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
-            assertThat(model.uiState.value.messageBanner?.secondaryButton?.isLoading).isFalse()
+            assertThat(model.uiState.value.messageBanner?.primaryButton?.isLoading).isFalse()
             model.onDestroy()
         }
 
@@ -1662,7 +1935,23 @@ internal class MoneyAccountDetailsModelTest {
             // Assert
             coVerify(exactly = 0) { moneyAccountStatusFetcher(any<UserWalletId>()) }
             verify(exactly = 1) { uiMessageSender.send(match<SnackbarMessage> { true }) }
-            assertThat(model.uiState.value.messageBanner?.secondaryButton?.isLoading).isFalse()
+            assertThat(model.uiState.value.messageBanner?.primaryButton?.isLoading).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN not synced banner WHEN renew session in progress THEN renew button shows progress`() = runTest {
+            // Arrange
+            coEvery { renewTangemPaySessionUseCase(userWalletId) } coAnswers { awaitCancellation() }
+            val model = createModel(activeAccount(balance = balance(), error = MoneyAccountStatusValue.Error.NotSynced))
+            advanceUntilIdle()
+
+            // Act
+            model.renewSession()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.messageBanner?.primaryButton?.isLoading).isTrue()
             model.onDestroy()
         }
 
@@ -1734,7 +2023,7 @@ internal class MoneyAccountDetailsModelTest {
     }
 
     private fun MoneyAccountDetailsModel.renewSession() {
-        requireNotNull(uiState.value.messageBanner?.secondaryButton).onClick()
+        requireNotNull(uiState.value.messageBanner?.primaryButton).onClick()
     }
 
     private fun MoneyAccountDetailsModel.pullToRefresh() {
@@ -1745,16 +2034,20 @@ internal class MoneyAccountDetailsModelTest {
         clearMocks(moneyAccountStatusFetcher, answers = false)
     }
 
-    private fun TestScope.createModel(status: MoneyAccountStatusValue, isOpenedFromKycPush: Boolean = false) =
-        createModel(statuses = flowOf(status), isOpenedFromKycPush = isOpenedFromKycPush)
+    private fun TestScope.createModel(
+        status: MoneyAccountStatusValue,
+        isOpenedFromKycPush: Boolean = false,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) = createModel(statuses = flowOf(status), isOpenedFromKycPush = isOpenedFromKycPush, currency = currency)
 
     private fun TestScope.createModel(
         statuses: Flow<MoneyAccountStatusValue>,
         isOpenedFromKycPush: Boolean = false,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
     ): MoneyAccountDetailsModel {
-        every { moneyAccountStatusSupplier(userWalletId, MoneyAccountCurrency.USD) } returns statuses.map { status ->
+        every { moneyAccountStatusSupplier(userWalletId, currency) } returns statuses.map { status ->
             AccountStatus.Money(
-                account = Account.Money(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD),
+                account = Account.Money(userWalletId = userWalletId, currency = currency),
                 value = status,
             )
         }
@@ -1763,6 +2056,7 @@ internal class MoneyAccountDetailsModelTest {
                 MoneyAccountDetailsComponent.Params(
                     userWalletId = userWalletId,
                     isOpenedFromKycPush = isOpenedFromKycPush,
+                    currency = currency,
                 ),
             ),
             moneyAccountStatusSupplier = moneyAccountStatusSupplier,
@@ -1795,7 +2089,21 @@ internal class MoneyAccountDetailsModelTest {
         val isBalanceUnavailable: Boolean,
     )
 
+    data class EurDocumentModel(@StringRes val title: Int, val expectedUrl: String)
+
     data class AddFundsModel(val balance: MoneyAccountStatusValue.Balance?, val expectedDepositAddress: String?)
+
+    data class YieldSupplyModel(val currency: MoneyAccountCurrency, val expectedCurrency: CryptoCurrency.Token?)
+
+    data class PendingWithdrawalsModel(val currency: MoneyAccountCurrency, val expectedProductInstanceId: String?)
+
+    data class CurrencyModel(
+        val currency: MoneyAccountCurrency,
+        val expectedTitle: TextReference,
+        val expectedSubtitle: TextReference,
+        val expectedProduct: TangemPayProduct,
+        val expectedSupportCurrencyLine: String,
+    )
 
     enum class SupportEntryPoint { ACCOUNT_MENU, BANK_DETAILS_ERROR }
 
@@ -1917,9 +2225,17 @@ internal class MoneyAccountDetailsModelTest {
         amount = BigDecimal.ONE,
     )
 
-    private fun supportEmailType() = FeedbackEmailType.TangemPay.MoneyAccountRequest(
+    private fun supportEmailType(
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ) = FeedbackEmailType.TangemPay.MoneyAccountRequest(
         walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
         customerId = CUSTOMER_ID,
+        currency = currency,
+    )
+
+    private fun usdAddFundsOptions(depositAddress: String?) = MoneyAccountDetailsNavigation.AddFundsOptions(
+        depositAddress = depositAddress,
+        product = TangemPayProduct.BANKING_ACCOUNT,
     )
 
     private fun MoneyAccountDetailsModel.menuItem(title: TextReference) =
@@ -1936,6 +2252,7 @@ internal class MoneyAccountDetailsModelTest {
         const val SUPPORT_ADDRESS = "support@tangem.com"
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val PRODUCT_INSTANCE_ID = "instance-1"
+        const val ORDER_ID = "order-1"
         const val TERMS_URL =
             "https://209ac998-318c-47bf-9d28-3253dc0b1670.filesusr.com/ugd/58afc4_064f2e243c72419ca67e8850338d68aa.pdf"
 

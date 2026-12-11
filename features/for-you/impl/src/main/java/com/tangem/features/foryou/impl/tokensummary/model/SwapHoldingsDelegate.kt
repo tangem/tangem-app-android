@@ -5,6 +5,7 @@ import com.tangem.common.ui.markets.tokenselector.TokenSelectorEntry
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -26,11 +27,12 @@ import kotlinx.coroutines.flow.*
 /**
  * Resolves what the summary token's bottom button can offer: adding the token, topping it up, or swapping it.
  *
- * Holdings of the token are collected from every wallet and kept up to date, so the state settles on its own as
- * balances arrive. What a swap from a holding would run into is [SwapHoldingConverter]'s job, and it is only asked
- * once at least one holding has funds — there is nothing to swap from otherwise. An unavailable holding is kept with
- * its reason rather than dropped, so picking it can explain itself.
+ * Holdings of the token are collected from every wallet — or only from [accountIds] when they are given — and kept up
+ * to date, so the state settles on its own as balances arrive. What a swap from a holding would run into is
+ * [SwapHoldingConverter]'s job, and it is only asked once at least one holding has funds — there is nothing to swap
+ * from otherwise. An unavailable holding is kept with its reason rather than dropped, so picking it can explain itself.
  */
+@Suppress("LongParameterList")
 internal class SwapHoldingsDelegate @AssistedInject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val multiAccountStatusListSupplier: MultiAccountStatusListSupplier,
@@ -38,6 +40,7 @@ internal class SwapHoldingsDelegate @AssistedInject constructor(
     dispatchers: CoroutineDispatcherProvider,
     @Assisted modelScope: CoroutineScope,
     @Assisted private val token: TokenSummaryComponent.Token,
+    @Assisted private val accountIds: Set<AccountId>?,
 ) {
 
     private val rawCurrencyId: CryptoCurrency.RawID? = token.rawCurrencyId
@@ -68,13 +71,16 @@ internal class SwapHoldingsDelegate @AssistedInject constructor(
         return accountLists.flatMap { accountList ->
             val wallet = walletsById[accountList.userWalletId] ?: return@flatMap emptyList()
 
-            accountList.accountStatuses.filterIsInstance<AccountStatus.Personal>().flatMap { accountStatus ->
-                accountStatus.tokenList.flattenCurrencies()
-                    .filter(::matchesSummaryToken)
-                    .map { status ->
-                        TokenSelectorEntry(wallet = wallet, account = accountStatus, currencyStatus = status)
-                    }
-            }
+            accountList.accountStatuses
+                .filterIsInstance<AccountStatus.Personal>()
+                .filter(::isSelectedAccount)
+                .flatMap { accountStatus ->
+                    accountStatus.tokenList.flattenCurrencies()
+                        .filter(::matchesSummaryToken)
+                        .map { status ->
+                            TokenSelectorEntry(wallet = wallet, account = accountStatus, currencyStatus = status)
+                        }
+                }
         }
     }
 
@@ -88,6 +94,9 @@ internal class SwapHoldingsDelegate @AssistedInject constructor(
         }
     }
 
+    private fun isSelectedAccount(accountStatus: AccountStatus.Personal): Boolean =
+        accountIds == null || accountStatus.account.accountId in accountIds
+
     private fun matchesSummaryToken(status: CryptoCurrencyStatus): Boolean {
         val holdingRawId = status.currency.id.rawCurrencyId ?: return false
         val isMatchesRawId = getTokenIdIfL2Network(holdingRawId.value) == summaryTokenId
@@ -100,6 +109,10 @@ internal class SwapHoldingsDelegate @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(modelScope: CoroutineScope, token: TokenSummaryComponent.Token): SwapHoldingsDelegate
+        fun create(
+            modelScope: CoroutineScope,
+            token: TokenSummaryComponent.Token,
+            accountIds: Set<AccountId>?,
+        ): SwapHoldingsDelegate
     }
 }

@@ -7,6 +7,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.event.consumedEvent
@@ -29,7 +30,6 @@ import com.tangem.feature.wallet.child.organizetokens.model.dnd.DragAndDropAdapt
 import com.tangem.feature.wallet.child.organizetokens.model.transformer.OrganizeContentStateTransformer
 import com.tangem.feature.wallet.child.organizetokens.model.transformer.OrganizeDisableBalanceSortingTransformer
 import com.tangem.feature.wallet.child.organizetokens.model.transformer.OrganizeSortingProgressStateTransformer
-import com.tangem.feature.wallet.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.transformer.update
@@ -247,9 +247,9 @@ internal class OrganizeTokensModel @Inject constructor(
                     AnalyticsParam.OnOffState.Off
                 },
                 organizeSortType = if (isSortedByBalance) {
-                    AnalyticsParam.OrganizeSortType.ByBalance
+                    PortfolioOrganizeTokensAnalyticsEvent.OrganizeSortType.ByBalance
                 } else {
-                    AnalyticsParam.OrganizeSortType.Manually
+                    PortfolioOrganizeTokensAnalyticsEvent.OrganizeSortType.Manually
                 },
             ),
         )

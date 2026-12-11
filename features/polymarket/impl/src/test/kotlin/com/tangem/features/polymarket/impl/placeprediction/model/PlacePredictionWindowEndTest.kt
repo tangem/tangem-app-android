@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.usecase.WINDOW_END_CHECK_MILLIS
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionNotificationUM
@@ -140,7 +141,7 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
 
         // Assert
         assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.MarketClosed)
-        coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any(), any()) }
     }
 
     @Test
@@ -162,7 +163,7 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
             // Assert
             val state = model.uiState.value
             coVerify(exactly = 1) { signOrderInteractor(request = match { it.closesAtMillis == WINDOW_END_MILLIS }) }
-            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), any()) }
             verify(exactly = 0) { messageSender.send(any()) }
             assertThat(state.submit).isEqualTo(SubmitUM.Idle)
             assertThat(state.notifications).contains(PredictionNotificationUM.MarketClosed)
@@ -410,7 +411,11 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
             // Assert
             verify(exactly = 1) {
                 router.replaceCurrent(
-                    PolymarketRoute.EventDetails(eventId = NEXT_EVENT_ID, userWalletId = USER_WALLET_ID),
+                    PolymarketRoute.EventDetails(
+                        eventId = NEXT_EVENT_ID,
+                        userWalletId = USER_WALLET_ID,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = NEXT_EVENT_ID),
+                    ),
                     any(),
                 )
             }
@@ -465,7 +470,7 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
         serverNowMillis = { startMillis + testScheduler.currentTime + clockSkewMillis }
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns isToggleOn
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns event.right()
-        coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns createPlaceResult().right()
+        coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns createPlaceResult().right()
     }
 
     private fun TestScope.openQuotedOrder(): PlacePredictionOrderModel {

@@ -26,11 +26,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.userwallet.CardImage
 import com.tangem.common.ui.userwallet.UserWalletItem
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.TangemSwitch
 import com.tangem.core.ui.components.block.BlockCard
@@ -38,9 +38,6 @@ import com.tangem.core.ui.components.block.BlockItem
 import com.tangem.core.ui.components.block.BlockItemColors
 import com.tangem.core.ui.components.buttons.SecondarySmallButton
 import com.tangem.core.ui.components.buttons.SmallButtonConfig
-import com.tangem.core.ui.components.items.DescriptionItem
-import com.tangem.core.ui.components.notifications.Notification
-import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resolveReference
@@ -53,10 +50,10 @@ import com.tangem.feature.walletsettings.entity.AccountReorderUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsUM
-import com.tangem.feature.walletsettings.impl.R
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WalletSettingsScreen(
@@ -136,13 +133,7 @@ private fun Content(state: WalletSettingsUM, modifier: Modifier = Modifier) {
                     modifier = itemModifier,
                     model = item,
                 )
-                is WalletSettingsItemUM.DescriptionWithMore -> DescriptionWithMoreBlock(
-                    modifier = itemModifier,
-                    model = item,
-                    yOffset = DESCRIPTION_OFFSET,
-                    onDescriptionClick = item.onClick,
-                )
-                is WalletSettingsItemUM.NotificationPermission -> NotificationAlertBlock(
+                is WalletSettingsItemUM.ExportHistory -> ExportHistoryBlock(
                     modifier = itemModifier,
                     model = item,
                 )
@@ -306,18 +297,6 @@ private fun SwitchBlock(model: WalletSettingsItemUM.WithSwitch, modifier: Modifi
 }
 
 @Composable
-private fun NotificationAlertBlock(model: WalletSettingsItemUM.NotificationPermission, modifier: Modifier = Modifier) {
-    Notification(
-        config = NotificationConfig(
-            title = model.title,
-            subtitle = model.description,
-            iconResId = R.drawable.ic_alert_triangle_20,
-        ),
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun AccountsHeader(model: WalletSettingsAccountsUM.Header, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier
@@ -458,7 +437,7 @@ private fun AddAccountRow(model: WalletSettingsAccountsUM.Footer.AddAccountUM, m
             Icon(
                 modifier = Modifier.size(18.dp),
                 tint = iconTint,
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_plus_24),
+                imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_plus_24),
                 contentDescription = null,
             )
         }
@@ -471,26 +450,7 @@ private fun AddAccountRow(model: WalletSettingsAccountsUM.Footer.AddAccountUM, m
     }
 }
 
-@Composable
-private fun DescriptionWithMoreBlock(
-    model: WalletSettingsItemUM.DescriptionWithMore,
-    onDescriptionClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    yOffset: Dp = 0.dp,
-) {
-    DescriptionItem(
-        modifier = modifier
-            .offset(y = yOffset)
-            .padding(horizontal = 12.dp),
-        description = model.text,
-        hasFullDescription = true,
-        onReadMoreClick = onDescriptionClick,
-    )
-}
-
-private val DESCRIPTION_OFFSET = (-8).dp
-
-private val walletSettingsBlockCardColors: CardColors
+internal val walletSettingsBlockCardColors: CardColors
     @Composable
     @ReadOnlyComposable
     get() = CardColors(

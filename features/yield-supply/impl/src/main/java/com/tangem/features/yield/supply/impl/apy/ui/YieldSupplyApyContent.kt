@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.SpacerH16
@@ -56,10 +57,10 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.res.TangemThemeRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_triangle_up_12
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.chart.entity.YieldSupplyChartIncentiveUM
 import com.tangem.features.yield.supply.impl.chart.entity.YieldSupplyChartPeriod
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 /** Never rendered as text: it only gives a shimmer the width a rate would take, so the row keeps its height. */
 private const val RATE_PLACEHOLDER = "0.00%"
@@ -188,7 +189,7 @@ private fun PlainRateDescription() {
                 ),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_aave_22),
+                    painter = painterResource(id = CoreUiR.drawable.img_aave_22),
                     contentDescription = null,
                 )
             },
@@ -298,7 +299,7 @@ private fun PlainApyChart(
                     TextShimmer(text = RATE_PLACEHOLDER, style = TangemTheme.typography.body1)
                 } else {
                     Icon(
-                        painter = painterResource(R.drawable.ic_arrow_up_8),
+                        painter = painterResource(CoreUiR.drawable.ic_arrow_up_8),
                         tint = TangemTheme.colors3.text.accent.blue,
                         contentDescription = null,
                         modifier = Modifier

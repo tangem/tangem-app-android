@@ -22,7 +22,7 @@ internal class GetMarketsAddFundsButtonVariantUseCase @Inject constructor(
     }
 
     private companion object {
-        const val AMPLITUDE_ID = "twi_1975_markets_add_funds_button"
+        const val AMPLITUDE_ID = "twi_1975_market_chart_change_add_funds"
         const val TREATMENT_VALUE = "treatment"
         const val CONTROL_VALUE = "control"
     }

@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.tangempay.model.CustomerSummary
 import com.tangem.domain.tangempay.model.MoneyAccountActivationState
+import com.tangem.domain.tangempay.model.MoneyAccountEurActivationState
 import com.tangem.domain.tangempay.model.PaymentAccountActivationState
 import com.tangem.domain.tangempay.model.TangemPayCustomerState
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -159,7 +160,8 @@ internal class ProductActivationTrackerTest {
             name = "former customer with a closed account",
             state = TangemPayCustomerState.Former(
                 paymentAccount = PaymentAccountActivationState.Completed(cards = CARDS),
-                moneyAccount = MoneyAccountActivationState.Deactivated,
+                moneyAccountUsd = MoneyAccountActivationState.Deactivated,
+                moneyAccountEur = null,
             ),
             orderedProducts = BOTH,
             expectedOnState = listOf(event(Product.CARD, ActivationResult.ACTIVE)),
@@ -172,20 +174,70 @@ internal class ProductActivationTrackerTest {
             expectedOnState = listOf(event(Product.CARD, ActivationResult.ACTIVE)),
         ),
         StateModel(
-            name = "eur account ordered",
-            state = BOTH_ACTIVE,
-            orderedProducts = BOTH + TangemPayProduct.BANKING_ACCOUNT_EUR,
-            expectedOnState = listOf(
-                event(Product.CARD, ActivationResult.ACTIVE),
-                event(Product.ACCOUNT, ActivationResult.ACTIVE),
-            ),
+            name = "eur account active while the card and the usd account are active too",
+            state = BOTH_ACTIVE.copy(moneyAccountEur = MoneyAccountEurActivationState.Completed),
+            orderedProducts = EUR,
+            expectedOnState = listOf(eurEvent(ActivationResult.ACTIVE)),
         ),
         StateModel(
-            name = "only eur account ordered",
-            state = TangemPayCustomerState.KycRequired,
-            orderedProducts = setOf(TangemPayProduct.BANKING_ACCOUNT_EUR),
+            name = "eur account declined by the provider",
+            state = eurAccount(
+                MoneyAccountEurActivationState.Failed(
+                    reason = CustomerSummary.MoneyAccountEur.Activation.FailureReason.MOONPAY_REJECTED,
+                ),
+            ),
+            orderedProducts = EUR,
+            expectedOnState = listOf(eurEvent(ActivationResult.FAILED, ActivationFailureReason.PROVIDER_DECLINED)),
+        ),
+        StateModel(
+            name = "eur account order expired",
+            state = eurAccount(
+                MoneyAccountEurActivationState.Failed(
+                    reason = CustomerSummary.MoneyAccountEur.Activation.FailureReason.EXPIRED,
+                ),
+            ),
+            orderedProducts = EUR,
+            expectedOnState = listOf(eurEvent(ActivationResult.FAILED, ActivationFailureReason.OTHER)),
+        ),
+        StateModel(
+            name = "eur account failed technically",
+            state = eurAccount(
+                MoneyAccountEurActivationState.Failed(
+                    reason = CustomerSummary.MoneyAccountEur.Activation.FailureReason.TECHNICAL,
+                ),
+            ),
+            orderedProducts = EUR,
+            expectedOnState = listOf(eurEvent(ActivationResult.FAILED, ActivationFailureReason.OTHER)),
+        ),
+        StateModel(
+            name = "eur account unavailable",
+            state = eurAccount(MoneyAccountEurActivationState.Unavailable),
+            orderedProducts = EUR,
+            expectedOnState = listOf(eurEvent(ActivationResult.FAILED, ActivationFailureReason.UNAVAILABLE)),
+        ),
+        StateModel(
+            name = "eur account waiting on a declined verification",
+            state = eurAccount(MoneyAccountEurActivationState.AwaitingKyc(kycStatus = CustomerSummary.KycStatus.DECLINED)),
+            orderedProducts = EUR,
+            expectedOnState = listOf(eurEvent(ActivationResult.FAILED, ActivationFailureReason.OTHER)),
+        ),
+        StateModel(
+            name = "eur account waiting for the terms",
+            state = eurAccount(
+                MoneyAccountEurActivationState.Issuing(
+                    step = MoneyAccountEurActivationState.Issuing.Step.AWAITING_TERMS_ACCEPTANCE,
+                ),
+            ),
+            orderedProducts = EUR,
             expectedOnState = emptyList(),
-            expectedOnStop = emptyList(),
+            expectedOnStop = listOf(eurEvent(ActivationResult.POLLING_STOPPED)),
+        ),
+        StateModel(
+            name = "eur account missing from the summary",
+            state = BOTH_ACTIVE,
+            orderedProducts = EUR,
+            expectedOnState = emptyList(),
+            expectedOnStop = listOf(eurEvent(ActivationResult.POLLING_STOPPED)),
         ),
         StateModel(
             name = "verification declined",
@@ -244,25 +296,42 @@ internal class ProductActivationTrackerTest {
         result: ActivationResult,
         failureReason: ActivationFailureReason? = null,
         sinceOrder: Duration = Duration.ZERO,
+        isEurAccount: Boolean = false,
     ) = TangemPayAnalyticsEvents.ProductActivationFinished(
         product = product,
         result = result,
         failureReason = failureReason,
         sinceOrder = sinceOrder,
         plan = null,
+        isEurAccount = isEurAccount,
     )
+
+    private fun eurEvent(result: ActivationResult, failureReason: ActivationFailureReason? = null) =
+        event(product = Product.ACCOUNT, result = result, failureReason = failureReason, isEurAccount = true)
 
     private companion object {
         val CARDS = CustomerSummary.Cards(active = 1, frozen = 0, pending = 0)
         val BOTH = setOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT)
+        val EUR = setOf(TangemPayProduct.BANKING_ACCOUNT_EUR)
         val BOTH_ACTIVE = TangemPayCustomerState.Accounts(
             paymentAccount = PaymentAccountActivationState.Completed(cards = CARDS),
-            moneyAccount = MoneyAccountActivationState.Completed,
+            moneyAccountUsd = MoneyAccountActivationState.Completed,
+            moneyAccountEur = null,
         )
 
         fun accounts(
             paymentAccount: PaymentAccountActivationState,
             moneyAccount: MoneyAccountActivationState,
-        ) = TangemPayCustomerState.Accounts(paymentAccount = paymentAccount, moneyAccount = moneyAccount)
+        ) = TangemPayCustomerState.Accounts(
+            paymentAccount = paymentAccount,
+            moneyAccountUsd = moneyAccount,
+            moneyAccountEur = null,
+        )
+
+        fun eurAccount(moneyAccountEur: MoneyAccountEurActivationState) = TangemPayCustomerState.Accounts(
+            paymentAccount = PaymentAccountActivationState.Completed(cards = CARDS),
+            moneyAccountUsd = MoneyAccountActivationState.NotStarted,
+            moneyAccountEur = moneyAccountEur,
+        )
     }
 }

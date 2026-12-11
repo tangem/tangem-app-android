@@ -8,7 +8,7 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class JointOperationRefusalMessagesTest {
@@ -26,8 +26,8 @@ internal class JointOperationRefusalMessagesTest {
         actual.firstAction.onClick()
 
         // Assert
-        assertThat(actual.title).isEqualTo(res(CoreUiR.string.joint_operation_cancel_alert_title))
-        assertThat(actual.firstAction.title).isEqualTo(res(CoreUiR.string.common_confirm))
+        assertThat(actual.title).isEqualTo(res(CoreResR.string.joint_operation_cancel_alert_title))
+        assertThat(actual.firstAction.title).isEqualTo(res(CoreResR.string.common_confirm))
         assertThat(actual.firstAction.isWarning).isTrue()
         assertThat(actual.secondAction?.title).isEqualTo(cancel())
         assertThat(confirmed).isTrue()
@@ -43,8 +43,8 @@ internal class JointOperationRefusalMessagesTest {
         actual.secondAction?.onClick?.invoke()
 
         // Assert
-        assertThat(actual.title).isEqualTo(res(CoreUiR.string.joint_operation_decline_alert_title))
-        assertThat(actual.firstAction.title).isEqualTo(res(CoreUiR.string.common_decline))
+        assertThat(actual.title).isEqualTo(res(CoreResR.string.joint_operation_decline_alert_title))
+        assertThat(actual.firstAction.title).isEqualTo(res(CoreResR.string.common_decline))
         assertThat(confirmed).isFalse()
     }
 
@@ -54,7 +54,7 @@ internal class JointOperationRefusalMessagesTest {
         val actual = requireNotNull(messages.error(JointOperationRejectError.ThresholdReached))
 
         // Assert
-        assertThat(actual.firstAction.title).isEqualTo(res(CoreUiR.string.common_got_it))
+        assertThat(actual.firstAction.title).isEqualTo(res(CoreResR.string.common_got_it))
         assertThat(actual.secondAction).isNull()
     }
 
@@ -72,15 +72,15 @@ internal class JointOperationRefusalMessagesTest {
         ErrorModel(error = JointOperationRejectError.OperationNotFound, expectedTitle = null),
         ErrorModel(
             error = JointOperationRejectError.ThresholdReached,
-            expectedTitle = res(CoreUiR.string.joint_operation_threshold_reached_title),
+            expectedTitle = res(CoreResR.string.joint_operation_threshold_reached_title),
         ),
         ErrorModel(error = JointOperationRejectError.NotAMember, expectedTitle = errorTitle()),
         ErrorModel(error = JointOperationRejectError.Failed(IllegalStateException()), expectedTitle = errorTitle()),
     )
 
-    private fun cancel(): TextReference = res(CoreUiR.string.common_cancel)
+    private fun cancel(): TextReference = res(CoreResR.string.common_cancel)
 
-    private fun errorTitle(): TextReference = res(CoreUiR.string.common_error)
+    private fun errorTitle(): TextReference = res(CoreResR.string.common_error)
 
     private fun res(id: Int): TextReference = resourceReference(id)
 

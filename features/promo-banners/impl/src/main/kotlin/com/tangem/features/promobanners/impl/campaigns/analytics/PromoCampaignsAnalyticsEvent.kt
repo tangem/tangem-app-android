@@ -2,10 +2,7 @@ package com.tangem.features.promobanners.impl.campaigns.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.CAMPAIGN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.REASON
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SCREEN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AnalyticsParam.Key.WALLETS_COUNT
@@ -110,3 +107,7 @@ private val PromoMatchMode.analyticsName: String
         PromoMatchMode.Strict -> "Strict"
         PromoMatchMode.LinkedWallet -> "Linked Wallet"
     }
+
+private const val CAMPAIGN = "Campaign"
+private const val SCREEN = "Screen"
+private const val REASON = "Reason"

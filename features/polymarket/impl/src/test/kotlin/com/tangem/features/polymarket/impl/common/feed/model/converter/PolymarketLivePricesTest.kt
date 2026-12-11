@@ -108,7 +108,7 @@ internal class PolymarketLivePricesTest {
         // Arrange
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
-            {}, { event, market, asset -> clicks += Triple(event, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
+            {}, { event, market, asset -> clicks += Triple(event.id, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
         val event = event()
         val refreshed = event.copy(title = "New title", markets = event.markets.map { market ->
@@ -150,7 +150,7 @@ internal class PolymarketLivePricesTest {
         val quotes = asks.mapValues { (id, ask) -> quote(ask).copy(assetId = id) }
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
-            {}, { id, market, asset -> clicks += Triple(id, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
+            {}, { event, market, asset -> clicks += Triple(event.id, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
         // Act
@@ -159,7 +159,7 @@ internal class PolymarketLivePricesTest {
         val ended = converter.convert(event.copy(isLive = true), game.copy(isLive = false, isEnded = true), quotes)
 
         // Assert
-        assertThat(actual.sports?.isLive).isFalse()
+        assertThat(actual.sports?.isLiveBadgeShown).isFalse()
         assertThat(actual.rows.single().outcomes.map { it.price })
             .containsExactly(stringReference("36¢"), stringReference("32¢"), stringReference("34¢")).inOrder()
         assertThat(clicks).containsExactly(

@@ -58,6 +58,7 @@ internal class PolymarketCryptoEventUMConverter(
         state: PolymarketCryptoEventState.Content,
         isDescriptionExpanded: Boolean,
         quickBetAssetId: String? = null,
+        isBalanceHidden: Boolean = false,
     ): PolymarketCryptoEventUM.Content {
         val event = state.windows.shown
         val window = state.windows.window
@@ -70,7 +71,7 @@ internal class PolymarketCryptoEventUMConverter(
             title = stringReference(event.title),
             iconUrl = event.iconUrl,
             categoryLabel = categoryLabel?.let(::stringReference),
-            isLive = phase == PolymarketCryptoWindowPhase.LIVE,
+            isLive = phase == PolymarketCryptoWindowPhase.LIVE && !state.isPriceStale,
             isEnded = phase == PolymarketCryptoWindowPhase.ENDED,
             countdown = convertCountdown(window, phase, state.nowMillis),
             priceToBeat = convertPriceToBeat(state, digits),
@@ -94,7 +95,7 @@ internal class PolymarketCryptoEventUMConverter(
             footer = PolymarketCryptoFooterUM(
                 result = result?.title.takeIf { resultInBody == null },
                 liveLink = convertLiveLink(state),
-                outcomes = convertOutcomes(state, quickBetAssetId),
+                outcomes = convertOutcomes(state, quickBetAssetId, isBalanceHidden),
             ),
             description = event.description.takeIf(String::isNotBlank)?.let(::stringReference),
             isDescriptionExpanded = isDescriptionExpanded,
@@ -195,6 +196,12 @@ internal class PolymarketCryptoEventUMConverter(
         val priceToBeat = window.priceToBeat?.takeIf { it.signum() >= 0 }
         val points = chartPointsOf(state.points)
         val referencePrice = priceToBeat?.toDouble() ?: points.lastOrNull()?.price ?: 0.0
+        val windowEndMillis = window.end.toEpochMilli()
+        val freezeAtMillis = if (state.isPriceStale) {
+            points.lastOrNull()?.timestampMillis?.coerceAtMost(windowEndMillis) ?: windowEndMillis
+        } else {
+            windowEndMillis
+        }
         return PolymarketCryptoBodyUM.Chart(
             // The same feed goes on from one window to the next, so the chart starts over only with the feed.
             chartId = window.priceFeed?.run { "$channel:$symbol:$provider:$windowSeconds" } ?: state.windows.shown.id,
@@ -204,7 +211,7 @@ internal class PolymarketCryptoEventUMConverter(
                 val target = PolymarketCryptoPriceFormat.format(price, digits)
                 resourceReference(R.string.prediction_crypto_target, wrappedList(target))
             } ?: TextReference.EMPTY,
-            freezeAtMillis = window.end.toEpochMilli(),
+            freezeAtMillis = freezeAtMillis,
             minimumPriceSpan = referencePrice * MINIMUM_PRICE_SPAN_SHARE,
         )
     }
@@ -259,6 +266,7 @@ internal class PolymarketCryptoEventUMConverter(
     private fun convertOutcomes(
         state: PolymarketCryptoEventState.Content,
         quickBetAssetId: String?,
+        isBalanceHidden: Boolean,
     ): ImmutableList<PolymarketCryptoOutcomeUM> {
         val market = state.windows.shown.markets.firstOrNull()
             ?.takeIf { state.phase != PolymarketCryptoWindowPhase.ENDED }
@@ -274,7 +282,8 @@ internal class PolymarketCryptoEventUMConverter(
                 accent = polymarketOutcomeAccent(outcomeIndex = index, outcome = outcome.title),
                 isEnabled = options.isNotEmpty() && !isMenuOpen,
                 hasPrediction = state.hasPrediction(assetId = outcome.assetId),
-                quickBet = options.takeIf { isMenuOpen }?.let(PolymarketCryptoQuickBetUMConverter::convert),
+                quickBet = options.takeIf { isMenuOpen }
+                    ?.let { PolymarketCryptoQuickBetUMConverter.convert(it, isBalanceHidden) },
             )
         }.toImmutableList()
     }

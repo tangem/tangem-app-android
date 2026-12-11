@@ -9,7 +9,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import javax.inject.Inject
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class TangemPayCardAuthenticator @Inject constructor(
     private val biometricAuthManager: BiometricAuthManager,
@@ -45,20 +45,20 @@ internal class TangemPayCardAuthenticator @Inject constructor(
             BiometricAuthError.Unknown,
             -> {
                 uiMessageSender.send(
-                    message = SnackbarMessage(resourceReference(CoreUiR.string.common_unknown_error)),
+                    message = SnackbarMessage(resourceReference(CoreResR.string.common_unknown_error)),
                 )
             }
             BiometricAuthError.LockedOutPermanently -> {
                 uiMessageSender.send(
                     message = SnackbarMessage(
-                        resourceReference(CoreUiR.string.biometric_lockout_permanent_warning_title),
+                        resourceReference(CoreResR.string.biometric_lockout_permanent_warning_title),
                     ),
                 )
             }
             BiometricAuthError.SecurityUpdateRequired -> {
                 uiMessageSender.send(
                     message = SnackbarMessage(
-                        resourceReference(CoreUiR.string.alert_authentication_error_message),
+                        resourceReference(CoreResR.string.alert_authentication_error_message),
                     ),
                 )
             }

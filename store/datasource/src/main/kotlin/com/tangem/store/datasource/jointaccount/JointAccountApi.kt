@@ -10,6 +10,7 @@ import com.tangem.store.datasource.jointaccount.models.IssueJointAccountInviteRe
 import com.tangem.store.datasource.jointaccount.models.JointAccountDto
 import com.tangem.store.datasource.jointaccount.models.JointAccountInvitePreviewDto
 import com.tangem.store.datasource.jointaccount.models.JointAccountIssuedInviteDto
+import com.tangem.store.datasource.jointaccount.models.JointFeeRecipientDto
 import com.tangem.store.datasource.jointaccount.models.JointOperationDto
 import com.tangem.store.datasource.jointaccount.models.JointOperationHistoryDeltaResponse
 import com.tangem.store.datasource.jointaccount.models.JointOperationHistoryItemDto
@@ -178,4 +179,13 @@ interface JointAccountApi {
         @Path("operationId") operationId: String,
         @Header("If-None-Match") eTag: String? = null,
     ): ApiResponse<JointOperationHistoryItemDto>
+
+    /**
+     * The treasury of the backend's environment, one for every network (v1.8). The path has no wallet: any valid
+     * session reads it.
+     *
+     * Errors: 502 — the transaction service did not answer, the request can be repeated.
+     */
+    @GET("api/v1/joint-accounts/config/fee-recipient")
+    suspend fun getFeeRecipient(): ApiResponse<JointFeeRecipientDto>
 }

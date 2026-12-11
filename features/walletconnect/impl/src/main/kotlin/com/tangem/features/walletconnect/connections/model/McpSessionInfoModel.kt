@@ -6,6 +6,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
@@ -17,7 +18,6 @@ import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.features.walletconnect.connections.entity.McpSessionInfoUM
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.joda.time.DateTime
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @ModelScoped
 internal class McpSessionInfoModel @Inject constructor(
@@ -97,7 +98,7 @@ internal class McpSessionInfoModel @Inject constructor(
                 messageSender.send(
                     SnackbarMessage(
                         message = resourceReference(R.string.mcp_session_revoked),
-                        startIconId = R.drawable.ic_success_20,
+                        startIconId = CoreUiR.drawable.ic_success_20,
                         isIconTinted = false,
                     ),
                 )

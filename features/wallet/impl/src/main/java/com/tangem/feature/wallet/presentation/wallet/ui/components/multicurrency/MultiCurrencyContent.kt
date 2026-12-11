@@ -31,15 +31,13 @@ import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
-import com.tangem.common.ui.tokens.NonContentItemContent
 import com.tangem.common.ui.tokens.SlideInItemVisibility
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.toBoxSize
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.tokenlist.NON_CONTENT_TOKENS_LIST_KEY
-import com.tangem.core.ui.components.tokenlist.TokenListItem
-import com.tangem.core.ui.components.tokenlist.state.TokensListItemUM
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
 import com.tangem.core.ui.ds.row.header.TangemHeaderRow
 import com.tangem.core.ui.ds.row.internal.TangemRowTailUM
@@ -54,6 +52,7 @@ import com.tangem.core.ui.ds2.expandable.EXPANDABLE_ROW_REVEAL_DURATION_MILLIS
 import com.tangem.core.ui.ds2.expandable.ExpandableRowRevealItem
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow as TangemTokenRowV2
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
@@ -61,43 +60,11 @@ import com.tangem.core.ui.test.MainScreenTestTags
 import com.tangem.core.ui.utils.ProvideSharedTransitionScope
 import com.tangem.core.ui.utils.lazyListItemPosition
 import com.tangem.core.ui.utils.sharedBoundsSafely
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokensListItemUM2
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListState
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListUM
 import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
-
-/**
- * LazyList extension for [WalletTokensListState]
- *
- * @param state    state
- * @param modifier modifier
- *
-[REDACTED_AUTHOR]
- */
-internal fun LazyListScope.tokensListItems(
-    state: WalletTokensListState,
-    modifier: Modifier = Modifier,
-    isBalanceHidden: Boolean,
-) {
-    when (state) {
-        is WalletTokensListState.ContentState.PortfolioContent -> portfolioContentItems(
-            items = state.items,
-            isBalanceHidden = isBalanceHidden,
-            modifier = modifier,
-        )
-        is WalletTokensListState.ContentState.Content,
-        is WalletTokensListState.ContentState.Loading,
-        is WalletTokensListState.ContentState.Locked,
-        -> contentItems(
-            items = state.items,
-            isBalanceHidden = isBalanceHidden,
-            modifier = modifier,
-        )
-        WalletTokensListState.Empty -> nonContentItem(modifier = modifier)
-    }
-}
 
 /**
  * LazyList extension for [WalletTokensListState]
@@ -636,33 +603,6 @@ private fun TangemTokenRowV2.State.withLongClick(onLongClick: () -> Unit): Tange
     -> this
 }
 
-private fun LazyListScope.contentItems(
-    items: ImmutableList<TokensListItemUM>,
-    modifier: Modifier = Modifier,
-    isBalanceHidden: Boolean,
-) {
-    itemsIndexed(
-        items = items,
-        key = { _, item -> item.id },
-        contentType = { _, item -> item::class.java },
-        itemContent = { index, item ->
-            TokenListItem(
-                state = item,
-                isBalanceHidden = isBalanceHidden,
-                modifier = modifier
-                    .roundedShapeItemDecoration(
-                        currentIndex = index,
-                        lastIndex = items.lastIndex,
-                        backgroundColor = TangemTheme.colors3.bg.secondary,
-                        radius = 18.dp,
-                    )
-                    .testTag(MainScreenTestTags.TOKEN_LIST_ITEM)
-                    .semantics { lazyListItemPosition = index },
-            )
-        },
-    )
-}
-
 @Suppress("MagicNumber", "ReusedModifierInstance", "LongMethod")
 @Composable
 internal fun PortfolioRowItem(
@@ -771,7 +711,7 @@ internal fun PortfolioRowItem(
                         ?.text?.orMaskWithStars(isBalanceHidden),
                     titleContent = composables.title,
                     headContent = composables.icon,
-                    tailUM = TangemRowTailUM.Icon(R.drawable.ic_minimize_24),
+                    tailUM = TangemRowTailUM.Icon(CoreUiR.drawable.ic_minimize_24),
                     onItemClick = item.tokenRowUM.onItemClick,
                 )
             } else {
@@ -791,19 +731,6 @@ class SharedTokenRowComposables(
     val title: @Composable (Modifier) -> Unit,
     val icon: @Composable (Modifier) -> Unit,
 )
-
-private fun LazyListScope.nonContentItem(modifier: Modifier = Modifier) {
-    item(
-        key = NON_CONTENT_TOKENS_LIST_KEY,
-        contentType = NON_CONTENT_TOKENS_LIST_KEY,
-    ) {
-        NonContentItemContent(
-            modifier = modifier
-                .animateItem(fadeInSpec = null, fadeOutSpec = null)
-                .padding(top = 96.dp),
-        )
-    }
-}
 
 private fun LazyListScope.nonContentItem2(onEmptyClick: () -> Unit, modifier: Modifier = Modifier) {
     item(
@@ -856,7 +783,7 @@ internal fun NonContentItemContentV2(textColor: Color, modifier: Modifier = Modi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_empty_64),
+            painter = painterResource(id = CoreUiR.drawable.ic_empty_64),
             contentDescription = null,
             modifier = Modifier.size(64.dp),
             tint = TangemTheme.colors3.icon.tertiary,

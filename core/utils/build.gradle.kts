@@ -1,6 +1,6 @@
 plugins {
     alias(deps.plugins.kotlin.jvm)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     id("configuration")
 }
@@ -8,7 +8,7 @@ dependencies {
 
     // region DI
     implementation(deps.hilt.core)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region Kotlin

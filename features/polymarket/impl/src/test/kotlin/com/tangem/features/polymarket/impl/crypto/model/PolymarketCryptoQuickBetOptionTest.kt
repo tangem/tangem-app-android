@@ -24,18 +24,19 @@ internal class PolymarketCryptoQuickBetOptionTest {
     inner class Of {
 
         @Test
-        fun `GIVEN a price and no position WHEN of THEN the three stakes with their payouts and a custom one`() {
+        fun `GIVEN a price and no position WHEN of THEN the four stakes with their payouts and a custom one`() {
             // Act
             val actual = PolymarketCryptoQuickBetOption.of(buyPrice = BigDecimal("0.5"), bestBid = null, position = null)
 
             // Assert
             assertThat(actual.payouts()).containsExactly(
-                "10" to "20",
-                "25" to "50",
-                "50" to "100",
+                "20" to "40",
+                "100" to "200",
+                "500" to "1000",
+                "1000" to "2000",
             ).inOrder()
             assertThat(actual.last()).isEqualTo(CustomAmount)
-            assertThat(actual).hasSize(4)
+            assertThat(actual).hasSize(5)
         }
 
         @ParameterizedTest
@@ -45,7 +46,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             val actual = PolymarketCryptoQuickBetOption.of(buyPrice = BigDecimal(price), bestBid = null, position = null)
 
             // Assert
-            assertThat(actual.filterIsInstance<Buy>().map(Buy::payout)).containsExactly(null, null, null)
+            assertThat(actual.filterIsInstance<Buy>().map(Buy::payout)).containsExactly(null, null, null, null)
         }
 
         private fun provideTestModels() = listOf("0", "-0.1", "1", "1.2")
@@ -87,7 +88,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             )
 
             // Assert
-            assertThat(actual).hasSize(5)
+            assertThat(actual).hasSize(6)
             assertThat(actual.last()).isInstanceOf(CashOut::class.java)
         }
 
@@ -102,7 +103,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             )
 
             // Assert
-            assertThat(actual).hasSize(5)
+            assertThat(actual).hasSize(6)
             assertThat(actual.last()).isEqualTo(Confirming)
         }
 
@@ -181,7 +182,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             val actual = state.quickBetOptions(assetId = "up-1")
 
             // Assert
-            assertThat(actual.payouts().first()).isEqualTo("10" to "20")
+            assertThat(actual.payouts().first()).isEqualTo("20" to "40")
             assertThat((actual.last() as CashOut).proceeds?.toPlainString()).isEqualTo("4.0")
         }
 
@@ -215,7 +216,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             val actual = state.quickBetOptions(assetId = "up-1")
 
             // Assert
-            assertThat(actual.payouts().first()).isEqualTo("10" to "40")
+            assertThat(actual.payouts().first()).isEqualTo("20" to "80")
             assertThat(actual.last()).isEqualTo(CashOut(proceeds = null, profit = null))
         }
 

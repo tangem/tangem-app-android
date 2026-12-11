@@ -23,4 +23,12 @@ internal object CustomerIoModule {
 
         return setOf(CustomerIoAnalyticsHandler(CustomerIoClient(application = application, cdpApiKey = cdpApiKey)))
     }
+
+    @Provides
+    @ElementsIntoSet
+    fun providePushOpenedObserver(config: AnalyticsEnvironmentConfig): Set<Application.ActivityLifecycleCallbacks> {
+        if (config.customerIoCdpApiKey.isNullOrBlank()) return emptySet()
+
+        return setOf(CustomerIoPushOpenedObserver())
+    }
 }

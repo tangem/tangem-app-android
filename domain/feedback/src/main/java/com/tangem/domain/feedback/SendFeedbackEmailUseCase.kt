@@ -3,6 +3,7 @@ package com.tangem.domain.feedback
 import android.content.res.Resources
 import arrow.core.Either
 import arrow.core.right
+import com.tangem.core.res.R
 import com.tangem.core.res.getStringSafe
 import com.tangem.domain.feedback.models.FeedbackEmail
 import com.tangem.domain.feedback.models.FeedbackEmailType

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.notifications.Notification
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.TextReference
@@ -15,8 +16,8 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.blockaid.BlockAidNotificationUM
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun WcTransactionCheckErrorItem(notification: BlockAidNotificationUM, modifier: Modifier = Modifier) {
@@ -62,7 +63,7 @@ private fun WcTransactionCheckErrorItemPreview() {
             WcTransactionCheckErrorItem(
                 BlockAidNotificationUM(
                     type = BlockAidNotificationUM.Type.ERROR,
-                    title = TextReference.Res(R.string.wc_malicious_transaction),
+                    title = TextReference.Res(CoreResR.string.wc_malicious_transaction),
                     text = TextReference.Str("The transaction approves erc20 tokens to a known malicious address"),
                 ),
             )

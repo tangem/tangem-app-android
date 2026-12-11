@@ -2,7 +2,7 @@ package com.tangem.common.ui.notifications
 
 import androidx.compose.runtime.Immutable
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -13,6 +13,7 @@ import com.tangem.core.ui.format.bigdecimal.shorted
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyWarning
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Immutable
 sealed class NotificationUM(val config: NotificationConfig) {
@@ -20,7 +21,7 @@ sealed class NotificationUM(val config: NotificationConfig) {
     open class Error(
         title: TextReference,
         subtitle: TextReference,
-        iconResId: Int = R.drawable.ic_alert_24,
+        iconResId: Int = CoreUiR.drawable.ic_alert_24,
         buttonState: NotificationConfig.ButtonsState? = null,
         onCloseClick: (() -> Unit)? = null,
     ) : NotificationUM(
@@ -231,7 +232,7 @@ sealed class NotificationUM(val config: NotificationConfig) {
     open class Warning(
         title: TextReference?,
         subtitle: TextReference,
-        iconResId: Int = R.drawable.img_attention_20,
+        iconResId: Int = CoreUiR.drawable.img_attention_20,
         buttonsState: NotificationConfig.ButtonsState? = null,
         shouldShowArrowIcon: Boolean = false,
         onClick: (() -> Unit)? = null,
@@ -341,7 +342,7 @@ sealed class NotificationUM(val config: NotificationConfig) {
     open class Info(
         title: TextReference,
         subtitle: TextReference,
-        iconResId: Int = R.drawable.ic_alert_circle_24,
+        iconResId: Int = CoreUiR.drawable.ic_alert_circle_24,
         buttonsState: NotificationConfig.ButtonsState? = null,
         onCloseClick: (() -> Unit)? = null,
         iconTint: NotificationConfig.IconTint = NotificationConfig.IconTint.Unspecified,

@@ -9,7 +9,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.widgets.chart.EarnApyChartComponent
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyAverageUM
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyBarUM
@@ -131,8 +130,8 @@ internal class EarnApyChartConverterTest {
         // Assert
         val expected = EarnApyAverageUM(
             value = 5.12,
-            text = resourceReference(R.string.yield_module_rate_info_sheet_chart_average, wrappedList("5.12%")),
-            title = resourceReference(R.string.yield_module_incentive_chart_average_apy),
+            text = resourceReference(CoreR.string.yield_module_rate_info_sheet_chart_average, wrappedList("5.12%")),
+            title = resourceReference(CoreR.string.yield_module_incentive_chart_average_apy),
             rate = stringReference("5.12%"),
         )
         assertThat(actual.average).isEqualTo(expected)
@@ -168,7 +167,7 @@ internal class EarnApyChartConverterTest {
         assertThat(actual).isEqualTo(
             withRate.copy(
                 periods = actual.periods,
-                rateTitle = resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
+                rateTitle = resourceReference(CoreR.string.yield_module_earn_sheet_current_apy_title),
                 currentRate = resourceReference(CoreR.string.earn_apy_not_available),
             ),
         )
@@ -296,6 +295,25 @@ internal class EarnApyChartConverterTest {
     }
 
     @Test
+    fun `GIVEN average kept out of the header WHEN convert THEN the header shows only the current rate`() {
+        // Act
+        val actual = convert(history, params = params(isAverageInHeader = false))
+
+        // Assert
+        assertThat(actual.isAverageInHeader).isFalse()
+        assertThat(actual.average).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN default params WHEN convert THEN the header shows the average`() {
+        // Act
+        val actual = convert(history, params = params())
+
+        // Assert
+        assertThat(actual.isAverageInHeader).isTrue()
+    }
+
+    @Test
     fun `GIVEN one point WHEN convert THEN one bar and no exception`() {
         // Act
         val actual = convert(history.copy(points = history.points.take(1)))
@@ -319,7 +337,7 @@ internal class EarnApyChartConverterTest {
         assertThat(actual.bars.map { it.value }).containsExactly(0.0, 0.0, 0.0)
         assertThat(actual.scale).isEqualTo(EarnApyScale(min = 0.0, max = 3.0, step = 1.0, decimals = 0))
         assertThat(actual.average?.text).isEqualTo(
-            resourceReference(R.string.yield_module_rate_info_sheet_chart_average, wrappedList("0.00%")),
+            resourceReference(CoreR.string.yield_module_rate_info_sheet_chart_average, wrappedList("0.00%")),
         )
     }
 
@@ -346,7 +364,7 @@ internal class EarnApyChartConverterTest {
         assertThat(actual.bars.first().tooltip).isEqualTo(stringReference("3,00% · 10.01.2026"))
         assertThat(actual.currentRate).isEqualTo(stringReference("5,50%"))
         assertThat(actual.average?.text)
-            .isEqualTo(resourceReference(R.string.yield_module_rate_info_sheet_chart_average, wrappedList("5,12%")))
+            .isEqualTo(resourceReference(CoreR.string.yield_module_rate_info_sheet_chart_average, wrappedList("5,12%")))
     }
 
     @Nested
@@ -499,13 +517,13 @@ internal class EarnApyChartConverterTest {
         private fun provideTestModels() = listOf(
             RateTitleModel(
                 type = EarnRateType.APY,
-                expectedCurrent = resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
-                expectedAverage = resourceReference(R.string.yield_module_incentive_chart_average_apy),
+                expectedCurrent = resourceReference(CoreR.string.yield_module_earn_sheet_current_apy_title),
+                expectedAverage = resourceReference(CoreR.string.yield_module_incentive_chart_average_apy),
             ),
             RateTitleModel(
                 type = EarnRateType.APR,
-                expectedCurrent = resourceReference(R.string.earn_chart_current_apr),
-                expectedAverage = resourceReference(R.string.earn_chart_average_apr),
+                expectedCurrent = resourceReference(CoreR.string.earn_chart_current_apr),
+                expectedAverage = resourceReference(CoreR.string.earn_chart_average_apr),
             ),
         )
     }
@@ -539,6 +557,7 @@ internal class EarnApyChartConverterTest {
         hasCalculator: Boolean = false,
         rate: EarnProductRate? = rate("0.055", EarnRateType.APY),
         rateType: EarnRateType = EarnRateType.APY,
+        isAverageInHeader: Boolean = true,
     ) = EarnApyChartComponent.Params(
         periods = periods,
         defaultPeriod = periods[2],
@@ -547,6 +566,7 @@ internal class EarnApyChartConverterTest {
         rateType = rateType,
         hasCalculator = hasCalculator,
         callback = callback,
+        isAverageInHeader = isAverageInHeader,
     )
 
     private fun rate(fraction: String, type: EarnRateType) = EarnProductRate(BigDecimal(fraction), type)

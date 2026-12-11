@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
@@ -143,6 +144,10 @@ internal class PolymarketMainModelTest {
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketMainModelTest.isBalanceHidden
+    }
     private val getCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val getEventsBatchFlowUseCase: GetPolymarketEventsBatchFlowUseCase = mockk()
@@ -178,7 +183,7 @@ internal class PolymarketMainModelTest {
         value = activeStatus(depositAddress = DEPOSIT_ADDRESS),
     )
 
-    private val isFundingOpen = MutableStateFlow(false)
+    private val awaitingFundsFlow = MutableStateFlow(false)
 
     private val batchState = MutableStateFlow(
         BatchListState<Int, PolymarketEventsBatch>(data = emptyList(), status = PaginationStatus.InitialLoading),
@@ -201,8 +206,8 @@ internal class PolymarketMainModelTest {
         clearMocks(balancePoller)
         every { balancePoller.subscribe(any()) } returns emptyFlow()
         clearMocks(fundingWindow)
-        isFundingOpen.value = false
-        every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
+        awaitingFundsFlow.value = false
+        every { fundingWindow.isAwaitingFunds(USER_WALLET_ID) } returns awaitingFundsFlow
         clearMocks(walletLinkGate)
         coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns true
         clearMocks(analyticsEventHandler)
@@ -696,7 +701,12 @@ internal class PolymarketMainModelTest {
                     eventId = "event-1",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "Trending",
-                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    analyticsOrigin = PredictionsAnalytics.Origin.discovery(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "event-1",
+                        slug = "event-1-slug",
+                        type = "soccer",
+                    ),
                     kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
                 any(),
@@ -710,8 +720,9 @@ internal class PolymarketMainModelTest {
         coEvery { getCategoriesUseCase(any()) } returns categories().right()
         val model = createModel(testScope = this)
         advanceUntilIdle()
+        val event = createEvent()
         batchState.value = BatchListState(
-            data = listOf(Batch(key = 0, data = batchOf(createEvent()))),
+            data = listOf(Batch(key = 0, data = batchOf(event))),
             status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
         )
         advanceUntilIdle()
@@ -731,7 +742,8 @@ internal class PolymarketMainModelTest {
                     userWalletId = USER_WALLET_ID,
                     marketId = "market-1",
                     assetId = "asset-1",
-                    orderOrigin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category.Unknown),
+                    orderOrigin = PredictionsAnalytics.Origin.discovery(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
                 ),
                 any(),
             )
@@ -747,8 +759,9 @@ internal class PolymarketMainModelTest {
             ).right()
             val model = createModel(testScope = this)
             advanceUntilIdle()
+            val event = createEvent()
             batchState.value = BatchListState(
-                data = listOf(Batch(key = 0, data = batchOf(createEvent()))),
+                data = listOf(Batch(key = 0, data = batchOf(event))),
                 status = PaginationStatus.Paginating(lastResult = successResult(last = true)),
             )
             advanceUntilIdle()
@@ -759,14 +772,18 @@ internal class PolymarketMainModelTest {
             card.rows.single().outcomes.single().onClick()
 
             // Assert
-            val expectedCategory = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
+            val expectedOrigin = PredictionsAnalytics.Origin.discovery(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+            )
+            val expectedEvent = PredictionsAnalytics.EventProperties.from(event)
             verify {
                 router.push(
                     PolymarketRoute.EventDetails(
                         eventId = "event-1",
                         userWalletId = USER_WALLET_ID,
                         categoryLabel = "Крипто",
-                        analyticsCategory = expectedCategory,
+                        analyticsOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                         kind = PolymarketEventKind.Event,
                     ),
                     any(),
@@ -777,7 +794,8 @@ internal class PolymarketMainModelTest {
                         eventId = "event-1",
                         marketId = "market-1",
                         assetId = "asset-1",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.feed(expectedCategory),
+                        orderOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
                     ),
                     any(),
                 )
@@ -1804,17 +1822,17 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
-    fun `GIVEN funding window opens WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
+    fun `GIVEN funds are awaited WHEN state observed THEN awaiting funds banner shown and hidden with it`() =
         runTest {
             // Arrange
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
             // Act
-            isFundingOpen.value = true
+            awaitingFundsFlow.value = true
             advanceUntilIdle()
             val whileOpen = model.uiState.value.isAwaitingFunds
-            isFundingOpen.value = false
+            awaitingFundsFlow.value = false
             advanceUntilIdle()
 
             // Assert
@@ -2465,6 +2483,23 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the state is marked hidden`() = runTest {
+        // Arrange
+        isBalanceHidden.value = false
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
+    }
+
+    @Test
     fun `GIVEN a known positions value WHEN the balance label is tapped THEN the header switches to total`() = runTest {
         // Arrange
         statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, positions = positions(amount = "2.5"))
@@ -2625,29 +2660,42 @@ internal class PolymarketMainModelTest {
     )
 
     @Test
-    fun `GIVEN D2 and advertised filters WHEN loaded THEN first server filter is selected and requested`() = runTest {
-        // Arrange
-        val categories = sportsCategories().map {
-            if (it.id == 6) it.copy(filters = listOf(PolymarketCategoryFilter.Props, PolymarketCategoryFilter.Games)) else it
+    fun `GIVEN D2 and subcategories WHEN Sports is loaded THEN All and subcategories are shown without filters`() =
+        runTest {
+            // Arrange
+            val categories = sportsCategories().map { category ->
+                if (category.id == 6) {
+                    category.copy(filters = listOf(PolymarketCategoryFilter.Props, PolymarketCategoryFilter.Games))
+                } else {
+                    category
+                }
+            }
+            coEvery { getCategoriesUseCase(any()) } returns categories.right()
+
+            // Act
+            val model = createModel(this, isPhaseTwoEnabled = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(6, 16, 14).inOrder()
+            assertThat(model.uiState.value.subcategories.map { it.label }).containsExactly(
+                resourceReference(R.string.common_all),
+                stringReference("prediction_category_basketball"),
+                stringReference("prediction_category_soccer"),
+            ).inOrder()
+            assertThat(model.uiState.value.subcategories.all { it.icon == null }).isTrue()
+            assertThat(model.uiState.value.subcategories.map { it.isSelected }).containsExactly(true, false, false)
+                .inOrder()
+            assertThat(model.uiState.value.onSeeAllClick).isNotNull()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 6))
+            assertThat(dispatchedActions).containsExactly(
+                BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 6)),
+            )
         }
-        coEvery { getCategoriesUseCase(any()) } returns categories.right()
-
-        // Act
-        val model = createModel(this, isPhaseTwoEnabled = true)
-        advanceUntilIdle()
-
-        // Assert
-        assertThat(model.uiState.value.filters.map { it.id }).containsExactly("props", "games").inOrder()
-        assertThat(model.uiState.value.filters.map { it.isSelected }).containsExactly(true, false).inOrder()
-        assertThat(model.uiState.value.filters.first().label).isEqualTo(resourceReference(R.string.prediction_filter_questions))
-        assertThat(dispatchedActions).containsExactly(
-            BatchAction.Reload(requestParams = PolymarketEventsListConfig(6, PolymarketCategoryFilter.Props)),
-        )
-    }
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN sports in the opposite state WHEN Sports is loaded THEN its filters and See all follow phase two alone`(
+    fun `GIVEN sports opposite to phase two WHEN Sports loads THEN subcategories and See all follow phase two`(
         isPhaseTwoEnabled: Boolean,
     ) = runTest {
         // Arrange
@@ -2658,12 +2706,12 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.uiState.value.filters.isNotEmpty()).isEqualTo(isPhaseTwoEnabled)
+        assertThat(model.uiState.value.subcategories.isNotEmpty()).isEqualTo(isPhaseTwoEnabled)
         assertThat(model.uiState.value.onSeeAllClick != null).isEqualTo(isPhaseTwoEnabled)
     }
 
     @Test
-    fun `GIVEN D2 off and sports filters WHEN loaded THEN no filters or filtered requests appear`() = runTest {
+    fun `GIVEN D2 off and sports subcategories WHEN loaded THEN no subcategories or filters appear`() = runTest {
         // Arrange
         coEvery { getCategoriesUseCase(any()) } returns sportsCategories().right()
 
@@ -2672,7 +2720,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.uiState.value.filters).isEmpty()
+        assertThat(model.uiState.value.subcategories).isEmpty()
         assertThat(model.uiState.value.onSeeAllClick).isNull()
         assertThat(model.uiState.value.categories.map { it.id }).containsExactly(6, 10, 2).inOrder()
         assertThat(dispatchedActions).containsExactly(
@@ -2681,69 +2729,77 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN Questions selected WHEN switching category THEN first filter resets and old callbacks are ignored`() = runTest {
+    fun `GIVEN subcategory selected WHEN switching category THEN All resets and old callbacks are ignored`() = runTest {
         // Arrange
         coEvery { getCategoriesUseCase(any()) } returns sportsCategories().right()
         val model = createModel(this, isPhaseTwoEnabled = true)
         advanceUntilIdle()
-        val questionsClick = model.uiState.value.filters.single { it.id == "props" }.onClick
-        questionsClick()
+        val soccerClick = model.uiState.value.subcategories.single { it.id == 14 }.onClick
+        val allClick = model.uiState.value.subcategories.single { it.id == 6 }.onClick
+        soccerClick()
         advanceUntilIdle()
 
         // Act
         model.uiState.value.categories.single { it.id == 10 }.onClick()
         advanceUntilIdle()
-        questionsClick()
+        soccerClick()
+        allClick()
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.uiState.value.filters.single { it.isSelected }.id).isEqualTo("games")
+        assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(10, 21).inOrder()
+        assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(10)
         assertThat(dispatchedActions).containsExactly(
-            BatchAction.Reload(requestParams = PolymarketEventsListConfig(6, PolymarketCategoryFilter.Games)),
-            BatchAction.Reload(requestParams = PolymarketEventsListConfig(6, PolymarketCategoryFilter.Props)),
-            BatchAction.Reload(requestParams = PolymarketEventsListConfig(10, PolymarketCategoryFilter.Games)),
+            BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 6)),
+            BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 14)),
+            BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 10)),
         ).inOrder()
     }
 
     @Test
-    fun `GIVEN visited Games and Questions WHEN switching back THEN pages and scroll remain independent`() = runTest {
+    fun `GIVEN visited All and subcategory WHEN switching back THEN pages and scroll remain independent`() = runTest {
         // Arrange
         coEvery { getCategoriesUseCase(any()) } returns sportsCategories().right()
         val model = createModel(this, isPhaseTwoEnabled = true)
         advanceUntilIdle()
-        statePerFeed[0].value = loadedState(eventId = "game-event")
+        statePerFeed[0].value = loadedState(eventId = "all-event")
         model.onScrollIdle(index = 4, offset = 8)
-        model.uiState.value.filters.single { it.id == "props" }.onClick()
+        model.uiState.value.subcategories.single { it.id == 14 }.onClick()
         advanceUntilIdle()
-        statePerFeed[1].value = loadedState(eventId = "question-event")
+        statePerFeed[1].value = loadedState(eventId = "soccer-event")
         advanceUntilIdle()
         model.onScrollIdle(index = 7, offset = 24)
-        model.uiState.value.filters.single { it.id == "games" }.onClick()
+        model.uiState.value.subcategories.single { it.id == 6 }.onClick()
         advanceUntilIdle()
-        assertThat(shownEventIds(model)).containsExactly("game-event")
+        assertThat(shownEventIds(model)).containsExactly("all-event")
         assertThat(model.uiState.value.pendingScrollPosition).isEqualTo(PolymarketFeedScrollPosition(4, 8))
         dispatchedActions.clear()
 
         // Act
-        model.uiState.value.filters.single { it.id == "props" }.onClick()
+        model.uiState.value.subcategories.single { it.id == 14 }.onClick()
         advanceUntilIdle()
-        model.uiState.value.filters.single { it.id == "props" }.onClick()
+        model.uiState.value.subcategories.single { it.id == 14 }.onClick()
         advanceUntilIdle()
         (model.uiState.value.content as PolymarketFeedContentUM.Content).events.single().onClick()
 
         // Assert
-        assertThat(shownEventIds(model)).containsExactly("question-event")
+        assertThat(shownEventIds(model)).containsExactly("soccer-event")
         assertThat(model.uiState.value.pendingScrollPosition).isEqualTo(PolymarketFeedScrollPosition(7, 24))
-        assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(6, PolymarketCategoryFilter.Props))
+        assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 14))
         assertThat(dispatchedActions).isEmpty()
         assertThat(statePerFeed).hasSize(2)
         verify {
             router.push(
                 PolymarketRoute.EventDetails(
-                    eventId = "question-event",
+                    eventId = "soccer-event",
                     userWalletId = USER_WALLET_ID,
-                    categoryLabel = "Sports",
-                    analyticsCategory = PredictionsAnalytics.Category.Unknown,
+                    categoryLabel = "prediction_category_soccer",
+                    analyticsOrigin = PredictionsAnalytics.Origin.discovery(PredictionsAnalytics.Category.Unknown),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "soccer-event",
+                        slug = "soccer-event-slug",
+                        type = null,
+                    ),
                     kind = PolymarketEventKind.Event,
                 ),
             )
@@ -2751,53 +2807,72 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN Questions selected WHEN visiting unsupported category THEN filter is omitted and resets on return`() = runTest {
-        // Arrange
-        coEvery { getCategoriesUseCase(any()) } returns sportsCategories().right()
-        val model = createModel(this, isPhaseTwoEnabled = true)
-        advanceUntilIdle()
-        model.uiState.value.filters.single { it.id == "props" }.onClick()
-        advanceUntilIdle()
+    fun `GIVEN subcategory selected WHEN visiting category without subcategories THEN row clears and resets on return`() =
+        runTest {
+            // Arrange
+            coEvery { getCategoriesUseCase(any()) } returns sportsCategories().right()
+            val model = createModel(this, isPhaseTwoEnabled = true)
+            advanceUntilIdle()
+            model.uiState.value.subcategories.single { it.id == 14 }.onClick()
+            advanceUntilIdle()
 
-        // Act
-        model.uiState.value.categories.single { it.id == 2 }.onClick()
-        advanceUntilIdle()
+            // Act
+            model.uiState.value.categories.single { it.id == 2 }.onClick()
+            advanceUntilIdle()
 
-        // Assert
-        assertThat(model.uiState.value.filters).isEmpty()
-        assertThat(model.uiState.value.onSeeAllClick).isNull()
-        assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 2))
-        assertThat(dispatchedActions.last()).isEqualTo(
-            BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 2)),
-        )
-        model.uiState.value.categories.single { it.id == 6 }.onClick()
-        advanceUntilIdle()
-        assertThat(model.uiState.value.filters.single { it.isSelected }.id).isEqualTo("games")
-        assertThat(statePerFeed).hasSize(3)
-    }
+            // Assert
+            assertThat(model.uiState.value.subcategories).isEmpty()
+            assertThat(model.uiState.value.onSeeAllClick).isNull()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 2))
+            assertThat(dispatchedActions.last()).isEqualTo(
+                BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 2)),
+            )
+            model.uiState.value.categories.single { it.id == 6 }.onClick()
+            advanceUntilIdle()
+            assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(6)
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 6))
+            assertThat(statePerFeed).hasSize(3)
+        }
 
     @Test
-    fun `GIVEN Questions selected WHEN See all tapped THEN parent category opens for the current wallet`() = runTest {
+    fun `GIVEN All selected WHEN See all tapped THEN parent category opens without subcategoryId`() = runTest {
         // Arrange
         val categories = sportsCategories()
         coEvery { getCategoriesUseCase(any()) } returns categories.right()
         val model = createModel(this, isPhaseTwoEnabled = true)
-        advanceUntilIdle()
-        model.uiState.value.filters.single { it.id == "props" }.onClick()
         advanceUntilIdle()
 
         // Act
         requireNotNull(model.uiState.value.onSeeAllClick).invoke()
 
         // Assert
-        verify { router.push(PolymarketRoute.Category(USER_WALLET_ID, categories.first())) }
+        verify { router.push(PolymarketRoute.Category(USER_WALLET_ID, categories.first(), subcategoryId = null)) }
     }
 
     @Test
-    fun `GIVEN only one known filter WHEN loaded THEN hidden filters are not sent to the API`() = runTest {
+    fun `GIVEN a Sports subcategory selected WHEN See all tapped THEN category screen opens on that subcategory`() =
+        runTest {
+            // Arrange
+            val categories = sportsCategories()
+            coEvery { getCategoriesUseCase(any()) } returns categories.right()
+            val model = createModel(this, isPhaseTwoEnabled = true)
+            advanceUntilIdle()
+            model.uiState.value.subcategories.single { it.id == 14 }.onClick()
+            advanceUntilIdle()
+
+            // Act
+            requireNotNull(model.uiState.value.onSeeAllClick).invoke()
+
+            // Assert
+            verify { router.push(PolymarketRoute.Category(USER_WALLET_ID, categories.first(), subcategoryId = 14)) }
+        }
+
+    @Test
+    fun `GIVEN filters without subcategories WHEN loaded THEN no second row See all or filter is sent`() = runTest {
         // Arrange
         val category = sportsCategories().first().copy(
-            filters = listOf(PolymarketCategoryFilter.Games, PolymarketCategoryFilter.Unknown("future")),
+            filters = listOf(PolymarketCategoryFilter.Games, PolymarketCategoryFilter.Props),
+            subcategories = emptyList(),
         )
         coEvery { getCategoriesUseCase(any()) } returns listOf(category).right()
 
@@ -2806,8 +2881,8 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.uiState.value.filters).isEmpty()
-        assertThat(model.uiState.value.onSeeAllClick).isNotNull()
+        assertThat(model.uiState.value.subcategories).isEmpty()
+        assertThat(model.uiState.value.onSeeAllClick).isNull()
         assertThat(dispatchedActions).containsExactly(
             BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 6)),
         )
@@ -2828,11 +2903,11 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.uiState.value.filters.map { it.id }).containsExactly("27", "28").inOrder()
-        assertThat(model.uiState.value.filters.map { it.label })
+        assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(27, 28).inOrder()
+        assertThat(model.uiState.value.subcategories.map { it.label })
             .containsExactly(stringReference("Up/Down"), stringReference("Above/Below"))
             .inOrder()
-        assertThat(model.uiState.value.filters.map { it.isSelected }).containsExactly(true, false).inOrder()
+        assertThat(model.uiState.value.subcategories.map { it.isSelected }).containsExactly(true, false).inOrder()
         assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 27))
         assertThat(model.uiState.value.onSeeAllClick).isNotNull()
         assertThat(dispatchedActions.last())
@@ -2848,11 +2923,11 @@ internal class PolymarketMainModelTest {
             advanceUntilIdle()
 
             // Act
-            model.uiState.value.filters.single { it.id == "28" }.onClick()
+            model.uiState.value.subcategories.single { it.id == 28 }.onClick()
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.filters.map { it.isSelected }).containsExactly(false, true).inOrder()
+            assertThat(model.uiState.value.subcategories.map { it.isSelected }).containsExactly(false, true).inOrder()
             assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 28))
             assertThat(dispatchedActions).containsExactly(
                 BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 27)),
@@ -2867,7 +2942,7 @@ internal class PolymarketMainModelTest {
         coEvery { getCategoriesUseCase(any()) } returns listOf(crypto).right()
         val model = createModel(this, isCryptoUpDownEnabled = true)
         advanceUntilIdle()
-        model.uiState.value.filters.single { it.id == "28" }.onClick()
+        model.uiState.value.subcategories.single { it.id == 28 }.onClick()
         advanceUntilIdle()
 
         // Act
@@ -2884,14 +2959,14 @@ internal class PolymarketMainModelTest {
             coEvery { getCategoriesUseCase(any()) } returns (listOf(cryptoCategory()) + sportsCategories()).right()
             val model = createModel(this, isCryptoUpDownEnabled = true)
             advanceUntilIdle()
-            model.uiState.value.filters.single { it.id == "28" }.onClick()
+            model.uiState.value.subcategories.single { it.id == 28 }.onClick()
             advanceUntilIdle()
 
             // Act
             model.uiState.value.categories.single { it.id == 6 }.onClick()
             advanceUntilIdle()
             val sportsSelection = model.uiState.value.selection
-            val sportsRow = model.uiState.value.filters
+            val sportsRow = model.uiState.value.subcategories
             model.uiState.value.categories.single { it.id == 9 }.onClick()
             advanceUntilIdle()
 
@@ -2899,7 +2974,7 @@ internal class PolymarketMainModelTest {
             assertThat(sportsSelection).isEqualTo(PolymarketEventsListConfig(category = 6))
             assertThat(sportsRow).isEmpty()
             assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 27))
-            assertThat(model.uiState.value.filters.map { it.isSelected }).containsExactly(true, false).inOrder()
+            assertThat(model.uiState.value.subcategories.map { it.isSelected }).containsExactly(true, false).inOrder()
         }
 
     @Test
@@ -2923,7 +2998,7 @@ internal class PolymarketMainModelTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN the crypto toggle off WHEN Crypto is selected THEN the whole category is asked and no row is added`(
+    fun `GIVEN the crypto toggle off WHEN Crypto is selected THEN subcategories and See all follow phase two with All`(
         isPhaseTwoEnabled: Boolean,
     ) = runTest {
         // Arrange
@@ -2936,7 +3011,9 @@ internal class PolymarketMainModelTest {
         model.uiState.value.onSeeAllClick?.invoke()
 
         // Assert
-        assertThat(model.uiState.value.filters).isEmpty()
+        val expectedSubcategoryIds = if (isPhaseTwoEnabled) listOf(9, 27, 28) else emptyList()
+        assertThat(model.uiState.value.subcategories.map { it.id }).containsExactlyElementsIn(expectedSubcategoryIds)
+            .inOrder()
         assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 9))
         assertThat(model.uiState.value.onSeeAllClick != null).isEqualTo(isPhaseTwoEnabled)
         assertThat(dispatchedActions)
@@ -2945,7 +3022,56 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN both toggles on WHEN Sports is selected THEN its row stays the filters and See all opens on All`() =
+    fun `GIVEN a Sports subcategory selected WHEN event and outcome tapped THEN parent analytics category is kept`() =
+        runTest {
+            // Arrange
+            val sports = sportsCategories().first().copy(icon = PolymarketCategoryIcon.SPORTS)
+            coEvery { getCategoriesUseCase(any()) } returns listOf(sports).right()
+            val model = createModel(this, isPhaseTwoEnabled = true)
+            advanceUntilIdle()
+            model.uiState.value.subcategories.single { it.id == 14 }.onClick()
+            advanceUntilIdle()
+            statePerFeed[1].value = loadedState(eventId = "soccer-event")
+            advanceUntilIdle()
+            val card = (model.uiState.value.content as PolymarketFeedContentUM.Content).events.single()
+            val event = createEvent(id = "soccer-event")
+            val market = event.markets.first()
+
+            // Act
+            card.onClick()
+            card.rows.first().outcomes.first().onClick()
+
+            // Assert
+            val expectedOrigin = PredictionsAnalytics.Origin.discovery(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+            )
+            val expectedEvent = PredictionsAnalytics.EventProperties.from(event)
+            verify {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "soccer-event",
+                        userWalletId = USER_WALLET_ID,
+                        categoryLabel = "prediction_category_soccer",
+                        analyticsOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
+                        kind = PolymarketEventKind.Event,
+                    ),
+                )
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = USER_WALLET_ID,
+                        eventId = "soccer-event",
+                        marketId = market.id,
+                        assetId = market.outcomes.first().assetId,
+                        orderOrigin = expectedOrigin,
+                        analyticsEvent = expectedEvent,
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN both toggles on WHEN Sports is selected THEN row shows subcategories and See all opens on All`() =
         runTest {
             // Arrange
             val categories = sportsCategories()
@@ -2957,9 +3083,8 @@ internal class PolymarketMainModelTest {
             requireNotNull(model.uiState.value.onSeeAllClick).invoke()
 
             // Assert
-            assertThat(model.uiState.value.filters.map { it.id }).containsExactly("games", "props").inOrder()
-            assertThat(model.uiState.value.selection)
-                .isEqualTo(PolymarketEventsListConfig(category = 6, filter = PolymarketCategoryFilter.Games))
+            assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(6, 16, 14).inOrder()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(category = 6))
             verify { router.push(PolymarketRoute.Category(USER_WALLET_ID, categories.first())) }
         }
 
@@ -2983,7 +3108,7 @@ internal class PolymarketMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.filters).isEmpty()
+            assertThat(model.uiState.value.subcategories).isEmpty()
             assertThat(dispatchedActions)
                 .containsExactly(BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 27)))
         }
@@ -2997,11 +3122,11 @@ internal class PolymarketMainModelTest {
         // Act
         val model = createModel(this, isPhaseTwoEnabled = true, isCryptoUpDownEnabled = true)
         advanceUntilIdle()
-        model.uiState.value.filters.single { it.id == "28" }.onClick()
+        model.uiState.value.subcategories.single { it.id == 28 }.onClick()
         advanceUntilIdle()
 
         // Assert
-        assertThat(model.uiState.value.filters.map { it.id }).containsExactly("27", "28").inOrder()
+        assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(27, 28).inOrder()
         assertThat(dispatchedActions).containsExactly(
             BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 27)),
             BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 28)),
@@ -3134,6 +3259,7 @@ internal class PolymarketMainModelTest {
             fastTradingBannerFactory = fakeFastTradingBanner.factory(testScope.createTestingCoroutineDispatcherProvider()),
             remoteOnboardingStory = remoteOnboardingStory,
             analyticsEventHandler = analyticsEventHandler,
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
@@ -3265,7 +3391,7 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN normal entry WHEN main model created and resumed and refreshed THEN sends MainScreenOpened once without Source`() =
+    fun `GIVEN default entry WHEN main model created and resumed and refreshed THEN sends MainScreenOpened once with Other Source`() =
         runTest {
             // Arrange
             val model = createModel(testScope = this)
@@ -3279,7 +3405,9 @@ internal class PolymarketMainModelTest {
 
             // Assert
             verify(exactly = 1) {
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.MainScreenOpened(source = null))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Other),
+                )
             }
             verify(exactly = 1) {
                 analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
@@ -3292,7 +3420,11 @@ internal class PolymarketMainModelTest {
         // Arrange
         val consumer = object : PredictionsEntrySourceConsumer {
             private var pending: PredictionsAnalytics.EntrySource? = PredictionsAnalytics.EntrySource.Deeplink
-            override fun consume(): PredictionsAnalytics.EntrySource? = pending.also { pending = null }
+            override fun consume(): PredictionsAnalytics.EntrySource =
+                (pending ?: PredictionsAnalytics.EntrySource.Other).also { pending = null }
+            override fun setNext(source: PredictionsAnalytics.EntrySource) {
+                pending = source
+            }
         }
 
         // Act
@@ -3305,9 +3437,40 @@ internal class PolymarketMainModelTest {
                 PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Deeplink),
             )
         }
-        assertThat(consumer.consume()).isNull()
+        assertThat(consumer.consume()).isEqualTo(PredictionsAnalytics.EntrySource.Other)
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN Onboarding queued on consumer WHEN main model created THEN sends Onboarding and clears consumer`() =
+        runTest {
+            // Arrange
+            val consumer = object : PredictionsEntrySourceConsumer {
+                private var pending: PredictionsAnalytics.EntrySource? = PredictionsAnalytics.EntrySource.AllServices
+                override fun consume(): PredictionsAnalytics.EntrySource =
+                    (pending ?: PredictionsAnalytics.EntrySource.Other).also { pending = null }
+                override fun setNext(source: PredictionsAnalytics.EntrySource) {
+                    pending = source
+                }
+            }
+            consumer.setNext(PredictionsAnalytics.EntrySource.Onboarding)
+
+            // Act
+            val model = createModel(
+                testScope = this,
+                entrySourceConsumer = consumer,
+            )
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Onboarding),
+                )
+            }
+            assertThat(consumer.consume()).isEqualTo(PredictionsAnalytics.EntrySource.Other)
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN unlinked wallet WHEN main model created THEN does not send MainScreenOpened`() = runTest {

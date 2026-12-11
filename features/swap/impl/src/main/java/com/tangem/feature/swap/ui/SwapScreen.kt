@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.appbar.AppBarWithBackButtonAndIcon
 import com.tangem.core.ui.components.dropdownmenu.TangemDropdownMenu
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -38,8 +39,8 @@ import com.tangem.core.ui.utils.WindowInsetsZero
 import com.tangem.feature.swap.component.SwapFeeSelectorBlockComponent
 import com.tangem.feature.swap.domain.models.domain.SwapUIMode
 import com.tangem.feature.swap.models.SwapStateHolder
-import com.tangem.feature.swap.presentation.R
 import com.tangem.features.marketing.api.MarketingBannerComponent
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun SwapScreen(
@@ -103,7 +104,7 @@ private fun SwapTopBar(stateHolder: SwapStateHolder) {
                 onDismissRequest = { shouldShowModeMenu = false },
                 content = {
                     SwapUiModeMenuItem(
-                        title = stringResourceSafe(R.string.swap_simple_mode),
+                        title = stringResourceSafe(CoreResR.string.swap_simple_mode),
                         isSelected = stateHolder.swapUIMode == SwapUIMode.Simple,
                         onClick = {
                             shouldShowModeMenu = false
@@ -111,7 +112,7 @@ private fun SwapTopBar(stateHolder: SwapStateHolder) {
                         },
                     )
                     SwapUiModeMenuItem(
-                        title = stringResourceSafe(R.string.swap_detailed_mode),
+                        title = stringResourceSafe(CoreResR.string.swap_detailed_mode),
                         isSelected = stateHolder.swapUIMode == SwapUIMode.Detailed,
                         onClick = {
                             shouldShowModeMenu = false

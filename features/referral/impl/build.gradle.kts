@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -19,7 +20,6 @@ dependencies {
 
     /** Core modules */
     api(projects.core.analytics)
-    api(projects.core.analytics.models)
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.utils)
@@ -27,6 +27,8 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.common.ui)
     implementation(projects.common)
+    implementation(projects.core.configToggles)
+    implementation(projects.core.local)
 
     /** AndroidX */
     implementation(deps.androidx.annotation)
@@ -58,12 +60,14 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.core)
+    testImplementation(projects.domain.demo.models)
     testImplementation(tangemDeps.blockchain)
+    testImplementation(tangemDeps.card.core)
 }

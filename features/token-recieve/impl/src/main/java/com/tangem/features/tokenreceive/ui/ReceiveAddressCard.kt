@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.badge.TangemBadge
@@ -58,7 +59,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_split_top_16
 import com.tangem.core.ui.res.generated.icons.ic_copy_16
 import com.tangem.features.tokenreceive.entity.ReceiveExtrasHint
-import com.tangem.features.tokenreceive.impl.R
 import com.tangem.features.tokenreceive.ui.state.ReceiveAddressUM
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -153,7 +153,7 @@ private fun CardFace(
     Column(
         modifier = Modifier
             .width(274.dp)
-            .background(TangemTheme.colors3.icon.staticDark, RoundedCornerShape(32.dp)),
+            .background(TangemTheme.colors3.icon.staticDark.primary, RoundedCornerShape(32.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -173,14 +173,14 @@ private fun CardFace(
             ) {
                 ReceiveQrCode(
                     content = address.value,
-                    color = TangemTheme.colors3.icon.staticLight,
+                    color = TangemTheme.colors3.icon.staticLight.primary,
                     modifier = Modifier.matchParentSize(),
                 )
                 CurrencyIcon(
                     state = iconState,
                     iconSize = 56.dp,
                     networkBadgeSize = 20.dp,
-                    networkBadgeBackground = TangemTheme.colors3.icon.staticDark,
+                    networkBadgeBackground = TangemTheme.colors3.icon.staticDark.primary,
                 )
             }
             Column(

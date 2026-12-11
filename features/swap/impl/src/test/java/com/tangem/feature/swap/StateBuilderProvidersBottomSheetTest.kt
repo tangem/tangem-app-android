@@ -1,30 +1,32 @@
 package com.tangem.feature.swap
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
 import com.tangem.feature.swap.domain.models.SwapAmount
-import com.tangem.feature.swap.domain.models.ui.TokenSwapInfo
+import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
+import com.tangem.feature.swap.domain.models.domain.SwapProvider
+import com.tangem.feature.swap.domain.models.ui.SwapState
 import com.tangem.feature.swap.models.UiActions
 import com.tangem.feature.swap.models.states.ChooseProviderSheetSource
 import com.tangem.feature.swap.models.states.PercentDifference
 import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.feature.swap.ui.StateBuilder
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.Provider
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 /**
- * Tests for [StateBuilder.updateProvidersSheetSource] — the periodic refresh that rewrites the
- * rows of an already open provider picker.
+ * Tests for [StateBuilder.buildProvidersSheetSource] — builds the provider picker when it opens and
+ * rebuilds it on every quote tick while it is open.
  */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class StateBuilderProvidersBottomSheetTest {
 
     private val actions: UiActions = mockk(relaxed = true)
@@ -32,6 +34,9 @@ internal class StateBuilderProvidersBottomSheetTest {
     private val appCurrencyProvider: Provider<AppCurrency> = mockk()
     private val isAccountsModeProvider: Provider<Boolean> = mockk()
     private val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork = mockk()
+
+    private val providerA = provider(id = "provider-a")
+    private val providerB = provider(id = "provider-b")
 
     private lateinit var sut: StateBuilder
 
@@ -50,80 +55,125 @@ internal class StateBuilderProvidersBottomSheetTest {
         )
     }
 
-    @Test
-    fun `GIVEN unavailable provider row WHEN quotes refresh THEN percent difference stays hidden`() {
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN quotes of selected and other provider WHEN build THEN best rate badge is on the best and it is first`(
+        model: BestRateModel,
+    ) {
         // Arrange
-        val source = sourceWithProviderRow(badge = ProviderState.AdditionalBadge.Unavailable)
+        val states = mapOf(
+            providerA to quote(providerA, toFiat = model.toFiatA),
+            providerB to quote(providerB, toFiat = model.toFiatB),
+        )
 
         // Act
-        val updated = sut.updateProvidersSheetSource(
-            source = source,
-            pricesLowerBest = mapOf(PROVIDER_ID to 0.5f),
-            tokenSwapInfoForProviders = mapOf(PROVIDER_ID to tokenInfo()),
-        )
+        val source = build(states = states, pricesLowerBest = model.pricesLowerBest)
 
         // Assert
-        assertThat(refreshedRow(updated).percentLowerThenBest).isEqualTo(PercentDifference.Empty)
+        assertThat(source.rows()).containsExactlyElementsIn(model.expectedRows).inOrder()
     }
 
     @Test
-    fun `GIVEN ordinary provider row WHEN quotes refresh THEN percent difference is applied`() {
+    fun `GIVEN region restricted quote WHEN build THEN row is unavailable without percent difference`() {
         // Arrange
-        val source = sourceWithProviderRow(badge = ProviderState.AdditionalBadge.Empty)
+        val states = mapOf(
+            providerA to quote(providerA, toFiat = "110"),
+            providerB to quote(providerB, toFiat = "120", isRestricted = true),
+        )
 
         // Act
-        val updated = sut.updateProvidersSheetSource(
-            source = source,
-            pricesLowerBest = mapOf(PROVIDER_ID to 0.5f),
-            tokenSwapInfoForProviders = mapOf(PROVIDER_ID to tokenInfo()),
-        )
+        val source = build(states = states, pricesLowerBest = mapOf(providerB.providerId to 0.5f))
 
         // Assert
-        assertThat(refreshedRow(updated).percentLowerThenBest).isEqualTo(PercentDifference.Value(0.5f))
+        val row = source.row(providerB.providerId)
+        assertThat(row.additionalBadge).isEqualTo(ProviderState.AdditionalBadge.Unavailable)
+        assertThat(row.percentLowerThenBest).isEqualTo(PercentDifference.Empty)
     }
 
-    private fun refreshedRow(source: ChooseProviderSheetSource): ProviderState.Content {
-        return source.allProviders.single() as ProviderState.Content
-    }
-
-    private fun sourceWithProviderRow(badge: ProviderState.AdditionalBadge): ChooseProviderSheetSource {
-        val row = ProviderState.Content(
-            id = PROVIDER_ID,
-            name = "Provider",
-            type = "CEX",
-            iconUrl = "",
-            subtitle = stringReference("1 BTC"),
-            selectionType = ProviderState.SelectionType.SELECT,
-            additionalBadge = badge,
-            percentLowerThenBest = PercentDifference.Empty,
-            namePrefix = ProviderState.PrefixType.NONE,
-            onProviderClick = {},
+    @Test
+    fun `GIVEN ordinary quote WHEN build THEN percent difference is applied`() {
+        // Arrange
+        val states = mapOf(
+            providerA to quote(providerA, toFiat = "110"),
+            providerB to quote(providerB, toFiat = "120"),
         )
-        return ChooseProviderSheetSource(
-            selectedProviderId = PROVIDER_ID,
-            allProviders = persistentListOf(row),
-            notification = null,
-            availableFilters = persistentListOf(),
+
+        // Act
+        val source = build(states = states, pricesLowerBest = mapOf(providerB.providerId to 0.5f))
+
+        // Assert
+        assertThat(source.row(providerB.providerId).percentLowerThenBest).isEqualTo(PercentDifference.Value(0.5f))
+    }
+
+    private fun provideTestModels() = listOf(
+        BestRateModel(
+            toFiatA = "120",
+            toFiatB = "110",
+            pricesLowerBest = mapOf(providerB.providerId to -9.09f),
+            expectedRows = listOf(
+                providerA.providerId to ProviderState.AdditionalBadge.BestTrade,
+                providerB.providerId to ProviderState.AdditionalBadge.Empty,
+            ),
+        ),
+        BestRateModel(
+            toFiatA = "100",
+            toFiatB = "110",
+            pricesLowerBest = mapOf(providerB.providerId to 9.09f),
+            expectedRows = listOf(
+                providerB.providerId to ProviderState.AdditionalBadge.BestTrade,
+                providerA.providerId to ProviderState.AdditionalBadge.Empty,
+            ),
+        ),
+    )
+
+    private fun build(
+        states: Map<SwapProvider, SwapState>,
+        pricesLowerBest: Map<String, Float>,
+    ): ChooseProviderSheetSource = sut.buildProvidersSheetSource(
+        selectedProviderId = providerA.providerId,
+        pricesLowerBest = pricesLowerBest,
+        providersStates = states,
+        needApplyFCARestrictions = false,
+    )
+
+    private fun ChooseProviderSheetSource.rows(): List<Pair<String, ProviderState.AdditionalBadge>> {
+        return allProviders.map { row -> row.id to (row as ProviderState.Content).additionalBadge }
+    }
+
+    private fun ChooseProviderSheetSource.row(id: String): ProviderState.Content {
+        return allProviders.single { row -> row.id == id } as ProviderState.Content
+    }
+
+    private fun provider(id: String): SwapProvider = SwapProvider(
+        providerId = id,
+        name = id,
+        type = ExchangeProviderType.DEX,
+        imageLarge = "",
+        termsOfUse = null,
+        privacyPolicy = null,
+        slippage = null,
+    )
+
+    private fun quote(
+        provider: SwapProvider,
+        toFiat: String,
+        isRestricted: Boolean = false,
+    ): SwapState.QuotesLoadedState {
+        val state = createQuotesLoadedState(provider = provider)
+        return state.copy(
+            fromTokenInfo = state.fromTokenInfo.copy(amountFiat = BigDecimal("100")),
+            toTokenInfo = state.toTokenInfo.copy(
+                tokenAmount = SwapAmount(value = BigDecimal(toFiat), decimals = state.toTokenInfo.tokenAmount.decimals),
+                amountFiat = BigDecimal(toFiat),
+            ),
+            isRestricted = isRestricted,
         )
     }
 
-    private fun tokenInfo(): TokenSwapInfo {
-        val currency = mockk<CryptoCurrency.Coin> {
-            every { symbol } returns "BTC"
-            every { decimals } returns 8
-            every { displayDecimals } returns 8
-        }
-        val swapStatus = mockk<SwapCurrencyStatus> {
-            every { this@mockk.currency } returns currency
-        }
-        return TokenSwapInfo(
-            tokenAmount = SwapAmount(value = BigDecimal.ONE, decimals = 8),
-            amountFiat = BigDecimal.ZERO,
-            swapCurrencyStatus = swapStatus,
-        )
-    }
-
-    private companion object {
-        const val PROVIDER_ID = "1inch"
-    }
+    data class BestRateModel(
+        val toFiatA: String,
+        val toFiatB: String,
+        val pricesLowerBest: Map<String, Float>,
+        val expectedRows: List<Pair<String, ProviderState.AdditionalBadge>>,
+    )
 }

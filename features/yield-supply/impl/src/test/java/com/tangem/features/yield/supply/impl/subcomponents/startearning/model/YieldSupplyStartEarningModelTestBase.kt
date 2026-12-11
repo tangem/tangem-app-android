@@ -15,6 +15,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.transaction.usecase.gasless.CreateAndSendEvmGaslessTransactionUseCase
 import com.tangem.domain.transaction.usecase.gasless.EstimateFeeForGaslessBatchUseCase
+import com.tangem.domain.transaction.usecase.gasless.GetAvailableFeeTokensUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.yield.supply.models.YieldSupplyFee
 import com.tangem.domain.yield.supply.models.YieldSupplyMaxFee
@@ -118,6 +119,8 @@ internal abstract class YieldSupplyStartEarningModelTestBase : YieldSupplyAction
     protected fun TestScope.createModel(
         account: AccountKind = AccountKind.Portfolio,
         statusResolver: YieldSupplyCurrencyStatusResolver = portfolioCurrencyStatusResolver(accountStatusListSupplier),
+        feeTokensUseCase: GetAvailableFeeTokensUseCase = getAvailableFeeTokensUseCase,
+        enterAmountUseCase: YieldSupplyApplyEnterAmountUseCase = applyEnterAmountUseCase,
     ): YieldSupplyStartEarningModel = YieldSupplyStartEarningModel(
         dispatchers = createTestingCoroutineDispatcherProvider(),
         paramsContainer = MutableParamsContainer(
@@ -146,15 +149,16 @@ internal abstract class YieldSupplyStartEarningModelTestBase : YieldSupplyAction
         yieldSupplyPendingTracker = pendingTracker,
         appsFlyerRepository = appsFlyerRepository,
         estimateFeeForGaslessBatchUseCase = estimateFeeForGaslessBatchUseCase,
-        yieldSupplyApplyEnterAmountUseCase = applyEnterAmountUseCase,
+        yieldSupplyApplyEnterAmountUseCase = enterAmountUseCase,
         yieldSupplySmartGas = YieldSupplySmartGas(
             sendTransactionUseCase = sendTransactionUseCase,
             createAndSendEvmGaslessTransactionUseCase = createAndSendEvmGaslessTransactionUseCase,
             currencyStatusResolver = portfolioCurrencyStatusResolver(accountStatusListSupplier),
-            getAvailableFeeTokensUseCase = getAvailableFeeTokensUseCase,
+            getAvailableFeeTokensUseCase = feeTokensUseCase,
         ),
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         yieldSupplyTxHistoryUpdater = txHistoryUpdater,
+        jointRequestDelegate = jointRequestDelegate,
     )
 
     private fun actionUM(): YieldSupplyActionUM = YieldSupplyActionUM(

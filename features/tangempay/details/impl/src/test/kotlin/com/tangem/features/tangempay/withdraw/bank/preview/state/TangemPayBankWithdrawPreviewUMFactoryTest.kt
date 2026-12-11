@@ -2,19 +2,22 @@ package com.tangem.features.tangempay.withdraw.bank.preview.state
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
-import com.tangem.features.tangempay.details.impl.R
+import com.tangem.domain.tangempay.model.bankofframp.PostalAddress
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
@@ -26,18 +29,22 @@ import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.model.toFormValues
 import com.tangem.features.tangempay.withdraw.bank.navigation.BankWithdrawEditTarget
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
+import com.tangem.features.tangempay.withdraw.bank.paymentToken
 import com.tangem.features.tangempay.withdraw.bank.personalFormValues
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.CompletionState
 import com.tangem.features.tangempay.withdraw.bank.preview.model.LockedQuote
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewState
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.CancelTransferUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.ConversionUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.DetailRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.Failed
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeesUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.PoweredByUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCheck
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.Summary
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
@@ -45,7 +52,9 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.joda.time.DateTime
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -68,8 +77,12 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         onCloseClick = {},
         onSendClick = {},
         onRetryClick = {},
+        onFixRecipientClick = {},
         onEditClick = { edited += it },
         onRailClick = { railClicks++ },
+        onCheckLaterClick = {},
+        onCancelTransferClick = {},
+        onProviderClick = {},
     )
     private val factory = factoryFor(account = BankWithdrawSourceAccount.Payment(userWalletId))
 
@@ -272,6 +285,48 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     }
 
     @Test
+    fun `GIVEN resumed order whose recipient still loads WHEN create THEN transfer shown and recipient rows pending`() {
+        // Arrange
+        val draft = sepaDraft().copy(recipient = null)
+
+        // Act
+        val actual = factoryFor(account = EUR_ACCOUNT).create(draft = draft, state = PreviewState(isResuming = true))
+
+        // Assert
+        val summary = actual as Summary
+        assertThat(summary.transfer).isNotNull()
+        assertThat(summary.recipientCards).containsExactly(
+            pendingCard(BankWithdrawFormField.Iban),
+            pendingCard(
+                BankWithdrawFormField.FirstName,
+                BankWithdrawFormField.LastName,
+                BankWithdrawFormField.Country,
+                BankWithdrawFormField.Region,
+                BankWithdrawFormField.City,
+                BankWithdrawFormField.AddressLine1,
+                BankWithdrawFormField.PostalCode,
+            ),
+            pendingCard(BankWithdrawFormField.BankName),
+        ).inOrder()
+        assertThat(summary.isSendEnabled).isFalse()
+        assertThat(summary.deleteOrder).isNull()
+    }
+
+    @Test
+    fun `GIVEN resumed order with its recipient loaded WHEN resume not settled THEN Send and delete order wait`() {
+        // Act
+        val actual = factoryFor(account = EUR_ACCOUNT).create(
+            draft = sepaDraft(),
+            state = PreviewState(isResuming = true),
+        ) as Summary
+
+        // Assert
+        assertThat(actual.recipientCards.flatMap { it.rows }.all { it.value != null }).isTrue()
+        assertThat(actual.isSendEnabled).isFalse()
+        assertThat(actual.deleteOrder).isNull()
+    }
+
+    @Test
     fun `GIVEN draft without amount step data WHEN create THEN no transfer and send disabled`() {
         // Act
         val actual = factory.create(
@@ -313,6 +368,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         assertThat(actual).isEqualTo(
             Failed(
                 title = resourceReference(R.string.tangempay_withdraw_bank_error_general_title),
+                description = resourceReference(R.string.common_try_again_later),
                 icon = TangemStatusIcon.Kind.Warning,
                 onCloseClick = callbacks.onCloseClick,
                 onRetryClick = model.onRetryClick,
@@ -323,6 +379,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     private fun provideGeneralFailureModels() = listOf(
         GeneralFailureModel(failure = PreviewFailure.General, onRetryClick = callbacks.onRetryClick),
         GeneralFailureModel(failure = PreviewFailure.TransferOutcomeUnknown, onRetryClick = null),
+        GeneralFailureModel(failure = PreviewFailure.UnpayableOrder, onRetryClick = null),
     )
 
     internal data class GeneralFailureModel(val failure: PreviewFailure, val onRetryClick: (() -> Unit)?)
@@ -340,6 +397,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         assertThat(actual).isEqualTo(
             Failed(
                 title = resourceReference(model.titleRes),
+                description = resourceReference(R.string.common_try_again_later),
                 icon = TangemStatusIcon.Kind.HeartBroken,
                 onCloseClick = callbacks.onCloseClick,
                 onRetryClick = null,
@@ -358,6 +416,219 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     )
 
     internal data class UnavailableModel(val failure: PreviewFailure, val titleRes: Int)
+
+    @ParameterizedTest
+    @MethodSource("provideRecipientRejectedModels")
+    fun `GIVEN recipient rejected WHEN create THEN transfer rows, a cancel and Try again for a typed one`(
+        model: RecipientRejectedModel,
+    ) {
+        // Arrange
+        val state = PreviewState(
+            completion = CompletionState.Failed(PreviewFailure.RecipientRejected),
+            isCancellingTransfer = model.isCancelling,
+        )
+
+        // Act
+        val actual = eurFactory().create(draft = model.draft, state = state)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            Failed(
+                title = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title),
+                description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
+                icon = TangemStatusIcon.Kind.Warning,
+                onCloseClick = callbacks.onCloseClick,
+                onRetryClick = model.onRetryClick,
+                retryText = resourceReference(R.string.alert_button_try_again),
+                rows = sepaTransferRows(),
+                cancelTransfer = CancelTransferUM(
+                    isInProgress = model.isCancelling,
+                    onClick = callbacks.onCancelTransferClick,
+                ),
+            ),
+        )
+    }
+
+    private fun provideRecipientRejectedModels() = listOf(
+        RecipientRejectedModel(
+            name = "recipient typed in the wizard",
+            draft = newSepaDraft(),
+            onRetryClick = callbacks.onFixRecipientClick,
+            isCancelling = false,
+        ),
+        RecipientRejectedModel(
+            name = "saved recipient",
+            draft = sepaDraft(),
+            onRetryClick = null,
+            isCancelling = false,
+        ),
+        RecipientRejectedModel(
+            name = "cancelling",
+            draft = newSepaDraft(),
+            onRetryClick = callbacks.onFixRecipientClick,
+            isCancelling = true,
+        ),
+    )
+
+    internal data class RecipientRejectedModel(
+        val name: String,
+        val draft: BankWithdrawDraft,
+        val onRetryClick: (() -> Unit)?,
+        val isCancelling: Boolean,
+    ) {
+        override fun toString(): String = name
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideRecipientCheckModels")
+    fun `GIVEN recipient check WHEN create THEN check screen with the transfer rows and a cancel`(
+        model: RecipientCheckModel,
+    ) {
+        // Arrange
+        val state = PreviewState(completion = model.completion, isCancellingTransfer = model.isCancelling)
+
+        // Act
+        val actual = eurFactory().create(draft = model.draft, state = state)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            RecipientCheck(
+                rows = model.rows,
+                cancelTransfer = CancelTransferUM(
+                    isInProgress = model.isCancelling,
+                    onClick = callbacks.onCancelTransferClick,
+                ),
+                onCheckLaterClick = callbacks.onCheckLaterClick,
+            ),
+        )
+    }
+
+    private fun provideRecipientCheckModels() = listOf(
+        RecipientCheckModel(
+            name = "saved recipient, check outlasts the wait",
+            draft = sepaDraft(),
+            completion = CompletionState.RecipientCheckContinues,
+            isCancelling = false,
+            rows = sepaTransferRows(),
+        ),
+        RecipientCheckModel(
+            name = "saved recipient, cancelling",
+            draft = sepaDraft(),
+            completion = CompletionState.RecipientCheckContinues,
+            isCancelling = true,
+            rows = sepaTransferRows(),
+        ),
+        RecipientCheckModel(
+            name = "new recipient being checked",
+            draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(
+                destination = sepaDestination(),
+                networkFee = BigDecimal("0.03"),
+            ),
+            completion = CompletionState.CheckingRecipient,
+            isCancelling = false,
+            rows = persistentListOf(
+                DetailRowUM(label = resourceReference(R.string.send_recipient), value = "Anna Müller"),
+                DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 … 2606"),
+                DetailRowUM(label = resourceReference(R.string.common_sending), value = "€501.03"),
+            ),
+        ),
+    )
+
+    internal data class RecipientCheckModel(
+        val name: String,
+        val draft: BankWithdrawDraft,
+        val completion: CompletionState,
+        val isCancelling: Boolean,
+        val rows: ImmutableList<DetailRowUM>,
+    ) {
+        override fun toString(): String = name
+    }
+
+    @Test
+    fun `GIVEN saved recipient being checked WHEN create THEN Confirm stays with Send in progress`() {
+        // Arrange
+        val state = PreviewState(completion = CompletionState.CheckingRecipient)
+
+        // Act
+        val actual = eurFactory().create(draft = sepaDraft(), state = state) as Summary
+
+        // Assert
+        assertThat(actual.isSending).isTrue()
+        assertThat(actual.isSendEnabled).isFalse()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideCancelTransferModels")
+    fun `GIVEN source account WHEN create THEN Confirm offers delete order only for the EUR account`(
+        model: CancelTransferModel,
+    ) {
+        // Arrange
+        val state = PreviewState(isCancellingTransfer = model.isCancelling)
+
+        // Act
+        val actual = factoryFor(account = model.account).create(draft = model.draft, state = state) as Summary
+
+        // Assert
+        assertThat(actual.deleteOrder).isEqualTo(model.expected)
+        assertThat(actual.isSendEnabled).isEqualTo(!model.isCancelling)
+    }
+
+    private fun provideCancelTransferModels() = listOf(
+        CancelTransferModel(
+            account = EUR_ACCOUNT,
+            draft = sepaDraft(),
+            isCancelling = false,
+            expected = CancelTransferUM(isInProgress = false, onClick = callbacks.onCancelTransferClick),
+        ),
+        CancelTransferModel(
+            account = EUR_ACCOUNT,
+            draft = sepaDraft(),
+            isCancelling = true,
+            expected = CancelTransferUM(isInProgress = true, onClick = callbacks.onCancelTransferClick),
+        ),
+        CancelTransferModel(account = MONEY_ACCOUNT, draft = savedDraft(), isCancelling = false, expected = null),
+        CancelTransferModel(
+            account = BankWithdrawSourceAccount.Payment(userWalletId),
+            draft = savedDraft(),
+            isCancelling = false,
+            expected = null,
+        ),
+    )
+
+    internal data class CancelTransferModel(
+        val account: BankWithdrawSourceAccount,
+        val draft: BankWithdrawDraft,
+        val isCancelling: Boolean,
+        val expected: CancelTransferUM?,
+    )
+
+    @ParameterizedTest
+    @MethodSource("provideExchangeRateModels")
+    fun `GIVEN source account WHEN create THEN exchange rate shown only for the EUR account`(
+        model: ExchangeRateModel,
+    ) {
+        // Act
+        val actual = factoryFor(account = model.account).create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.exchangeRate).isEqualTo(model.expected)
+    }
+
+    private fun provideExchangeRateModels() = listOf(
+        ExchangeRateModel(account = EUR_ACCOUNT, draft = sepaDraft(), expected = "1 EURC = 1 EUR"),
+        ExchangeRateModel(account = MONEY_ACCOUNT, draft = savedDraft(), expected = null),
+        ExchangeRateModel(
+            account = BankWithdrawSourceAccount.Payment(userWalletId),
+            draft = savedDraft(),
+            expected = null,
+        ),
+    )
+
+    internal data class ExchangeRateModel(
+        val account: BankWithdrawSourceAccount,
+        val draft: BankWithdrawDraft,
+        val expected: String?,
+    )
 
     @ParameterizedTest
     @MethodSource("provideFromModels")
@@ -381,7 +652,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             ),
         ),
         FromModel(
-            account = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
+            account = BankWithdrawSourceAccount.Money(
+                userWalletId,
+                productInstanceId = "instance-1",
+                currency = MoneyAccountCurrency.USD,
+            ),
             expected = BankWithdrawFromUM(
                 title = resourceReference(R.string.money_account_main_name),
                 icon = AccountIconUM.Money,
@@ -426,7 +701,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         FooterModel(
             account = MONEY_ACCOUNT,
             networkFee = BigDecimal("0.03"),
-            expectedRailFee = "$1.03",
+            expectedRailFee = "~$1.03",
             expectedSummary = resourceReference(
                 R.string.money_account_send_fees_footer,
                 wrappedList(resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
@@ -472,6 +747,19 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     }
 
     @Test
+    fun `GIVEN new SEPA recipient WHEN bank card tapped THEN recipient details reopen`() {
+        // Arrange
+        val draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination())
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Act
+        actual.recipientCards.last().onClick?.invoke()
+
+        // Assert
+        assertThat(edited).containsExactly(BankWithdrawEditTarget.RecipientDetails)
+    }
+
+    @Test
     fun `GIVEN new recipient not sending WHEN rail row tapped THEN the rail callback fires`() {
         // Arrange
         val actual = factory.create(draft = newRecipientDraft(), state = PreviewState()) as Summary
@@ -494,6 +782,30 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         assertThat(actual.transfer?.route?.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN new SEPA recipient of the EUR account WHEN create THEN the rail row is read-only`() {
+        // Arrange
+        val draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination())
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.route?.onClick).isNull()
+    }
+
+    @Test
+    fun `GIVEN custom money account token WHEN create THEN amount card icon has no custom badge`() {
+        // Arrange
+        val draft = sepaDraft().copy(source = bankWithdrawSource(token = paymentToken().copy(isCustom = true)))
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.amount?.icon?.shouldShowCustomBadge).isFalse()
     }
 
     @Test
@@ -573,6 +885,125 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             .inOrder()
     }
 
+    @ParameterizedTest
+    @MethodSource("provideSavedAddressModels")
+    fun `GIVEN saved recipient and country names WHEN create THEN country named and SEPA region code left out`(
+        model: SavedAddressModel,
+    ) {
+        // Arrange
+        val recipient = bankAccount(id = "acc-1", rail = model.rail).let { account ->
+            account.copy(
+                details = account.details.copy(
+                    beneficiaryAddress = PostalAddress(
+                        line1 = "Unter den Linden 1",
+                        line2 = null,
+                        city = "Berlin",
+                        region = model.region,
+                        postalCode = "10117",
+                        countryCode = model.countryCode,
+                    ),
+                ),
+            )
+        }
+
+        // Act
+        val actual = factory.create(
+            draft = savedDraft().copy(recipient = recipient),
+            state = PreviewState(countryNames = model.countryNames),
+        ) as Summary
+
+        // Assert
+        val addressLabels = setOf(BankWithdrawFormField.Country.label, BankWithdrawFormField.Region.label)
+        assertThat(actual.recipientCards.flatMap(RecipientCardUM::rows).filter { it.label in addressLabels })
+            .containsExactlyElementsIn(model.expected)
+            .inOrder()
+    }
+
+    private fun provideSavedAddressModels() = listOf(
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "DE",
+            region = "BE",
+            countryNames = mapOf("DE" to "Germany"),
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, "Germany")),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "fr",
+            region = "J",
+            countryNames = mapOf("FR" to "France"),
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, "France")),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "ES",
+            region = "MD",
+            countryNames = emptyMap(),
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, "ES")),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "DE",
+            region = "BE",
+            countryNames = null,
+            expected = listOf(DetailRowUM(BankWithdrawFormField.Country.label, null)),
+        ),
+        SavedAddressModel(
+            rail = BankRail.ACH,
+            countryCode = "CY",
+            region = "Nicosia",
+            countryNames = null,
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, null),
+                DetailRowUM(BankWithdrawFormField.Region.label, "Nicosia"),
+            ),
+        ),
+        SavedAddressModel(
+            rail = BankRail.SEPA,
+            countryCode = "US",
+            region = "NY",
+            countryNames = mapOf("US" to "United States"),
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, "United States"),
+                DetailRowUM(BankWithdrawFormField.Region.label, "NY"),
+            ),
+        ),
+        SavedAddressModel(
+            rail = BankRail.ACH,
+            countryCode = "US",
+            region = "NY",
+            countryNames = mapOf("US" to "United States"),
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, "United States"),
+                DetailRowUM(BankWithdrawFormField.Region.label, "NY"),
+            ),
+        ),
+        SavedAddressModel(
+            rail = BankRail.WIRE,
+            countryCode = "DE",
+            region = "Bavaria",
+            countryNames = mapOf("DE" to "Germany"),
+            expected = listOf(
+                DetailRowUM(BankWithdrawFormField.Country.label, "Germany"),
+                DetailRowUM(BankWithdrawFormField.Region.label, "Bavaria"),
+            ),
+        ),
+    )
+
+    @Test
+    fun `GIVEN new recipient and country names still loading WHEN create THEN picked names shown without a shimmer`() {
+        // Arrange
+        val draft = newRecipientDraft(displayNames = mapOf(BankWithdrawFormField.Country to "United States"))
+
+        // Act
+        val actual = factory.create(draft = draft, state = PreviewState(countryNames = null)) as Summary
+
+        // Assert
+        val rows = actual.recipientCards.flatMap(RecipientCardUM::rows)
+        assertThat(rows.map(DetailRowUM::value)).doesNotContain(null)
+        assertThat(rows.first { it.label == BankWithdrawFormField.Country.label }.value).isEqualTo("United States")
+    }
+
     @Test
     fun `GIVEN new recipient with a typed region WHEN create THEN the typed text shown`() {
         // Arrange
@@ -643,7 +1074,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         val transfer = requireNotNull(actual.transfer)
-        assertThat(transfer.route.fee).isEqualTo("$5.59")
+        assertThat(transfer.route.fee).isEqualTo("~$5.59")
         assertThat(transfer.conversion).isEqualTo(
             ConversionUM(
                 rate = "1 USD = 18.7 MXN",
@@ -653,7 +1084,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                 ),
             ),
         )
-        assertThat(transfer.fees).isEqualTo(speiFees(railFee = "$5.56", total = "$5.59"))
+        assertThat(transfer.fees).isEqualTo(speiFees(railFee = "$5.56", total = "~$5.59"))
         assertThat(transfer.sendingSummary).isEqualTo(
             resourceReference(R.string.money_account_send_fees_footer, wrappedList(stringReference("SPEI"))),
         )
@@ -796,19 +1227,19 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             destination = offrampDestination(),
             expectedRailLabel = resourceReference(R.string.tangempay_bank_transfer_fee_ach),
             expectedRailFee = "$1",
-            expectedTotal = "$1.03",
+            expectedTotal = "~$1.03",
         ),
         FeeBreakdownModel(
             destination = offrampDestination(rail = BankRail.WIRE, fee = BigDecimal("11.00")),
             expectedRailLabel = resourceReference(R.string.tangempay_bank_transfer_fee_fedwire),
             expectedRailFee = "$11",
-            expectedTotal = "$11.03",
+            expectedTotal = "~$11.03",
         ),
         FeeBreakdownModel(
             destination = offrampDestination(rail = BankRail.WIRE, fee = BigDecimal("11.00"), feeName = "FedWire"),
             expectedRailLabel = stringReference("FedWire"),
             expectedRailFee = "$11",
-            expectedTotal = "$11.03",
+            expectedTotal = "~$11.03",
         ),
     )
 
@@ -816,6 +1247,45 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         val destination: OfframpDestination,
         val expectedRailLabel: TextReference,
         val expectedRailFee: String,
+        val expectedTotal: String,
+    )
+
+    @ParameterizedTest
+    @MethodSource("provideEstimatedTotalModels")
+    fun `GIVEN exact rail fee and estimated network fee WHEN create THEN fees total is approximate`(
+        model: EstimatedTotalModel,
+    ) {
+        // Arrange
+        val accountFactory = factoryFor(account = model.account)
+
+        // Act
+        val actual = accountFactory.create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        val fees = requireNotNull(actual.transfer?.fees)
+        assertThat(fees.rows.map { it.value }).containsExactlyElementsIn(model.expectedRowValues).inOrder()
+        assertThat(fees.total).isEqualTo(model.expectedTotal)
+    }
+
+    private fun provideEstimatedTotalModels() = listOf(
+        EstimatedTotalModel(
+            account = EUR_ACCOUNT,
+            draft = sepaDraft().copy(networkFee = BigDecimal("0.02")),
+            expectedRowValues = listOf("€0", "€1", "~€0.02"),
+            expectedTotal = "~€1.02",
+        ),
+        EstimatedTotalModel(
+            account = MONEY_ACCOUNT,
+            draft = savedDraft().copy(networkFee = BigDecimal("0.02")),
+            expectedRowValues = listOf("$1", "~$0.02"),
+            expectedTotal = "~$1.02",
+        ),
+    )
+
+    internal data class EstimatedTotalModel(
+        val account: BankWithdrawSourceAccount,
+        val draft: BankWithdrawDraft,
+        val expectedRowValues: List<String>,
         val expectedTotal: String,
     )
 
@@ -874,6 +1344,179 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         total = total,
     )
 
+    @ParameterizedTest
+    @MethodSource("provideSepaCardModels")
+    fun `GIVEN SEPA recipient WHEN create THEN full IBAN, holder and bank name sit on their own cards`(
+        model: SepaCardModel,
+    ) {
+        // Act
+        val actual = eurFactory().create(draft = model.draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.recipientCards.map { it.rows }).containsExactlyElementsIn(model.expectedRows).inOrder()
+    }
+
+    private fun provideSepaCardModels() = listOf(
+        SepaCardModel(
+            draft = sepaDraft().copy(
+                recipient = bankAccount(
+                    id = "acc-1",
+                    beneficiary = Beneficiary.Individual(firstName = "Saburo", lastName = "Arasaka"),
+                    accountNumber = "DE89370400440532013000",
+                    rail = BankRail.SEPA,
+                ),
+            ),
+            expectedRows = listOf(
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 3704 0044 0532 0130 00"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Saburo"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Arasaka"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "US"),
+                    DetailRowUM(label = BankWithdrawFormField.Region.label, value = "NY"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "New York"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Main St"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "10001"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "Test Bank"),
+                ),
+            ),
+        ),
+        SepaCardModel(
+            draft = newRecipientDraft(fields = NEW_SEPA_FIELDS).copy(destination = sepaDestination()),
+            expectedRows = listOf(
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "FR14 2004 1010 0505 0001 3M02 606"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.FirstName.label, value = "Anna"),
+                    DetailRowUM(label = BankWithdrawFormField.LastName.label, value = "Müller"),
+                    DetailRowUM(label = BankWithdrawFormField.Country.label, value = "FR"),
+                    DetailRowUM(label = BankWithdrawFormField.Region.label, value = "Île-de-France"),
+                    DetailRowUM(label = BankWithdrawFormField.City.label, value = "Paris"),
+                    DetailRowUM(label = BankWithdrawFormField.AddressLine1.label, value = "1 Rue de Rivoli"),
+                    DetailRowUM(label = BankWithdrawFormField.PostalCode.label, value = "75001"),
+                ),
+                persistentListOf(
+                    DetailRowUM(label = BankWithdrawFormField.BankName.label, value = "BNP Paribas"),
+                ),
+            ),
+        ),
+    )
+
+    internal data class SepaCardModel(
+        val draft: BankWithdrawDraft,
+        val expectedRows: List<ImmutableList<DetailRowUM>>,
+    )
+
+    @Test
+    fun `GIVEN EUR account WHEN create THEN SEPA and network fees listed and Send names the total`() {
+        // Arrange
+        val accountFactory = factoryFor(account = EUR_ACCOUNT)
+
+        // Act
+        val actual = accountFactory.create(draft = sepaDraft(), state = PreviewState()) as Summary
+
+        // Assert
+        val transfer = requireNotNull(actual.transfer)
+        assertThat(transfer.fees).isEqualTo(
+            moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "~€1.03"),
+        )
+        assertThat(transfer.route.fee).isEqualTo("~€1.03")
+        assertThat(transfer.sendingSummary).isEqualTo(
+            resourceReference(R.string.money_account_send_fees_footer, wrappedList(stringReference("SEPA"))),
+        )
+        assertThat(actual.sendText).isEqualTo(
+            resourceReference(R.string.money_account_send_send_button, wrappedList("€501.03")),
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideSepaTariffModels")
+    fun `GIVEN SEPA tariff WHEN create THEN transaction and banking fees split the rail fee`(model: SepaTariffModel) {
+        // Arrange
+        val draft = sepaDraft().copy(destination = model.destination)
+
+        // Act
+        val actual = eurFactory().create(draft = draft, state = PreviewState()) as Summary
+
+        // Assert
+        assertThat(actual.transfer?.fees).isEqualTo(model.expected)
+    }
+
+    private fun provideSepaTariffModels() = listOf(
+        SepaTariffModel(
+            destination = sepaDestination(),
+            expected = moonpayFees(percentage = "0%", transactionFee = "€0", bankingFee = "€1", total = "~€1.03"),
+        ),
+        SepaTariffModel(
+            destination = offrampDestination(
+                rail = BankRail.SEPA,
+                fee = BigDecimal("1"),
+                calculationType = FeeCalculationType.PERCENTAGE,
+                feeCurrency = "EUR",
+                fixedFeeAmount = BigDecimal("0.50"),
+            ),
+            expected = moonpayFees(percentage = "1%", transactionFee = "€5.06", bankingFee = "€0.50", total = "~€5.59"),
+        ),
+    )
+
+    internal data class SepaTariffModel(val destination: OfframpDestination, val expected: FeesUM)
+
+    private fun moonpayFees(percentage: String, transactionFee: String, bankingFee: String, total: String) = FeesUM(
+        rows = persistentListOf(
+            FeeRowUM(
+                label = resourceReference(R.string.money_account_send_fees_transaction_fee, wrappedList(percentage)),
+                value = transactionFee,
+            ),
+            FeeRowUM(
+                label = resourceReference(
+                    R.string.money_account_send_fees_banking_fee,
+                    wrappedList(stringReference("SEPA")),
+                ),
+                value = bankingFee,
+            ),
+            FeeRowUM(label = resourceReference(R.string.money_account_send_fees_network_fee), value = "~€0.03"),
+        ),
+        total = total,
+        poweredBy = PoweredByUM(provider = "MoonPay", onClick = callbacks.onProviderClick),
+    )
+
+    private fun eurFactory() = factoryFor(account = EUR_ACCOUNT)
+
+    private fun sepaDestination() = offrampDestination(rail = BankRail.SEPA, feeCurrency = "EUR")
+
+    private fun pendingCard(vararg fields: BankWithdrawFormField) = RecipientCardUM(
+        rows = fields.map { field -> DetailRowUM(label = field.label, value = null) }.toImmutableList(),
+        onClick = null,
+    )
+
+    private fun sepaDraft() = savedDraft().copy(
+        recipient = bankAccount(
+            id = "acc-1",
+            beneficiary = Beneficiary.Individual(firstName = " Saburo", lastName = "Arasaka "),
+            accountNumber = "DE89370400440532013000",
+            rail = BankRail.SEPA,
+        ),
+        destination = sepaDestination(),
+        networkFee = BigDecimal("0.03"),
+    )
+
+    private fun newSepaDraft() = newRecipientDraft(
+        fields = personalFormValues + (BankWithdrawFormField.Iban to "DE89 3704 0044 0532 0130 00"),
+    ).copy(
+        destination = sepaDestination(),
+        networkFee = BigDecimal("0.03"),
+    )
+
+    private fun sepaTransferRows() = persistentListOf(
+        DetailRowUM(label = resourceReference(R.string.send_recipient), value = "Saburo Arasaka"),
+        DetailRowUM(label = BankWithdrawFormField.Iban.label, value = "DE89 … 3000"),
+        DetailRowUM(label = resourceReference(R.string.common_sending), value = "€501.03"),
+    )
+
     private fun speiDraft() = savedDraft().copy(
         destination = speiDestination(),
         networkFee = BigDecimal("0.03"),
@@ -908,7 +1551,35 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         destination = offrampDestination(),
     )
 
+    internal data class SavedAddressModel(
+        val rail: BankRail,
+        val countryCode: String,
+        val region: String,
+        val countryNames: Map<String, String>?,
+        val expected: List<DetailRowUM>,
+    )
+
     private companion object {
-        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(
+            UserWalletId("011"),
+            productInstanceId = "instance-1",
+            currency = MoneyAccountCurrency.USD,
+        )
+        val EUR_ACCOUNT = BankWithdrawSourceAccount.Money(
+            userWalletId = UserWalletId("011"),
+            productInstanceId = "instance-eur",
+            currency = MoneyAccountCurrency.EUR,
+        )
+        val NEW_SEPA_FIELDS = mapOf(
+            BankWithdrawFormField.Iban to "FR1420041010050500013M02606",
+            BankWithdrawFormField.BankName to "BNP Paribas",
+            BankWithdrawFormField.FirstName to "Anna",
+            BankWithdrawFormField.LastName to "Müller",
+            BankWithdrawFormField.Country to "FR",
+            BankWithdrawFormField.Region to "Île-de-France",
+            BankWithdrawFormField.City to "Paris",
+            BankWithdrawFormField.AddressLine1 to "1 Rue de Rivoli",
+            BankWithdrawFormField.PostalCode to "75001",
+        )
     }
 }

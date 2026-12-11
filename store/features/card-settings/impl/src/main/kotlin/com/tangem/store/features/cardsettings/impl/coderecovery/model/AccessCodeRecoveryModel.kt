@@ -49,11 +49,15 @@ internal class AccessCodeRecoveryModel @Inject constructor(
         val isEnabled = uiState.value.isEnabledSelection
 
         tangemSdkManager
-            .setAccessCodeRecoveryEnabled(scannedScanResponse.card.cardId, isEnabled)
+            .setAccessCodeRecoveryEnabled(
+                cardId = scannedScanResponse.card.cardId,
+                enabled = isEnabled,
+                analyticsSource = AnalyticsParam.ScreensSources.CardSettings,
+            )
             .doOnSuccess {
                 analyticsEventHandler.send(
                     CardSettingsAnalyticsEvent.AccessCodeRecoveryChanged(
-                        AnalyticsParam.AccessCodeRecoveryStatus.from(isEnabled),
+                        CardSettingsAnalyticsEvent.AccessCodeRecoveryStatus.from(isEnabled),
                     ),
                 )
 

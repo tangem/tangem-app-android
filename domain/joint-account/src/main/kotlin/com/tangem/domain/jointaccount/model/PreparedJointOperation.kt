@@ -11,7 +11,13 @@ sealed interface PreparedJointOperation {
     val safeTx: SafeTx
     val verdict: JointOperationBlockaidGate.Verdict
 
-    /** @property innerCalls the calls [call] packs when the operation is a batch; empty for a single call */
+    /**
+     * @property call what the operation carries on its own: a single call, or the `multiSend` of [innerCalls]
+     * @property innerCalls the calls [call] packs when the operation is a batch; empty for a single call
+     * @property feeModuleAddress the Yield Module the fee is withdrawn from: [safeTx] then carries [call] followed
+     * by that withdraw
+     * @property isGasSimulated the gas of a single [call] comes from the simulation; kept for a rebuild
+     */
     data class Creation(
         override val account: Account.Joint,
         override val network: Network,
@@ -24,6 +30,8 @@ sealed interface PreparedJointOperation {
         val safeAddress: String,
         val ownerAddress: String,
         val innerCalls: List<SafeInnerCall> = emptyList(),
+        val feeModuleAddress: String? = null,
+        val isGasSimulated: Boolean = false,
         val isRebuilt: Boolean = false,
     ) : PreparedJointOperation
 

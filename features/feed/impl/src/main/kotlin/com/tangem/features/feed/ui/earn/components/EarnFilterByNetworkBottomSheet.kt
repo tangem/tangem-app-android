@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
 import com.tangem.core.ui.ds2.checkbox.TangemCheckmark
@@ -24,12 +25,12 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.earn.state.EarnFilterByNetworkBottomSheetContentUM
 import com.tangem.features.feed.ui.earn.state.EarnFilterNetworkUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun EarnFilterByNetworkBottomSheet(config: TangemBottomSheetConfig) {
@@ -205,14 +206,14 @@ private fun PreviewV2() {
                                 id = "ethereum",
                                 text = "Ethereum",
                                 symbol = "ETH",
-                                iconRes = R.drawable.img_btc_22,
+                                iconRes = CoreUiR.drawable.img_btc_22,
                                 isSelected = false,
                             ),
                             EarnFilterNetworkUM.Network(
                                 id = "polygon",
                                 text = "Polygon",
                                 symbol = "MATIC",
-                                iconRes = R.drawable.img_btc_22,
+                                iconRes = CoreUiR.drawable.img_btc_22,
                                 isSelected = false,
                             ),
                         ),

@@ -7,7 +7,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
@@ -45,6 +45,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass", "NamedArguments")
 @ModelScoped
@@ -339,7 +340,7 @@ internal class EditContactModel @Inject constructor(
                         messageSender.send(
                             SnackbarMessage(
                                 message = resourceReference(R.string.address_book_create_success_message),
-                                startIconId = R.drawable.ic_success_20,
+                                startIconId = CoreUiR.drawable.ic_success_20,
                             ),
                         )
                     }

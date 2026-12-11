@@ -29,26 +29,9 @@ internal class P2PEthPoolFeeLoader @AssistedInject constructor(
         onApprovalFee: (TransactionFee) -> Unit,
         onFeeError: (GetFeeError) -> Unit,
     ) {
-        transactionCreator.createTransaction(cryptoCurrencyStatus).fold(
+        transactionCreator.createTransaction(cryptoCurrencyStatus, isAmountSubtractAvailable = false).fold(
             ifLeft = onStakingFeeError,
-            ifRight = { unsignedTx ->
-                val fee = convertUnsignedTxToFee(unsignedTx)
-                onStakingFee(fee, false)
-            },
-        )
-    }
-
-    private fun convertUnsignedTxToFee(unsignedTx: P2PEthPoolUnsignedTx): Fee {
-        val blockchain = integration.integrationId.blockchain
-        val decimals = blockchain.decimals()
-        val feeInWei = unsignedTx.gasLimit * unsignedTx.maxFeePerGas
-        val feeValue = feeInWei.movePointLeft(decimals)
-        return Fee.Common(
-            Amount(
-                currencySymbol = blockchain.currency,
-                value = feeValue,
-                decimals = decimals,
-            ),
+            ifRight = { unsignedTx -> onStakingFee(unsignedTx.toFee(integration), false) },
         )
     }
 
@@ -60,4 +43,17 @@ internal class P2PEthPoolFeeLoader @AssistedInject constructor(
             integration: P2PEthPoolIntegration,
         ): P2PEthPoolFeeLoader
     }
+}
+
+internal fun P2PEthPoolUnsignedTx.toFee(integration: P2PEthPoolIntegration): Fee {
+    val blockchain = integration.integrationId.blockchain
+    val decimals = blockchain.decimals()
+    val feeInWei = gasLimit * maxFeePerGas
+    return Fee.Common(
+        Amount(
+            currencySymbol = blockchain.currency,
+            value = feeInWei.movePointLeft(decimals),
+            decimals = decimals,
+        ),
+    )
 }

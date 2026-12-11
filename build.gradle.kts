@@ -2,7 +2,6 @@ plugins {
     alias(deps.plugins.kotlin.android) apply false
     alias(deps.plugins.kotlin.jvm) apply false
     alias(deps.plugins.kotlin.serialization) apply false
-    alias(deps.plugins.kotlin.kapt) apply false
     alias(deps.plugins.android.application) apply false
     alias(deps.plugins.android.library) apply false
     alias(deps.plugins.android.test) apply false
@@ -178,7 +177,7 @@ dependencyAnalysis {
             // fails the nightly run. To re-enable one case, exclude the coordinate under this handler
             // rather than re-scoping the severity.
             onIncorrectConfiguration { severity("ignore") }
-            // dagger-compiler is always pulled by hilt-compiler (declared via kapt(deps.hilt.kapt));
+            // dagger-compiler is always pulled by hilt-compiler (declared via ksp(deps.hilt.compiler));
             // no need to declare the annotation processor separately.
             // :test:core is the documented single entry point for the unit-test stack — it re-exports
             // junit5/mockk/truth/turbine/coroutines-test as `api`. Because those re-exports are excluded
@@ -351,7 +350,7 @@ dependencyAnalysis {
         }
         // core:ui declares ComposableContentComponent, the supertype every feature Component implements.
         // It reaches this module through :features:survey:api, so DAGP sees no direct reference and calls
-        // it unused — but kapt needs the supertype on the classpath to generate the Hilt stubs.
+        // it unused — but Hilt needs the supertype on the classpath to process the component.
         project(":features:survey:impl") {
             onUnusedDependencies {
                 exclude(":core:ui")
@@ -397,7 +396,7 @@ val unitTest by tasks.registering {
 // the contracts and never against an implementation.
 val appOnlyModules = mapOf(
     ":core:datasource-impl" to "Depend on the contracts in :core:local / :core:remote instead.",
-    ":core:analytics:impl" to "Depend on the contracts in :core:analytics / :core:analytics:models instead.",
+    ":core:analytics:impl" to "Depend on the contracts in :core:analytics instead.",
     ":core:navigation:impl" to "Depend on the contracts in :core:navigation instead.",
     ":spend:push-provisioning:impl" to "Depend on :spend:push-provisioning:api instead.",
     ":spend:push-provisioning:mock" to "Depend on :spend:push-provisioning:api instead.",

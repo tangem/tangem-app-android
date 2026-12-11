@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.components.BasicDialog
 import com.tangem.core.ui.components.DialogButtonUM
@@ -30,7 +31,6 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.StoriesScreenTestTags
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.createwallet.ui.state.MultiWalletCreateWalletUM
 
 @Suppress("LongMethod")
@@ -73,8 +73,8 @@ internal fun MultiWalletCreateWallet(state: MultiWalletCreateWalletUM, modifier:
             )
         }
 
-        val termsTemplate = stringResourceSafe(CoreUiR.string.onboarding_create_wallet_term_of_conditions_text)
-        val termsLinkText = stringResourceSafe(CoreUiR.string.disclaimer_title)
+        val termsTemplate = stringResourceSafe(CoreResR.string.onboarding_create_wallet_term_of_conditions_text)
+        val termsLinkText = stringResourceSafe(CoreResR.string.disclaimer_title)
         val termsLinkColor = TangemTheme.colors3.text.accent.blue
         Text(
             text = buildAnnotatedString {
@@ -101,8 +101,8 @@ internal fun MultiWalletCreateWallet(state: MultiWalletCreateWalletUM, modifier:
             modifier = Modifier
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                 .fillMaxWidth(),
-            iconResId = R.drawable.ic_tangem_24,
-            text = stringResourceSafe(R.string.onboarding_create_wallet_button_create_wallet),
+            iconResId = CoreUiR.drawable.ic_tangem_24,
+            text = stringResourceSafe(CoreResR.string.onboarding_create_wallet_button_create_wallet),
             onClick = state.onCreateWalletClick,
         )
 
@@ -111,7 +111,7 @@ internal fun MultiWalletCreateWallet(state: MultiWalletCreateWalletUM, modifier:
                 modifier = Modifier
                     .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                     .fillMaxWidth(),
-                text = stringResourceSafe(R.string.onboarding_create_wallet_options_button_options),
+                text = stringResourceSafe(CoreResR.string.onboarding_create_wallet_options_button_options),
                 onClick = state.onOtherOptionsClick,
             )
         }

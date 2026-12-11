@@ -2,7 +2,7 @@ package com.tangem.core.ui.utils
 
 import android.text.format.DateFormat
 import com.google.common.truth.Truth
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.WrappedList
 import com.tangem.core.ui.extensions.wrappedList

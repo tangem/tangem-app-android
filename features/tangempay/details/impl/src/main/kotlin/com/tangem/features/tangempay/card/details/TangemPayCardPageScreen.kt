@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.button.Back
@@ -35,6 +36,7 @@ import com.tangem.core.ui.utils.LastItemAtBottomArrangement
 import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.tangempay.TangemPayCardType
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.card.gpay.AddToGoogleWalletButtonState
 import com.tangem.features.tangempay.card.gpay.AddToWalletBlockState
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletButton
@@ -46,7 +48,6 @@ import com.tangem.features.tangempay.card.view.TangemPayCard
 import com.tangem.features.tangempay.card.view.TangemPayCardDetailsUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.features.tangempay.common.PayMenuButton
-import com.tangem.features.tangempay.details.impl.R
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -244,7 +245,8 @@ private fun CardDeliveryLayout(
                 )
                 is TangemPayCardDeliveryUM.OnItsWay -> TangemPayDeliveryStatusBlock(
                     title = resourceReference(R.string.tangempay_card_delivery_banner_title),
-                    description = null,
+                    description = (state.description as? TangemPayDeliveryLineUM.Text)?.text,
+                    isDescriptionLoading = state.description is TangemPayDeliveryLineUM.Loading,
                     modifier = Modifier.padding(top = CardToStatusSpacing),
                 )
             }
@@ -377,6 +379,7 @@ private fun LazyListScope.cardPageItem(
         val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
         AnimatedVisibility(
             visibleState = visibleState,
+            modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
             enter = fadeIn(animationSpec = tween(CONTENT_FADE_DURATION_MS)),
             exit = fadeOut(animationSpec = tween(CONTENT_FADE_DURATION_MS)),
         ) {
@@ -573,6 +576,17 @@ private class ProgressStatusPreviewProvider : CollectionPreviewParameterProvider
 private class CardDeliveryPreviewProvider : CollectionPreviewParameterProvider<TangemPayCardDeliveryUM>(
     collection = listOf(
         TangemPayCardDeliveryUM.Issuing,
-        TangemPayCardDeliveryUM.OnItsWay(onGotCardClick = {}),
+        TangemPayCardDeliveryUM.OnItsWay(description = null, onGotCardClick = {}),
+        TangemPayCardDeliveryUM.OnItsWay(description = TangemPayDeliveryLineUM.Loading, onGotCardClick = {}),
+        TangemPayCardDeliveryUM.OnItsWay(
+            description = TangemPayDeliveryLineUM.Text(
+                resourceReference(R.string.tangempay_card_delivery_expected_date, wrappedList("Nov\u00A024")),
+            ),
+            onGotCardClick = {},
+        ),
+        TangemPayCardDeliveryUM.OnItsWay(
+            description = TangemPayDeliveryLineUM.Text(resourceReference(R.string.tangempay_card_delivery_usual_time)),
+            onGotCardClick = {},
+        ),
     ),
 )

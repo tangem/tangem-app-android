@@ -67,6 +67,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
@@ -286,7 +287,7 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
         clipboardManager.setText(text = address, isSensitive = false)
         uiMessageSender.send(
             SnackbarMessage(
-                message = resourceReference(CoreUiR.string.wallet_notification_address_copied),
+                message = resourceReference(CoreResR.string.wallet_notification_address_copied),
                 startIconId = CoreUiR.drawable.ic_check_24,
             ),
         )

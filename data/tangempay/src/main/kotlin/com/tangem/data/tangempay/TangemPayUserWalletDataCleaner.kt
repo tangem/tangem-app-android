@@ -12,6 +12,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.repository.BankWithdrawAttemptStore
+import com.tangem.domain.tangempay.repository.MoonpayWithdrawDraftStore
 import com.tangem.domain.tangempay.repository.TangemPayKycStore
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -29,6 +30,7 @@ internal class TangemPayUserWalletDataCleaner @Inject constructor(
     private val orderPoller: OrderPoller,
     private val ordersStore: OrdersStore,
     private val bankWithdrawAttemptStore: BankWithdrawAttemptStore,
+    private val moonpayWithdrawDraftStore: MoonpayWithdrawDraftStore,
     private val kycStore: TangemPayKycStore,
 ) : UserWalletDataCleaner {
 
@@ -53,6 +55,8 @@ internal class TangemPayUserWalletDataCleaner @Inject constructor(
         ordersStore.clear(userWalletId)
         runSuspendCatching { bankWithdrawAttemptStore.clear(userWalletId) }
             .onFailure { TangemLogger.e("Failed to clear the bank withdraw attempts of $userWalletId", it) }
+        runSuspendCatching { moonpayWithdrawDraftStore.clear(userWalletId) }
+            .onFailure { TangemLogger.e("Failed to clear the MoonPay withdraw drafts of $userWalletId", it) }
         runSuspendCatching { kycStore.clear(userWalletId) }
             .onFailure { TangemLogger.e("Failed to clear the KYC state of $userWalletId", it) }
     }

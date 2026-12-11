@@ -1,7 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -14,7 +14,7 @@ dependencies {
 
     // region DI
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region AndroidX
@@ -28,10 +28,12 @@ dependencies {
 
     // region Tangem
     api(tangemDeps.card.core)
+    implementation(tangemDeps.card.android)
     // endregion
 
     // region Core modules
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
+    implementation(projects.core.abTests)
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.utils)

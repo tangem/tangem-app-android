@@ -28,6 +28,7 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.Lim
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
@@ -131,9 +132,9 @@ internal class JointAccountJoinModel @Inject constructor(
     private fun showJointLimitReached() {
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.account_add_limit_dialog_title),
+                title = resourceReference(CoreResR.string.account_add_limit_dialog_title),
                 message = resourceReference(
-                    id = CoreUiR.string.account_add_limit_dialog_description,
+                    id = CoreResR.string.account_add_limit_dialog_description,
                     formatArgs = wrappedList(AccountList.MAX_JOINT_ACCOUNTS_COUNT.toString()),
                 ),
                 firstActionBuilder = { okAction() },
@@ -144,7 +145,7 @@ internal class JointAccountJoinModel @Inject constructor(
     private fun showAccountAdded() {
         uiMessageSender.send(
             SnackbarMessage(
-                message = resourceReference(CoreUiR.string.joint_account_join_success_message),
+                message = resourceReference(CoreResR.string.joint_account_join_success_message),
                 startIconId = CoreUiR.drawable.ic_success_20,
                 isIconTinted = false,
             ),
@@ -155,8 +156,8 @@ internal class JointAccountJoinModel @Inject constructor(
         analyticsEventHandler.send(JointAccountError(source = ErrorSource.Join, cause = cause))
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.joint_account_join_invalid_link_title),
-                message = resourceReference(CoreUiR.string.joint_account_join_invalid_link_subtitle),
+                title = resourceReference(CoreResR.string.joint_account_join_invalid_link_title),
+                message = resourceReference(CoreResR.string.joint_account_join_invalid_link_subtitle),
             ),
         )
     }
@@ -165,8 +166,8 @@ internal class JointAccountJoinModel @Inject constructor(
         analyticsEventHandler.send(analyticsEvent)
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.common_error),
-                message = resourceReference(CoreUiR.string.common_something_went_wrong),
+                title = resourceReference(CoreResR.string.common_error),
+                message = resourceReference(CoreResR.string.common_something_went_wrong),
             ),
         )
     }

@@ -2,6 +2,7 @@ package com.tangem.features.staking.impl.presentation.state.converters
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -25,7 +26,6 @@ import com.tangem.domain.staking.model.StakingIntegration
 import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.model.StakingTarget
 import com.tangem.domain.staking.model.stakekit.Yield
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.features.staking.impl.fixtures.p2pEntry
@@ -476,6 +476,22 @@ internal class StakingBalanceEntryConverterTest {
             // Assert
             assertThat(actual?.isClickable).isTrue()
             assertThat(actual?.pendingActions).containsExactly(withdraw)
+        }
+
+        @Test
+        fun `GIVEN ton preparing with withdraw action pending WHEN convert THEN not clickable`() {
+            // Arrange
+            val entry = stakeKitEntry(
+                type = StakingEntryType.PREPARING,
+                pendingActions = listOf(withdraw),
+                isPending = true,
+            )
+
+            // Act
+            val actual = converter(currency = ton, integration = tonIntegration).convert(entry)
+
+            // Assert
+            assertThat(actual?.isClickable).isFalse()
         }
 
         @Test

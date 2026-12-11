@@ -30,10 +30,12 @@ import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ActivityType
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ErrorSource
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.PackUnopenedSource
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.ReceiveMethod
 import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.RegionRestrictionSource
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.SupportSource
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
@@ -116,7 +118,7 @@ internal class CollectiblesMainModel @Inject constructor(
         onOpenPackClick = { pack ->
             reopenPack(txId = pack.txId, machineId = pack.machineId, isTurboEnabled = pack.isTurboModeEnabled)
         },
-        onGetAssistanceClick = { txId -> openSupportChat(failedTxId = txId) },
+        onGetAssistanceClick = ::onFailedPackAssistanceClick,
         onCloseClick = ::onPendingPackCloseClick,
     )
 
@@ -240,18 +242,27 @@ internal class CollectiblesMainModel @Inject constructor(
 
     private fun refreshRegion() {
         modelScope.launch {
-            val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
-            val restricted = status as? CollectiblesRegionStatus.Restricted
-            // No banner yet: report it once when it appears, not on every refresh while it stays
-            if (restricted != null && uiState.value.regionRestrictionDescription == null) {
-                analyticsEventHandler.send(
-                    CollectiblesAnalyticsEvent.RegionRestrictionsShown(
-                        restricted.countryCode,
-                        RegionRestrictionSource.Main,
-                    ),
-                )
+            val regionStatus = getRegionStatusUseCase(params.userWalletId, skipCache = true)
+            val status = when (regionStatus) {
+                is CollectiblesRegionStatus.Unknown -> regionStatus.lastKnown ?: return@launch
+                else -> regionStatus
             }
-            val description = restricted?.let { regionRestrictionDescription(it.countryCode) }
+
+            val description = if (status is CollectiblesRegionStatus.Restricted) {
+                if (uiState.value.regionRestrictionDescription == null) {
+                    analyticsEventHandler.send(
+                        CollectiblesAnalyticsEvent.RegionRestrictionsShown(
+                            status.countryCode,
+                            RegionRestrictionSource.Main,
+                        ),
+                    )
+                }
+
+                regionRestrictionDescription(status.countryCode)
+            } else {
+                null
+            }
+
             uiState.update { state -> state.copy(regionRestrictionDescription = description) }
         }
     }
@@ -403,6 +414,16 @@ internal class CollectiblesMainModel @Inject constructor(
     private fun onGetAssistanceClick() {
         onMenuDismiss()
         openSupportChat(failedTxId = null)
+    }
+
+    private fun onFailedPackAssistanceClick(txId: String) {
+        analyticsEventHandler.send(
+            CollectiblesAnalyticsEvent.GetAssistanceScreenOpened(
+                SupportSource.FailedOpenPack,
+                ActivityType.PurchasePack,
+            ),
+        )
+        openSupportChat(failedTxId = txId)
     }
 
     private fun openSupportChat(failedTxId: String?) {

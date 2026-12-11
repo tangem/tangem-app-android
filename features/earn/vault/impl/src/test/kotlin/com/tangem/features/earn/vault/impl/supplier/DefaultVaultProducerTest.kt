@@ -28,12 +28,14 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.vault.impl.supplier.FakeEarnVaultRepository.PositionsUpdate
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory.createPosition
+import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
 import com.tangem.test.core.TestFlowProducerTools
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -49,6 +51,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -71,11 +74,13 @@ internal class DefaultVaultProducerTest {
     private val ethStatus = MutableStateFlow(verified(eth.network, ADDRESS, StatusSource.ACTUAL))
     private val polStatus = MutableStateFlow(verified(pol.network, OTHER_ADDRESS, StatusSource.ACTUAL))
     private var repository = FakeEarnVaultRepository()
+    private var depositLocks = VaultDepositLocks()
 
     @BeforeEach
     fun setUp() {
         clearMocks(accountListSupplier, networkStatusSupplier, quoteStatusSupplier, getUserWallet, toggles)
         repository = FakeEarnVaultRepository().apply { markets.value = listOf(ethMarket) }
+        depositLocks = VaultDepositLocks()
         accountCurrencies.value = listOf(eth)
         ethStatus.value = verified(eth.network, ADDRESS, StatusSource.ACTUAL)
         polStatus.value = verified(pol.network, OTHER_ADDRESS, StatusSource.ACTUAL)
@@ -117,6 +122,38 @@ internal class DefaultVaultProducerTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertThat(repository.marketUpdates).hasSize(1)
+    }
+
+    @Test
+    fun `GIVEN no network and a held market WHEN produce THEN the held position shows on the stale market`() = runTest {
+        // Arrange
+        repository.markets.value = null
+        repository.marketsError = EarnVaultError.VaultUnavailable
+        repository.heldMarkets.value = listOf(ethMarket)
+        val held = createPosition().copy(isStale = true, isEarnedStale = true)
+        repository.heldPositions = mapOf(ADDRESS to positions(held))
+        repository.positionsError = EarnVaultError.VaultUnavailable
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ONLY_CACHE }
+
+        // Assert
+        val expected = ethSnapshot(VaultPositionState.Unknown(last = held), StatusSource.ONLY_CACHE)
+        val staleMarket = expected.markets.mapValues { (_, state) -> state.copy(market = ethMarket.copy(isStale = true)) }
+        assertThat(actual).isEqualTo(expected.copy(markets = staleMarket))
+    }
+
+    @Test
+    fun `GIVEN no network and nothing held WHEN produce THEN Failed`() = runTest {
+        // Arrange
+        repository.markets.value = null
+        repository.marketsError = EarnVaultError.VaultUnavailable
+
+        // Act
+        val actual = createProducer().produce().first { it != VaultSnapshot.Loading }
+
+        // Assert
+        assertThat(actual).isEqualTo(VaultSnapshot.Failed)
     }
 
     @Test
@@ -186,6 +223,159 @@ internal class DefaultVaultProducerTest {
     }
 
     @Test
+    fun `GIVEN deposit sent from the app WHEN produce THEN its lock reaches the market of the address`() = runTest {
+        // Arrange
+        val position = createPosition()
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+        val sentAt = Instant.parse("2026-12-11T11:00:00Z")
+        lockDeposit(owner = ADDRESS, sentAt = sentAt)
+        val lockedUntil = sentAt + 1.hours
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ACTUAL }
+
+        // Assert
+        val expected = ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ACTUAL)
+        val key = VaultMarketKey(eth.id, ethMarket.id.vaultId)
+        assertThat(actual).isEqualTo(
+            expected.copy(markets = mapOf(key to expected.markets.getValue(key).copy(depositLockedUntil = lockedUntil))),
+        )
+    }
+
+    @Test
+    fun `GIVEN deposit lock of another address WHEN produce THEN the market carries no deposit lock`() = runTest {
+        // Arrange
+        val position = createPosition()
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+        lockDeposit(owner = OTHER_ADDRESS, sentAt = Instant.parse("2026-12-11T11:00:00Z"))
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ACTUAL }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ACTUAL))
+    }
+
+    @Test
+    fun `GIVEN market in unavailable with last known item WHEN produce THEN Unknown with that item`() = runTest {
+        // Arrange
+        val position = createPosition(isStale = true, isEarnedStale = true)
+        repository.positionsOnUpdate = mapOf(
+            ADDRESS to EarnVaultPositions(items = listOf(position), unavailable = setOf(ethMarket.id)),
+        )
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ONLY_CACHE }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Unknown(last = position), StatusSource.ONLY_CACHE))
+    }
+
+    @Test
+    fun `GIVEN market delisted while position held WHEN produce THEN last position stays in delisted`() = runTest {
+        // Arrange
+        val stale = createPosition(isStale = true, isEarnedStale = true)
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(createPosition()))
+        val snapshots = collectSnapshots()
+        settle()
+
+        // Act
+        repository.positionsOnUpdate = mapOf(
+            ADDRESS to EarnVaultPositions(items = listOf(stale), unavailable = setOf(ethMarket.id)),
+        )
+        repository.markets.value = emptyList()
+        settle()
+
+        // Assert
+        assertThat(snapshots.last()).isEqualTo(
+            VaultSnapshot(
+                markets = emptyMap(),
+                source = StatusSource.ACTUAL,
+                delisted = ethSnapshot(VaultPositionState.Unknown(last = stale), StatusSource.ONLY_CACHE).markets,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN market delisted WHEN backend still reports the position THEN it stays in delisted marked stale`() =
+        runTest {
+            // Arrange
+            val position = createPosition()
+            repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+            val snapshots = collectSnapshots()
+            settle()
+
+            // Act
+            repository.markets.value = emptyList()
+            settle()
+
+            // Assert
+            assertThat(snapshots.last()).isEqualTo(
+                VaultSnapshot(
+                    markets = emptyMap(),
+                    source = StatusSource.ACTUAL,
+                    delisted = ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ONLY_CACHE).markets,
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN market held before restart WHEN marked unavailable THEN stale position in delisted`() =
+        runTest {
+            // Arrange
+            val stale = createPosition(isStale = true, isEarnedStale = true)
+            repository.markets.value = emptyList()
+            repository.heldMarkets.value = listOf(ethMarket)
+            repository.positionsOnUpdate = mapOf(
+                ADDRESS to EarnVaultPositions(items = listOf(stale), unavailable = setOf(ethMarket.id)),
+            )
+
+            // Act
+            val actual = createProducer().produce().first { snapshot ->
+                snapshot.delisted.values.any { it.position != VaultPositionState.Loading }
+            }
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                VaultSnapshot(
+                    markets = emptyMap(),
+                    source = StatusSource.ACTUAL,
+                    delisted = ethSnapshot(VaultPositionState.Unknown(last = stale), StatusSource.ONLY_CACHE).markets,
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN held market still listed WHEN produce THEN it is not delisted`() = runTest {
+        // Arrange
+        val position = createPosition()
+        repository.heldMarkets.value = listOf(ethMarket)
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ACTUAL }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ACTUAL))
+    }
+
+    @Test
+    fun `GIVEN delisted market WHEN backend reports no position there THEN it leaves the snapshot`() = runTest {
+        // Arrange
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(createPosition()))
+        val snapshots = collectSnapshots()
+        settle()
+
+        // Act
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions())
+        repository.markets.value = emptyList()
+        settle()
+
+        // Assert
+        assertThat(snapshots.last()).isEqualTo(VaultSnapshot.NoMarkets)
+    }
+
+    @Test
     fun `GIVEN positions without market item WHEN produce THEN None`() = runTest {
         // Arrange
         repository.positionsOnUpdate = mapOf(ADDRESS to positions())
@@ -241,6 +431,20 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(repository.positionUpdates).hasSize(2)
+    }
+
+    @Test
+    fun `GIVEN position held on disk and no network WHEN produce THEN Unknown with the held position`() = runTest {
+        // Arrange
+        val held = createPosition().copy(isStale = true, isEarnedStale = true)
+        repository.heldPositions = mapOf(ADDRESS to positions(held))
+        repository.positionsError = EarnVaultError.VaultUnavailable
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ONLY_CACHE }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Unknown(last = held), StatusSource.ONLY_CACHE))
     }
 
     @Test
@@ -333,7 +537,12 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(repository.positionUpdates).containsExactly(
-            PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = false),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = eth.network.rawId,
+                address = ADDRESS,
+                refresh = false,
+            ),
         )
     }
 
@@ -399,8 +608,18 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(repository.positionUpdates).containsExactly(
-            PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = false),
-            PositionsUpdate(networkId = pol.network.rawId, address = OTHER_ADDRESS, refresh = false),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = eth.network.rawId,
+                address = ADDRESS,
+                refresh = false,
+            ),
+            PositionsUpdate(
+                userWalletId = userWalletId,
+                networkId = pol.network.rawId,
+                address = OTHER_ADDRESS,
+                refresh = false,
+            ),
         )
     }
 
@@ -458,6 +677,13 @@ internal class DefaultVaultProducerTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { producer.produce().collect() }
     }
 
+    private fun TestScope.collectSnapshots(): List<VaultSnapshot> {
+        val producer = createProducer()
+        val snapshots = mutableListOf<VaultSnapshot>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { producer.produce().collect(snapshots::add) }
+        return snapshots
+    }
+
     private fun TestScope.settle() {
         advanceUntilIdle()
         runCurrent()
@@ -504,6 +730,7 @@ internal class DefaultVaultProducerTest {
         quoteStatusSupplier = quoteStatusSupplier,
         repository = repository,
         matcher = VaultMarketMatcher(),
+        depositLocks = depositLocks,
         dispatchers = createTestingCoroutineDispatcherProvider(),
     )
 
@@ -532,6 +759,14 @@ internal class DefaultVaultProducerTest {
         rawCurrencyId = rawCurrencyId,
         value = mockk<QuoteStatus.Data> { every { fiatRate } returns FIAT_RATE },
     )
+
+    private fun lockDeposit(owner: String, sentAt: Instant) {
+        depositLocks.lockDeposit(
+            batch = VaultBatchTestFactory.createVerifiedDeposit(owner = owner, market = ethMarket.copy(unitLock = 1.hours)),
+            sentAt = sentAt,
+            txHash = "0xdeposit",
+        )
+    }
 
     private companion object {
         const val ADDRESS = "0xAbCd000000000000000000000000000000000001"

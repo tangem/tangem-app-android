@@ -10,6 +10,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.api.EarnFeatureToggles
+import com.tangem.features.earn.api.overview.EarnBadgeAccent
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
@@ -22,6 +23,7 @@ import com.tangem.features.earn.product.api.navigation.EarnRoute
 import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnApyHistory
 import com.tangem.features.earn.product.api.product.EarnApyPoint
+import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnLimits
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnPositionState
@@ -53,7 +55,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -82,7 +83,6 @@ internal class VaultEarnProductTest {
     private val vaultSupplier: VaultSupplier = mockk()
     private val vaultFetcher: VaultFetcher = mockk()
     private val apyHistoryLoader: VaultApyHistoryLoader = mockk()
-    private val minDeposit: VaultMinDeposit = mockk()
     private val toggles: EarnFeatureToggles = mockk()
     private val navigator: EarnNavigator = mockk(relaxed = true)
 
@@ -94,7 +94,6 @@ internal class VaultEarnProductTest {
         vaultSupplier = vaultSupplier,
         vaultFetcher = vaultFetcher,
         apyHistoryLoader = apyHistoryLoader,
-        minDeposit = minDeposit,
         toggles = toggles,
         stateMapper = stateMapper,
         summaryConverter = summaryConverter,
@@ -111,7 +110,6 @@ internal class VaultEarnProductTest {
             vaultSupplier,
             vaultFetcher,
             apyHistoryLoader,
-            minDeposit,
             toggles,
             navigator,
             stateMapper,
@@ -120,8 +118,7 @@ internal class VaultEarnProductTest {
         clockMillis = { START.toEpochMilliseconds() }
         every { toggles.isGauntletVaultEnabled } returns true
         every { vaultSupplier(userWalletId) } returns flowOf(snapshot)
-        coEvery { minDeposit.of(userWalletId, eth) } returns MIN_DEPOSIT
-        every { stateMapper.map(any(), any()) } answers { mappedState(firstArg(), secondArg()) }
+        every { stateMapper.map(any()) } answers { mappedState(firstArg()) }
     }
 
     @Nested
@@ -129,9 +126,42 @@ internal class VaultEarnProductTest {
     inner class Identity {
 
         @Test
+        fun `GIVEN product WHEN badge accent requested THEN Info`() {
+            // Act
+            val actual = product.badgeAccent
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnBadgeAccent.Info)
+        }
+
+        @Test
         fun `GIVEN product WHEN analytics requested THEN category and product follow the spec`() {
             // Act
             val actual = product.analytics
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnProductAnalytics(category = "Vault", product = "Vault"))
+        }
+
+        @Test
+        fun `GIVEN vault offer WHEN offer analytics requested THEN Vault and Network added`() {
+            // Act
+            val actual = product.analytics(paramsOf(vaultOfferId("a")))
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnProductAnalytics(
+                    category = "Vault",
+                    product = "Vault",
+                    params = mapOf("Vault" to "a", "Network" to "ethereum"),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN bare vault id WHEN offer analytics requested THEN no vault params`() {
+            // Act
+            val actual = product.analytics(paramsOf(VaultEarnProduct.ID))
 
             // Assert
             assertThat(actual).isEqualTo(EarnProductAnalytics(category = "Vault", product = "Vault"))
@@ -153,6 +183,21 @@ internal class VaultEarnProductTest {
 
             // Assert
             assertThat(actual).isEqualTo(stringReference("Gauntlet"))
+        }
+
+        @Test
+        fun `GIVEN product WHEN legal requested THEN Gauntlet and Tangem terms`() {
+            // Act
+            val actual = product.legal
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnLegal.CuratorTerms(
+                    curatorName = "Gauntlet",
+                    curatorTermsUrl = "https://www.gauntlet.xyz/tos",
+                    tangemTermsUrl = "https://tangem.com/tangem_tos.html",
+                ),
+            )
         }
 
         @Test
@@ -283,13 +328,13 @@ internal class VaultEarnProductTest {
     inner class State {
 
         @Test
-        fun `GIVEN two markets WHEN state with offer b THEN the first Ready is market b with its minimum`() = runTest {
+        fun `GIVEN two markets WHEN state with offer b THEN the first Ready is market b`() = runTest {
             // Act
             val actual = getEmittedValues(product.state(paramsOf(vaultOfferId("b"))))
 
             // Assert
             assertThat(actual.filterIsInstance<EarnProductState.Ready>())
-                .containsExactly(mappedState(marketB, minDeposit = MIN_DEPOSIT))
+                .containsExactly(mappedState(marketB))
         }
 
         @Test
@@ -312,7 +357,7 @@ internal class VaultEarnProductTest {
                 runCurrent()
 
                 // Assert
-                verify(exactly = 4) { stateMapper.map(locked, MIN_DEPOSIT) }
+                verify(exactly = 4) { stateMapper.map(locked) }
             }
 
         @Test
@@ -325,88 +370,10 @@ internal class VaultEarnProductTest {
 
             // Assert
             assertThat(actual).containsExactly(EarnProductState.Loading)
-            coVerify(exactly = 0) { minDeposit.of(any(), any()) }
         }
 
         @Test
-        fun `GIVEN minimum still computing WHEN state THEN Loading until it answers and then Ready with it`() =
-            runTest {
-                // Arrange
-                coEvery { minDeposit.of(userWalletId, eth) } coAnswers {
-                    delay(5_000)
-                    MIN_DEPOSIT
-                }
-
-                // Act
-                val actual = getEmittedValues(product.state(paramsOf(vaultOfferId("a"))))
-                advanceTimeBy(4_999)
-                val beforeAnswer = actual.toList()
-                advanceTimeBy(2)
-
-                // Assert
-                assertThat(beforeAnswer).containsExactly(EarnProductState.Loading)
-                assertThat(actual).containsExactly(
-                    EarnProductState.Loading,
-                    mappedState(marketA, minDeposit = MIN_DEPOSIT),
-                ).inOrder()
-            }
-
-        @Test
-        fun `GIVEN minimum without an answer until the timeout WHEN state THEN Ready with zero minimum after it`() =
-            runTest {
-                // Arrange
-                coEvery { minDeposit.of(userWalletId, eth) } coAnswers {
-                    delay(10_000)
-                    null
-                }
-
-                // Act
-                val actual = getEmittedValues(product.state(paramsOf(vaultOfferId("a"))))
-                advanceTimeBy(9_999)
-                val beforeTimeout = actual.toList()
-                advanceTimeBy(2)
-
-                // Assert
-                assertThat(beforeTimeout).containsExactly(EarnProductState.Loading)
-                assertThat(actual).containsExactly(
-                    EarnProductState.Loading,
-                    mappedState(marketA, minDeposit = BigDecimal.ZERO),
-                ).inOrder()
-            }
-
-        @Test
-        fun `GIVEN minimum deposit throws WHEN state THEN Ready without minimum`() = runTest {
-            // Arrange
-            coEvery { minDeposit.of(userWalletId, eth) } throws IllegalStateException("min deposit")
-
-            // Act
-            val actual = getEmittedValues(product.state(paramsOf(vaultOfferId("a"))))
-
-            // Assert
-            assertThat(actual.filterIsInstance<EarnProductState.Ready>())
-                .containsExactly(mappedState(marketA, minDeposit = null))
-        }
-
-        @Test
-        fun `GIVEN minimum unknown WHEN a later snapshot arrives THEN minimum requested again`() = runTest {
-            // Arrange
-            val updatedA = marketA.copy(hasPendingTx = true)
-            val snapshots = MutableStateFlow(snapshot)
-            every { vaultSupplier(userWalletId) } returns snapshots
-            coEvery { minDeposit.of(userWalletId, eth) } returnsMany listOf(null, MIN_DEPOSIT)
-
-            // Act
-            val actual = getEmittedValues(product.state(paramsOf(vaultOfferId("a"))))
-            snapshots.value = snapshotOf(updatedA, marketB)
-            runCurrent()
-
-            // Assert
-            assertThat(actual.last()).isEqualTo(mappedState(updatedA, minDeposit = MIN_DEPOSIT))
-            coVerify(exactly = 2) { minDeposit.of(userWalletId, eth) }
-        }
-
-        @Test
-        fun `GIVEN minimum known WHEN a later snapshot arrives THEN minimum not requested again`() = runTest {
+        fun `GIVEN market WHEN a later snapshot arrives THEN mapped again from one subscription`() = runTest {
             // Arrange
             val updatedA = marketA.copy(hasPendingTx = true)
             val snapshots = MutableStateFlow(snapshot)
@@ -418,8 +385,7 @@ internal class VaultEarnProductTest {
             runCurrent()
 
             // Assert
-            assertThat(actual.last()).isEqualTo(mappedState(updatedA, minDeposit = MIN_DEPOSIT))
-            coVerify(exactly = 1) { minDeposit.of(userWalletId, eth) }
+            assertThat(actual.last()).isEqualTo(mappedState(updatedA))
             verify(exactly = 1) { vaultSupplier(userWalletId) }
         }
 
@@ -431,7 +397,6 @@ internal class VaultEarnProductTest {
 
             // Assert
             assertThat(actual).containsExactly(EarnProductState.Unavailable)
-            coVerify(exactly = 0) { minDeposit.of(any(), any()) }
         }
 
         private fun provideTestModels() = listOf(
@@ -551,7 +516,7 @@ internal class VaultEarnProductTest {
 
     data class RouteModel(val action: EarnAction, val expected: EarnRoute)
 
-    private fun mappedState(state: VaultMarketState?, minDeposit: BigDecimal?): EarnProductState {
+    private fun mappedState(state: VaultMarketState?): EarnProductState {
         if (state == null) return EarnProductState.Unavailable
         return EarnProductState.Ready(
             rate = null,
@@ -559,7 +524,7 @@ internal class VaultEarnProductTest {
             projection = null,
             benefits = emptyList(),
             details = emptyList(),
-            limits = EarnLimits(minDeposit = minDeposit ?: BigDecimal.ZERO, remainingCap = null),
+            limits = EarnLimits(minDeposit = BigDecimal.ZERO, remainingCap = null),
             apyPeriods = emptyList(),
             primary = EarnActionItem(Deposit()),
             freshness = null,
@@ -582,7 +547,6 @@ internal class VaultEarnProductTest {
         )
 
     private companion object {
-        val MIN_DEPOSIT = BigDecimal("0.01")
         val START: Instant = Instant.parse("2026-11-25T12:00:00Z")
         val OFFER = EarnProductId("vault:a")
         val PERIOD = EarnPeriod(id = "1M", label = stringReference("1M"))

@@ -1,5 +1,6 @@
 package com.tangem.features.earn.vault.impl.session
 
+import io.mockk.verify
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
@@ -15,6 +16,8 @@ import com.tangem.features.earn.product.api.session.EarnSessionError
 import com.tangem.features.earn.product.api.session.EarnSigningStep
 import com.tangem.features.earn.product.api.session.EarnVerification
 import com.tangem.features.earn.product.api.session.VerifiedPlan
+import com.tangem.features.earn.vault.impl.product.VaultTexts
+import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
@@ -22,6 +25,7 @@ import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.cre
 import com.tangem.features.earn.vault.impl.transaction.VaultSentTransaction
 import com.tangem.features.earn.vault.impl.transaction.VaultTxError
 import com.tangem.features.earn.vault.impl.transaction.VerifiedVaultBatch
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -83,6 +87,7 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
         ).inOrder()
         assertThat(actual.withdrawMode).isNull()
         assertThat(actual.isEstimate).isFalse()
+        assertThat(actual.amountSymbol).isEqualTo("WETH")
     }
 
     @Test
@@ -129,6 +134,19 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
     }
 
     @Test
+    fun `GIVEN fee not below the held amount WHEN prepare THEN rejected as not worth unwrapping`() = runTest {
+        // Arrange
+        coEvery { transactions.prepareUnwrap(userWallet, any(), owed, any()) } returns
+            Either.Right(unwrapBatch(amount = fee.amount.value!!))
+
+        // Act
+        val actual = createSession().prepare(VaultUnwrap, null, feeSelection)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Left(EarnSessionError.Rejected(VaultTexts.unwrapNotWorth)))
+    }
+
+    @Test
     fun `GIVEN fee above coin balance WHEN verify THEN insufficient balance`() = runTest {
         // Arrange
         val session = createSession()
@@ -160,7 +178,7 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
         // Arrange
         val session = createSession()
         val plan = session.prepare(VaultUnwrap, null, feeSelection).getOrNull() as VaultPlan
-        val lower = unwrapBatch(amount = BigDecimal("0.001"))
+        val lower = unwrapBatch(amount = BigDecimal("0.002"))
         coEvery { transactions.prepareUnwrap(userWallet, any(), owed, any()) } returns Either.Right(lower)
         advanceClock(61.seconds)
 
@@ -169,15 +187,65 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
 
         // Assert
         val changed = (actual as EarnVerification.Changed).newPlan as VaultPlan
-        assertThat(changed.amount).isEqualTo(BigDecimal("0.001"))
+        assertThat(changed.amount).isEqualTo(BigDecimal("0.002"))
         assertThat(changed.batch).isEqualTo(lower)
     }
 
     @Test
-    fun `GIVEN verified plan WHEN execute THEN unwrap batch sent and unwrapping result shown`() = runTest {
+    fun `GIVEN fresh quote WHEN verify THEN positions refreshed and the unwrap prepared again`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(VaultUnwrap, null, feeSelection).getOrNull()!!
+
+        // Act
+        session.verify(plan)
+
+        // Assert
+        coVerify(exactly = 1) {
+            vaultFetcher(VaultFetcher.Params(userWalletId = userWallet.walletId, currency = currency))
+        }
+        coVerify(exactly = 2) { transactions.prepareUnwrap(userWallet, any(), owed, any()) }
+    }
+
+    @Test
+    fun `GIVEN positions refresh fails WHEN verify THEN failed and the unwrap not prepared again`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(VaultUnwrap, null, feeSelection).getOrNull()!!
+        val error = IllegalStateException("positions unavailable")
+        coEvery { vaultFetcher(any()) } returns Either.Left(error)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVerification.Rejected(EarnSessionError.Failed(error)))
+        coVerify(exactly = 1) { transactions.prepareUnwrap(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN fee not below the held amount WHEN verify THEN rejected as not worth unwrapping`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(VaultUnwrap, null, feeSelection).getOrNull()!!
+        val feeSized = unwrapBatch(amount = fee.amount.value!!)
+        coEvery { transactions.prepareUnwrap(userWallet, any(), owed, any()) } returns Either.Right(feeSized)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            EarnVerification.Rejected(EarnSessionError.Rejected(VaultTexts.unwrapNotWorth)),
+        )
+    }
+
+    @Test
+    fun `GIVEN verified plan WHEN execute THEN unwrap sent, unwrapping result shown and nothing reported`() = runTest {
         // Arrange
         val session = createSession()
         val verified = verifiedPlan(session)
+        clearMocks(vaultFetcher, answers = false)
         coEvery { sender.send(userWallet, currency.network, unwrapBatch, unwrapSteps) } returns Either.Right(
             listOf(VaultSentTransaction(type = EarnVaultStepType.UNWRAP, txHash = "0xunwrap")),
         )
@@ -191,9 +259,10 @@ internal class VaultSessionUnwrapTest : VaultSessionTestBase() {
         assertThat(actual).containsExactly(
             EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
             EarnSigningStep.Sent(ref),
-            EarnSigningStep.Done(ref, vaultUnwrappingResult(held, currency)),
+            EarnSigningStep.Done(ref, vaultUnwrappingResult(held, currency, fee)),
         ).inOrder()
-        coVerify(exactly = 1) { vaultFetcher(any()) }
+        coVerify(exactly = 0) { vaultFetcher(any()) }
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
     @Test

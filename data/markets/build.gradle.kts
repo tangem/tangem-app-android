@@ -1,9 +1,8 @@
-import com.tangem.plugin.configuration.configurations.extension.kaptForObfuscatingVariants
 
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -23,18 +22,16 @@ dependencies {
     implementation(deps.arrow.core)
     implementation(deps.jodatime)
     implementation(tangemDeps.blockchain)
-    kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
     // endregion
 
     // region DI
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region Core modules
     api(projects.core.analytics)
     implementation(projects.core.local)
-    api(projects.core.analytics.models)
     api(projects.core.utils)
     implementation(projects.core.pagination)
     // endregion

@@ -75,6 +75,8 @@ import com.tangem.domain.models.tangempay.isAwaitingActivation
 import com.tangem.domain.models.tangempay.TangemPayCardType
 import com.tangem.features.tangempay.details.impl.R
 import kotlin.math.roundToInt
+import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.R as CoreUiR
 
 private const val TEXT_WIDTH_PADDING = 2
 private const val FREEZE_ANIMATION_DURATION_MS = 600
@@ -207,7 +209,7 @@ private fun TangemPayCardDetailsHiddenBlock(state: TangemPayCardDetailsUM, modif
                         visible = state.isLoading || state.shouldShowCardDetailsButtonOnCard,
                     ) {
                         TangemPayCardDetailsCustomButton(
-                            text = stringResourceSafe(id = R.string.tangempay_card_details_show_details),
+                            text = stringResourceSafe(id = CoreResR.string.tangempay_card_details_show_details),
                             onClick = state.onClick,
                             showProgress = state.isLoading,
                         )
@@ -242,9 +244,9 @@ private fun TangemPayCardBackground(
                 .data(cardImageUrl.takeIf { cardState == TangemPayCardState.Active })
                 .crossfade(true)
                 .build(),
-            placeholder = painterResource(R.drawable.img_tangem_pay_card_placeholder),
-            error = painterResource(R.drawable.img_tangem_pay_card_placeholder),
-            fallback = painterResource(R.drawable.img_tangem_pay_card_placeholder),
+            placeholder = painterResource(CoreUiR.drawable.img_tangem_pay_card_placeholder),
+            error = painterResource(CoreUiR.drawable.img_tangem_pay_card_placeholder),
+            fallback = painterResource(CoreUiR.drawable.img_tangem_pay_card_placeholder),
             contentScale = ContentScale.Crop,
             contentDescription = null,
         )
@@ -376,14 +378,14 @@ private fun CardTopBlock(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = stringResourceSafe(R.string.tangempay_digital_card),
+            text = stringResourceSafe(CoreResR.string.tangempay_digital_card),
             style = TangemTheme.typography3.body.medium,
             color = TangemTheme.colors3.text.staticDark.primary,
         )
         Icon(
             modifier = Modifier.size(20.dp),
-            imageVector = ImageVector.vectorResource(R.drawable.ic_cloud_fill_16),
-            tint = TangemTheme.colors3.icon.staticDark,
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_cloud_fill_16),
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             contentDescription = null,
         )
     }
@@ -441,10 +443,10 @@ private fun DisplayOnlyCardDisplayName(state: DisplayNameState.Display, modifier
         )
         if (state.isEditingEnabled) {
             Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_edit_card_20),
+                imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_edit_card_20),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
             )
         }
     }
@@ -453,7 +455,7 @@ private fun DisplayOnlyCardDisplayName(state: DisplayNameState.Display, modifier
 @Composable
 private fun EditingCardDisplayName(state: DisplayNameState.Editing, modifier: Modifier = Modifier) {
     val focusRequester = remember { FocusRequester() }
-    val placeholder = stringResourceSafe(R.string.tangempay_card_edit_name_placeholder)
+    val placeholder = stringResourceSafe(CoreResR.string.tangempay_card_edit_name_placeholder)
 
     val textStyle = TangemTheme.typography3.body.medium.copy(color = TangemTheme.colors3.text.staticDark.primary)
     val textMeasurer = rememberTextMeasurer()
@@ -518,7 +520,7 @@ private fun TangemPayCardDetailsShownBlock(
     ) {
         CardDetailsField(
             modifier = Modifier.fillMaxWidth(),
-            title = stringResourceSafe(R.string.tangempay_card_details_card_number),
+            title = stringResourceSafe(CoreResR.string.tangempay_card_details_card_number),
             value = cardNumber,
             onCopy = onCopyCardNumber,
             valueTestTag = TangemPayTestTags.CARD_DETAILS_NUMBER_VALUE,
@@ -528,7 +530,7 @@ private fun TangemPayCardDetailsShownBlock(
             CardDetailsFieldSeparator()
             CardDetailsField(
                 modifier = Modifier.fillMaxWidth(),
-                title = stringResourceSafe(R.string.tangempay_card_details_name_on_card),
+                title = stringResourceSafe(CoreResR.string.tangempay_card_details_name_on_card),
                 value = cardholderName,
                 onCopy = onCopyCardholderName,
                 valueTestTag = TangemPayTestTags.CARD_DETAILS_CARDHOLDER_NAME_VALUE,
@@ -539,7 +541,7 @@ private fun TangemPayCardDetailsShownBlock(
         CardDetailsFieldSeparator()
         Row(horizontalArrangement = Arrangement.spacedBy(DetailsFieldSpacing)) {
             CardDetailsField(
-                title = stringResourceSafe(R.string.tangempay_card_details_expiry),
+                title = stringResourceSafe(CoreResR.string.tangempay_card_details_expiry),
                 value = expiry,
                 onCopy = onCopyExpiry,
                 isCompact = true,
@@ -553,7 +555,7 @@ private fun TangemPayCardDetailsShownBlock(
                     .background(CardSeparatorColor),
             )
             CardDetailsField(
-                title = stringResourceSafe(R.string.tangempay_card_details_cvc),
+                title = stringResourceSafe(CoreResR.string.tangempay_card_details_cvc),
                 value = cvv,
                 onCopy = onCopyCvv,
                 isCompact = true,
@@ -570,7 +572,7 @@ private fun TangemPayCardDetailsShownBlock(
                         modifier = Modifier.testTag(TangemPayTestTags.CARD_DETAILS_HIDE_BUTTON),
                         variant = TangemButton.Variant.Secondary,
                         size = TangemButton.Size.X8,
-                        text = resourceReference(R.string.common_close),
+                        text = resourceReference(CoreResR.string.common_close),
                         onClick = onHideDetails,
                     )
                 }
@@ -643,7 +645,7 @@ private fun CardDetailsField(
             Icon(
                 modifier = Modifier.size(16.dp),
                 imageVector = Icons.ic_copy_16,
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
                 contentDescription = null,
             )
         }
@@ -716,7 +718,7 @@ private class TangemPayCardDetailsUMProvider : CollectionPreviewParameterProvide
             cardholderName = "JOHNNY SILVERHAND",
             expiry = "",
             cvv = "",
-            buttonText = resourceReference(R.string.tangempay_card_details_show_details),
+            buttonText = resourceReference(CoreResR.string.tangempay_card_details_show_details),
             onCopy = { _, _ -> },
             cardImageUrl = null,
             cardBackgroundImageUrl = null,
@@ -739,7 +741,7 @@ private class TangemPayCardDetailsUMProvider : CollectionPreviewParameterProvide
             cardholderName = "JOHNNY SILVERHAND",
             expiry = "",
             cvv = "",
-            buttonText = resourceReference(R.string.tangempay_card_details_show_details),
+            buttonText = resourceReference(CoreResR.string.tangempay_card_details_show_details),
             onCopy = { _, _ -> },
             cardImageUrl = null,
             cardBackgroundImageUrl = null,
@@ -762,7 +764,7 @@ private class TangemPayCardDetailsUMProvider : CollectionPreviewParameterProvide
             cardholderName = "JOHNNY SILVERHAND",
             expiry = "",
             cvv = "",
-            buttonText = resourceReference(R.string.tangempay_card_details_show_details),
+            buttonText = resourceReference(CoreResR.string.tangempay_card_details_show_details),
             onCopy = { _, _ -> },
             cardImageUrl = null,
             cardBackgroundImageUrl = null,
@@ -777,7 +779,7 @@ private class TangemPayCardDetailsUMProvider : CollectionPreviewParameterProvide
         TangemPayCardDetailsUM(
             isLoading = false,
             onClick = {},
-            buttonText = resourceReference(R.string.tangempay_card_details_hide_details),
+            buttonText = resourceReference(CoreResR.string.tangempay_card_details_hide_details),
             onCopy = { _, _ -> },
             cardImageUrl = null,
             cardBackgroundImageUrl = null,
@@ -797,7 +799,7 @@ private class TangemPayCardDetailsUMProvider : CollectionPreviewParameterProvide
         TangemPayCardDetailsUM(
             isLoading = false,
             onClick = {},
-            buttonText = resourceReference(R.string.tangempay_card_details_hide_details),
+            buttonText = resourceReference(CoreResR.string.tangempay_card_details_hide_details),
             onCopy = { _, _ -> },
             cardImageUrl = null,
             cardBackgroundImageUrl = null,

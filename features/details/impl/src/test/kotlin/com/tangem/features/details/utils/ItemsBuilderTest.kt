@@ -3,13 +3,13 @@ package com.tangem.features.details.utils
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.details.entity.DetailsItemUM
-import com.tangem.features.details.impl.R
 import com.tangem.features.walletconnect.components.WalletConnectFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class ItemsBuilderTest {
@@ -289,7 +290,7 @@ internal class ItemsBuilderTest {
                 id = itemId,
                 block = BlockUM(
                     text = resourceReference(R.string.common_unknown_error),
-                    iconRes = R.drawable.ic_tangem_24,
+                    iconRes = CoreUiR.drawable.ic_tangem_24,
                     onClick = {},
                 ),
             )

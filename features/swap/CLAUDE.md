@@ -112,11 +112,13 @@ loadSwapFee()
   ├─ DEX/DEX_BRIDGE → DexSwapFeeCalculator.calculate() → DexFeeResult
   │     ├─ Solana: TransactionData.Compiled (NO gas bump)
   │     └─ EVM:    Uncompiled + patchEthGasLimitForSwap(DEX=112%)
+  │           ├─ yield-module swap (calculateYield, native fee of calculateYieldGasless): YIELD=140%
   │           └─ fallback GetEthSpecificFeeUseCase on IllegalStateException
   └─ CEX → CexSwapFeeCalculator.calculate() → CexFeeResult
         ├─ feeToken == null → EstimateFeeForGaslessTxUseCase (no bump)
         ├─ feeToken Token   → EstimateFeeForTokenUseCase     (no bump)
         └─ feeToken Coin    → EstimateFeeUseCase + patchEthGasLimitForSwap(SEND=105%)
+        (a native fee of a yield-active token gets YIELD=140% instead of SEND)
 
 SwapFeeFactory.from(...) → SwapFee   (the single fee carrier downstream)
 applySwapFee(state, fee) → patches QuotesLoadedState.balanceStatus / currencyCheck / validationResult
@@ -160,7 +162,9 @@ With the toggle off, CEX gets `FeeAdjustedAmount` but is quoted for the entered 
 | Re-quote | `SwapModel.requoteIfFeeAdjustedAmountChanged` | Runs after every `applySwapFee`, on a quote tick and on fee selector `onResult`, in both directions. The first tick asks only the selected provider (`firstTickProviders`, `withLastStatesOf` keeps the rest); if its quote is unusable, the rest are quoted in the same tick, since their kept quotes are for the previous amount. Skipped while the fee sheet is open. A CEX-like re-quote doesn't reload the fee (`updateFeeBlock = false`): the fee doesn't depend on the quote and would only move the cut and re-quote again |
 | Reset to entered | `SwapModel.resetFeeAdjustedRequestIfAny` | Runs on a provider pick, an approve-type change, or a fee sheet closed with a different fee. `startLoadingQuotes` also drops a request for another pair or amount, like a custom slippage, so it never comes back when they do |
 | Fee / send amount | `FeeSelectorRepository.loadFee` / `loadFeeExtended`, `performSwap` | `feeAmount`: CexLike estimates the fee for the entered amount, as in Send; DexLike for the quoted amount its swap data was built for. An integrated approval is sized the same way. `onSwap` sends `requestAmount` |
-| Banner | `SwapNotificationsFactory.maybeAddNetworkFeeCoverageWarning` | CexLike: the actual cut (entered − adjusted) in token and fiat; at Max it equals the fee block. DexLike: the fee, since the cut includes headroom |
+| Banner | `SwapNotificationsFactory.feeCoverageNotification` | CexLike: the actual cut (entered − adjusted) in token and fiat; at Max it equals the fee block. DexLike: the fee, since the cut includes headroom |
+| Error at a cut amount | `SwapModel.errorBalanceStatus`, `SwapProcessDataState.feeAdjustedAmountFor` | A quote error (e.g. below the minimum) for the cut amount is shown as `FeeAdjustedAmount`, so the banner explains the cut beside the error. The quote error carries no flow, so `FeeAdjustedRequest.quoteFlow` keeps the flow that cut it. A 2250 whose minimum the entered amount meets (`isMinimumMissedByFeeCut`) gets the "balance after the network fee" subtitle instead of "change the amount" |
+| Stale quote | `SwapModel.requoteIfFeeAdjustedAmountChanged` | A quote for an amount no longer requested isn't rendered while its re-quote is on its way: a repeated fee selector `onResult` would flash its notices and enable the swap |
 | Provider fallback | `SwapModel.selectProvider` → `SwapProviderResolver.fallback` | A provider with a loaded quote before one whose quote failed. With the toggle off: `preferAvailable(...).keys.first()` |
 
 `restartQuotesKeepingFeeSelector` re-quotes without setting the fee selector to `Loading`. `Loading` carries no fee
@@ -184,11 +188,12 @@ Transfers: `SwapTransferInteractor` handles same-wallet same-currency moves —
 |---|---|
 | `SwapFeatureModule` | `SwapComponent.Factory`, `SwapFeatureToggles` |
 | `SwapModelModule` / `SwapEntryModule` / `ChooseTokenModule` | Models into the model map + their factories |
-| `SwapDomainModule` | `DexSwapFeeCalculator`, `CexSwapFeeCalculator`, the two qualified `PatchEthGasLimitForSwap` |
+| `SwapDomainModule` | `DexSwapFeeCalculator`, `CexSwapFeeCalculator`, the three qualified `PatchEthGasLimitForSwap` |
 | `SwapDomainBindModule` | `SwapInteractor`/`SwapTransferInteractor` → impls |
 
-Two `PatchEthGasLimitForSwap` instances are distinguished by `@SwapDexGasLimit` (112%) vs
-`@SwapSendGasLimit` (105%) — qualifiers in `domain/di/SwapFeeQualifiers.kt`.
+Three `PatchEthGasLimitForSwap` instances are distinguished by `@SwapDexGasLimit` (112%),
+`@SwapSendGasLimit` (105%) and `@SwapYieldGasLimit` (140%, `INCREASE_GAS_LIMIT_FOR_SUPPLY`) — qualifiers in
+`domain/di/SwapFeeQualifiers.kt`.
 
 ## UI & analytics
 
@@ -231,9 +236,10 @@ analytics). `otherNativeFee` must be re-read from `dataState.swapDataModel.trans
 `loadDexSwapDataNoFee` (which populates it) when allowance is OK and balance is sufficient. With
 insufficient balance or pending approval, the fee selector will not load.
 
-**Two `PatchEthGasLimitForSwap` instances, different percentages.** DEX 12%, CEX 5%, selected by
-`@SwapDexGasLimit` / `@SwapSendGasLimit`. Passing the wrong qualifier is a silent bug — no
-compile-time check.
+**Three `PatchEthGasLimitForSwap` instances, different percentages.** DEX 12%, CEX 5%, yield 40%, selected by
+`@SwapDexGasLimit` / `@SwapSendGasLimit` / `@SwapYieldGasLimit`. A native-paid swap out of the yield module
+withdraws from the lending protocol, so both calculators switch to the yield one for it; token-paid (gasless)
+fees are never bumped. Passing the wrong qualifier is a silent bug — no compile-time check.
 
 **`Fee.Ethereum.TokenCurrency` throws.** `PatchEthGasLimitForSwap.increaseEthGasLimitInNeeded`
 calls `error("handle in [REDACTED_TASK_KEY]")` for `TokenCurrency`. This path must not be reached in

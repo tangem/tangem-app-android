@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
@@ -26,6 +26,7 @@ import com.tangem.store.features.cardsettings.impl.common.DetailsMainButton
 import com.tangem.store.features.cardsettings.impl.common.SettingsScreensScaffold
 import kotlinx.collections.immutable.persistentListOf
 import com.tangem.store.features.cardsettings.impl.resetcard.ui.state.ResetCardUM
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.store.features.cardsettings.impl.resetcard.ui.state.ResetCardUM.Dialog as ResetCardDialog
 
 @Composable
@@ -89,7 +90,7 @@ private fun Title() {
 @Composable
 private fun AlertImage() {
     Image(
-        painter = painterResource(id = R.drawable.img_alert_80),
+        painter = painterResource(id = CoreUiR.drawable.img_alert_80),
         contentDescription = null,
         modifier = Modifier
             .size(80.dp)
@@ -146,9 +147,9 @@ private fun ConditionCheckBox(checkedState: Boolean, onCheckedChange: (Boolean) 
                 Icon(
                     painter = painterResource(
                         if (checked) {
-                            R.drawable.ic_accepted_20
+                            CoreUiR.drawable.ic_accepted_20
                         } else {
-                            R.drawable.ic_unticked_20
+                            CoreUiR.drawable.ic_unticked_20
                         },
                     ),
                     contentDescription = null,

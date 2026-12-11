@@ -1,6 +1,7 @@
 package com.tangem.features.managetokens.utils.mapper
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -9,7 +10,6 @@ import com.tangem.domain.managetokens.model.ManagedCryptoCurrency.SourceNetwork
 import com.tangem.domain.models.network.Network
 import com.tangem.features.managetokens.entity.NetworkLabelUM
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM.Basic.NetworksUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.list.CurrencyUpdates
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested

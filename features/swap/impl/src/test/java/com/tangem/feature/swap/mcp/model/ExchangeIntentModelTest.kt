@@ -10,6 +10,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -32,7 +33,6 @@ import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldings
 import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldingsResolver
 import com.tangem.feature.swap.mcp.ExchangeIntentAmountConverter
 import com.tangem.feature.swap.mcp.ExchangeIntentSwapRouteConverter
-import com.tangem.feature.swap.presentation.R
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.mcp.ExchangeIntentComponent
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry

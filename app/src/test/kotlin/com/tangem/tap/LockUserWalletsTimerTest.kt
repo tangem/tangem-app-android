@@ -24,9 +24,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
+import io.mockk.mockkObject
 import io.mockk.slot
-import io.mockk.unmockkStatic
+import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -63,7 +63,7 @@ internal class LockUserWalletsTimerTest {
             rootRouter,
             workManager,
         )
-        mockkStatic(WorkManager::class)
+        mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any()) } returns workManager
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet>())
         coEvery { userWalletsListRepository.lockAllWallets() } returns Unit.right()
@@ -71,7 +71,7 @@ internal class LockUserWalletsTimerTest {
 
     @AfterEach
     fun tearDown() {
-        unmockkStatic(WorkManager::class)
+        unmockkObject(WorkManager.Companion)
     }
 
     @Nested

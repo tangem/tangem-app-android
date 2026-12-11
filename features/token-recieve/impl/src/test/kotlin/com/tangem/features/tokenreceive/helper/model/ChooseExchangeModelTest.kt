@@ -2,6 +2,7 @@ package com.tangem.features.tokenreceive.helper.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.generated.assets.*
@@ -9,7 +10,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
 import com.tangem.features.tokenreceive.helper.component.ChooseExchangeComponent
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperExchangeIconUM
-import com.tangem.features.tokenreceive.impl.R
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import org.junit.jupiter.api.Test
 

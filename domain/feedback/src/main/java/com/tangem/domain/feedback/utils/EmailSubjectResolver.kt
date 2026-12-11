@@ -1,9 +1,10 @@
 package com.tangem.domain.feedback.utils
 
 import android.content.res.Resources
+import com.tangem.core.res.R
 import com.tangem.core.res.getStringSafe
-import com.tangem.domain.feedback.R
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.models.account.fiatCurrencyCode
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 
 /**
@@ -43,7 +44,7 @@ internal class EmailSubjectResolver(private val resources: Resources) {
             FeedbackEmailType.BiometricsAuthenticationFailed -> "Biometrics authentication failed"
             FeedbackEmailType.AppUpdateProblem -> resources.getStringSafe(R.string.feedback_subject_support_tangem)
             is FeedbackEmailType.TangemPay.DirectUserRequest -> "[Visa] {auto-filled subject}"
-            is FeedbackEmailType.TangemPay.MoneyAccountRequest -> "[Visa] [USD ACCOUNT]"
+            is FeedbackEmailType.TangemPay.MoneyAccountRequest -> "[Visa] [${type.currency.fiatCurrencyCode} ACCOUNT]"
             is FeedbackEmailType.TangemPay.FailedIssueCard -> "[Visa] Failed to issue card"
             is FeedbackEmailType.TangemPay.Dispute -> when (type.item) {
                 is TangemPayTxHistoryItem.Collateral -> "[Visa] Deposit/withdrawal"

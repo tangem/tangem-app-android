@@ -9,6 +9,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetConfig
@@ -43,7 +44,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     quoteEngineFactory: PlacePredictionQuoteEngine.Factory,
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
-    buttonStyleFactory: PlacePredictionButtonStyle.Factory,
+    signingFactory: PlacePredictionSigning.Factory,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
     private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model(), PlacePredictionOrderIntents, PolymarketAddFundsComponent.ModelCallback {
@@ -64,7 +65,7 @@ internal class PlacePredictionOrderModel @Inject constructor(
         closeOrder = ::onCloseClick,
     )
 
-    private val buttonStyle = buttonStyleFactory.create(
+    private val signing = signingFactory.create(
         userWalletId = params.userWalletId,
         uiState = uiState,
         scope = modelScope,
@@ -90,11 +91,12 @@ internal class PlacePredictionOrderModel @Inject constructor(
 
     fun onResume() {
         quoteEngine.onResume()
-        buttonStyle.checkSessionKey()
+        signing.start()
     }
 
     fun onPause() {
         quoteEngine.onPause()
+        signing.stop()
     }
 
     fun isSubmitting(): Boolean = orderSubmitter.isSubmitting()
@@ -172,7 +174,15 @@ internal class PlacePredictionOrderModel @Inject constructor(
             PolymarketRoute.EventDetails(
                 eventId = liveEventId,
                 userWalletId = params.userWalletId,
-                analyticsCategory = params.orderOrigin.category,
+                analyticsOrigin = PredictionsAnalytics.Origin(
+                    source = PredictionsAnalytics.Source.Other,
+                    category = params.orderOrigin.category,
+                ),
+                analyticsEvent = PredictionsAnalytics.EventProperties(
+                    id = liveEventId,
+                    slug = params.analyticsEvent.slug.takeIf { params.analyticsEvent.id == liveEventId },
+                    type = params.analyticsEvent.type,
+                ),
             ),
         )
     }
@@ -188,7 +198,6 @@ internal class PlacePredictionOrderModel @Inject constructor(
         if (!uiState.value.isIdle()) return
 
         resetHold()
-        buttonStyle.applyIfIdle()
     }
 
     private fun PlacePredictionUM.isIdle(): Boolean = submit is SubmitUM.Idle
@@ -208,11 +217,12 @@ internal class PlacePredictionOrderModel @Inject constructor(
             quoteEngine.holdDuring {
                 val result = orderSubmitter.submit(
                     prepared = prepared,
-                    preference = buttonStyle.signingPreference(confirmedWith = confirmedWith),
-                    onKeyLost = buttonStyle::onSessionKeyLost,
+                    confirmedWith = confirmedWith,
+                    sessionKeySigning = signing.sessionKeySigning,
+                    onKeyLost = signing::onSessionKeyLost,
                 )
                 if (result == null) {
-                    buttonStyle.onPlacementFailed()
+                    signing.recheck()
                     settleButtonIfIdle()
                     return@holdDuring
                 }

@@ -5,5 +5,7 @@ import com.tangem.domain.models.wallet.UserWallet
 const val MAX_HOT_WALLETS_COUNT = 5
 
 fun List<UserWallet>.isHotWalletsLimitReached(): Boolean {
-    return count { it is UserWallet.Hot } >= MAX_HOT_WALLETS_COUNT
+    return hotWalletsCount() >= MAX_HOT_WALLETS_COUNT
 }
+
+fun List<UserWallet>.hotWalletsCount(): Int = count { it is UserWallet.Hot }
