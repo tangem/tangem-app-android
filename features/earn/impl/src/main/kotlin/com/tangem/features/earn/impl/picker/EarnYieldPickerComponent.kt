@@ -85,7 +85,8 @@ internal class EarnYieldPickerComponent @AssistedInject constructor(
 
     /**
      * @property preselected the product the user came from, `null` selects the first one
-     * @property shouldRedirectToActive `Auto`: a currency with an active product opens its Info instead of the picker
+     * @property shouldRedirectToActive a currency with an active product opens its Info instead of the picker; with
+     * [preselected] only that product's Info
      */
     data class Params(
         val userWalletId: UserWalletId,

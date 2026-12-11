@@ -28,9 +28,11 @@ data class EarnToken(
     val vault: EarnTokenVault? = null,
 )
 
+/** @param productId the Earn product that opens this vault */
 @Serializable
 data class EarnTokenVault(
     val vaultId: String,
+    val productId: EarnProductId,
     val name: String,
     val risk: EarnVaultRisk,
     val isGauntlet: Boolean,

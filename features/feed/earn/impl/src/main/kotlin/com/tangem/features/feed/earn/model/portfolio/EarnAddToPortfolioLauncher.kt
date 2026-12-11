@@ -7,7 +7,10 @@ import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.markets.RawMarketToken
 import com.tangem.domain.markets.TokenMarketInfo
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
+import com.tangem.domain.models.earn.EarnToken
+import com.tangem.domain.models.earn.EarnTokenVault
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.staking.GetStakingAvailabilityUseCase
@@ -19,6 +22,7 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.earn.api.EarnFeatureEntry
+import com.tangem.features.earn.api.EarnProductKeys
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.EarnSource
 import com.tangem.features.staking.api.StakingFeatureEntry
@@ -79,7 +83,7 @@ internal class EarnAddToPortfolioLauncher(
             contractAddress = earnTokenWithCurrency.earnToken.tokenAddress,
             decimalCount = earnTokenWithCurrency.earnToken.decimalCount,
         )
-        val manager = createManager(source = source, earnType = earnTokenWithCurrency.earnToken.type).apply {
+        val manager = createManager(source = source, earnToken = earnTokenWithCurrency.earnToken).apply {
             setTokenParams(token)
             setTokenNetworks(listOf(network))
         }
@@ -88,7 +92,7 @@ internal class EarnAddToPortfolioLauncher(
         showSheet(source, manager)
     }
 
-    private fun createManager(source: EarnSource, earnType: EarnType): AddToPortfolioManager {
+    private fun createManager(source: EarnSource, earnToken: EarnToken): AddToPortfolioManager {
         currentManagerScope?.cancel()
         val managerScope = CoroutineScope(
             modelScope.coroutineContext + SupervisorJob(modelScope.coroutineContext.job),
@@ -114,11 +118,11 @@ internal class EarnAddToPortfolioLauncher(
             .launchIn(managerScope)
         manager.onSuccessAdded.receiveAsFlow()
             .onEach { dismissSheet() }
-            .onEach { result -> router.push(earnRoute(earnType, result)) }
+            .onEach { result -> router.push(earnRoute(earnToken, result)) }
             .launchIn(managerScope)
         manager.onAddedTokenClick.receiveAsFlow()
             .onEach { dismissSheet() }
-            .onEach { result -> router.push(earnRoute(earnType, result)) }
+            .onEach { result -> router.push(earnRoute(earnToken, result)) }
             .launchIn(managerScope)
 
         return manager
@@ -130,13 +134,13 @@ internal class EarnAddToPortfolioLauncher(
      * chosen account can stake or enter Yield Mode (joint accounts cannot), so availability is asked for that
      * currency, and its APY is used because the earn list carries a fraction while Yield Mode expects a percent.
      */
-    private suspend fun earnRoute(earnType: EarnType, result: AddToPortfolioManager.Result): FeatureEntry {
+    private suspend fun earnRoute(earnToken: EarnToken, result: AddToPortfolioManager.Result): FeatureEntry {
         val userWalletId = result.wallet.walletId
         val currency = result.addedCurrency.currency
-        val earnRoute = when (earnType) {
+        val earnRoute = when (earnToken.type) {
             EarnType.STAKING -> stakingRoute(userWalletId, currency)
             EarnType.YIELD -> yieldRoute(userWalletId, currency)
-            EarnType.VAULT -> vaultRoute(userWalletId, currency)
+            EarnType.VAULT -> vaultRoute(userWalletId, currency, earnToken.vault)
         }
         return earnRoute ?: TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = currency)
     }
@@ -152,11 +156,13 @@ internal class EarnAddToPortfolioLauncher(
         )
     }
 
-    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry {
+    /** The row names one product, so it opens that one even when another product of the currency is active */
+    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency, vault: EarnTokenVault?): FeatureEntry {
         return EarnFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             source = EarnFeatureEntry.Source.Markets,
+            start = EarnFeatureEntry.Start.Product(vault?.productId ?: EarnProductId(EarnProductKeys.LENDING)),
         )
     }
 

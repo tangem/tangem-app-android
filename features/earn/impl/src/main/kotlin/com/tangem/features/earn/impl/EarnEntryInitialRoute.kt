@@ -14,6 +14,7 @@ internal fun EarnEntryStart.toInitialRoute(
 ): EarnRoute = when (this) {
     is EarnEntryStart.Picker -> EarnPickerRoute(preselected = preselected, shouldRedirectToActive = false)
     is EarnEntryStart.Info -> EarnInfoRoute(productId = productId)
+    is EarnEntryStart.Product -> EarnPickerRoute(preselected = productId, shouldRedirectToActive = true)
     is EarnEntryStart.Flow -> flowActionOf(productId, actionId)
         ?.let { action -> EarnFlowRoute(productId = productId, action = action) }
         ?: EarnInfoRoute(productId = productId)

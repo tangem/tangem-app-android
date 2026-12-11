@@ -56,6 +56,10 @@ internal class EarnEntryInitialRouteTest {
             expected = EarnFinishedTxRoute(transactionId = "tx-1"),
         ),
         InitialRouteModel(
+            start = EarnEntryStart.Product(productId = VAULT),
+            expected = EarnPickerRoute(preselected = VAULT, shouldRedirectToActive = true),
+        ),
+        InitialRouteModel(
             start = EarnEntryStart.Auto,
             expected = EarnPickerRoute(preselected = null, shouldRedirectToActive = true),
         ),

@@ -10,6 +10,8 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.earn.EarnProductId
+import com.tangem.domain.models.earn.EarnTokenVault
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -31,6 +33,7 @@ import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.mock.earn.MockEarn
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -166,7 +169,7 @@ internal class EarnAddToPortfolioLauncherTest {
             coEvery { yieldSupplyGetAvailabilityUseCase(model.addedCurrency) } returns
                 (model.yieldAvailability?.right() ?: IllegalStateException().left())
             val launcher = createLauncher(modelScope = backgroundScope, screenSource = model.screenSource)
-            val earnToken = createEarnToken(type = model.earnType, apy = EARN_LIST_APY)
+            val earnToken = createEarnToken(type = model.earnType, apy = EARN_LIST_APY).copy(vault = model.vault)
             launcher.launch(
                 earnTokenWithCurrency = createEarnTokenWithCurrency(earnToken = earnToken),
                 source = EarnSource.BEST_OPPORTUNITIES_SOURCE,
@@ -273,7 +276,19 @@ internal class EarnAddToPortfolioLauncherTest {
                         userWalletId = userWalletId,
                         cryptoCurrency = ethereum,
                         source = EarnFeatureEntry.Source.Markets,
-                        start = EarnFeatureEntry.Start.Auto,
+                        start = EarnFeatureEntry.Start.Product(EarnProductId("lending")),
+                    ),
+                ),
+                RouteModel(
+                    trigger = trigger,
+                    earnType = EarnType.VAULT,
+                    addedCurrency = ethereum,
+                    vault = MockEarn.earnTokenVault(vaultId = "gteth"),
+                    expected = EarnFeatureEntry(
+                        userWalletId = userWalletId,
+                        cryptoCurrency = ethereum,
+                        source = EarnFeatureEntry.Source.Markets,
+                        start = EarnFeatureEntry.Start.Product(EarnProductId("vault:gteth")),
                     ),
                 ),
             )
@@ -292,6 +307,7 @@ internal class EarnAddToPortfolioLauncherTest {
         val stakingAvailability: StakingAvailability? = null,
         /** `null` makes the use case fail. */
         val yieldAvailability: YieldSupplyAvailability? = null,
+        val vault: EarnTokenVault? = null,
     )
 
     private companion object {
