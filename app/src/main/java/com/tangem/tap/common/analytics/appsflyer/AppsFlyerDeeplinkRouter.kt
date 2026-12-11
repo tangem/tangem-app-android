@@ -16,6 +16,8 @@ import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.createwalletstart.CreateWalletStartFeatureEntry
 import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
+import com.tangem.features.jointaccount.shortflow.JointAccountShortFlowAvailability
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
@@ -43,6 +45,7 @@ import javax.inject.Singleton
  * (the `when` is exhaustive). A view-only screen a OneLink may open goes to `AppsFlyerScreenLink.ALLOWED_HOSTS`.
  */
 @Singleton
+@Suppress("LongParameterList")
 class AppsFlyerDeeplinkRouter @Inject constructor(
     private val appsFlyerRepository: AppsFlyerRepository,
     private val userWalletsListRepository: UserWalletsListRepository,
@@ -50,6 +53,7 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
     private val tangemPayOnboardDeepLinkHandler: TangemPayOnboardDeepLinkHandler,
     private val pendingDeeplink: PendingAppsFlyerDeeplink,
     private val deepLinkHandlerRegistry: DeepLinkHandlerRegistry,
+    private val jointShortFlowAvailability: JointAccountShortFlowAvailability,
 ) {
 
     fun observe(scope: CoroutineScope, currentRoute: Flow<FeatureEntry?>, router: Router) {
@@ -125,6 +129,7 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
                 AppsFlyerDeeplink.TangemPayMobileOnboarding -> routeTangemPayOnboarding(currentRoute, router)
                 AppsFlyerDeeplink.Referral -> routeReferral(currentRoute, router)
                 AppsFlyerDeeplink.Predictions -> clearAppsFlyerDeeplinkUseCase()
+                AppsFlyerDeeplink.JointShortFlow -> routeJointShortFlow(currentRoute, router)
             }
             is AppsFlyerDeeplinkTarget.TangemPayCampaign -> routeTangemPayCampaign(target.key, currentRoute, router)
             is AppsFlyerDeeplinkTarget.Direct -> routeDeferred(
@@ -209,6 +214,43 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding)
     }
 
+    private suspend fun routeJointShortFlow(currentRoute: FeatureEntry, router: Router) {
+        if (!jointShortFlowAvailability.isAvailable) {
+            TangemLogger.i("[Joint][ShortFlow] Short flow is unavailable, dropping the deep link")
+            clearAppsFlyerDeeplinkUseCase()
+            return
+        }
+        if (isNavigationBlocked(currentRoute)) return
+
+        if (userWalletsListRepository.userWalletsSync().isNotEmpty()) {
+            TangemLogger.i("[Joint][ShortFlow] Routing deep link to joint account creation")
+            clearAppsFlyerDeeplinkUseCase()
+            router.push(
+                JointAccountFeatureEntry.JointAccountCreation(
+                    userWalletId = null,
+                    source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
+                ),
+            )
+            return
+        }
+
+        if (!isFreshInstallEntry(currentRoute)) return
+        if (currentRoute is IntroductionFeatureEntry && currentRoute.launchMode == InitScreenLaunchMode.WithCardScan) {
+            TangemLogger.i("[Joint][ShortFlow] Card scan is in progress, keeping the deep link")
+            return
+        }
+
+        TangemLogger.i("[Joint][ShortFlow] Routing deep link as the root")
+        clearAppsFlyerDeeplinkUseCase()
+        router.replaceAll(
+            JointAccountFeatureEntry.JointAccountCreation(
+                userWalletId = null,
+                source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
+                isShortFlow = true,
+            ),
+        )
+    }
+
     private suspend fun routeTangemPayCampaign(campaignKey: String, currentRoute: FeatureEntry, router: Router) {
         if (userWalletsListRepository.userWalletsSync().isNotEmpty()) {
             if (isNavigationBlocked(currentRoute)) return
@@ -252,6 +294,7 @@ internal fun isNavigationBlocked(currentRoute: FeatureEntry?): Boolean = when (c
     is TangemPayOnboardingFeatureEntry.TangemPayOnboarding,
     is TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding,
     is KycFeatureEntry,
+    is JointAccountFeatureEntry.JointAccountCreation,
     -> true
     else -> false
 }

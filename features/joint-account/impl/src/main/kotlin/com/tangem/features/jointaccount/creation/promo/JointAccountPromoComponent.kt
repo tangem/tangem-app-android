@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
+import com.arkivanov.essenty.backhandler.BackCallback
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -23,6 +24,12 @@ internal class JointAccountPromoComponent(
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: JointAccountPromoModel = getOrCreateModel(params = params)
+
+    init {
+        if (params.isShortFlow) {
+            backHandler.register(BackCallback(onBack = model::onCloseClick))
+        }
+    }
 
     private val walletSelectorSlot = childSlot(
         source = model.walletPicker.navigation,

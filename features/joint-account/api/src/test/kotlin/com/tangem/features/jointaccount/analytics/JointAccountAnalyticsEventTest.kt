@@ -331,6 +331,16 @@ internal class JointAccountAnalyticsEventTest {
             assertThat(event.params).isEqualTo(mapOf("Source" to source.specValue()))
         }
 
+        @Test
+        fun `GIVEN short flow WHEN Short Flow Screen Opened built THEN id matches the spec AND no params`() {
+            // Act
+            val event = JointAccountAnalyticsEvent.ShortFlowScreenOpened()
+
+            // Assert
+            assertThat(event.id).isEqualTo("[Joint Account] Short Flow Screen Opened")
+            assertThat(event.params).isEmpty()
+        }
+
         private fun JointAccountFeatureEntry.JointAccountCreation.Source.specValue(): String = when (this) {
             JointAccountFeatureEntry.JointAccountCreation.Source.AddAccount -> "Settings"
             JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen -> "Markets"

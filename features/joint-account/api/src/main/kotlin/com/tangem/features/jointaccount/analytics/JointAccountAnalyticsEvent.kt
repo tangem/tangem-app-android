@@ -29,6 +29,8 @@ sealed class JointAccountAnalyticsEvent(
         params = mapOf(AnalyticsParam.SOURCE to source.value),
     )
 
+    class ShortFlowScreenOpened : JointAccountAnalyticsEvent(event = "Short Flow Screen Opened")
+
     class JointAccountCreated(membersCount: Int, threshold: Int) : JointAccountAnalyticsEvent(
         event = "Joint Account Created",
         params = mapOf(

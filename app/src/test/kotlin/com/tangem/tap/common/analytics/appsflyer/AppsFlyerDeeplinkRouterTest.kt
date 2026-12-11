@@ -22,6 +22,8 @@ import com.tangem.features.details.component.DetailsFeatureEntry
 import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
+import com.tangem.features.jointaccount.shortflow.JointAccountShortFlowAvailability
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
@@ -67,6 +69,7 @@ internal class AppsFlyerDeeplinkRouterTest {
     private val deepLinkHandlerRegistry: DeepLinkHandlerRegistry = mockk()
     private val predictionsHandler: DeepLinkHandler = mockk(relaxed = true)
     private val screenLinkHandler: DeepLinkHandler = mockk(relaxed = true)
+    private val jointShortFlowAvailability: JointAccountShortFlowAvailability = mockk()
     private val timeSource = TestTimeSource()
     private val pendingDeeplink = PendingAppsFlyerDeeplink(timeSource)
     private var isWalletInStack = false
@@ -83,6 +86,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         tangemPayOnboardDeepLinkHandler = tangemPayOnboardDeepLinkHandler,
         pendingDeeplink = pendingDeeplink,
         deepLinkHandlerRegistry = deepLinkHandlerRegistry,
+        jointShortFlowAvailability = jointShortFlowAvailability,
     )
 
     @BeforeAll
@@ -113,7 +117,9 @@ internal class AppsFlyerDeeplinkRouterTest {
             deepLinkHandlerRegistry,
             predictionsHandler,
             screenLinkHandler,
+            jointShortFlowAvailability,
         )
+        every { jointShortFlowAvailability.isAvailable } returns true
         pendingDeeplink.uri.value?.let(pendingDeeplink::consume)
         timeSource += 2.seconds
         isWalletInStack = false
@@ -156,6 +162,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             expected = true,
         ),
         BlockedRouteModel(TangemPayOnboardingFeatureEntry.TangemPayCampaign(CAMPAIGN_VALUE), expected = true),
+        BlockedRouteModel(JOINT_SHORT_FLOW_ENTRY, expected = true),
     )
 
     data class BlockedRouteModel(val currentRoute: FeatureEntry?, val expected: Boolean)
@@ -455,6 +462,140 @@ internal class AppsFlyerDeeplinkRouterTest {
         coVerify(exactly = 0) { userWalletsListRepository.userWalletsSync() }
         verify(exactly = 0) { rootRouter.push(any(), any()) }
     }
+
+    // endregion
+
+    // region joint short flow
+
+    @Test
+    fun `GIVEN joint short flow and empty wallets on Home WHEN observe THEN replaceAll short flow and clear`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(JOINT_SHORT_FLOW_VALUE)
+            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { rootRouter.replaceAll(JOINT_SHORT_FLOW_ENTRY, onComplete = any()) }
+            coVerify(exactly = 1) { clearAppsFlyerDeeplinkUseCase() }
+        }
+
+    @Test
+    fun `GIVEN joint short flow and empty wallets on forgotten wallet Home WHEN observe THEN does not route`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(JOINT_SHORT_FLOW_VALUE)
+            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
+            val currentRoute = MutableStateFlow<FeatureEntry?>(
+                IntroductionFeatureEntry(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten),
+            )
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { rootRouter.replaceAll(routes = anyVararg(), onComplete = any()) }
+            coVerify(exactly = 0) { clearAppsFlyerDeeplinkUseCase() }
+        }
+
+    @Test
+    fun `GIVEN joint short flow and empty wallets on card scan launch WHEN observe THEN does not route`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(JOINT_SHORT_FLOW_VALUE)
+            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
+            val currentRoute = MutableStateFlow<FeatureEntry?>(
+                IntroductionFeatureEntry(launchMode = InitScreenLaunchMode.WithCardScan),
+            )
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { rootRouter.replaceAll(routes = anyVararg(), onComplete = any()) }
+            coVerify(exactly = 0) { clearAppsFlyerDeeplinkUseCase() }
+        }
+
+    @Test
+    fun `GIVEN joint short flow and empty wallets on CreateWalletStart WHEN observe THEN does not route`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(JOINT_SHORT_FLOW_VALUE)
+            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
+            val currentRoute = MutableStateFlow<FeatureEntry?>(CreateWalletStartFeatureEntry)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { rootRouter.replaceAll(routes = anyVararg(), onComplete = any()) }
+            coVerify(exactly = 0) { clearAppsFlyerDeeplinkUseCase() }
+        }
+
+    @Test
+    fun `GIVEN joint short flow and wallets on Wallet WHEN observe THEN push regular creation and clear`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(JOINT_SHORT_FLOW_VALUE)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                rootRouter.push(
+                    route = JOINT_SHORT_FLOW_ENTRY.copy(isShortFlow = false),
+                    onComplete = any(),
+                )
+            }
+            verify(exactly = 0) { rootRouter.replaceAll(routes = anyVararg(), onComplete = any()) }
+            coVerify(exactly = 1) { clearAppsFlyerDeeplinkUseCase() }
+        }
+
+    @Test
+    fun `GIVEN joint short flow on blocked route WHEN observe THEN does not route and keeps the link`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(JOINT_SHORT_FLOW_VALUE)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WelcomeFeatureEntry)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { rootRouter.push(route = any(), onComplete = any()) }
+            verify(exactly = 0) { rootRouter.replaceAll(routes = anyVararg(), onComplete = any()) }
+            coVerify(exactly = 0) { clearAppsFlyerDeeplinkUseCase() }
+        }
+
+    @Test
+    fun `GIVEN joint short flow unavailable WHEN observe THEN link cleared without routing`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { jointShortFlowAvailability.isAvailable } returns false
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(JOINT_SHORT_FLOW_VALUE)
+            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { rootRouter.push(route = any(), onComplete = any()) }
+            verify(exactly = 0) { rootRouter.replaceAll(routes = anyVararg(), onComplete = any()) }
+            coVerify(exactly = 1) { clearAppsFlyerDeeplinkUseCase() }
+        }
 
     // endregion
 
@@ -770,6 +911,12 @@ internal class AppsFlyerDeeplinkRouterTest {
 
     private companion object {
         const val CAMPAIGN_VALUE = "tpay_for_oxford"
+        const val JOINT_SHORT_FLOW_VALUE = "joint_short_flow"
+        val JOINT_SHORT_FLOW_ENTRY = JointAccountFeatureEntry.JointAccountCreation(
+            userWalletId = null,
+            source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
+            isShortFlow = true,
+        )
         const val DIRECT_URI = "tangem://onboard-visa"
         const val PREDICTIONS_URI = "tangem://predictions"
         const val SCREEN_LINK_URI = "tangem://token_chart?token_id=bitcoin&interval=1w"

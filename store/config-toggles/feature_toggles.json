@@ -16,6 +16,10 @@
         "version": "undefined"
     },
     {
+        "name": "TWI_1934_JOINT_SHORT_FLOW_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1555_SOCIAL_LOGIN_ENABLED",
         "version": "undefined"
     },

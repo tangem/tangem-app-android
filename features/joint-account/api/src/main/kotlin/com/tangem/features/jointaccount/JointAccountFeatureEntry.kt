@@ -9,6 +9,7 @@ sealed interface JointAccountFeatureEntry : FeatureEntry {
     data class JointAccountCreation(
         val userWalletId: UserWalletId?,
         val source: Source,
+        val isShortFlow: Boolean = false,
     ) : JointAccountFeatureEntry {
 
         enum class Source {

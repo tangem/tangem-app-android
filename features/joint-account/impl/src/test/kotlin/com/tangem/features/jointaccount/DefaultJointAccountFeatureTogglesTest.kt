@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultJointAccountFeatureTogglesTest {
@@ -31,6 +32,21 @@ internal class DefaultJointAccountFeatureTogglesTest {
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN short flow toggle WHEN isJointShortFlowEnabled THEN follows the toggle`(isToggleOn: Boolean) {
+        // Arrange
+        every {
+            featureTogglesManager.isFeatureEnabled(toggle = FeatureToggles.TWI_1934_JOINT_SHORT_FLOW_ENABLED)
+        } returns isToggleOn
+
+        // Act
+        val actual = toggles.isJointShortFlowEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isToggleOn)
     }
 
     data class YieldModeModel(

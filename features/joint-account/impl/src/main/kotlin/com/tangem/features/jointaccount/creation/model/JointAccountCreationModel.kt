@@ -18,6 +18,7 @@ import com.tangem.domain.jointaccount.usecase.CreateJointAccountUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
@@ -148,5 +149,13 @@ internal class JointAccountCreationModel @Inject constructor(
                 message = resourceReference(CoreResR.string.account_could_not_create),
             ),
         )
+    }
+
+    fun closeFlow(isShortFlow: Boolean) {
+        when {
+            !isShortFlow -> router.pop()
+            draftHolder.draft.value.walletId != null -> router.replaceAll(WalletFeatureEntry)
+            else -> router.replaceAll(IntroductionFeatureEntry())
+        }
     }
 }
