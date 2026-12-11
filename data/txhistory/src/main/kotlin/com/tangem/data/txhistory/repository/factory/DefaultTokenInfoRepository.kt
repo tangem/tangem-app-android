@@ -17,7 +17,10 @@ import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -68,6 +71,16 @@ internal class DefaultTokenInfoRepository @Inject constructor(
         val entities = withContext(dispatchers.io) { tokenInfoDao.getAllForNetwork(networkId) }
         return entities.mapNotNullTo(mutableSetOf()) { createToken(it, userWallet) }
     }
+
+    override fun observeCachedTokensForNetwork(
+        userWalletId: UserWalletId,
+        networkId: String,
+    ): Flow<Set<CryptoCurrency.Token>> = tokenInfoDao.observeAllForNetwork(networkId)
+        .map { entities ->
+            val userWallet = userWalletsListRepository.userWalletsSync().firstOrNull { it.walletId == userWalletId }
+            entities.mapNotNullTo(mutableSetOf()) { createToken(it, userWallet) }
+        }
+        .flowOn(dispatchers.io)
 
     /** Cached token infos for the token assets among [assetIds] (coins are skipped). */
     private suspend fun getCached(assetIds: Set<ExpressAsset.ID>): List<TokenInfoEntity> = withContext(dispatchers.io) {
