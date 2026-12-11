@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.userwallet.CardImage
 import com.tangem.common.ui.userwallet.UserWalletItem
@@ -39,9 +38,6 @@ import com.tangem.core.ui.components.block.BlockItem
 import com.tangem.core.ui.components.block.BlockItemColors
 import com.tangem.core.ui.components.buttons.SecondarySmallButton
 import com.tangem.core.ui.components.buttons.SmallButtonConfig
-import com.tangem.core.ui.components.items.DescriptionItem
-import com.tangem.core.ui.components.notifications.Notification
-import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resolveReference
@@ -134,16 +130,6 @@ private fun Content(state: WalletSettingsUM, modifier: Modifier = Modifier) {
                     model = item,
                 )
                 is WalletSettingsItemUM.WithSwitch -> SwitchBlock(
-                    modifier = itemModifier,
-                    model = item,
-                )
-                is WalletSettingsItemUM.DescriptionWithMore -> DescriptionWithMoreBlock(
-                    modifier = itemModifier,
-                    model = item,
-                    yOffset = DESCRIPTION_OFFSET,
-                    onDescriptionClick = item.onClick,
-                )
-                is WalletSettingsItemUM.NotificationPermission -> NotificationAlertBlock(
                     modifier = itemModifier,
                     model = item,
                 )
@@ -311,18 +297,6 @@ private fun SwitchBlock(model: WalletSettingsItemUM.WithSwitch, modifier: Modifi
 }
 
 @Composable
-private fun NotificationAlertBlock(model: WalletSettingsItemUM.NotificationPermission, modifier: Modifier = Modifier) {
-    Notification(
-        config = NotificationConfig(
-            title = model.title,
-            subtitle = model.description,
-            iconResId = CoreUiR.drawable.ic_alert_triangle_20,
-        ),
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun AccountsHeader(model: WalletSettingsAccountsUM.Header, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier
@@ -475,25 +449,6 @@ private fun AddAccountRow(model: WalletSettingsAccountsUM.Footer.AddAccountUM, m
         )
     }
 }
-
-@Composable
-private fun DescriptionWithMoreBlock(
-    model: WalletSettingsItemUM.DescriptionWithMore,
-    onDescriptionClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    yOffset: Dp = 0.dp,
-) {
-    DescriptionItem(
-        modifier = modifier
-            .offset(y = yOffset)
-            .padding(horizontal = 12.dp),
-        description = model.text,
-        hasFullDescription = true,
-        onReadMoreClick = onDescriptionClick,
-    )
-}
-
-private val DESCRIPTION_OFFSET = (-8).dp
 
 internal val walletSettingsBlockCardColors: CardColors
     @Composable

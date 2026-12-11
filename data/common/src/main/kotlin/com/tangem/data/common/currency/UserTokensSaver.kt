@@ -13,6 +13,7 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -166,7 +167,7 @@ class UserTokensSaver(
         val apiResponse = if (userTokensFeatureToggles.isUserTokensV2Enabled) {
             tangemTechApi.saveTokensV2(
                 walletId = userWalletId.stringValue,
-                userTokens = response.copy(notifyStatus = null),
+                userTokens = @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED") response.copy(notifyStatus = null),
                 eTag = eTag,
             )
         } else {

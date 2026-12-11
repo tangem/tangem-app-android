@@ -64,15 +64,6 @@ sealed class PushNotificationAnalyticEvents(
         ),
     )
 
-    data class NotificationsEnabled(
-        val isEnabled: Boolean,
-    ) : PushNotificationAnalyticEvents(
-        event = "Push Toggle Clicked",
-        params = mapOf(
-            AnalyticsParam.STATE to if (isEnabled) "On" else "Off",
-        ),
-    )
-
     data class NotificationSettingsScreenOpened(
         val isSystemPermissionEnabled: Boolean,
     ) : PushNotificationAnalyticEvents(

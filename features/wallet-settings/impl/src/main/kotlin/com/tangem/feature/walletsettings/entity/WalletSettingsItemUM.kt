@@ -35,19 +35,6 @@ internal sealed class WalletSettingsItemUM {
         val onClick: () -> Unit,
     ) : WalletSettingsItemUM()
 
-    data class DescriptionWithMore(
-        override val id: String,
-        val text: TextReference,
-        val more: TextReference,
-        val onClick: () -> Unit,
-    ) : WalletSettingsItemUM()
-
-    data class NotificationPermission(
-        override val id: String,
-        val title: TextReference,
-        val description: TextReference,
-    ) : WalletSettingsItemUM()
-
     data class ExportHistory(
         override val id: String,
         val state: State,

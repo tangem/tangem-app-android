@@ -72,8 +72,6 @@ internal class PreviewWalletSettingsComponent : WalletSettingsComponent {
             onLogOutClick = {},
             onDeleteWalletClick = {},
         ),
-        hasRequestPushNotificationsPermission = false,
-        onPushNotificationPermissionGranted = {},
         accountReorderUM = AccountReorderUM(
             isDragEnabled = true,
             onMove = { _, _ -> },

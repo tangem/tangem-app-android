@@ -34,6 +34,7 @@ import com.tangem.domain.wallets.models.WalletSyncResult
 import com.tangem.domain.wallets.models.errors.ActivatePromoCodeError
 import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.lib.auth.session.WalletRegistrar
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -169,10 +170,6 @@ internal class DefaultWalletsRepository(
         }
     }
 
-    override fun notificationsEnabledStatus(userWalletId: UserWalletId): Flow<Boolean> = appPreferencesStore
-        .getObjectMap<Boolean>(storePreferencesKeys.notificationsEnabledStatesKey)
-        .map { it[userWalletId.stringValue] == true }
-
     override suspend fun isNotificationsEnabled(userWalletId: UserWalletId): Boolean =
         appPreferencesStore.getObjectMap<Boolean>(storePreferencesKeys.notificationsEnabledStatesKey)
             .map { it[userWalletId.stringValue] == true }
@@ -217,12 +214,6 @@ internal class DefaultWalletsRepository(
         ).getOrThrow()
     }
 
-    override suspend fun getWalletInfo(walletId: UserWalletId): UserWalletRemoteInfo = withContext(dispatchers.io) {
-        UserWalletRemoteInfoConverter.convert(
-            value = tangemTechApi.getWalletById(walletId.stringValue).getOrThrow(),
-        )
-    }
-
     override suspend fun getWalletsInfo(applicationId: String, updateCache: Boolean): List<UserWalletRemoteInfo> =
         withContext(dispatchers.io) {
             tangemTechApi.getWallets(applicationId)
@@ -231,11 +222,11 @@ internal class DefaultWalletsRepository(
                     val userWallet = UserWalletRemoteInfoConverter.convert(
                         value = walletInfo,
                     )
-                    if (updateCache) {
-                        setNotificationsEnabled(
-                            userWalletId = userWallet.walletId,
-                            isEnabled = userWallet.isNotificationsEnabled,
-                        )
+
+                    @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED", "With the cache update below")
+                    val isNotificationsEnabled = userWallet.isNotificationsEnabled
+                    if (updateCache && isNotificationsEnabled != null) {
+                        setNotificationsEnabled(userWalletId = userWallet.walletId, isEnabled = isNotificationsEnabled)
                     }
                     userWallet
                 }

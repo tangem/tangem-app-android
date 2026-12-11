@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.presentation.wallet.state.model
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.components.notifications.NotificationConfig.ButtonsState
 import com.tangem.core.ui.components.notifications.NotificationConfig.IconTint
@@ -247,25 +246,6 @@ sealed class WalletNotification(val config: NotificationConfig) {
                 WalletActivationBannerType.Warning -> IconTint.Warning
             },
             buttonsState = buttonsState,
-        ),
-    )
-
-    data class PushNotifications(
-        val onCloseClick: () -> Unit,
-        val onEnabledClick: () -> Unit,
-    ) : WalletNotification(
-        config = NotificationConfig(
-            title = resourceReference(CoreResR.string.user_push_notification_banner_title),
-            subtitle = resourceReference(CoreResR.string.user_push_notification_banner_subtitle),
-            iconResId = CoreUiR.drawable.img_push_reminder,
-            onCloseClick = onCloseClick,
-            buttonsState = NotificationConfig.ButtonsState.PairButtonsConfig(
-                primaryText = resourceReference(id = CoreResR.string.common_enable),
-                onPrimaryClick = onEnabledClick,
-                secondaryText = resourceReference(id = CoreResR.string.common_later),
-                onSecondaryClick = onCloseClick,
-            ),
-            iconSize = 54.dp,
         ),
     )
 

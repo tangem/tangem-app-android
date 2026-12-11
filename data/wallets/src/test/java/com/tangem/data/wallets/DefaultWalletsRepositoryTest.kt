@@ -16,6 +16,7 @@ import com.tangem.datasource.api.tangemTech.models.WalletResponse
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.wallets.models.UserWalletRemoteInfo
 import com.tangem.domain.wallets.models.PromoCodeActivation
 import com.tangem.domain.wallets.models.PromoPayout
 import com.tangem.domain.wallets.models.errors.ActivatePromoCodeError
@@ -230,6 +231,25 @@ class DefaultWalletsRepositoryTest {
             assertThat(result[0].isNotificationsEnabled).isTrue()
 
             coVerify(exactly = 1) { tangemTechApi.getWallets(applicationId) }
+            coVerify(exactly = 0) { preferencesDataStore.updateData(any()) }
+        }
+
+        @Test
+        fun `GIVEN wallet without notifyStatus WHEN getWalletsInfo THEN local flag is left untouched`() = runTest {
+            // Arrange
+            val applicationId = "test_app_id"
+            val walletId = "1234567890abcdef"
+            coEvery { tangemTechApi.getWallets(applicationId) } returns ApiResponse.Success(
+                listOf(WalletResponse(id = walletId, name = "Wallet")),
+            )
+
+            // Act
+            val result = repository.getWalletsInfo(applicationId, updateCache = true)
+
+            // Assert
+            assertThat(result).containsExactly(
+                UserWalletRemoteInfo(walletId = UserWalletId(walletId), name = "Wallet", isNotificationsEnabled = null),
+            )
             coVerify(exactly = 0) { preferencesDataStore.updateData(any()) }
         }
     }

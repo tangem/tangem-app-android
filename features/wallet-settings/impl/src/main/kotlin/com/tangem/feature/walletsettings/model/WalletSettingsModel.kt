@@ -17,7 +17,6 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
-import com.tangem.core.navigation.settings.SettingsManager
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
@@ -41,7 +40,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.nft.DisableWalletNFTUseCase
 import com.tangem.domain.nft.EnableWalletNFTUseCase
 import com.tangem.domain.nft.GetWalletNFTEnabledUseCase
-import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.sociallogin.SocialLoginFeatureToggles
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
@@ -68,7 +66,6 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.Lim
 import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.managetokens.component.ManageTokensFeatureEntry.ManageTokens.Source
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
-import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.pushnotificationsettings.component.PushNotificationSettingsFeatureEntry
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.store.features.cardsettings.api.CardSettingsFeatureEntry
@@ -105,9 +102,6 @@ internal class WalletSettingsModel @Inject constructor(
     private val enableWalletNFTUseCase: EnableWalletNFTUseCase,
     private val disableWalletNFTUseCase: DisableWalletNFTUseCase,
     private val getUserWalletUseCase: GetUserWalletUseCase,
-    private val setNotificationsEnabledUseCase: SetNotificationsEnabledUseCase,
-    private val settingsManager: SettingsManager,
-    private val notificationsRepository: NotificationsRepository,
     private val unlockHotWalletContextualUseCase: UnlockHotWalletContextualUseCase,
     private val isAccountsModeEnabledUseCase: IsAccountsModeEnabledUseCase,
     private val singleAccountListSupplier: SingleAccountListSupplier,
@@ -140,8 +134,6 @@ internal class WalletSettingsModel @Inject constructor(
         value = WalletSettingsUM(
             popBack = router::pop,
             items = persistentListOf(),
-            hasRequestPushNotificationsPermission = false,
-            onPushNotificationPermissionGranted = ::onPushNotificationPermissionGranted,
             isWalletBackedUp = true,
             isWalletUpgradeDismissed = false,
             accountReorderUM = AccountReorderUM(
@@ -377,51 +369,6 @@ internal class WalletSettingsModel @Inject constructor(
                     enabled = if (isChecked) On else Off,
                 ),
             )
-        }
-    }
-
-    private fun openPushSystemSettings() {
-        settingsManager.openAppSettings()
-    }
-
-    private fun onPushNotificationPermissionGranted(isGranted: Boolean) {
-        analyticsEventHandler.send(
-            PushNotificationAnalyticEvents.PermissionStatus(
-                isAllowed = isGranted,
-                source = AnalyticsParam.ScreensSources.WalletSettings,
-            ),
-        )
-        state.update { value ->
-            value.copy(
-                hasRequestPushNotificationsPermission = false,
-            )
-        }
-        if (isGranted) {
-            modelScope.launch {
-                setNotificationsEnabledUseCase(params.userWalletId, true).onRight {
-                    notificationsRepository.setNotificationsWasEnabledAutomatically(params.userWalletId.stringValue)
-                    analyticsEventHandler.send(PushNotificationAnalyticEvents.NotificationsEnabled(true))
-                }
-            }
-        } else {
-            val message = DialogMessage(
-                title = resourceReference(R.string.push_notifications_permission_alert_title),
-                message = resourceReference(R.string.push_notifications_permission_alert_description),
-                firstActionBuilder = {
-                    EventMessageAction(
-                        title = resourceReference(R.string.push_notifications_permission_alert_positive_button),
-                        onClick = ::openPushSystemSettings,
-                    )
-                },
-                secondActionBuilder = {
-                    EventMessageAction(
-                        title = resourceReference(R.string.push_notifications_permission_alert_negative_button),
-                        onClick = { cancelAction() },
-                    )
-                },
-            )
-
-            messageSender.send(message)
         }
     }
 
