@@ -300,6 +300,9 @@ internal fun QuoteUM.payout(): BigDecimal? = (this as? QuoteUM.Content)?.expecte
 internal fun QuoteUM.isMarketClosed(): Boolean =
     (this as? QuoteUM.Unavailable)?.status == PredictionQuoteStatus.MARKET_CLOSED
 
+internal fun QuoteUM.dashesPrice(): Boolean = this is QuoteUM.Error ||
+    (this as? QuoteUM.Unavailable)?.status == PredictionQuoteStatus.INSUFFICIENT_LIQUIDITY
+
 @Immutable
 internal sealed interface SubmitUM {
 

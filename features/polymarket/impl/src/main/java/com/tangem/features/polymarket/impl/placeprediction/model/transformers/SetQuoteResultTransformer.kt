@@ -5,12 +5,12 @@ import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
-import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SignableQuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.canAcceptQuote
+import com.tangem.features.polymarket.impl.placeprediction.entity.dashesPrice
 import com.tangem.features.polymarket.impl.placeprediction.model.recomputeGate
 import com.tangem.utils.transformer.Transformer
 
@@ -27,7 +27,7 @@ internal class SetQuoteResultTransformer(
         val quote = result.fold(ifLeft = ::toError, ifRight = ::toQuote)
         val updatedState = prevState.copy(
             quote = quote,
-            market = if (quote.hasNoLiquidity() || quote is QuoteUM.Error && prevState.order is OrderSideUM.Sell) {
+            market = if (quote.dashesPrice()) {
                 prevState.market.copy(isPriceUnavailable = true)
             } else {
                 prevState.market
@@ -42,9 +42,6 @@ internal class SetQuoteResultTransformer(
             updatedState.recomputeGate()
         }
     }
-
-    private fun QuoteUM.hasNoLiquidity(): Boolean =
-        this is QuoteUM.Unavailable && status == PredictionQuoteStatus.INSUFFICIENT_LIQUIDITY
 
     private fun toError(error: PredictionOrderQuoteError): QuoteUM.Error = QuoteUM.Error(
         reason = when (error) {

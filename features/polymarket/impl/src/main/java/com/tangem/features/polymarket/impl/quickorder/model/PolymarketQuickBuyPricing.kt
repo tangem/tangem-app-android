@@ -51,7 +51,9 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
         val books = liveQuotes.observeBuyBook(assetId).onStart { emit(null) }
         combine(flow = inputs, flow2 = books, flow3 = terms, transform = ::Update).collect { (input, book, current) ->
             if (current != terms.value) return@collect
-            if (current is Terms.Ready && shouldReload(current.value, book)) {
+            if (current is Terms.Failed && current.input != input) {
+                terms.value = Terms.Needed
+            } else if (current is Terms.Ready && shouldReload(current.value, book)) {
                 cachedTerms = null
                 terms.value = Terms.Needed
                 ui.update { waiting(it, book, input) }
@@ -75,7 +77,7 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
                 if (request != null && terms.value == Terms.Needed) {
                     terms.value = Terms.Loading
                     launch {
-                        val loaded = load(params, market, request)
+                        val loaded = load(params = params, market = market, request = request, input = input)
                         if (loaded is Terms.Ready) cachedTerms = loaded.value
                         terms.value = loaded
                         if (loaded is Terms.Failed && loaded.error == PredictionOrderQuoteError.WalletNotAuthorized) {
@@ -98,10 +100,11 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
         params: PlacePredictionComponent.Params.Buy,
         market: PolymarketMarket,
         request: PredictionOrderQuoteRequest,
+        input: Input,
     ): Terms = when (val result = getLiveBuyTerms(params.userWalletId, market, request)) {
         is PredictionLiveBuyTermsResult.Ready -> Terms.Ready(result.terms)
         PredictionLiveBuyTermsResult.MarketClosed -> Terms.Closed
-        is PredictionLiveBuyTermsResult.Failed -> Terms.Failed(result.error)
+        is PredictionLiveBuyTermsResult.Failed -> Terms.Failed(result.error, input)
     }
 
     private fun render(
@@ -151,7 +154,7 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
         data object Needed : Terms
         data object Loading : Terms
         data object Closed : Terms
-        data class Failed(val error: PredictionOrderQuoteError) : Terms
+        data class Failed(val error: PredictionOrderQuoteError, val input: Input) : Terms
         data class Ready(val value: PolymarketLiveBuyTerms) : Terms
     }
 }

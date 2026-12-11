@@ -27,6 +27,7 @@ import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderState
 import com.tangem.domain.polymarket.model.PredictionOrderStatus
@@ -50,6 +51,7 @@ import com.tangem.features.polymarket.impl.placeprediction.ui.isMaxPresetEnabled
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.utils.StringsSigns.DASH_SIGN
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -1104,6 +1106,46 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         coVerify(exactly = 0) { getPriceUseCase(any(), any()) }
         coVerify(exactly = 0) { getQuoteUseCase(any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a quick buy WHEN its quote fails THEN the header price is a dash`() = runSheetTest {
+        // Arrange
+        coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+            PredictionOrderQuoteError.Network.left()
+
+        // Act
+        val model = openSheet()
+
+        // Assert
+        val order = model.uiState.value.order
+        assertThat(order.quote).isInstanceOf(QuoteUM.Error::class.java)
+        assertThat(order.market.isPriceUnavailable).isTrue()
+        assertThat(order.market.priceLabel()).isEqualTo(DASH_SIGN)
+    }
+
+    @Test
+    fun `GIVEN quick buy terms failed WHEN amount changed THEN terms reload and the best ask replaces the dash`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returnsMany listOf(
+                PredictionOrderQuoteError.Network.left(),
+                createQuote().right(),
+            )
+            val model = openSheet()
+            val failed = model.uiState.value.order
+
+            // Act
+            model.onAmountChange("12")
+            advanceTimeBy(10_000)
+            runCurrent()
+
+            // Assert
+            val order = model.uiState.value.order
+            assertThat(failed.market.priceLabel()).isEqualTo(DASH_SIGN)
+            assertThat(order.quote).isInstanceOf(QuoteUM.Content::class.java)
+            assertThat(order.market.priceLabel()).isEqualTo("42¢")
+            coVerify(exactly = 2) { getQuoteUseCase(any(), any()) }
+        }
 
     @Test
     fun `GIVEN a quick buy WHEN the book and amount change THEN only the user's latest quote can be signed`() = runSheetTest {
