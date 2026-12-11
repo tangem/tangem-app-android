@@ -2,6 +2,7 @@ package com.tangem.data.txhistory.csv.blockpit
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.data.txhistory.dump.DumpFixtures
 import com.tangem.data.txhistory.type.TxTypeResult
 import com.tangem.data.txhistory.type.coinAmount
 import com.tangem.data.txhistory.type.result
@@ -20,7 +21,7 @@ import java.math.BigDecimal
 internal class BlockpitCsvWriterTest {
 
     private val writer = BlockpitCsvWriter(TestingCoroutineDispatcherProvider())
-    private val coin = BlockpitFixtures.coin(Blockchain.Ethereum)
+    private val coin = DumpFixtures.coin(Blockchain.Ethereum)
     private val detectType: suspend (EtherscanTransaction) -> TxTypeResult = { tx ->
         val fee = tx.call?.fee
         val feeType = if (fee != null) {

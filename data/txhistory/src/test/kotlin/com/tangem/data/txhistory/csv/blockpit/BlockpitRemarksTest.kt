@@ -2,6 +2,7 @@ package com.tangem.data.txhistory.csv.blockpit
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.data.txhistory.dump.DumpFixtures
 import com.tangem.domain.models.network.SdkToken
 import com.tangem.domain.txhistory.models.EtherscanTransaction
 import com.tangem.domain.txhistory.models.type.TxFeeType
@@ -12,7 +13,7 @@ import java.math.BigDecimal
 internal class BlockpitRemarksTest {
 
     private val remarks = BlockpitRemarks()
-    private val coin = BlockpitFixtures.coin(Blockchain.Ethereum)
+    private val coin = DumpFixtures.coin(Blockchain.Ethereum)
 
     @Test
     fun `GIVEN a transaction that no rule classifies WHEN of THEN it is marked as not understood`() {

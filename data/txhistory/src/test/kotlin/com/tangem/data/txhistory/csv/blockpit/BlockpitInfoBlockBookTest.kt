@@ -9,6 +9,7 @@ import com.tangem.data.txhistory.blockbook.BlockBookModelFixtures.BTC_SENDER
 import com.tangem.data.txhistory.blockbook.BlockBookModelFixtures.TIME_MILLIS
 import com.tangem.data.txhistory.blockbook.BlockBookModelFixtures.TRON_ADDRESS
 import com.tangem.data.txhistory.blockbook.BlockBookModelFixtures.TRON_OTHER
+import com.tangem.data.txhistory.dump.DumpFixtures
 import com.tangem.data.txhistory.type.claimRewardsType
 import com.tangem.data.txhistory.type.coinAmount
 import com.tangem.domain.models.network.TxInfo
@@ -21,9 +22,9 @@ import java.math.BigDecimal
 
 internal class BlockpitInfoBlockBookTest {
 
-    private val ethereum = BlockpitFixtures.coin(Blockchain.Ethereum)
-    private val bitcoin = BlockpitFixtures.coin(Blockchain.Bitcoin)
-    private val tron = BlockpitFixtures.coin(Blockchain.Tron)
+    private val ethereum = DumpFixtures.coin(Blockchain.Ethereum)
+    private val bitcoin = DumpFixtures.coin(Blockchain.Bitcoin)
+    private val tron = DumpFixtures.coin(Blockchain.Tron)
 
     @Nested
     inner class Ethereum {

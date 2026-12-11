@@ -2,6 +2,7 @@ package com.tangem.data.txhistory.csv.blockpit
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.data.txhistory.dump.DumpFixtures
 import com.tangem.data.txhistory.type.claimRewardsType
 import com.tangem.data.txhistory.type.coinAmount
 import com.tangem.data.txhistory.type.incentiveClaimType
@@ -28,7 +29,7 @@ import java.math.BigDecimal
 
 internal class BlockpitRowConverterTest {
 
-    private val coin = BlockpitFixtures.coin(Blockchain.Ethereum)
+    private val coin = DumpFixtures.coin(Blockchain.Ethereum)
     private val converter = BlockpitRowConverter(coin, INTEGRATION_NAME, ADDRESS)
 
     @Test
