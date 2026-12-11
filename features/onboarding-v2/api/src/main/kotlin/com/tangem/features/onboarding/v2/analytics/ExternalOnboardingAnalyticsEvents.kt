@@ -18,12 +18,14 @@ interface ExternalOnboardingAnalyticsEvents {
 
     fun buttonCreateWallet(): AnalyticsEvent
 
+    /** @param isFirstMobileWallet whether the created mobile wallet is the only one; null for a card wallet */
     fun walletCreatedSuccessfully(
         creationType: WalletCreationType = WalletCreationType.PrivateKey,
         seedPhraseLength: Int? = null,
         passPhraseState: AnalyticsParam.EmptyFull,
         referralId: String?,
         source: AnalyticsParam.ScreensSources? = null,
+        isFirstMobileWallet: Boolean? = null,
     ): AnalyticsEvent
 
     fun createMobileScreenOpened(source: AnalyticsParam.ScreensSources): AnalyticsEvent

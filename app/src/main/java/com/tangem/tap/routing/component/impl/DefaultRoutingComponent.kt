@@ -27,6 +27,7 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.wallets.usecase.GetCompletedBackupsUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
@@ -370,6 +371,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             event = Basic.SignedIn(
                 signInType = AnalyticsParam.SignInType.NoSecurity,
                 walletsCount = userWallets.size,
+                mobileWalletsCount = userWallets.hotWalletsCount(),
                 isImported = selectedWallet.isImported(),
                 isBackedUp = isWalletBackedUpUseCase(selectedWallet),
                 completedBackups = getCompletedBackupsUseCase(selectedWallet),

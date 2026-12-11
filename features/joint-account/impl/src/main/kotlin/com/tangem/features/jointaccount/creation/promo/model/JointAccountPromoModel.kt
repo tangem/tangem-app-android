@@ -1,5 +1,7 @@
 package com.tangem.features.jointaccount.creation.promo.model
 
+import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import androidx.compose.runtime.Stable
 import com.tangem.common.TangemSiteUrlBuilder
 import com.tangem.common.ui.account.accountLimitReachedDialog
@@ -65,6 +67,7 @@ internal class JointAccountPromoModel @Inject constructor(
     private val urlOpener: UrlOpener,
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
     private val createHotWalletUseCase: CreateHotWalletUseCase,
+    private val userWalletsListRepository: UserWalletsListRepository,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     accountWalletPickerFactory: AccountWalletPicker.Factory,
@@ -238,6 +241,7 @@ internal class JointAccountPromoModel @Inject constructor(
                 seedPhraseLength = SEED_PHRASE_LENGTH,
                 passPhraseState = AnalyticsParam.EmptyFull.Empty,
                 referralId = readReferralId(),
+                isFirstMobileWallet = userWalletsListRepository.userWalletsSync().hotWalletsCount() == 1,
             ),
         )
     }

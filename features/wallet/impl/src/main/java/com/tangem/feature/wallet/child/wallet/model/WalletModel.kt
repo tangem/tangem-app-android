@@ -28,6 +28,7 @@ import com.tangem.domain.apptheme.model.AppThemeMode
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.polling.JointAccountPollingCoordinator
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
@@ -375,8 +376,7 @@ internal class WalletModel @Inject constructor(
             userWalletsListRepository
                 .selectedUserWalletSync()
                 ?.let { selectedWallet ->
-                    val hasMobileWallet = userWalletsListRepository.userWalletsSync()
-                        .any { it is UserWallet.Hot }
+                    val mobileWalletsCount = userWalletsListRepository.userWalletsSync().hotWalletsCount()
 
                     val accountList = if (isAccountsModeEnabledUseCase.invokeSync()) {
                         singleAccountListSupplier(selectedWallet.walletId).first()
@@ -389,7 +389,8 @@ internal class WalletModel @Inject constructor(
                     val appCurrency = getSelectedAppCurrencyUseCase.invokeSync().getOrElse { AppCurrency.Default }.code
                     analyticsEventsHandler.send(
                         WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
-                            hasMobileWallet = hasMobileWallet,
+                            hasMobileWallet = mobileWalletsCount > 0,
+                            mobileWalletsCount = mobileWalletsCount,
                             accountsCount = accountList?.personalAccountsCount(),
                             jointAccountsCounts = jointAccountsCounts,
                             isBackedUp = isWalletBackedUpUseCase(selectedWallet),

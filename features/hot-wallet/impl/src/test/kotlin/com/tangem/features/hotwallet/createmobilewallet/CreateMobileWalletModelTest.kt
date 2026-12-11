@@ -14,6 +14,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -51,6 +52,9 @@ internal class CreateMobileWalletModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxed = true)
+    private val userWalletsListRepository: UserWalletsListRepository = mockk {
+        coEvery { userWalletsSync() } returns listOf(USER_WALLET)
+    }
 
     @BeforeEach
     fun setUp() {
@@ -139,6 +143,7 @@ internal class CreateMobileWalletModelTest {
                     seedPhraseLength = 12,
                     passPhraseState = AnalyticsParam.EmptyFull.Empty,
                     referralId = null,
+                    isFirstMobileWallet = true,
                 ),
             )
         }
@@ -150,6 +155,7 @@ internal class CreateMobileWalletModelTest {
         paramsContainer = paramsContainer,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         createHotWalletUseCase = createHotWalletUseCase,
+        userWalletsListRepository = userWalletsListRepository,
         router = router,
         trackingContextProxy = mockk(relaxed = true),
         isHotWalletCreationSupported = isHotWalletCreationSupported,

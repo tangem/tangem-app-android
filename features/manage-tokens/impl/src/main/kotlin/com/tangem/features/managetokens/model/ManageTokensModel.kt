@@ -334,7 +334,7 @@ internal class ManageTokensModel @Inject constructor(
         release = { state.update { state -> state.copySealed(isSavingInProgress = false) } },
     ) {
         val event = ManageTokensAnalyticEvent.TokenAdded(
-            tokensCount = manageTokensListManager.currenciesToAdd.value.values.sumOf { it.size },
+            currenciesToAdd = manageTokensListManager.currenciesToAdd.value,
             source = params.source,
         )
         analyticsEventHandler.send(event)

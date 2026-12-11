@@ -77,6 +77,7 @@ internal sealed class OnboardingAnalyticsEvent(
             passPhraseState: AnalyticsParam.EmptyFull,
             referralId: String?,
             source: AnalyticsParam.ScreensSources? = null,
+            isFirstMobileWallet: Boolean? = null,
         ) : CreateWallet(
             event = "Wallet Created Successfully",
             params = buildMap {
@@ -86,6 +87,7 @@ internal sealed class OnboardingAnalyticsEvent(
                     put("Seed Phrase Length", seedPhraseLength.toString())
                 }
                 source?.value?.let { put(AnalyticsParam.SOURCE, it) }
+                isFirstMobileWallet?.let { put(FIRST_MOBILE_WALLET, if (it) "True" else "False") }
                 putAll(getReferralParams(referralId))
             },
         ), AppsFlyerIncludedEvent, CriticalEvent, OtelIncludedEvent {
@@ -276,3 +278,4 @@ private const val TANGEM_PAY_SYNCED = "Tangem Pay Synced"
 private const val ERROR_CODE = "Error Code"
 private const val ATTEMPT = "Attempt"
 private const val SYNCED = "Synced"
+private const val FIRST_MOBILE_WALLET = "First Mobile Wallet"

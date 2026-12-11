@@ -1,5 +1,7 @@
 package com.tangem.features.hotwallet.addexistingwallet.im.port.model
 
+import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.raise.Raise
@@ -68,6 +70,7 @@ internal class HotWalletImporter @Inject constructor(
     private val tangemHotSdk: TangemHotSdk,
     private val hotUserWalletBuilderFactory: HotUserWalletBuilder.Factory,
     private val saveUserWalletUseCase: SaveWalletUseCase,
+    private val userWalletsListRepository: UserWalletsListRepository,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
@@ -230,6 +233,7 @@ internal class HotWalletImporter @Inject constructor(
                     AnalyticsParam.EmptyFull.Empty
                 },
                 referralId = appsFlyerRepository.getConversionData()?.refcode,
+                isFirstMobileWallet = userWalletsListRepository.userWalletsSync().hotWalletsCount() == 1,
             ),
         )
     }

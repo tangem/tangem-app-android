@@ -11,6 +11,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
@@ -42,6 +43,7 @@ internal class IntroductionMobileWalletCreatorTest {
 
     private val createHotWalletUseCase: CreateHotWalletUseCase = mockk()
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
+    private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
     private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val router: Router = mockk(relaxed = true)
@@ -53,6 +55,7 @@ internal class IntroductionMobileWalletCreatorTest {
     private val creator = IntroductionMobileWalletCreator(
         createHotWalletUseCase = createHotWalletUseCase,
         referral = IntroductionReferral(appsFlyerRepository),
+        userWalletsListRepository = userWalletsListRepository,
         analyticsEventHandler = analyticsEventHandler,
         onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         router = router,
@@ -61,10 +64,19 @@ internal class IntroductionMobileWalletCreatorTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(createHotWalletUseCase, appsFlyerRepository, analyticsEventHandler, router, messageSender, onFailed)
+        clearMocks(
+            createHotWalletUseCase,
+            appsFlyerRepository,
+            userWalletsListRepository,
+            analyticsEventHandler,
+            router,
+            messageSender,
+            onFailed,
+        )
         sentEvents.clear()
         every { analyticsEventHandler.send(capture(sentEvents)) } just runs
         coEvery { appsFlyerRepository.getConversionData() } returns null
+        coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet.Hot>())
     }
 
     @Test
@@ -181,13 +193,33 @@ internal class IntroductionMobileWalletCreatorTest {
         verify { onFailed wasNot Called }
     }
 
-    private fun walletCreated(referralId: String?) = onboardingAnalyticsEvents.walletCreatedSuccessfully(
-        source = SOURCE,
-        creationType = WalletCreationType.NewSeed,
-        seedPhraseLength = 12,
-        passPhraseState = AnalyticsParam.EmptyFull.Empty,
-        referralId = referralId,
-    )
+    @Test
+    fun `GIVEN another mobile wallet exists WHEN the wallet is created THEN it is not reported as the first one`() =
+        runTest {
+            // Arrange
+            coEvery { createHotWalletUseCase(any(), any()) } returns mockk<UserWallet.Hot>().right()
+            coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(
+                mockk<UserWallet.Cold>(),
+                mockk<UserWallet.Hot>(),
+                mockk<UserWallet.Hot>(),
+            )
+
+            // Act
+            creator.createAndOpen(source = SOURCE, beforeOpen = {}, onFailed = onFailed)
+
+            // Assert
+            assertThat(sentEvents.last()).isEqualTo(walletCreated(referralId = null, isFirstMobileWallet = false))
+        }
+
+    private fun walletCreated(referralId: String?, isFirstMobileWallet: Boolean = true) =
+        onboardingAnalyticsEvents.walletCreatedSuccessfully(
+            source = SOURCE,
+            creationType = WalletCreationType.NewSeed,
+            seedPhraseLength = 12,
+            passPhraseState = AnalyticsParam.EmptyFull.Empty,
+            referralId = referralId,
+            isFirstMobileWallet = isFirstMobileWallet,
+        )
 
     private companion object {
         val SOURCE = AnalyticsParam.ScreensSources.CreateWalletIntro

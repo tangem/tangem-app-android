@@ -2,6 +2,7 @@ package com.tangem.core.analytics.models
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -19,6 +20,30 @@ internal class BasicAnalyticsEventTest {
         // Assert
         assertThat(event.id).isEqualTo("[Basic] Request Support")
         assertThat(event.params).isEqualTo(model.expectedParams)
+    }
+
+    @Test
+    fun `GIVEN wallets WHEN Signed in built THEN id and params match the spec`() {
+        // Act
+        val event = Basic.SignedIn(
+            signInType = AnalyticsParam.SignInType.Card,
+            walletsCount = 3,
+            mobileWalletsCount = 2,
+            isImported = true,
+            isBackedUp = false,
+        )
+
+        // Assert
+        assertThat(event.id).isEqualTo("[Basic] Signed in")
+        assertThat(event.params).isEqualTo(
+            mapOf(
+                "Sign in type" to "Card",
+                "Wallets Count" to "3",
+                "Mobile Wallets Count" to "2",
+                "Wallet Type" to "Seed Phrase",
+                "Backuped" to "No",
+            ),
+        )
     }
 
     private fun provideTestModels() = listOf(

@@ -25,12 +25,14 @@ internal class DefaultExternalOnboardingAnalyticsEvents @Inject constructor() : 
         passPhraseState: AnalyticsParam.EmptyFull,
         referralId: String?,
         source: AnalyticsParam.ScreensSources?,
+        isFirstMobileWallet: Boolean?,
     ): AnalyticsEvent = OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
         creationType = creationType,
         seedPhraseLength = seedPhraseLength,
         passPhraseState = passPhraseState,
         referralId = referralId,
         source = source,
+        isFirstMobileWallet = isFirstMobileWallet,
     )
 
     override fun createMobileScreenOpened(source: AnalyticsParam.ScreensSources): AnalyticsEvent =

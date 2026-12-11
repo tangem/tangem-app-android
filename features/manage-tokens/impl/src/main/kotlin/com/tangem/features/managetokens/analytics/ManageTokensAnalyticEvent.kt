@@ -5,6 +5,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.OtelIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 import com.tangem.features.managetokens.component.ManageTokensSource
+import com.tangem.features.managetokens.utils.list.ChangedCurrencies
 
 internal sealed class ManageTokensAnalyticEvent(
     event: String,
@@ -42,12 +43,13 @@ internal sealed class ManageTokensAnalyticEvent(
     )
 
     class TokenAdded(
-        tokensCount: Int,
+        currenciesToAdd: ChangedCurrencies,
         source: ManageTokensSource,
     ) : ManageTokensAnalyticEvent(
         event = "Token Added",
         params = mapOf(
-            COUNT to tokensCount.toString(),
+            COUNT to currenciesToAdd.values.sumOf { it.size }.toString(),
+            AnalyticsParam.Key.TOKEN_PARAM to currenciesToAdd.toAnalyticsValue(),
             AnalyticsParam.Key.SOURCE to source.analyticsName,
         ),
     ), OtelIncludedEvent {
@@ -59,6 +61,10 @@ internal sealed class ManageTokensAnalyticEvent(
         event = "Button - Later",
         params = mapOf(AnalyticsParam.SOURCE to ManageTokensSource.ONBOARDING.analyticsName),
     )
+}
+
+private fun ChangedCurrencies.toAnalyticsValue(): String = entries.joinToString(separator = ", ") { (token, networks) ->
+    networks.joinToString(separator = ", ") { network -> "${token.symbol}(${network.name})" }
 }
 
 private const val INPUT = "Input"

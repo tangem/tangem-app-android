@@ -1,5 +1,6 @@
 package com.tangem.features.introduction.impl.model
 
+import com.tangem.domain.common.wallets.hotWalletsCount
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -260,6 +261,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
                 seedPhraseLength = SEED_PHRASE_LENGTH,
                 passPhraseState = AnalyticsParam.EmptyFull.Empty,
                 referralId = referral.readId(),
+                isFirstMobileWallet = userWalletsListRepository.userWalletsSync().hotWalletsCount() == 1,
             ),
         )
     }

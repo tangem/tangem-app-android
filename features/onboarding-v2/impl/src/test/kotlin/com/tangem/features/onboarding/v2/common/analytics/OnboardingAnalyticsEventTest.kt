@@ -133,6 +133,7 @@ internal class OnboardingAnalyticsEventTest {
                 passPhraseState = AnalyticsParam.EmptyFull.Full,
                 referralId = "ref-42",
                 source = AnalyticsParam.ScreensSources.SocialLogin,
+                isFirstMobileWallet = true,
             ),
             expected = EventSpec(
                 id = "[Onboarding / Create Wallet] Wallet Created Successfully",
@@ -141,8 +142,30 @@ internal class OnboardingAnalyticsEventTest {
                     "Passphrase" to "Full",
                     "Seed Phrase Length" to "24",
                     "Source" to "Social Login",
+                    "First Mobile Wallet" to "True",
                     "Referral" to "True",
                     "Referral_ID" to "ref-42",
+                ),
+            ),
+        ),
+        EventModel(
+            name = "wallet created as an additional mobile wallet",
+            event = events.walletCreatedSuccessfully(
+                creationType = WalletCreationType.SeedImport,
+                seedPhraseLength = 12,
+                passPhraseState = AnalyticsParam.EmptyFull.Empty,
+                referralId = null,
+                isFirstMobileWallet = false,
+            ),
+            expected = EventSpec(
+                id = "[Onboarding / Create Wallet] Wallet Created Successfully",
+                params = mapOf(
+                    "Creation Type" to "Seed Import",
+                    "Passphrase" to "Empty",
+                    "Seed Phrase Length" to "12",
+                    "First Mobile Wallet" to "False",
+                    "Referral" to "False",
+                    "Referral_ID" to "Empty",
                 ),
             ),
         ),

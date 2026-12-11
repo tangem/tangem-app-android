@@ -21,6 +21,7 @@ import com.tangem.domain.common.wallets.UserWalletSelectedHandler
 import com.tangem.domain.common.wallets.UserWalletTransformAction
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository.LockMethod
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.common.wallets.isHotWalletsLimitReached
 import com.tangem.domain.common.wallets.error.*
 import com.tangem.domain.hotwallet.repository.HotWalletRepository
@@ -743,6 +744,7 @@ internal class DefaultUserWalletsListRepository(
             event = Basic.SignedIn(
                 signInType = type,
                 walletsCount = userWallets.value?.size ?: 0,
+                mobileWalletsCount = userWallets.value?.hotWalletsCount() ?: 0,
                 isImported = userWallet.isImported(),
                 isBackedUp = isWalletBackedUpUseCase(userWallet),
                 completedBackups = getCompletedBackupsUseCase(userWallet),

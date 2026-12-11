@@ -9,6 +9,8 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
+import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
@@ -21,10 +23,12 @@ import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 import com.tangem.core.res.R as CoreResR
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class IntroductionMobileWalletCreator @Inject constructor(
     private val createHotWalletUseCase: CreateHotWalletUseCase,
     private val referral: IntroductionReferral,
+    private val userWalletsListRepository: UserWalletsListRepository,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val router: Router,
@@ -73,6 +77,7 @@ internal class IntroductionMobileWalletCreator @Inject constructor(
                         seedPhraseLength = SEED_PHRASE_LENGTH,
                         passPhraseState = AnalyticsParam.EmptyFull.Empty,
                         referralId = referralId,
+                        isFirstMobileWallet = userWalletsListRepository.userWalletsSync().hotWalletsCount() == 1,
                     ),
                 )
                 beforeOpen()

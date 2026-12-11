@@ -18,6 +18,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.card.ScanCardProcessor
 import com.tangem.domain.card.models.ScanConfig
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.common.wallets.error.UnlockWalletError
 import com.tangem.domain.models.scan.ScanResponse
@@ -363,12 +364,13 @@ internal class WelcomeModel @Inject constructor(
     }
 
     private suspend fun trackSignInEvent(userWallet: UserWallet, type: AnalyticsParam.SignInType) {
-        val walletsCount = userWalletsListRepository.userWalletsSync().size
+        val userWallets = userWalletsListRepository.userWalletsSync()
         trackingContextProxy.addContext(userWallet)
         analyticsEventHandler.send(
             event = Basic.SignedIn(
                 signInType = type,
-                walletsCount = walletsCount,
+                walletsCount = userWallets.size,
+                mobileWalletsCount = userWallets.hotWalletsCount(),
                 isImported = userWallet.isImported(),
                 isBackedUp = isWalletBackedUpUseCase(userWallet),
                 completedBackups = getCompletedBackupsUseCase(userWallet),

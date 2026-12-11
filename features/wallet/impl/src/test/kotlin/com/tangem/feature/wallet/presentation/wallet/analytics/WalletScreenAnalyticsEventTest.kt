@@ -39,7 +39,8 @@ internal class WalletScreenAnalyticsEventTest {
         assertThat(actual.id).isEqualTo("[Main Screen] Screen opened")
         assertThat(actual.params).isEqualTo(
             mapOf(
-                "Mobile Wallet" to "No",
+                "Mobile Wallet" to "Yes",
+                "Mobile Wallets Count" to "2",
                 "Accounts Count" to "3",
                 "App Theme" to "Dark",
                 "Wallet Type" to "Seedless",
@@ -59,7 +60,8 @@ internal class WalletScreenAnalyticsEventTest {
         // Assert
         assertThat(actual.params).isEqualTo(
             mapOf(
-                "Mobile Wallet" to "No",
+                "Mobile Wallet" to "Yes",
+                "Mobile Wallets Count" to "2",
                 "App Theme" to "Dark",
                 "Wallet Type" to "Seedless",
                 "App Currency" to "USD",
@@ -91,7 +93,8 @@ internal class WalletScreenAnalyticsEventTest {
     }
 
     private fun createScreenOpened(accountsCount: Int?) = WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
-        hasMobileWallet = false,
+        hasMobileWallet = true,
+        mobileWalletsCount = 2,
         accountsCount = accountsCount,
         isBackedUp = true,
         completedBackups = emptySet(),

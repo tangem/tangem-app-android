@@ -418,6 +418,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns model.outcome.right()
         coEvery { referral.readId() } returns REFERRAL_ID
+        coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet.Hot>())
         val events = mutableListOf<AnalyticsEvent>()
         every { analyticsEventHandler.send(capture(events)) } just Runs
 
@@ -431,6 +432,7 @@ internal class IntroductionSocialLoginHandlerTest {
             passPhraseState = AnalyticsParam.EmptyFull.Empty,
             referralId = REFERRAL_ID,
             source = AnalyticsParam.ScreensSources.SocialLogin,
+            isFirstMobileWallet = true,
         )
         assertThat(events.filter { it.event == "walletCreatedSuccessfully" }).containsExactly(expected)
     }
