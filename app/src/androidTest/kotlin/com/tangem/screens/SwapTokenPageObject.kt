@@ -411,6 +411,11 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
         useUnmergedTree = true
     }
 
+    val givePermissionButton: KNode = child {
+        hasText(getResourceString(CoreResR.string.give_permission_title))
+        hasClickAction()
+    }
+
     // Transfer mode auto-fills the memo/destination tag — the manual Send-address field must never render here.
     val destinationTagField: KNode = child {
         hasTestTag(SendAddressScreenTestTags.DESTINATION_TAG_TEXT_FIELD)

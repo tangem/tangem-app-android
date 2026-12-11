@@ -589,7 +589,8 @@ private fun ShtorkaScaffoldWithMarkets(
 
             TangemShtorka(
                 state = shtorkaState,
-                isMaterial = isBlurEnabled(),
+                // Feed screens opt out of the glass only at raised detents: the collapsed pill stays glass
+                isMaterial = isBlurEnabled() || sheetExpansion.value == ShtorkaExpansion.PILL,
                 color = backgroundColor,
                 // hasFocus, not isFocused: the focused node is the search field somewhere below,
                 // this modifier only sees it as a descendant

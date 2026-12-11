@@ -56,6 +56,10 @@
         "version": "undefined"
     },
     {
+        "name": "AND_20589_ACCESS_CODE_EDGE_SPACES_ENABLED",
+        "version": "6.13"
+    },
+    {
         "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
         "version": "6.12"
     },
