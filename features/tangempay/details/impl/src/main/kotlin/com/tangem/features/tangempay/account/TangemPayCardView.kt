@@ -94,7 +94,7 @@ internal fun TangemPayCardView(
                         .size(12.dp)
                         .then(statusIconTag),
                     imageVector = icon,
-                    tint = TangemTheme.colors3.icon.staticDark,
+                    tint = TangemTheme.colors3.icon.staticDark.primary,
                     contentDescription = null,
                 )
             }
@@ -103,7 +103,7 @@ internal fun TangemPayCardView(
                     .align(Alignment.CenterEnd)
                     .size(height = 8.dp, width = 22.dp),
                 imageVector = ImageVector.vectorResource(R.drawable.ic_visa_logo),
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
                 contentDescription = null,
             )
         }

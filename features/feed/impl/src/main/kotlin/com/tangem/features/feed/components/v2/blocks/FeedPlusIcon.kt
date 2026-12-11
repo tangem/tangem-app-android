@@ -26,7 +26,7 @@ internal fun FeedPlusIcon(modifier: Modifier = Modifier) {
         Icon(
             imageVector = Icons.ic_sign_plus_16,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier.size(size = 20.dp),
         )
     }

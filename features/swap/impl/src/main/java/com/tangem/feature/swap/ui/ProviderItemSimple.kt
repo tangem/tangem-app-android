@@ -146,7 +146,7 @@ private fun SimpleBestRateBadge(modifier: Modifier = Modifier) {
     ) {
         Icon(
             painter = painterResource(id = R.drawable.ic_rounded_star_24),
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             contentDescription = null,
             modifier = Modifier
                 .padding(horizontal = 2.dp, vertical = 2.dp)

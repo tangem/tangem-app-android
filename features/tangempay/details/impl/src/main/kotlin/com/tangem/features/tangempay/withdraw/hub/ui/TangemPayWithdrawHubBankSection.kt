@@ -202,7 +202,7 @@ private fun UnableToLoadCard(onRetryClick: (() -> Unit)?) {
                 modifier = Modifier.size(20.dp),
                 tangemIconUM = TangemIconUM.Icon(
                     imageVector = Icons.ic_arrow_refresh_20,
-                    tintReference = { TangemTheme.colors3.icon.inverse },
+                    tintReference = { TangemTheme.colors3.icon.inverse.primary },
                 ),
             )
         }

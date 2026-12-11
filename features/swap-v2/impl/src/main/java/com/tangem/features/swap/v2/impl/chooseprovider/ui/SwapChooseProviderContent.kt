@@ -315,7 +315,7 @@ private fun ConstraintLayoutScope.BestRateBadge(
                 ImageVector.vectorResource(R.drawable.ic_rounded_star_24),
             ),
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier
                 .padding(iconHorizontalPaddings, iconVerticalPaddings)
                 .size(iconSize)

@@ -320,7 +320,7 @@ private fun previewContent(
 
 private fun previewActionCard(iconRes: Int, titleRes: Int): TangemPayWithdrawHubUM.ActionCardUM =
     TangemPayWithdrawHubUM.ActionCardUM(
-        icon = TangemIconUM.Icon(iconRes = iconRes, tintReference = { TangemTheme.colors3.icon.staticDark }),
+        icon = TangemIconUM.Icon(iconRes = iconRes, tintReference = { TangemTheme.colors3.icon.staticDark.primary }),
         title = resourceReference(titleRes),
         onClick = {},
     )

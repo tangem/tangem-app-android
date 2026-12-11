@@ -266,7 +266,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
                 iconEnd = tangemIcon?.let {
                     TangemIconUM.Icon(
                         iconRes = tangemIcon,
-                        tintReference = { TangemTheme.colors3.icon.inverse },
+                        tintReference = { TangemTheme.colors3.icon.inverse.primary },
                     )
                 },
             ),
@@ -338,7 +338,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
                 onClick = onRefreshClick,
                 iconEnd = TangemIconUM.Icon(
                     iconRes = CoreUiR.drawable.ic_tangem_24,
-                    tintReference = { TangemTheme.colors3.icon.inverse },
+                    tintReference = { TangemTheme.colors3.icon.inverse.primary },
                 ).takeIf { isColdWallet },
                 isLoading = shouldShowProgress,
             ),
@@ -376,7 +376,7 @@ internal sealed class WalletNotificationUM(val messageUM: MessageBannerUM, val t
                 iconEnd = tangemIcon?.let {
                     TangemIconUM.Icon(
                         iconRes = tangemIcon,
-                        tintReference = { TangemTheme.colors3.icon.inverse },
+                        tintReference = { TangemTheme.colors3.icon.inverse.primary },
                     )
                 },
                 isLoading = shouldShowProgress,

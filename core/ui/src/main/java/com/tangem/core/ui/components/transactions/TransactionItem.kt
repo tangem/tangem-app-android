@@ -459,7 +459,7 @@ private fun PortfolioAvatar(avatar: ContentSubtitle.PortfolioAvatar, shape: Shap
             is ContentSubtitle.PortfolioAvatar.Resource -> Icon(
                 imageVector = ImageVector.vectorResource(id = avatar.resId),
                 contentDescription = null,
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
                 modifier = Modifier.size(10.dp),
             )
         }

@@ -52,7 +52,7 @@ internal fun ProgressIndicatorStory(modifier: Modifier = Modifier) {
                 label = "Accent",
                 progress = 0.6f,
                 dotColor = TangemTheme.colors3.bg.accent.blue,
-                bgColor = TangemTheme.colors3.icon.staticDark,
+                bgColor = TangemTheme.colors3.icon.staticDark.primary,
             )
         }
 
@@ -61,7 +61,7 @@ internal fun ProgressIndicatorStory(modifier: Modifier = Modifier) {
                 label = "Warning",
                 progress = 0.4f,
                 dotColor = TangemTheme.colors3.bg.accent.red,
-                bgColor = TangemTheme.colors3.icon.staticDark,
+                bgColor = TangemTheme.colors3.icon.staticDark.primary,
             )
         }
 
@@ -70,7 +70,7 @@ internal fun ProgressIndicatorStory(modifier: Modifier = Modifier) {
                 label = "Attention",
                 progress = 0.8f,
                 dotColor = TangemTheme.colors3.bg.accent.yellow,
-                bgColor = TangemTheme.colors3.icon.staticDark,
+                bgColor = TangemTheme.colors3.icon.staticDark.primary,
             )
         }
     }
@@ -97,7 +97,7 @@ private fun ProgressRow(label: String, progress: Float, height: Int = 6) {
         progress = progress,
         height = height,
         dotColor = TangemTheme.colors3.bg.accent.blue,
-        bgColor = TangemTheme.colors3.icon.staticDark,
+        bgColor = TangemTheme.colors3.icon.staticDark.primary,
     )
 }
 

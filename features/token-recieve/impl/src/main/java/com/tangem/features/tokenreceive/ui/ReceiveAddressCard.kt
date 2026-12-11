@@ -153,7 +153,7 @@ private fun CardFace(
     Column(
         modifier = Modifier
             .width(274.dp)
-            .background(TangemTheme.colors3.icon.staticDark, RoundedCornerShape(32.dp)),
+            .background(TangemTheme.colors3.icon.staticDark.primary, RoundedCornerShape(32.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -173,14 +173,14 @@ private fun CardFace(
             ) {
                 ReceiveQrCode(
                     content = address.value,
-                    color = TangemTheme.colors3.icon.staticLight,
+                    color = TangemTheme.colors3.icon.staticLight.primary,
                     modifier = Modifier.matchParentSize(),
                 )
                 CurrencyIcon(
                     state = iconState,
                     iconSize = 56.dp,
                     networkBadgeSize = 20.dp,
-                    networkBadgeBackground = TangemTheme.colors3.icon.staticDark,
+                    networkBadgeBackground = TangemTheme.colors3.icon.staticDark.primary,
                 )
             }
             Column(

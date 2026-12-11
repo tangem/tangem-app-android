@@ -203,7 +203,7 @@ private fun AccountHeroIcon(icon: AccountIconUM.CryptoPortfolio, accountName: St
                 Icon(
                     modifier = Modifier.size(60.dp),
                     imageVector = ImageVector.vectorResource(id = icon.value.getResId()),
-                    tint = TangemTheme.colors3.icon.staticDark,
+                    tint = TangemTheme.colors3.icon.staticDark.primary,
                     contentDescription = null,
                 )
             }

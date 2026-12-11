@@ -497,7 +497,7 @@ internal fun TangemButton.Variant.tokens(): ColorTokens {
         TangemButton.Variant.Brand -> ColorTokens(
             backgroundColor = TangemTheme.colors3.bg.brand,
             textColor = TangemTheme.colors3.text.staticDark.primary,
-            iconTint = TangemTheme.colors3.icon.staticDark,
+            iconTint = TangemTheme.colors3.icon.staticDark.primary,
             disabledBackgroundColor = TangemTheme.colors3.bg.disabled,
             disabledTextColor = TangemTheme.colors3.text.tertiary,
             disabledIconTint = TangemTheme.colors3.icon.tertiary,
@@ -506,7 +506,7 @@ internal fun TangemButton.Variant.tokens(): ColorTokens {
         TangemButton.Variant.Primary -> ColorTokens(
             backgroundColor = TangemTheme.colors3.bg.inverse,
             textColor = TangemTheme.colors3.text.inverse.primary,
-            iconTint = TangemTheme.colors3.icon.inverse,
+            iconTint = TangemTheme.colors3.icon.inverse.primary,
             disabledBackgroundColor = TangemTheme.colors3.bg.disabled,
             disabledTextColor = TangemTheme.colors3.text.tertiary,
             disabledIconTint = TangemTheme.colors3.icon.tertiary,
@@ -556,10 +556,10 @@ internal fun TangemButton.Variant.tokens(): ColorTokens {
         TangemButton.Variant.Success -> ColorTokens(
             backgroundColor = TangemTheme.colors3.bg.status.success,
             textColor = TangemTheme.colors3.text.staticDark.primary,
-            iconTint = TangemTheme.colors3.icon.staticDark,
+            iconTint = TangemTheme.colors3.icon.staticDark.primary,
             disabledBackgroundColor = TangemTheme.colors3.bg.status.success,
             disabledTextColor = TangemTheme.colors3.text.staticDark.primary,
-            disabledIconTint = TangemTheme.colors3.icon.staticDark,
+            disabledIconTint = TangemTheme.colors3.icon.staticDark.primary,
             focusRingColor = TangemTheme.colors3.interaction.focusRing.default,
             disabledAlpha = 0.4f,
         )

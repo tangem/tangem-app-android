@@ -101,7 +101,7 @@ internal fun TangemPayAddToGoogleWalletButton(onClick: () -> Unit, isLoading: Bo
             if (loaderAlpha > 0f) {
                 TangemLoader(
                     modifier = Modifier.alpha(loaderAlpha),
-                    color = TangemTheme.colors3.icon.staticDark,
+                    color = TangemTheme.colors3.icon.staticDark.primary,
                 )
             }
         }

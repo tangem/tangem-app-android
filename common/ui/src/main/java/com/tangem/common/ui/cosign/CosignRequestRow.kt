@@ -156,7 +156,7 @@ private fun SignatureAvatar(isCollected: Boolean, hasCutout: Boolean, modifier: 
             Icon(
                 imageVector = Icons.ic_checkmark_20,
                 contentDescription = null,
-                tint = TangemTheme.colors3.icon.inverse,
+                tint = TangemTheme.colors3.icon.inverse.primary,
                 modifier = Modifier.size(AvatarIconSize),
             )
         }

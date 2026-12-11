@@ -88,7 +88,7 @@ private fun VirtualBadge() {
                 .padding(16.dp)
                 .size(20.dp),
             imageVector = Icons.ic_cloud_12_filled,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             contentDescription = null,
         )
     }

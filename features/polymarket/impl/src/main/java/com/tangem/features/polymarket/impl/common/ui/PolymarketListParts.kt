@@ -120,7 +120,7 @@ internal fun PolymarketReloadPrompt(
             Icon(
                 painter = rememberVectorPainter(Icons.ic_arrow_refresh_20),
                 contentDescription = null,
-                tint = TangemTheme.colors3.icon.inverse,
+                tint = TangemTheme.colors3.icon.inverse.primary,
             )
         }
 
