@@ -2,6 +2,8 @@ package com.tangem.data.txhistory.type
 
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.data.common.currency.CryptoCurrencyFactory
+import com.tangem.data.txhistory.retry.LoadGaveUpException
+import com.tangem.data.txhistory.retry.LoadRetry
 import com.tangem.domain.express.models.ExpressAsset
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -15,18 +17,15 @@ import com.tangem.domain.txhistory.models.type.TxType
 import com.tangem.domain.txhistory.repository.NetworkReserveProvider
 import com.tangem.domain.txhistory.repository.TokenInfoRepository
 import com.tangem.domain.yield.supply.YieldModuleAddressProvider
-import com.tangem.utils.logging.TangemLogger
+import com.tangem.utils.coroutines.runSuspendCatching
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -44,9 +43,11 @@ import kotlinx.coroutines.flow.stateIn
  * - followed: the tokens the app has cached for the network. They are not the account's tokens but what is known of
  *   the tokens of the network in general.
  *
- * [detect] of an Ethereum network, Tron or the XRP Ledger waits for the data that is read once, the first time. The
- * followed tokens start empty and do not hold it back: a transaction detected before the cache has answered sees no
- * cached token. The state lives as long as that scope does.
+ * [detect] of an Ethereum network, Tron or the XRP Ledger waits for the data that is read once, the first time. A read
+ * that fails is made again, up to three times, see [LoadRetry]; when it fails on every try [detect] throws
+ * [LoadGaveUpException], as the types cannot be told without it. The followed tokens start empty and do not hold it
+ * back: a transaction detected before the cache has answered sees no cached token. The state lives as long as that
+ * scope does.
  */
 @Suppress("LongParameterList")
 internal class TxTypeDetector @AssistedInject constructor(
@@ -57,6 +58,7 @@ internal class TxTypeDetector @AssistedInject constructor(
     private val tokenInfoRepository: TokenInfoRepository,
     excludedBlockchains: ExcludedBlockchains,
     networkReserveProvider: NetworkReserveProvider,
+    private val retry: LoadRetry = LoadRetry(),
 ) {
 
     private val currencyFactory = CryptoCurrencyFactory(excludedBlockchains)
@@ -69,16 +71,14 @@ internal class TxTypeDetector @AssistedInject constructor(
         networkReserveProvider = networkReserveProvider,
     )
 
-    private val reference: StateFlow<Reference?> = if (referenceLoader.isNeeded) {
-        flow { emit(referenceLoader.load()) }
-            .retryWhen { cause, _ ->
-                TangemLogger.e("The data of the transaction types failed to load, retrying", cause)
-                delay(RETRY_DELAY_MS)
-                true
+    private val reference: Deferred<Result<Reference>> = if (referenceLoader.isNeeded) {
+        context.scope.async {
+            runSuspendCatching {
+                retry.run(description = "the data of the transaction types") { referenceLoader.load() }
             }
-            .stateIn(context.scope, SharingStarted.Eagerly, initialValue = null)
+        }
     } else {
-        MutableStateFlow(Reference.NONE)
+        CompletableDeferred(Result.success(Reference.NONE))
     }
 
     private val cachedTokens: StateFlow<Set<CryptoCurrency.Token>> = tokenInfoRepository
@@ -91,7 +91,7 @@ internal class TxTypeDetector @AssistedInject constructor(
      */
     suspend fun detect(transaction: EtherscanTransaction): TxTypeResult {
         val rules = EtherscanRules(
-            reference = reference.filterNotNull().first(),
+            reference = awaitReference(),
             context = context,
             currencies = currencies(),
         )
@@ -105,7 +105,7 @@ internal class TxTypeDetector @AssistedInject constructor(
      */
     suspend fun detect(transaction: BlockBookTransaction): TxTypeResult {
         val rules = BlockBookRules(
-            reference = reference.filterNotNull().first(),
+            reference = awaitReference(),
             context = context,
             currencies = currencies(),
         )
@@ -135,11 +135,14 @@ internal class TxTypeDetector @AssistedInject constructor(
         val rules = XrpRules(
             context = context,
             currencies = currencies(isCaseSensitive = true),
-            reserve = reference.filterNotNull().first().reserve,
+            reserve = awaitReference().reserve,
         )
 
         return rules.detect(transaction)
     }
+
+    /** @throws LoadGaveUpException when the data could not be read on every try: the types cannot be told without it */
+    private suspend fun awaitReference(): Reference = reference.await().getOrThrow()
 
     private fun currencies(isCaseSensitive: Boolean = false) = CurrencyResolver(
         coin = context.coin,
@@ -164,10 +167,6 @@ internal class TxTypeDetector @AssistedInject constructor(
         tokenInfoRepository.fetchMissing(
             setOf(ExpressAsset.ID(networkId = context.coin.network.rawId, contractAddress = contract)),
         )
-    }
-
-    private companion object {
-        const val RETRY_DELAY_MS = 2_000L
     }
 
     @AssistedFactory

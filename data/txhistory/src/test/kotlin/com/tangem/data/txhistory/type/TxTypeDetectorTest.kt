@@ -40,6 +40,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import com.tangem.data.txhistory.retry.LoadGaveUpException
+import com.tangem.data.txhistory.retry.LoadRetry
+import kotlin.random.Random
 
 internal class TxTypeDetectorTest {
 
@@ -4623,6 +4626,65 @@ internal class TxTypeDetectorTest {
     private fun approveCalldata(allowanceHex: String): String =
         APPROVE + SPENDER.removePrefix("0x").padStart(WORD_HEX_LENGTH, '0') + allowanceHex.padStart(WORD_HEX_LENGTH, '0')
 
+    @Nested
+    inner class ReferenceRetry {
+
+        private val ethereum = factory.createCoin(Blockchain.Ethereum)
+        private val transaction = transaction(call = call(value = BigDecimal.ONE))
+
+        @Test
+        fun `GIVEN gasless fee addresses that fail on every try and an Ethereum account WHEN detect THEN it gives up`() =
+            runTest {
+                // Arrange
+                coEvery { gaslessTransactionRepository.getGaslessFeeAddresses() } throws IllegalStateException("503")
+
+                // Act
+                val actual = try {
+                    retryingDetector().detect(transaction)
+                    null
+                } catch (e: LoadGaveUpException) {
+                    e
+                }
+
+                // Assert
+                assertThat(actual).isInstanceOf(LoadGaveUpException::class.java)
+                coVerify(exactly = MAX_RETRIES + 1) { gaslessTransactionRepository.getGaslessFeeAddresses() }
+            }
+
+        @Test
+        fun `GIVEN gasless fee addresses that fail once and an Ethereum account WHEN detect THEN the type is found`() =
+            runTest {
+                // Arrange
+                coEvery { gaslessTransactionRepository.getGaslessFeeAddresses() } throws
+                    IllegalStateException("503") andThen setOf(FEE_COLLECTOR)
+
+                // Act
+                val actual = retryingDetector().detect(transaction).typeAndFee.first
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    transferType(coinAmount(coin = ethereum, value = BigDecimal.ONE), counterparty = ROUTER),
+                )
+                coVerify(exactly = 2) { gaslessTransactionRepository.getGaslessFeeAddresses() }
+            }
+
+        private fun TestScope.retryingDetector() = TxTypeDetector(
+            context = TxTypeContext(
+                address = ADDRESS,
+                coin = ethereum,
+                userWalletId = USER_WALLET_ID,
+                scope = backgroundScope,
+            ),
+            gaslessTransactionRepository = gaslessTransactionRepository,
+            jointRefundReceiverProvider = refundReceiverProvider(RELAYER),
+            yieldModuleAddressProvider = yieldModuleAddressProvider,
+            tokenInfoRepository = tokenInfoRepository,
+            excludedBlockchains = ExcludedBlockchains(),
+            networkReserveProvider = networkReserveProvider(),
+            retry = LoadRetry(maxRetries = MAX_RETRIES, baseDelayMillis = 1, jitterMillis = 0, random = Random.Default),
+        )
+    }
+
     private fun transaction(
         call: EtherscanTransaction.Call? = null,
         internalTransfers: List<EtherscanTransaction.InternalTransfer> = emptyList(),
@@ -4691,6 +4753,7 @@ internal class TxTypeDetectorTest {
     )
 
     private companion object {
+        const val MAX_RETRIES = 3
         const val ADDRESS = "0x4cd2b9a4197dd56e8bde666691a18b2bfa9d3c74"
         const val COUNTERPARTY = "0xcea45eb16b3aa9daa98237efdcbc1c0263fae07f"
         const val ROUTER = "0x1111111254eeb25477b68fb85ed929f73a960582"
