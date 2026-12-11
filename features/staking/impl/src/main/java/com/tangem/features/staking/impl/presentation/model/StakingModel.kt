@@ -63,6 +63,7 @@ import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.model.stakekit.transaction.StakingTransaction
 import com.tangem.domain.staking.model.stakingBalanceData
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.tokens.*
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.CreateTransferTransactionUseCase
@@ -159,6 +160,7 @@ internal class StakingModel @Inject constructor(
     private val innerRouter: InnerStakingRouter,
     private val messageSender: UiMessageSender,
     private val router: Router,
+    private val stakingFeatureToggles: StakingFeatureToggles,
 ) : Model(), StakingClickIntents {
 
     val uiState: StateFlow<StakingUiState> = stateController.uiState
@@ -1517,6 +1519,7 @@ internal class StakingModel @Inject constructor(
             ),
             feeFooter = resourceReference(R.string.staking_give_permission_fee_footer),
             isHoldToConfirm = value.shouldShowHoldToConfirmButton,
+            isExactApprovalOnly = stakingFeatureToggles.isTransactionValidationV2Enabled,
             callback = approvalCallback,
         )
     }

@@ -82,9 +82,10 @@ internal class GiveApprovalModel @Inject constructor(
         field = MutableStateFlow(
             GiveApprovalUM(
                 approveType = ApproveType.LIMITED,
-                // The Tron gasless service relays an exact approval only, and an unlimited one would keep
-                // every later gasless swap of this token over its allowance limit.
-                approveItems = if (params.isTronGaslessSupported) {
+                // Unlimited is not offered when the caller requires an exact approval, nor for Tron gasless:
+                // its service relays an exact approval only, and an unlimited one would keep every later
+                // gasless swap of this token over its allowance limit.
+                approveItems = if (params.isTronGaslessSupported || params.isExactApprovalOnly) {
                     persistentListOf(ApproveType.LIMITED)
                 } else {
                     ApproveType.entries.toImmutableList()
