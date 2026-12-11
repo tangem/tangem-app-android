@@ -11,6 +11,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.styledStringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import java.math.BigInteger
 
@@ -43,6 +44,9 @@ internal object VaultTexts {
     val alwaysYoursText: TextReference = resourceReference(R.string.earn_vault_how_it_works_always_yours_text)
 
     const val FALLBACK_VAULT_NAME = "Enhanced Yield"
+
+    /** Not translated, like the network names it stands in for */
+    private const val MAINNET = "Mainnet"
 
     val withdrawalFailedTitle: TextReference = resourceReference(R.string.earn_vault_withdrawal_failed_title)
 
@@ -128,8 +132,11 @@ internal object VaultTexts {
 
     fun vaultTitle(name: String): TextReference = resourceReference(R.string.earn_vault_info_title, wrappedList(name))
 
-    fun vaultSubtitle(currencyName: String, networkName: String): TextReference =
-        resourceReference(R.string.earn_vault_info_subtitle, wrappedList(currencyName, networkName))
+    /** "Ethereum in Ethereum" reads as a typo: a coin named as its network is held "in Mainnet" (product decision) */
+    fun vaultSubtitle(currency: CryptoCurrency): TextReference {
+        val place = currency.network.name.takeIf { it != currency.name } ?: MAINNET
+        return resourceReference(R.string.earn_vault_info_subtitle, wrappedList(currency.name, place))
+    }
 
     fun lockNotice(lock: String, timeLeft: String): TextReference = combinedReference(
         resourceReference(R.string.earn_vault_lock_notice, wrappedList(lock)),

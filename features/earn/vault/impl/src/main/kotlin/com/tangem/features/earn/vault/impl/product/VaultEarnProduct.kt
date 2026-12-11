@@ -72,7 +72,7 @@ internal class VaultEarnProduct @Inject constructor(
 
     override val rank: Int = 2
 
-    override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Success
+    override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Info
 
     override val title: TextReference = resourceReference(R.string.common_vaults)
 

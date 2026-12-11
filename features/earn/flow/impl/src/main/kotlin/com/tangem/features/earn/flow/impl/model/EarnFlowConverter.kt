@@ -9,10 +9,12 @@ import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToI
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
+import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
+import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.orMaskWithStars
@@ -148,7 +150,7 @@ internal class EarnFlowConverter @Inject constructor() {
             status = status,
             source = source,
             isBalanceHidden = isBalanceHidden,
-            tokenName = if (action.isFromPosition) product.title else status?.currency?.symbol?.let(::stringReference),
+            position = product.takeIf { action.isFromPosition },
         ),
         clickIntents = clickIntents,
         percents = percents(callbacks),
@@ -308,6 +310,17 @@ internal class EarnFlowConverter @Inject constructor() {
             )
         }.toImmutableList()
 
+    /** A remote icon falls back to the currency's own while it loads */
+    private fun ImageReference.toIconState(currencyIcon: CurrencyIconState): CurrencyIconState = when (this) {
+        is ImageReference.Res -> CurrencyIconState.CoinIcon(
+            url = null,
+            fallbackResId = resId,
+            isGrayscale = false,
+            shouldShowCustomBadge = false,
+        )
+        is ImageReference.Url -> (currencyIcon as? CurrencyIconState.CoinIcon)?.copy(url = url) ?: currencyIcon
+    }
+
     private fun icons(status: CryptoCurrencyStatus, provider: EarnProvider) = EarnIconsUM(
         currency = iconStateConverter.convert(status.currency),
         provider = provider.icon,
@@ -315,19 +328,21 @@ internal class EarnFlowConverter @Inject constructor() {
 
     /**
      * The shared card writes "2.01 ETH • $…" under the currency name, the Earn layout shows "Balance: 2.01 ETH" under
-     * the symbol, or under the product for a position. [source] loads after the card, so it replaces the title here.
+     * the symbol, or under the product and its provider's icon for a position. [source] loads after the card, so it
+     * replaces the title here.
      */
     private fun AmountState.forEarnCard(
         balance: BigDecimal?,
         status: CryptoCurrencyStatus?,
         source: AccountTitleUM?,
         isBalanceHidden: Boolean,
-        tokenName: TextReference?,
+        position: EarnFlowProduct?,
     ): AmountState {
         if (this !is AmountState.Data) return this
         return copy(
             accountTitleUM = source ?: accountTitleUM,
-            tokenName = tokenName ?: this.tokenName,
+            tokenName = position?.title ?: status?.currency?.symbol?.let(::stringReference) ?: tokenName,
+            tokenIconState = position?.provider?.icon?.toIconState(tokenIconState) ?: tokenIconState,
             availableBalanceCrypto = if (balance != null && status != null) {
                 resourceReference(
                     id = R.string.common_balance,

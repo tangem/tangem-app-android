@@ -18,6 +18,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.earn.api.overview.EarnBadgeAccent
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.lending.impl.provider.FakeLendingProvider
@@ -110,6 +111,15 @@ internal class LendingEarnProductTest {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Identity {
+
+        @Test
+        fun `GIVEN product WHEN badge accent requested THEN Info`() {
+            // Act
+            val actual = product.badgeAccent
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnBadgeAccent.Info)
+        }
 
         @Test
         fun `GIVEN product WHEN analytics requested THEN category and product follow the spec`() {
