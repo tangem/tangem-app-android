@@ -41,7 +41,6 @@ import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
 import com.tangem.domain.wallets.usecase.UpdateWalletUseCase
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
@@ -60,6 +59,7 @@ import com.tangem.sdk.R
 import com.tangem.sdk.api.AccessCodePasswordSaver
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -101,7 +101,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
     private val deleteSocialBackupAfterUpgradeUseCase: DeleteSocialBackupAfterUpgradeUseCase,
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase,
     private val accessCodePasswordSaver: AccessCodePasswordSaver,
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
+    private val simpleRestoreExperiments: SimpleRestoreExperiments,
 ) : Model() {
 
     private val params = paramsContainer.require<MultiWalletChildParams>()
@@ -438,7 +438,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
 
     // after an app restart mid-finalize the code is no longer in memory, so nothing is offered
     private suspend fun offerToSaveAccessCode(primaryCard: CardDTO) {
-        if (!onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled) return
+        if (!simpleRestoreExperiments.isAccessCodeScreensEnabled) return
         val accessCode = multiWalletState.value.accessCode?.accessCode ?: return
         accessCodePasswordSaver.offerToSave(
             cardId = primaryCard.cardId,
