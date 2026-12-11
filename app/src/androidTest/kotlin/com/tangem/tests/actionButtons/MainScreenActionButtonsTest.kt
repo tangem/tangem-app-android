@@ -482,7 +482,12 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 onMainScreen { expandHeader(); addFundsButton.assertIsDisplayed() }
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.performClick() }
+                onMainScreen {
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Assert 'Choose token' screen opens (Add funds is always available)") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) { onChooseTokenBottomSheet { title.assertIsDisplayed() } }
