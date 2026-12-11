@@ -5,12 +5,8 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.ProcessLifecycleOwner
 import com.tangem.core.socket.SocketEnvironment
 import com.tangem.utils.coroutines.AppCoroutineScope
-import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -19,7 +15,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,23 +22,12 @@ import javax.inject.Singleton
 @Singleton
 internal class AndroidSocketEnvironment @Inject constructor(
     @ApplicationContext private val context: Context,
-    dispatchers: CoroutineDispatcherProvider,
     appScope: AppCoroutineScope,
 ) : SocketEnvironment {
 
     private val sharing = SharingStarted.WhileSubscribed(replayExpirationMillis = 0)
 
-    private val foreground: Flow<Boolean> = callbackFlow {
-        val lifecycle = ProcessLifecycleOwner.get().lifecycle
-        val observer = LifecycleEventObserver { _, _ ->
-            trySend(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        }
-        lifecycle.addObserver(observer)
-        awaitClose { lifecycle.removeObserver(observer) }
-    }
-        .flowOn(dispatchers.mainImmediate)
-        .distinctUntilChanged()
-        .shareIn(appScope, sharing, replay = 1)
+    private val foreground: Flow<Boolean> = appScope.isForeground.shareIn(appScope, sharing, replay = 1)
 
     private val network: Flow<String?> = observeDefaultNetwork().shareIn(appScope, sharing, replay = 1)
 

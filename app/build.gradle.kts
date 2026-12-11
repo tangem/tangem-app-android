@@ -447,6 +447,7 @@ dependencies {
     implementation(deps.androidx.workmanager)
     implementation(deps.lifecycle.runtime.ktx)
     implementation(deps.lifecycle.common.java8)
+    implementation(deps.lifecycle.process)
     implementation(deps.lifecycle.viewModel.ktx)
     implementation(deps.lifecycle.compose)
     implementation(deps.hilt.work)

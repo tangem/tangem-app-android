@@ -65,7 +65,6 @@ dependencies {
 
     // region AndroidX
     implementation(deps.androidx.core)
-    implementation(deps.lifecycle.process)
     api(deps.androidx.datastore)
     // endregion
 
