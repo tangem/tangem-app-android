@@ -276,6 +276,7 @@ class NetworkLogsSaveInterceptor(
          */
         val restrictedForLogURLs = listOf(
             "api.stakek.it/v1/yields/enabled",
+            "data-api.polymarket.com/v2/prices-history",
         )
         val restrictedForLogHosts = listOf(
             "us.paera.com",
