@@ -122,6 +122,7 @@ internal class OnrampSuccessComponentModel @Inject constructor(
                                 providerName = transaction.providerName,
                                 currency = transaction.fromCurrency.code,
                                 tokenSymbol = cryptoCurrency.symbol,
+                                blockchain = cryptoCurrency.network.name,
                                 residence = transaction.residency,
                                 paymentMethod = transaction.paymentMethod,
                             ),

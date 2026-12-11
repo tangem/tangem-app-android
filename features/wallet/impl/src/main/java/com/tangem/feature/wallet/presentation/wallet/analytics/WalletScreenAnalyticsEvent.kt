@@ -24,6 +24,7 @@ sealed class WalletScreenAnalyticsEvent {
 
         data class ScreenOpened(
             private val hasMobileWallet: Boolean,
+            private val mobileWalletsCount: Int,
             private val accountsCount: Int?,
             private val isBackedUp: Boolean,
             private val completedBackups: Set<AnalyticsParam.BackupType>,
@@ -36,6 +37,7 @@ sealed class WalletScreenAnalyticsEvent {
             event = "Screen opened",
             params = buildMap {
                 put("Mobile Wallet", if (hasMobileWallet) "Yes" else "No")
+                put(MOBILE_WALLETS_COUNT, mobileWalletsCount.toString())
                 if (accountsCount != null) put("Accounts Count", accountsCount.toString())
                 if (jointAccountsCounts != null) {
                     put("Joint Accounts Count", jointAccountsCounts.active.toString())
@@ -235,3 +237,4 @@ sealed class WalletScreenAnalyticsEvent {
 
 private const val TYPE = "Type"
 private const val STATUS = "Status"
+private const val MOBILE_WALLETS_COUNT = "Mobile Wallets Count"

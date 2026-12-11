@@ -113,6 +113,7 @@ internal class OtelIncludedEventsContractTest {
         ContractModel(
             event = WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
                 hasMobileWallet = true,
+                mobileWalletsCount = 1,
                 accountsCount = 1,
                 isBackedUp = true,
                 completedBackups = setOf(AnalyticsParam.BackupType.Manual),
@@ -123,6 +124,7 @@ internal class OtelIncludedEventsContractTest {
             ),
             expectedDroppedParams = setOf(
                 "Mobile Wallet",
+                "Mobile Wallets Count",
                 "Accounts Count",
                 "App Theme",
                 "Wallet Type",
@@ -181,10 +183,11 @@ internal class OtelIncludedEventsContractTest {
                 providerName = "Mercuryo",
                 currency = "USD",
                 tokenSymbol = "BTC",
+                blockchain = "Bitcoin",
                 residence = "Germany",
                 paymentMethod = "Card",
             ),
-            expectedDroppedParams = setOf("Token", "Residence", "Currency Type"),
+            expectedDroppedParams = setOf("Token", "Blockchain", "Residence", "Currency Type"),
         ),
         ContractModel(
             event = OnrampAnalyticsEvent.Errors(

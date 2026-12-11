@@ -18,12 +18,17 @@ interface ExternalOnboardingAnalyticsEvents {
 
     fun buttonCreateWallet(): AnalyticsEvent
 
+    /**
+
+     * (deleting it doesn't change that); null for a card wallet
+     */
     fun walletCreatedSuccessfully(
         creationType: WalletCreationType = WalletCreationType.PrivateKey,
         seedPhraseLength: Int? = null,
         passPhraseState: AnalyticsParam.EmptyFull,
         referralId: String?,
         source: AnalyticsParam.ScreensSources? = null,
+        isFirstMobileWallet: Boolean? = null,
     ): AnalyticsEvent
 
     fun createMobileScreenOpened(source: AnalyticsParam.ScreensSources): AnalyticsEvent

@@ -21,6 +21,7 @@ import com.tangem.domain.common.wallets.UserWalletSelectedHandler
 import com.tangem.domain.common.wallets.UserWalletTransformAction
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository.LockMethod
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.common.wallets.isHotWalletsLimitReached
 import com.tangem.domain.common.wallets.error.*
 import com.tangem.domain.hotwallet.repository.HotWalletRepository
@@ -49,6 +50,7 @@ import com.tangem.utils.ProviderSuspend
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.extensions.addOrReplace
 import com.tangem.utils.extensions.indexOfFirstOrNull
+import com.tangem.utils.logging.TangemLogger
 import dagger.Lazy
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +109,8 @@ internal class DefaultUserWalletsListRepository(
                         .map { wallets.updateWith(it) }
                 }
                 .doOnSuccess { loadedWallets ->
+                    // Before publishing: a save racing the backfill must not take the first-wallet slot
+                    loadedWallets.firstOrNull { it is UserWallet.Hot }?.let { rememberFirstMobileWallet(it.walletId) }
                     val selectedUserWalletId = selectedUserWalletRepository.get()
                     val initialSelection = loadedWallets.firstOrNull { it.walletId == selectedUserWalletId }
                         ?: loadedWallets.firstOrNull()?.also {
@@ -176,6 +180,7 @@ internal class DefaultUserWalletsListRepository(
         }
 
         if (oldUserWallet == null && userWallet is UserWallet.Hot) {
+            rememberFirstMobileWallet(userWallet.walletId)
             // A newly added hot wallet is registered with the Tangem Auth Service right away, while its
             // unlock context is fresh (fire-and-forget, idempotent per walletId).
             walletRegistrationTrigger.get().onMobileWalletCreated(userWallet, mobileWalletOrigin)
@@ -554,6 +559,11 @@ internal class DefaultUserWalletsListRepository(
         }
     }
 
+    private suspend fun rememberFirstMobileWallet(userWalletId: UserWalletId) {
+        runSuspendCatching { hotWalletRepository.rememberFirstMobileWallet(userWalletId) }
+            .onFailure { TangemLogger.e("Unable to remember the first mobile wallet", it) }
+    }
+
     private suspend fun removeHotWalletsFromSDKAndRepos(walletIds: List<UserWalletId>) {
         val hotWalletsToDelete = userWalletsSync()
             .filterIsInstance<UserWallet.Hot>()
@@ -743,6 +753,7 @@ internal class DefaultUserWalletsListRepository(
             event = Basic.SignedIn(
                 signInType = type,
                 walletsCount = userWallets.value?.size ?: 0,
+                mobileWalletsCount = userWallets.value?.hotWalletsCount() ?: 0,
                 isImported = userWallet.isImported(),
                 isBackedUp = isWalletBackedUpUseCase(userWallet),
                 completedBackups = getCompletedBackupsUseCase(userWallet),

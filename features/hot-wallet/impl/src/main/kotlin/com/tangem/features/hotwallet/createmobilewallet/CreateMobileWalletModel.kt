@@ -17,6 +17,7 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs.hotWalletCreationNotSupportedDialog
 import com.tangem.core.ui.message.dialog.Dialogs.hotWalletsLimitReachedDialog
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
@@ -47,6 +48,7 @@ internal class CreateMobileWalletModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     private val createHotWalletUseCase: CreateHotWalletUseCase,
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase,
     private val router: Router,
     private val trackingContextProxy: TrackingContextProxy,
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
@@ -130,7 +132,7 @@ internal class CreateMobileWalletModel @Inject constructor(
                 it.copy(isCreateButtonLoading = true)
             }
 
-            createHotWalletUseCase(auth = HotAuth.NoAuth, mnemonicType = MnemonicType.Words12).onRight {
+            createHotWalletUseCase(auth = HotAuth.NoAuth, mnemonicType = MnemonicType.Words12).onRight { userWallet ->
                 analyticsEventHandler.send(
                     onboardingAnalyticsEvents.onboardingFinished(source = params.source),
                 )
@@ -141,6 +143,7 @@ internal class CreateMobileWalletModel @Inject constructor(
                         seedPhraseLength = SEED_PHRASE_LENGTH,
                         passPhraseState = AnalyticsParam.EmptyFull.Empty,
                         referralId = readReferralId(),
+                        isFirstMobileWallet = isFirstMobileWalletUseCase(userWallet.walletId),
                     ),
                 )
 

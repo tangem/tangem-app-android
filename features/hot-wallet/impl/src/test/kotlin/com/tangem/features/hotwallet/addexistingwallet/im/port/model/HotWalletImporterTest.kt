@@ -12,6 +12,7 @@ import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.error.SaveWalletError
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.HotUserWalletBuilder
@@ -60,6 +61,7 @@ internal class HotWalletImporterTest {
     private val hotUserWalletBuilderFactory: HotUserWalletBuilder.Factory = mockk()
     private val hotUserWalletBuilder: HotUserWalletBuilder = mockk()
     private val saveUserWalletUseCase: SaveWalletUseCase = mockk()
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase = mockk()
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
@@ -74,6 +76,7 @@ internal class HotWalletImporterTest {
         tangemHotSdk = tangemHotSdk,
         hotUserWalletBuilderFactory = hotUserWalletBuilderFactory,
         saveUserWalletUseCase = saveUserWalletUseCase,
+        isFirstMobileWalletUseCase = isFirstMobileWalletUseCase,
         startAssetsDiscoveryUseCase = startAssetsDiscoveryUseCase,
         analyticsEventHandler = analyticsEventHandler,
         onboardingAnalyticsEvents = onboardingAnalyticsEvents,
@@ -99,7 +102,9 @@ internal class HotWalletImporterTest {
             analyticsEventHandler,
             appsFlyerRepository,
             hotWalletRestoreSyncer,
+            isFirstMobileWalletUseCase,
         )
+        coEvery { isFirstMobileWalletUseCase(any()) } returns true
         coEvery { isWalletAlreadySavedUseCase(mnemonic, null) } returns false.right()
         coEvery { getHotWalletAdditionRestrictionUseCase() } returns null
         coEvery { tangemHotSdk.importWallet(mnemonic, null, HotAuth.NoAuth) } returns HOT_WALLET_ID
@@ -401,6 +406,7 @@ internal class HotWalletImporterTest {
                     seedPhraseLength = SEED_PHRASE_LENGTH,
                     passPhraseState = AnalyticsParam.EmptyFull.Empty,
                     referralId = null,
+                    isFirstMobileWallet = true,
                 ),
             ).inOrder()
         }

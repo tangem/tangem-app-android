@@ -25,6 +25,7 @@ sealed class Basic(
     class SignedIn(
         signInType: AnalyticsParam.SignInType,
         walletsCount: Int,
+        mobileWalletsCount: Int,
         isImported: Boolean,
         isBackedUp: Boolean,
         completedBackups: Set<AnalyticsParam.BackupType> = emptySet(),
@@ -33,6 +34,7 @@ sealed class Basic(
         params = buildMap {
             put(AnalyticsParam.SIGN_IN_TYPE, signInType.value)
             put(AnalyticsParam.WALLETS_COUNT, walletsCount.toString())
+            put(MOBILE_WALLETS_COUNT, mobileWalletsCount.toString())
             put(AnalyticsParam.WALLET_TYPE, if (isImported) "Seed Phrase" else "Seedless")
             put(AnalyticsParam.BACKUPED, if (isBackedUp) "Yes" else "No")
             if (completedBackups.isNotEmpty()) {
@@ -170,3 +172,5 @@ sealed class Basic(
         ),
     )
 }
+
+private const val MOBILE_WALLETS_COUNT = "Mobile Wallets Count"
