@@ -21,30 +21,30 @@ internal class CardSdkScreensAnalyticsEventTest {
 
     private fun provideTestModels() = listOf(
         EventModel(
-            event = CardSdkScreensAnalyticsEvent.ExistingWalletOnboardingStarted(),
+            event = CardSdkScreensAnalyticsEvent.Onboarding.ExistingWalletStarted(),
             expected = EventSpec(
                 id = "[Onboarding] Onboarding Started",
                 params = mapOf("Source" to "Existing Wallet"),
             ),
         ),
         EventModel(
-            event = CardSdkScreensAnalyticsEvent.AlreadyActivatedScreenOpened(),
+            event = CardSdkScreensAnalyticsEvent.ExistingWallet.AlreadyActivatedScreenOpened(),
             expected = EventSpec(id = "[Onboarding / Existing Wallet] Already Activated Screen Opened"),
         ),
         EventModel(
-            event = CardSdkScreensAnalyticsEvent.ButtonActivatedEarlier(),
+            event = CardSdkScreensAnalyticsEvent.ExistingWallet.ButtonActivatedEarlier(),
             expected = EventSpec(id = "[Onboarding / Existing Wallet] Button - Activated Earlier"),
         ),
         EventModel(
-            event = CardSdkScreensAnalyticsEvent.ButtonNewWallet(),
+            event = CardSdkScreensAnalyticsEvent.ExistingWallet.ButtonNewWallet(),
             expected = EventSpec(id = "[Onboarding / Existing Wallet] Button - New Wallet"),
         ),
         EventModel(
-            event = CardSdkScreensAnalyticsEvent.ButtonCloseAlreadyActivated(),
+            event = CardSdkScreensAnalyticsEvent.ExistingWallet.ButtonClose(),
             expected = EventSpec(id = "[Onboarding / Existing Wallet] Button - Close"),
         ),
         EventModel(
-            event = CardSdkScreensAnalyticsEvent.NewAccessCodeScreenOpened(),
+            event = CardSdkScreensAnalyticsEvent.CardSettings.NewAccessCodeScreenOpened(),
             expected = EventSpec(id = "[Settings / Card Settings] New Access Code Screen Opened"),
         ),
     )

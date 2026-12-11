@@ -84,8 +84,8 @@ internal class CardSdkAnalyticsSenderTest {
 
         // Assert
         verifyOrder {
-            analyticsEventHandler.send(CardSdkScreensAnalyticsEvent.ExistingWalletOnboardingStarted())
-            analyticsEventHandler.send(CardSdkScreensAnalyticsEvent.AlreadyActivatedScreenOpened())
+            analyticsEventHandler.send(CardSdkScreensAnalyticsEvent.Onboarding.ExistingWalletStarted())
+            analyticsEventHandler.send(CardSdkScreensAnalyticsEvent.ExistingWallet.AlreadyActivatedScreenOpened())
         }
     }
 
@@ -224,7 +224,7 @@ internal class CardSdkAnalyticsSenderTest {
         ),
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ScreenOpened(Screen.ChangeAccessCodeNewCode),
-            expected = CardSdkScreensAnalyticsEvent.NewAccessCodeScreenOpened(),
+            expected = CardSdkScreensAnalyticsEvent.CardSettings.NewAccessCodeScreenOpened(),
         ),
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ScreenOpened(Screen.ResetCodesIntro),
@@ -248,15 +248,15 @@ internal class CardSdkAnalyticsSenderTest {
         ),
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ButtonTapped(Button.ActivatedEarlier, Screen.AlreadyActivated),
-            expected = CardSdkScreensAnalyticsEvent.ButtonActivatedEarlier(),
+            expected = CardSdkScreensAnalyticsEvent.ExistingWallet.ButtonActivatedEarlier(),
         ),
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ButtonTapped(Button.NewWallet, Screen.AlreadyActivated),
-            expected = CardSdkScreensAnalyticsEvent.ButtonNewWallet(),
+            expected = CardSdkScreensAnalyticsEvent.ExistingWallet.ButtonNewWallet(),
         ),
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ButtonTapped(Button.Close, Screen.AlreadyActivated),
-            expected = CardSdkScreensAnalyticsEvent.ButtonCloseAlreadyActivated(),
+            expected = CardSdkScreensAnalyticsEvent.ExistingWallet.ButtonClose(),
         ),
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.AccessCodeSubmitted(InputMethod.Typed),

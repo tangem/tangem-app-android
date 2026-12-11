@@ -5,9 +5,14 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ButtonTapped
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ScreenOpened
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
 import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested.SaveResult
 import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested.Trigger
+import com.tangem.sdk.api.analytics.CardSdkScreensAnalyticsEvent.CardSettings
+import com.tangem.sdk.api.analytics.CardSdkScreensAnalyticsEvent.ExistingWallet
+import com.tangem.sdk.api.analytics.CardSdkScreensAnalyticsEvent.Onboarding
 import com.tangem.sdk.passwordmanager.AccessCodeSaveResult
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,52 +25,66 @@ class CardSdkAnalyticsSender @Inject constructor(
 
     fun send(event: CardSdkAnalyticsEvent) {
         analyticsSession.onEvent(event)
-        toAnalyticsEvents(event, analyticsSession.source).forEach(analyticsEventHandler::send)
+        val source = analyticsSession.source
+        listOfNotNull(
+            onboardingEvent(event),
+            existingWalletEvent(event),
+            accessCodeEvent(event, source),
+            accessCodeRecoveryEvent(event, source),
+            cardSettingsEvent(event),
+        ).forEach(analyticsEventHandler::send)
     }
 
-    private fun toAnalyticsEvents(event: CardSdkAnalyticsEvent, source: ScreensSources?): List<AnalyticsEvent> =
-        when (event) {
-            is CardSdkAnalyticsEvent.ScreenOpened -> screenOpened(event.screen, source)
-            is CardSdkAnalyticsEvent.ButtonTapped -> listOfNotNull(buttonTapped(event.button, event.screen, source))
-            is CardSdkAnalyticsEvent.AccessCodeSubmitted -> listOf(
-                AccessCodeAnalyticsEvent.ButtonContinue(source, event.inputMethod.toInputMethod()),
-            )
-            is CardSdkAnalyticsEvent.AccessCodeRejected -> listOf(
-                AccessCodeAnalyticsEvent.WrongAccessCode(source, event.attempt),
-            )
-            is CardSdkAnalyticsEvent.AccessCodeAccepted -> listOf(
-                AccessCodeAnalyticsEvent.AccessCodeVerified(source, event.attempt, event.inputMethod.toInputMethod()),
-            )
-            CardSdkAnalyticsEvent.ResetCodesStarted -> listOf(AccessCodeRecoveryAnalyticsEvent.FlowStarted(source))
-            is CardSdkAnalyticsEvent.SavePasswordRequested -> listOfNotNull(savePasswordRequested(event))
-        }
+    private fun onboardingEvent(event: CardSdkAnalyticsEvent): AnalyticsEvent? =
+        if (event.isScreenOpened(Screen.AlreadyActivated)) Onboarding.ExistingWalletStarted() else null
 
-    private fun screenOpened(screen: Screen, source: ScreensSources?): List<AnalyticsEvent> = when (screen) {
-        Screen.EnterAccessCode -> listOf(AccessCodeAnalyticsEvent.EnterAccessCodeScreenOpened(source))
-        Screen.AlreadyActivated -> listOf(
-            CardSdkScreensAnalyticsEvent.ExistingWalletOnboardingStarted(),
-            CardSdkScreensAnalyticsEvent.AlreadyActivatedScreenOpened(),
-        )
-        Screen.ChangeAccessCodeNewCode -> listOf(CardSdkScreensAnalyticsEvent.NewAccessCodeScreenOpened())
-        Screen.ResetCodesIntro -> listOf(AccessCodeRecoveryAnalyticsEvent.IntroScreenOpened())
-        Screen.ResetCodesNewCode -> listOf(AccessCodeRecoveryAnalyticsEvent.NewCodeScreenOpened())
-    }
-
-    private fun buttonTapped(button: Button, screen: Screen, source: ScreensSources?): AnalyticsEvent? = when (button) {
-        Button.ForgotCode -> AccessCodeAnalyticsEvent.ButtonForgotCode(source)
-        Button.ActivatedEarlier -> CardSdkScreensAnalyticsEvent.ButtonActivatedEarlier()
-        Button.NewWallet -> CardSdkScreensAnalyticsEvent.ButtonNewWallet()
-        Button.Close -> when (screen) {
-            Screen.EnterAccessCode -> AccessCodeAnalyticsEvent.ButtonBack(source)
-            Screen.AlreadyActivated -> CardSdkScreensAnalyticsEvent.ButtonCloseAlreadyActivated()
+    private fun existingWalletEvent(event: CardSdkAnalyticsEvent): AnalyticsEvent? = when {
+        event.isScreenOpened(Screen.AlreadyActivated) -> ExistingWallet.AlreadyActivatedScreenOpened()
+        event is ButtonTapped && event.screen == Screen.AlreadyActivated -> when (event.button) {
+            Button.ActivatedEarlier -> ExistingWallet.ButtonActivatedEarlier()
+            Button.NewWallet -> ExistingWallet.ButtonNewWallet()
+            Button.Close -> ExistingWallet.ButtonClose()
             else -> null
         }
-        Button.Continue -> if (screen == Screen.ResetCodesIntro) {
-            AccessCodeRecoveryAnalyticsEvent.IntroButtonContinue()
+        else -> null
+    }
+
+    private fun accessCodeEvent(event: CardSdkAnalyticsEvent, source: ScreensSources?): AnalyticsEvent? = when (event) {
+        is ScreenOpened -> if (event.screen == Screen.EnterAccessCode) {
+            AccessCodeAnalyticsEvent.EnterAccessCodeScreenOpened(source)
         } else {
             null
         }
+        is ButtonTapped -> when {
+            event.button == Button.ForgotCode -> AccessCodeAnalyticsEvent.ButtonForgotCode(source)
+            event.button == Button.Close && event.screen == Screen.EnterAccessCode -> {
+                AccessCodeAnalyticsEvent.ButtonBack(source)
+            }
+            else -> null
+        }
+        is CardSdkAnalyticsEvent.AccessCodeSubmitted -> {
+            AccessCodeAnalyticsEvent.ButtonContinue(source, event.inputMethod.toInputMethod())
+        }
+        is CardSdkAnalyticsEvent.AccessCodeRejected -> AccessCodeAnalyticsEvent.WrongAccessCode(source, event.attempt)
+        is CardSdkAnalyticsEvent.AccessCodeAccepted -> {
+            AccessCodeAnalyticsEvent.AccessCodeVerified(source, event.attempt, event.inputMethod.toInputMethod())
+        }
+        is CardSdkAnalyticsEvent.SavePasswordRequested -> savePasswordRequested(event)
+        else -> null
     }
+
+    private fun accessCodeRecoveryEvent(event: CardSdkAnalyticsEvent, source: ScreensSources?): AnalyticsEvent? = when {
+        event == CardSdkAnalyticsEvent.ResetCodesStarted -> AccessCodeRecoveryAnalyticsEvent.FlowStarted(source)
+        event.isScreenOpened(Screen.ResetCodesIntro) -> AccessCodeRecoveryAnalyticsEvent.IntroScreenOpened()
+        event.isScreenOpened(Screen.ResetCodesNewCode) -> AccessCodeRecoveryAnalyticsEvent.NewCodeScreenOpened()
+        event is ButtonTapped && event.button == Button.Continue && event.screen == Screen.ResetCodesIntro -> {
+            AccessCodeRecoveryAnalyticsEvent.IntroButtonContinue()
+        }
+        else -> null
+    }
+
+    private fun cardSettingsEvent(event: CardSdkAnalyticsEvent): AnalyticsEvent? =
+        if (event.isScreenOpened(Screen.ChangeAccessCodeNewCode)) CardSettings.NewAccessCodeScreenOpened() else null
 
     private fun savePasswordRequested(event: CardSdkAnalyticsEvent.SavePasswordRequested): AnalyticsEvent? {
         val result = when (event.result) {
@@ -84,4 +103,7 @@ class CardSdkAnalyticsSender @Inject constructor(
         CardSdkAnalyticsEvent.InputMethod.Typed -> AccessCodeAnalyticsEvent.InputMethod.Typed
         CardSdkAnalyticsEvent.InputMethod.Autofill -> AccessCodeAnalyticsEvent.InputMethod.Autofill
     }
+
+    private fun CardSdkAnalyticsEvent.isScreenOpened(screen: Screen): Boolean =
+        this is ScreenOpened && this.screen == screen
 }

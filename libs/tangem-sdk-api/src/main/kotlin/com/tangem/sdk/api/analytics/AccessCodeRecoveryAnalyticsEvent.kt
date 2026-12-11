@@ -3,7 +3,7 @@ package com.tangem.sdk.api.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 
-sealed class AccessCodeRecoveryAnalyticsEvent(
+internal sealed class AccessCodeRecoveryAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = "Access Code Recovery", event = event, params = params) {
