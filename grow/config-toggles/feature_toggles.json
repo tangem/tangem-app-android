@@ -114,5 +114,9 @@
     {
         "name": "AND_19852_CSV_EXPORT_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_16409_STAKING_TX_VALIDATION_V2_ENABLED",
+        "version": "undefined"
     }
 ]

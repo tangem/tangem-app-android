@@ -17,6 +17,7 @@ import com.tangem.domain.staking.model.ethpool.P2PEthPoolStakingConfig
 import com.tangem.domain.staking.model.ethpool.P2PEthPoolUnsignedTx
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.transaction.usecase.PrepareForSendUseCase
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.utils.Provider
@@ -34,6 +35,7 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
     private val getExplorerTransactionUrlUseCase: GetExplorerTransactionUrlUseCase,
     private val p2pEthPoolRepository: P2PEthPoolRepository,
     private val checkStakingTransactionUseCase: CheckStakingTransactionUseCase,
+    private val stakingFeatureToggles: StakingFeatureToggles,
     @Assisted private val cryptoCurrencyStatusProvider: Provider<CryptoCurrencyStatus>,
     @Assisted private val userWallet: UserWallet,
     @Assisted private val integration: P2PEthPoolIntegration,
@@ -75,6 +77,12 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
         )
     }
 
+    // send() rebuilds the transaction with a fresh nonce and fees, so only the rebuilt one may be trusted
+    private fun cachedVerdictFor(params: P2PEthPoolTransactionCreator.TransactionParams): StakingTransactionVerdict? {
+        if (stakingFeatureToggles.isTransactionValidationV2Enabled) return null
+        return cachedVerdict?.takeIf { it.params == params }?.verdict
+    }
+
     override suspend fun send(callbacks: StakingTransactionSender.Callbacks) {
         val params = transactionCreator.extractParams(cryptoCurrencyStatus, isAmountSubtractAvailable)
             ?: run {
@@ -98,7 +106,7 @@ internal class P2PEthPoolTransactionSender @AssistedInject constructor(
 
         val compiledTxJson = createCompiledTransactionJson(unsignedTx, params.sourceAddress)
 
-        val verdict = cachedVerdict?.takeIf { it.params == params }?.verdict ?: checkStakingTransactionUseCase(
+        val verdict = cachedVerdictFor(params) ?: checkStakingTransactionUseCase(
             network = NetworkType.ETHEREUM,
             accountAddress = params.sourceAddress,
             unsignedTransaction = compiledTxJson,
