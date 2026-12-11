@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.*
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.HoldToConfirmButton
+import com.tangem.core.ui.test.GiveApprovalTestTags
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenuCheckboxItem
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -214,6 +216,7 @@ internal fun ApprovalConfirmButton(
     val buttonModifier = modifier
         .fillMaxWidth()
         .padding(16.dp)
+        .testTag(GiveApprovalTestTags.APPROVE_BUTTON)
     // DS3 has no hold-to-confirm button yet, so hot wallets keep the DS1 one.
     if (isHoldToConfirm) {
         HoldToConfirmButton(
