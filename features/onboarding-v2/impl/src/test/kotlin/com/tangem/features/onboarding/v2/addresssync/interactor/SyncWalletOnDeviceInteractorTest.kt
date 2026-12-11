@@ -4,6 +4,8 @@ import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.crypto.hdWallet.DerivationPath
+import com.tangem.domain.account.models.AccountList
+import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
@@ -71,6 +73,61 @@ internal class SyncWalletOnDeviceInteractorTest {
             getUserWalletUseCase = getUserWalletUseCase,
             tangemSdkManager = tangemSdkManager,
         )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CountMissingKeysByAccount {
+
+        private val firstAccountCurrencies = listOf<CryptoCurrency>(mockk(), mockk(), mockk())
+        private val secondAccountCurrencies = listOf<CryptoCurrency>(mockk(), mockk())
+        private val accountList: AccountList = mockk {
+            every { accounts } returns listOf(
+                mockk<Account.Personal> { every { cryptoCurrencies } returns firstAccountCurrencies },
+                mockk<Account.Payment>(),
+                mockk<Account.Personal> { every { cryptoCurrencies } returns secondAccountCurrencies },
+            )
+        }
+
+        @Test
+        fun `GIVEN personal and payment accounts WHEN countMissingKeysByAccount THEN counts personal accounts only`() =
+            runTest {
+                // Arrange
+                coEvery {
+                    deriveCurrencyAndOwnerKeysUseCase.findCurrenciesWithMissingKeys(WALLET_ID, firstAccountCurrencies)
+                } returns Either.Right(firstAccountCurrencies.take(2))
+                coEvery {
+                    deriveCurrencyAndOwnerKeysUseCase.findCurrenciesWithMissingKeys(WALLET_ID, secondAccountCurrencies)
+                } returns Either.Right(emptyList())
+
+                // Act
+                val actual = interactor.countMissingKeysByAccount(WALLET_ID, accountList)
+
+                // Assert
+                assertThat(actual).containsExactly(2, 0).inOrder()
+            }
+
+        @Test
+        fun `GIVEN the lookup fails WHEN countMissingKeysByAccount THEN the account counts zero`() = runTest {
+            // Arrange
+            coEvery { deriveCurrencyAndOwnerKeysUseCase.findCurrenciesWithMissingKeys(WALLET_ID, any()) } returns
+                Either.Left(IllegalStateException())
+
+            // Act
+            val actual = interactor.countMissingKeysByAccount(WALLET_ID, accountList)
+
+            // Assert
+            assertThat(actual).containsExactly(0, 0)
+        }
+
+        @Test
+        fun `GIVEN no account list WHEN countMissingKeysByAccount THEN returns empty`() = runTest {
+            // Act
+            val actual = interactor.countMissingKeysByAccount(WALLET_ID, accountList = null)
+
+            // Assert
+            assertThat(actual).isEmpty()
+        }
     }
 
     @Nested
@@ -167,7 +224,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, type.outcome)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, type.outcome))
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 0) { storeTangemPayInitialDataUseCase(any(), any()) }
             coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase(any(), any()) }
@@ -237,7 +294,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
             coVerify(exactly = 2) { isTangemPaySyncRequiredUseCase(WALLET_ID) }
             coVerify(exactly = 1) { storeTangemPayInitialDataUseCase(WALLET_ID, tangemPayInitialData) }
         }
@@ -255,7 +312,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
             coVerify(exactly = 1) { tangemSdkManager.deriveWalletKeysAndProduceTangemPayData(coldWallet, DERIVATIONS, true) }
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 1) { storeTangemPayInitialDataUseCase(WALLET_ID, tangemPayInitialData) }
@@ -271,7 +328,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = false))
             coVerify(exactly = 1) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(WALLET_ID, DERIVED_KEYS) }
             coVerify(exactly = 0) { storeTangemPayInitialDataUseCase(any(), any()) }
         }
@@ -285,7 +342,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
             coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(any(), any()) }
         }
 
@@ -299,7 +356,7 @@ internal class SyncWalletOnDeviceInteractorTest {
                 val actual = interactor(WALLET_ID, CURRENCIES)
 
                 // Assert
-                assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.NOTHING_MISSING, REGISTERED)))
+                assertThat(actual).isEqualTo(tapped(DerivationOutcome.NOTHING_MISSING, REGISTERED, isTangemPaySynced = false))
                 coVerify(exactly = 0) { deriveCurrencyAndOwnerKeysUseCase.storeDerivedKeys(any(), any()) }
             }
 
@@ -321,7 +378,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = true))
         }
 
         @Test
@@ -336,7 +393,7 @@ internal class SyncWalletOnDeviceInteractorTest {
                 val actual = interactor(WALLET_ID, CURRENCIES)
 
                 // Assert
-                assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.NOTHING_DERIVED, REGISTERED)))
+                assertThat(actual).isEqualTo(tapped(DerivationOutcome.NOTHING_DERIVED, REGISTERED, isTangemPaySynced = false))
             }
 
         @Test
@@ -396,7 +453,7 @@ internal class SyncWalletOnDeviceInteractorTest {
             val actual = interactor(WALLET_ID, CURRENCIES)
 
             // Assert
-            assertThat(actual).isEqualTo(Either.Right(WalletSyncOutcome(DerivationOutcome.DERIVED, REGISTERED)))
+            assertThat(actual).isEqualTo(tapped(DerivationOutcome.DERIVED, REGISTERED, isTangemPaySynced = false))
         }
 
         @Test
@@ -442,3 +499,11 @@ internal class SyncWalletOnDeviceInteractorTest {
         val REGISTERED = ColdWalletRegistrationOutcome.Registered
     }
 }
+
+private fun tapped(
+    derivation: DerivationOutcome,
+    registration: ColdWalletRegistrationOutcome?,
+    isTangemPaySynced: Boolean? = null,
+): Either<Throwable, WalletSyncOutcome> = Either.Right(
+    WalletSyncOutcome(derivation, registration, isCardTapped = true, isTangemPaySynced = isTangemPaySynced),
+)

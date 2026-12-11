@@ -305,10 +305,10 @@ internal class OnboardingAnalyticsEventTest {
             expected = mapOf("Result" to "Failed", "Tangem Pay Synced" to "false", "Error Code" to "50004"),
         ),
         syncFinished(
-            SyncResult.Cancelled,
-            isTangemPaySynced = false,
+            SyncResult.Success,
+            isTangemPaySynced = null,
             errorCode = null,
-            expected = mapOf("Result" to "Cancelled", "Tangem Pay Synced" to "false"),
+            expected = mapOf("Result" to "Success"),
         ),
         EventModel(
             name = "sync incomplete",
@@ -370,11 +370,11 @@ internal class OnboardingAnalyticsEventTest {
 
     private fun syncFinished(
         result: SyncResult,
-        isTangemPaySynced: Boolean,
+        isTangemPaySynced: Boolean?,
         errorCode: Int?,
         expected: Map<String, String>,
     ) = EventModel(
-        name = "sync finished ${result.name}",
+        name = "sync finished ${result.name}, Tangem Pay synced $isTangemPaySynced",
         event = OnboardingAnalyticsEvent.ExistingWallet.SyncFinished(
             result = result,
             tapsCount = 2,

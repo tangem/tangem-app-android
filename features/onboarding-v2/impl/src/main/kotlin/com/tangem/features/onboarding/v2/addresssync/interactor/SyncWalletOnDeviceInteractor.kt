@@ -6,6 +6,8 @@ import arrow.core.getOrElse
 import arrow.core.right
 import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.crypto.hdWallet.DerivationPath
+import com.tangem.domain.account.models.AccountList
+import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
@@ -40,6 +42,12 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
         return findColdWallet(userWalletId) != null && isTangemPaySyncRequired(userWalletId)
     }
 
+    suspend fun countMissingKeysByAccount(userWalletId: UserWalletId, accountList: AccountList?): List<Int> {
+        return accountList?.accounts.orEmpty()
+            .filterIsInstance<Account.Personal>()
+            .map { account -> countCurrenciesWithMissingKeys(userWalletId, account.cryptoCurrencies) }
+    }
+
     suspend operator fun invoke(
         userWalletId: UserWalletId,
         currencies: List<CryptoCurrency>,
@@ -63,6 +71,19 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
             TangemLogger.e("Unable to check the wallet's missing keys", throwable)
             true
         }
+    }
+
+    private suspend fun countCurrenciesWithMissingKeys(
+        userWalletId: UserWalletId,
+        currencies: List<CryptoCurrency>,
+    ): Int {
+        return deriveCurrencyAndOwnerKeysUseCase.findCurrenciesWithMissingKeys(userWalletId, currencies).fold(
+            ifLeft = { throwable ->
+                TangemLogger.e("Unable to count the currencies with missing keys", throwable)
+                0
+            },
+            ifRight = List<CryptoCurrency>::size,
+        )
     }
 
     private suspend fun isTangemPaySyncRequired(userWalletId: UserWalletId): Boolean {
@@ -98,7 +119,7 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
                         derivations,
                         isTangemPayRequired,
                     )
-                        .flatMap { result -> store(userWallet.walletId, result) }
+                        .flatMap { result -> store(userWallet.walletId, result, isTangemPayRequired) }
                 } else {
                     WalletSyncOutcome(derivation = DerivationOutcome.NOTHING_MISSING, registration = null).right()
                 }
@@ -108,6 +129,7 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
     private suspend fun store(
         userWalletId: UserWalletId,
         result: WalletKeysAndTangemPayData,
+        isTangemPayRequired: Boolean,
     ): Either<Throwable, WalletSyncOutcome> {
         val outcome = storeWalletKeys(userWalletId, result.walletDerivedKeys)
         val isTangemPayStored = result.tangemPay?.let { tangemPay -> storeTangemPay(userWalletId, tangemPay) } == true
@@ -117,6 +139,8 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
             WalletSyncOutcome(
                 derivation = if (isTangemPayStored) DerivationOutcome.DERIVED else keysOutcome,
                 registration = result.registration,
+                isCardTapped = true,
+                isTangemPaySynced = isTangemPayStored.takeIf { isTangemPayRequired },
             )
         }
     }
@@ -150,6 +174,8 @@ internal class SyncWalletOnDeviceInteractor @Inject constructor(
     data class WalletSyncOutcome(
         val derivation: DerivationOutcome,
         val registration: ColdWalletRegistrationOutcome?,
+        val isCardTapped: Boolean = false,
+        val isTangemPaySynced: Boolean? = null,
     )
 
     private companion object {

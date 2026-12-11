@@ -3,6 +3,7 @@ package com.tangem.features.onboarding.v2.addresssync.model
 import arrow.core.Either
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.tangem.common.core.TangemSdkError
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -32,6 +33,7 @@ import com.tangem.features.onboarding.v2.TitleProvider
 import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor
 import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor.WalletSyncOutcome
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent.ExistingWallet.SyncFinished
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.MultiWalletInnerNavigationState
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
@@ -39,6 +41,7 @@ import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.utils.time.CurrentTimeProvider
 import io.mockk.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,6 +74,8 @@ internal class AddressSyncModelTest {
     private val paramsContainer: ParamsContainer = mockk()
     private val walletBalanceFetcher: WalletBalanceFetcher = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val currentTimeProvider: CurrentTimeProvider = mockk()
     private val testInnerNavigation = MutableStateFlow(
         value = MultiWalletInnerNavigationState(
             stackSize = 0,
@@ -106,6 +111,8 @@ internal class AddressSyncModelTest {
             walletBalanceFetcher,
             uiMessageSender,
             titleProvider,
+            analyticsEventHandler,
+            currentTimeProvider,
         )
         testInnerNavigation.value = MultiWalletInnerNavigationState(stackSize = 0, stackMaxSize = 0)
         coEvery { canUseBiometryUseCase.strict() } returns false
@@ -122,6 +129,8 @@ internal class AddressSyncModelTest {
         coEvery { linkWalletToDeviceUseCase(any()) } returns Either.Right(true)
         coEvery { walletBalanceFetcher(any()) } returns Either.Right(Unit)
         every { paramsContainer.require<MultiWalletChildParams>() } returns params
+        coEvery { syncWalletOnDeviceInteractor.countMissingKeysByAccount(walletId, any()) } returns emptyList()
+        every { currentTimeProvider.nowMillis() } returnsMany listOf(START_MILLIS, START_MILLIS + DURATION_MILLIS)
     }
 
     @Test
@@ -581,6 +590,244 @@ internal class AddressSyncModelTest {
         private val syncFailedTitle = resourceReference(R.string.common_something_went_wrong)
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SyncFinishedAnalytics {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a sync attempt WHEN it ends THEN Sync Finished is sent with its result and taps`(
+            model: SyncResultModel,
+        ) = runTest {
+            // Arrange
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns model.derivation
+            every { getWalletLinkStatusUseCase(walletId) } returns flowOf(model.isLinked)
+            every { getUserWalletUseCase(walletId) } returns Either.Right(model.userWallet)
+            coEvery { linkWalletToDeviceUseCase(any()) } returns model.link
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(model.expected) }
+        }
+
+        @Test
+        fun `GIVEN the user cancels the card tap WHEN Sync THEN nothing is sent`() = runTest {
+            // Arrange
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
+                Either.Left(TangemSdkError.UserCancelled())
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN the user cancels linking WHEN Sync THEN nothing is sent`() = runTest {
+            // Arrange
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns
+                synced(DerivationOutcome.NOTHING_MISSING)
+            every { getWalletLinkStatusUseCase(walletId) } returns flowOf(false)
+            every { getUserWalletUseCase(walletId) } returns Either.Right(mockk<UserWallet.Cold>())
+            coEvery { linkWalletToDeviceUseCase(any()) } returns Either.Left(WalletLinkError.Cancelled)
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideCountModels")
+        fun `GIVEN missing keys before and after WHEN Sync THEN counts and Partial follow what is left`(
+            model: SyncCountsModel,
+        ) = runTest {
+            // Arrange
+            coEvery { syncWalletOnDeviceInteractor.countMissingKeysByAccount(walletId, any()) } returnsMany
+                listOf(listOf(3, 2), model.missingKeysAfter)
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returns model.derivation
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+
+            // Act
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(model.expected) }
+        }
+
+        @Test
+        fun `GIVEN the event is still being prepared WHEN Try again THEN sync runs again`() = runTest {
+            // Arrange
+            val missingKeysAfter = CompletableDeferred<List<Int>>()
+            var countCalls = 0
+            coEvery { syncWalletOnDeviceInteractor.countMissingKeysByAccount(walletId, any()) } coAnswers {
+                if (++countCalls == 2) missingKeysAfter.await() else emptyList()
+            }
+            coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returnsMany listOf(
+                Either.Left(IllegalStateException("Test")),
+                synced(DerivationOutcome.DERIVED),
+            )
+            val message = slot<UiMessage>()
+            val addressSyncModel = createModel(this)
+            advanceUntilIdle()
+            addressSyncModel.onIntent(AddressSyncIntent.Sync)
+            advanceUntilIdle()
+            verify { uiMessageSender.send(capture(message)) }
+
+            // Act
+            (message.captured as DialogMessage).firstAction.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { syncWalletOnDeviceInteractor(walletId, currencies) }
+            missingKeysAfter.complete(emptyList())
+        }
+
+        @Test
+        fun `GIVEN a failed attempt WHEN Sync again THEN taps and Tangem Pay are counted from the new attempt only`() =
+            runTest {
+                // Arrange
+                coEvery { syncWalletOnDeviceInteractor(walletId, currencies) } returnsMany listOf(
+                    tapped(DerivationOutcome.NOTHING_DERIVED, isTangemPaySynced = false),
+                    synced(DerivationOutcome.DERIVED),
+                )
+                val addressSyncModel = createModel(this)
+                advanceUntilIdle()
+                addressSyncModel.onIntent(AddressSyncIntent.Sync)
+                advanceUntilIdle()
+                clearMocks(analyticsEventHandler, answers = false)
+
+                // Act
+                addressSyncModel.onIntent(AddressSyncIntent.Sync)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(syncFinished(SyncFinished.Result.Success, durationMillis = 0))
+                }
+            }
+
+        private fun provideTestModels(): List<SyncResultModel> {
+            val coldWallet = mockk<UserWallet.Cold>()
+            val sdkError = TangemSdkError.WalletNotFound()
+            val unknownError = TangemSdkError.ExceptionError(null)
+            return listOf(
+                SyncResultModel(
+                    derivation = tapped(DerivationOutcome.DERIVED),
+                    expected = syncFinished(SyncFinished.Result.Success, taps = 1),
+                ),
+                SyncResultModel(
+                    derivation = Either.Left(sdkError),
+                    expected = syncFinished(SyncFinished.Result.Failed, taps = 1, errorCode = sdkError.code),
+                ),
+                SyncResultModel(
+                    derivation = Either.Left(unknownError),
+                    expected = syncFinished(SyncFinished.Result.Failed, taps = 1, errorCode = unknownError.code),
+                ),
+                SyncResultModel(
+                    derivation = Either.Left(IllegalStateException()),
+                    expected = syncFinished(SyncFinished.Result.Failed),
+                ),
+                SyncResultModel(
+                    derivation = tapped(DerivationOutcome.NOTHING_DERIVED),
+                    expected = syncFinished(SyncFinished.Result.Failed, taps = 1),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.DERIVED, ColdWalletRegistrationOutcome.Failed("reason")),
+                    isLinked = false,
+                    expected = syncFinished(SyncFinished.Result.Failed),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Right(true),
+                    expected = syncFinished(SyncFinished.Result.Success, taps = 1),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Right(false),
+                    expected = syncFinished(SyncFinished.Result.Success),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.WrongCard),
+                    expected = syncFinished(SyncFinished.Result.Failed, taps = 1),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.Failed(WalletLinkError.Failed.Stage.Nonce, "reason")),
+                    expected = syncFinished(SyncFinished.Result.Failed),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.Failed(WalletLinkError.Failed.Stage.Submit, "reason")),
+                    expected = syncFinished(SyncFinished.Result.Failed, taps = 1),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = coldWallet,
+                    link = Either.Left(WalletLinkError.NotSupported),
+                    expected = syncFinished(SyncFinished.Result.Success),
+                ),
+                SyncResultModel(
+                    derivation = synced(DerivationOutcome.NOTHING_MISSING),
+                    isLinked = false,
+                    userWallet = mockk<UserWallet.Hot>(),
+                    link = Either.Right(true),
+                    expected = syncFinished(SyncFinished.Result.Success),
+                ),
+            )
+        }
+
+        private fun provideCountModels() = listOf(
+            SyncCountsModel(
+                derivation = tapped(DerivationOutcome.DERIVED, isTangemPaySynced = true),
+                missingKeysAfter = listOf(0, 0),
+                expected = syncFinished(SyncFinished.Result.Success, taps = 1, tokens = 5, isTangemPaySynced = true),
+            ),
+            SyncCountsModel(
+                derivation = tapped(DerivationOutcome.DERIVED),
+                missingKeysAfter = listOf(0, 1),
+                expected = syncFinished(SyncFinished.Result.Partial, taps = 1, tokens = 4, failedAccounts = 1),
+            ),
+            SyncCountsModel(
+                derivation = tapped(DerivationOutcome.DERIVED, isTangemPaySynced = false),
+                missingKeysAfter = listOf(0, 0),
+                expected = syncFinished(SyncFinished.Result.Partial, taps = 1, tokens = 5, isTangemPaySynced = false),
+            ),
+            SyncCountsModel(
+                derivation = Either.Left(IllegalStateException()),
+                missingKeysAfter = listOf(3, 2),
+                expected = syncFinished(SyncFinished.Result.Failed, failedAccounts = 2),
+            ),
+        )
+    }
+
     private fun assertStepperAndTitleFor(step: AddressSyncStep) {
         Assertions.assertEquals(step.pageNumber, testInnerNavigation.value.stackSize)
         verify {
@@ -622,6 +869,8 @@ internal class AddressSyncModelTest {
             linkWalletToDeviceUseCase = linkWalletToDeviceUseCase,
             walletBalanceFetcher = walletBalanceFetcher,
             uiMessageSender = uiMessageSender,
+            analyticsEventHandler = analyticsEventHandler,
+            currentTimeProvider = currentTimeProvider,
             paramsContainer = paramsContainer,
         )
     }
@@ -645,6 +894,20 @@ internal class AddressSyncModelTest {
         val derivation: DerivationOutcome = DerivationOutcome.DERIVED,
     )
 
+    internal data class SyncResultModel(
+        val derivation: Either<Throwable, WalletSyncOutcome>,
+        val expected: SyncFinished,
+        val isLinked: Boolean = true,
+        val userWallet: UserWallet = mockk(),
+        val link: Either<WalletLinkError, Boolean> = Either.Right(true),
+    )
+
+    internal data class SyncCountsModel(
+        val derivation: Either<Throwable, WalletSyncOutcome>,
+        val missingKeysAfter: List<Int>,
+        val expected: SyncFinished,
+    )
+
     internal data class SyncFailureModel(
         val derivation: Either<Throwable, WalletSyncOutcome> = synced(DerivationOutcome.NOTHING_MISSING),
         val userWallet: Either<GetUserWalletError, UserWallet> = Either.Right(mockk()),
@@ -657,3 +920,37 @@ private fun synced(
     derivation: DerivationOutcome,
     registration: ColdWalletRegistrationOutcome? = null,
 ): Either<Throwable, WalletSyncOutcome> = Either.Right(WalletSyncOutcome(derivation, registration))
+
+private fun tapped(
+    derivation: DerivationOutcome,
+    isTangemPaySynced: Boolean? = null,
+): Either<Throwable, WalletSyncOutcome> = Either.Right(
+    WalletSyncOutcome(
+        derivation = derivation,
+        registration = null,
+        isCardTapped = true,
+        isTangemPaySynced = isTangemPaySynced,
+    ),
+)
+
+@Suppress("LongParameterList")
+private fun syncFinished(
+    result: SyncFinished.Result,
+    taps: Int = 0,
+    tokens: Int = 0,
+    failedAccounts: Int = 0,
+    isTangemPaySynced: Boolean? = null,
+    errorCode: Int? = null,
+    durationMillis: Long = DURATION_MILLIS,
+) = SyncFinished(
+    result = result,
+    tapsCount = taps,
+    durationMillis = durationMillis,
+    tokensCount = tokens,
+    failedAccountsCount = failedAccounts,
+    isTangemPaySynced = isTangemPaySynced,
+    errorCode = errorCode,
+)
+
+private const val START_MILLIS = 1_000L
+private const val DURATION_MILLIS = 15_300L
