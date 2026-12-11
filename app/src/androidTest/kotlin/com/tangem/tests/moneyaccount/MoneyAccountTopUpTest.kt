@@ -652,7 +652,6 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             step("Close 'Account details' screen") { closeMoneyAccountBankDetails() }
             step("Return to 'Main' screen") { returnToMainFromMoneyAccount() }
             val paymentFeesCountBefore = countPaymentAccountOnrampFeesRequests()
-            val onrampFeesCountBefore = countOnrampGroupFeesRequests()
             step("Click on Tangem Pay tile") { clickTangemPayTileUntilPaymentAccountOpens() }
             step("Open the card banking details from 'Add funds'") { openTangemPayVirtualAccountRequisites() }
             step("Assert the card has its own account number '$cardAccountNumber'") {
@@ -669,7 +668,6 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             }
             step("Assert the fees catalog is requested for the 'PAYMENT_ACCOUNT' with the 'ONRAMP' group") {
                 assertTrue(countPaymentAccountOnrampFeesRequests() > paymentFeesCountBefore)
-                assertTrue(countOnrampGroupFeesRequests() > onrampFeesCountBefore)
             }
         }
     }

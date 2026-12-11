@@ -1,5 +1,6 @@
 package com.tangem.scenarios
 
+import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -33,6 +34,7 @@ import com.tangem.common.extensions.restartApp
 import com.tangem.common.utils.assertClipboardTextEquals
 import com.tangem.common.utils.clearClipboard
 import com.tangem.common.utils.decodeQrCode
+import com.tangem.common.utils.findWireMockRequestUrls
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.getWireMockRequestCountByQueryParam
 import com.tangem.common.utils.setWireMockScenarioState
@@ -1493,13 +1495,15 @@ fun BaseTestCase.assertVirtualAccountRequisite(field: String, expectedValue: Str
 }
 
 fun countPaymentAccountOnrampFeesRequests(): Int =
-    getWireMockRequestCountByQueryParam("GET", FEES_ENDPOINT, FEES_ACCOUNT_TYPE_PARAM, FEES_PAYMENT_ACCOUNT_TYPE)
-
-fun countOnrampGroupFeesRequests(): Int =
-    getWireMockRequestCountByQueryParam("GET", FEES_ENDPOINT, FEES_GROUPS_PARAM, FEES_ONRAMP_GROUP)
+    findWireMockRequestUrls("GET", FEES_ENDPOINT).count { url ->
+        val uri = Uri.parse(url)
+        uri.getQueryParameter(FEES_ACCOUNT_TYPE_PARAM) == FEES_PAYMENT_ACCOUNT_TYPE &&
+            FEES_ONRAMP_GROUP in uri.getQueryParameters(FEES_GROUPS_PARAM)
+    }
 
 fun countNonPaymentAccountFeesRequests(): Int =
-    getWireMockRequestCount("GET", FEES_ENDPOINT) - countPaymentAccountOnrampFeesRequests()
+    getWireMockRequestCount("GET", FEES_ENDPOINT) -
+        getWireMockRequestCountByQueryParam("GET", FEES_ENDPOINT, FEES_ACCOUNT_TYPE_PARAM, FEES_PAYMENT_ACCOUNT_TYPE)
 
 fun BaseTestCase.assertVirtualAccountRequisiteFee(feeType: String, expectedTitle: String, expectedValue: String) {
     step("Assert '$expectedTitle' fee equals '$expectedValue'") {
