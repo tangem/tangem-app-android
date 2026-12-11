@@ -49,7 +49,7 @@
     },
     {
         "name": "TWI_1869_GAUNTLET_VAULT_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
         "name": "AND_18957_MONEY_ACCOUNT_BANNER_ENABLED",
@@ -93,7 +93,7 @@
     },
     {
         "name": "AND_19852_CSV_EXPORT_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
         "name": "AND_16409_STAKING_TX_VALIDATION_V2_ENABLED",
