@@ -164,10 +164,10 @@ internal val PreviewBuyOrder: OrderSideUM = OrderSideUM.Buy(
 )
 
 internal val PreviewAmountPresets = persistentListOf(
+    AmountPresetUM(label = "\$20", amount = "20"),
     AmountPresetUM(label = "\$100", amount = "100"),
     AmountPresetUM(label = "\$500", amount = "500"),
-    AmountPresetUM(label = "\$1000", amount = "1000"),
-    AmountPresetUM(label = "\$5000", amount = "5000"),
+    AmountPresetUM(label = "\$1,000", amount = "1000"),
 )
 
 private fun previewState(

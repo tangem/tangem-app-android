@@ -46,6 +46,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionModelTestBase
 import com.tangem.features.polymarket.impl.placeprediction.model.QUOTE_POLL_INTERVAL_MILLIS
+import com.tangem.features.polymarket.impl.placeprediction.ui.isMaxPresetEnabled
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -932,9 +933,47 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         runCurrent()
 
         // Assert
-        assertThat(preset.label).isEqualTo("$100")
-        assertThat(model.uiState.value.order.amountValue).isEqualTo("100")
+        assertThat(model.uiState.value.presets.map { it.label })
+            .containsExactly("$20", "$100", "$500", "$1,000")
+            .inOrder()
+        assertThat(preset.label).isEqualTo("$20")
+        assertThat(model.uiState.value.order.amountValue).isEqualTo("20")
     }
+
+    @Test
+    fun `GIVEN a zero balance WHEN max availability is read and clicked in sheet THEN max is disabled and ignored`() =
+        runSheetTest {
+            // Arrange
+            statusFlow.value = activeStatus(balance = BigDecimal.ZERO)
+            val model = openSheet(order = BUY_ORDER.copy(amount = null))
+
+            // Act
+            val isEnabled = model.uiState.value.order.isMaxPresetEnabled()
+            model.onMaxClick()
+            runCurrent()
+
+            // Assert
+            assertThat(isEnabled).isFalse()
+            assertThat(model.uiState.value.order.amountValue).isEmpty()
+        }
+
+    @Test
+    fun `GIVEN a one-cent balance WHEN max is clicked in sheet THEN enters zero and clears quote`() =
+        runSheetTest {
+            // Arrange
+            statusFlow.value = activeStatus(balance = BigDecimal("0.01"))
+            val model = openSheet()
+
+            // Act
+            val isEnabled = model.uiState.value.order.isMaxPresetEnabled()
+            model.onMaxClick()
+            runCurrent()
+
+            // Assert
+            assertThat(isEnabled).isTrue()
+            assertThat(model.uiState.value.order.amountValue).isEqualTo("0")
+            assertThat(model.uiState.value.order.quote).isEqualTo(QuoteUM.Empty)
+        }
 
     @Test
     fun `GIVEN a sale WHEN the sheet opens THEN it has no presets of a purchase`() = runSheetTest {

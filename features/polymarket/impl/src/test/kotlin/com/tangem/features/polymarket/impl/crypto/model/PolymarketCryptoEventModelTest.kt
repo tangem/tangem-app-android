@@ -223,9 +223,10 @@ internal class PolymarketCryptoEventModelTest {
             assertThat(up.quickBet).isNull()
             assertThat(up.isEnabled to down.isEnabled).isEqualTo(true to false)
             assertThat(down.quickBet?.map { it.action }).containsExactly(
-                Action.Buy(amount = BigDecimal(10)),
-                Action.Buy(amount = BigDecimal(25)),
-                Action.Buy(amount = BigDecimal(50)),
+                Action.Buy(amount = BigDecimal(20)),
+                Action.Buy(amount = BigDecimal(100)),
+                Action.Buy(amount = BigDecimal(500)),
+                Action.Buy(amount = BigDecimal(1_000)),
                 Action.Buy(amount = null),
             ).inOrder()
             assertThat(model.quickOrder()).isNull()
@@ -241,7 +242,7 @@ internal class PolymarketCryptoEventModelTest {
 
         // Act
         model.onQuickBetDismiss()
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
@@ -249,7 +250,7 @@ internal class PolymarketCryptoEventModelTest {
     }
 
     @ParameterizedTest
-    @CsvSource(value = ["25", "null"], nullValues = ["null"])
+    @CsvSource(value = ["20", "null"], nullValues = ["null"])
     fun `GIVEN another window chosen WHEN a stake is picked THEN the sheet opens with it for the window on screen`(
         amount: BigDecimal?,
     ) = runModelTest {
@@ -414,7 +415,7 @@ internal class PolymarketCryptoEventModelTest {
         // Act
         advanceTimeBy(CRYPTO_WINDOW_MILLIS)
         runCurrent()
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(model.outcomes()).isEmpty()
@@ -432,7 +433,7 @@ internal class PolymarketCryptoEventModelTest {
 
         // Act
         advanceTimeBy(CRYPTO_WINDOW_MILLIS)
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(offered).isNotNull()
@@ -466,7 +467,7 @@ internal class PolymarketCryptoEventModelTest {
         model.onOutcomeClick(assetId = "down-1")
 
         // Act
-        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(20)))
 
         // Assert
         assertThat(model.quickOrder()).isNull()
@@ -697,7 +698,7 @@ internal class PolymarketCryptoEventModelTest {
             model.onOutcomeClick(assetId = "up-1")
 
             // Act
-            model.onQuickBetClick(assetId = "up-1", action = Action.Buy(amount = BigDecimal(10)))
+            model.onQuickBetClick(assetId = "up-1", action = Action.Buy(amount = BigDecimal(20)))
 
             // Assert
             assertThat(model.quickOrder()?.order?.orderOrigin)
