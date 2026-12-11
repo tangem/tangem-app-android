@@ -180,6 +180,7 @@
   <string name="all_services_header_description">Alles, was Sie brauchen, an einem Ort.\nFügen Sie hinzu, was Sie brauchen – wann immer Sie es brauchen.</string>
   <string name="all_services_header_title">Alle Dienstleistungen</string>
   <string name="all_services_joint_account_subtitle">Gemeinsame Gelder mit Gruppenfreigabe</string>
+  <string name="all_services_packs_subtitle">Öffne deine Sammelpackung.</string>
   <string name="all_services_packs_title">Pakete</string>
   <string name="all_services_payment_card_subtitle">Kryptowährung mit einer Zahlungskarte ausgeben</string>
   <string name="all_services_payment_card_title">Eine Zahlungskarte ausstellen</string>
@@ -984,6 +985,9 @@
   <string name="earn_risk_low">Geringes Risiko</string>
   <string name="earn_risk_medium">Mittleres Risiko</string>
   <string name="earn_title">Verdiene</string>
+  <string name="earn_vault_outcome_unknown_message">Wir konnten Ihre Transaktion nicht bestätigen. Bitte überprüfen Sie in einigen Minuten Ihren Kontostand, bevor Sie es erneut versuchen.</string>
+  <string name="earn_vault_previous_transaction_processing">Ihre letzte Transaktion wird noch bearbeitet. Versuchen Sie es erneut, sobald sie bestätigt wurde.</string>
+  <string name="earn_vault_withdrawal_instant_notice">Sie erhalten „ %s “, sobald die Transaktion bestätigt wurde.</string>
   <string name="earn_withdrawal_result_in_progress">Auszahlung wird gerade bearbeitet\n%s</string>
   <string name="earn_withdrawal_result_period">Widerrufsfrist</string>
   <string name="earn_withdrawal_result_withdrawn">Auszahlung %s</string>
@@ -1976,7 +1980,9 @@
   <string name="money_account_main_status_verification">Überprüfung läuft…</string>
   <string name="money_account_main_status_yield_mode_disabled">Ertragsmodus deaktiviert</string>
   <string name="money_account_main_status_yield_mode_enabled">Ertragsmodus aktiviert</string>
+  <string name="money_account_menu_item_privacy_policy">Datenschutzerklärung</string>
   <string name="money_account_menu_item_terms">Bedingungen</string>
+  <string name="money_account_menu_item_terms_of_use">Nutzungsbedingungen</string>
   <string name="money_account_onboarding_currency_card_caption">Kontowährung</string>
   <string name="money_account_onboarding_description">Funktioniert genau wie ein normales Bankkonto. Aber auf Krypto-Basis und vollständig unter Ihrer Kontrolle.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay ist keine Bank. Die Kontodaten stellt die SSB Bank bereit. Gelder werden als USDC gehalten, nicht als Einlagen bei der SSB Bank. USDC ist nicht durch die FDIC versichert.</string>
@@ -2000,6 +2006,7 @@
   <string name="money_account_send_fees_network">%s Netzwerk</string>
   <string name="money_account_send_fees_title">Gebühren</string>
   <string name="money_account_send_fees_total">Gesamt</string>
+  <string name="money_account_send_fees_transaction_fee">Transaktionsgebühr (%s)</string>
   <string name="money_account_send_network_fee_note">Die Gebühren enthalten geschätzte Netzwerkgebühren\nvon %s, die je nach Netzwerkauslastung variieren können</string>
   <string name="money_account_send_pay_button">%s bezahlen</string>
   <string name="money_account_send_rate_lock">Kurs fixiert für %s</string>
@@ -2121,9 +2128,9 @@
   <string name="offramp_usd_account_swap_title">Auf das USD-Konto umstellen</string>
   <string name="offramp_usd_account_transfer_description">Danach können Sie das Geld ganz einfach von Ihrem USD-Konto an jede beliebige Bank überweisen, wie gewünscht.</string>
   <string name="offramp_usd_account_zero_fees">Keine Gebühren</string>
-  <string name="onboarding_access_code_feature_1_description">Du musst einen einzigen Zugangscode einrichten, um alle deine Geräte zu schützen</string>
+  <string name="onboarding_access_code_feature_1_description">Richte einen einzigen Zugangscode ein, um alle deine Karten zu schützen.</string>
   <string name="onboarding_access_code_feature_1_title">Schützen</string>
-  <string name="onboarding_access_code_feature_2_description">Du kannst später auf jeder Karte oder Ring einen individuellen Zugangscode einrichten</string>
+  <string name="onboarding_access_code_feature_2_description">Der Zugangscode lässt sich mit einer verknüpften Karte wiederherstellen. Bewahre nicht alle Karten an einem Ort auf.</string>
   <string name="onboarding_access_code_feature_2_title">Personalisieren</string>
   <string name="onboarding_access_code_feature_3_description">Stelle den Zugangscode mit einem verknüpften Gerät wieder her. Bewahre nicht alle Deine Geräte an einem Ort auf.</string>
   <string name="onboarding_access_code_feature_3_title">Wiederherstellen</string>
@@ -2968,6 +2975,7 @@
   <string name="referral_expected_awards">Anstehende Zahlungen</string>
   <string name="referral_friends_bought_title">Deine Freunde kauften</string>
   <string name="referral_less">Weniger</string>
+  <string name="referral_main_button_title">Hier geht’s %1$s</string>
   <string name="referral_more">Mehr</string>
   <string name="referral_no_expected_awards">Keine anstehenden Zahlungen</string>
   <plurals name="referral_number_of_wallets">
@@ -3564,6 +3572,7 @@
   <string name="tangempay_bank_transfer_details_minimum_deposit">Mindesteinzahlung</string>
   <string name="tangempay_bank_transfer_details_rate_disclaimer">Richtkurs. Eine Einzahlung wird zu dem am Tag des Eingangs geltenden Kurs gutgeschrieben.</string>
   <string name="tangempay_bank_transfer_details_reference_warning">Geben Sie die Referenznummer bei der Überweisung an. Ohne diese Nummer wird die Einzahlung möglicherweise nicht gutgeschrieben.</string>
+  <string name="tangempay_bank_transfer_details_transaction_fee">Transaktionsgebühr</string>
   <string name="tangempay_bank_transfer_failed_title">Fehler beim Erstellen der Kontodaten</string>
   <string name="tangempay_bank_transfer_fee_ach">ACH</string>
   <string name="tangempay_bank_transfer_fee_error_subtitle">Zum Neuladen tippen</string>
@@ -4290,6 +4299,8 @@
   <string name="transaction_history_unlimited">Unbegrenzt</string>
   <string name="transaction_history_unlimited_amount">Unbegrenzt %s</string>
   <string name="transaction_history_unwrapped">%s entpackt</string>
+  <string name="transaction_history_vault_provider">%s Vault</string>
+  <string name="transaction_history_vault_provider_name">„Enhanced Yield Vault“</string>
   <string name="transaction_history_withdrawal_in_progress">Auszahlung wird bearbeitet</string>
   <string name="transaction_history_withdrawn">Zurückgezogen</string>
   <string name="transaction_history_yield_mode_not_enabled">Ertragsmodus nicht aktiviert</string>
@@ -4332,6 +4343,7 @@
   <string name="update_approval_permission_subtitle">Die Transaktion übersteigt den zuvor genehmigten Betrag.\nErlaubnis zum Fortfahren aktualisieren</string>
   <string name="update_approval_permission_title">Erlaubnis zur Aktualisierung</string>
   <string name="upgrade_to_hardware_wallet_button_title">Upgrade auf Hardware-Wallet</string>
+  <string name="user_code_edge_spaces_warning">Ihr Zugangscode beginnt oder endet mit einem Leerzeichen. Achten Sie darauf, dieses bei der Eingabe Ihres Zugangscodes mit einzugeben.</string>
   <string name="user_push_notification_agreement_argument_one">Bleib auf dem Laufenden mit den neuesten Funktionen und Neuigkeiten</string>
   <string name="user_push_notification_agreement_argument_one_subtitle">Echtzeit-Warnungen für Transaktionen, Umtausch und wichtige Aktualisierungen.</string>
   <string name="user_push_notification_agreement_argument_one_title">Transaktionswarnungen</string>
@@ -4522,6 +4534,11 @@
   <string name="wallet_settings_access_code_description">Dieser geheime Code schützt Deine Wallet und wird zum Einloggen und Signieren von Transaktionen verwendet.</string>
   <string name="wallet_settings_access_code_title">Zugangscode festlegen/ändern</string>
   <string name="wallet_settings_change_access_code_title">Zugangscode ändern</string>
+  <string name="wallet_settings_export_history_description">Sie erhalten eine CSV-Datei mit allen Transaktionen in den unterstützten Netzwerken von jedem Konto in dieser Wallet.</string>
+  <string name="wallet_settings_export_history_export_again">Erneut exportieren</string>
+  <string name="wallet_settings_export_history_exported_on">Exportiert am %s.</string>
+  <string name="wallet_settings_export_history_file_label">Datei mit dem Transaktionsverlauf</string>
+  <string name="wallet_settings_export_history_title">Exportieren des Transaktionsverlaufs</string>
   <string name="wallet_settings_push_notifications_description">Bleib stets über eingehende Wallet-Transaktionen und Tangem-Updates auf dem Laufenden.</string>
   <string name="wallet_settings_push_notifications_huawei_warning">Push-Benachrichtigungen funktionieren derzeit möglicherweise nicht auf Huawei-Geräten. Wir arbeiten aktiv an einer Lösung und werden in einem kommenden Update einen Fix veröffentlichen. Vielen Dank für Ihr Verständnis!</string>
   <string name="wallet_settings_push_notifications_title">Transaktionsbenachrichtigungen</string>
@@ -4946,9 +4963,12 @@
   <string name="yield_module_transaction_exit">Ertragsmodus deaktiviert</string>
   <string name="yield_module_transaction_exit_subtitle">%1$s aus Aave zurücküberwiesen</string>
   <string name="yield_module_transaction_initialize">Yield-Modus initialisieren</string>
+  <string name="yield_module_transaction_not_supplied">Nicht im Lieferumfang enthalten</string>
   <string name="yield_module_transaction_reactivate">Yield-Modus reaktivieren</string>
   <string name="yield_module_transaction_returned">Zurückgegeben</string>
   <string name="yield_module_transaction_supplied">Geliefert</string>
+  <string name="yield_module_transaction_to_return">Zurück</string>
+  <string name="yield_module_transaction_to_supply">Liefern</string>
   <string name="yield_module_transaction_topup">Lieferung an Aave</string>
   <string name="yield_module_transaction_topup_subtitle">%1$s geliefert an Aave</string>
   <string name="yield_module_transaction_withdraw">Abheben von Aave</string>

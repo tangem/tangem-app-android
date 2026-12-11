@@ -4,12 +4,16 @@ import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.swap.models.SwapCurrencyStatus
+import com.tangem.feature.swap.domain.ResolvedFlow
+import com.tangem.feature.swap.domain.quoteFlow
 import com.tangem.feature.swap.domain.models.ExpressDataError
+import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
 import com.tangem.feature.swap.domain.models.domain.SwapPairLeast
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.feature.swap.domain.models.domain.pairDefaultSlippage
 import com.tangem.feature.swap.domain.models.ui.SwapState
+import com.tangem.feature.swap.domain.models.ui.TokenSwapInfo
 import java.math.BigDecimal
 
 typealias SuccessLoadedSwapData = Map<SwapProvider, SwapState.QuotesLoadedState>
@@ -79,13 +83,38 @@ data class SwapProcessDataState(
             ?.value
         val targetAmount = adjustedAmount ?: amount?.parseBigDecimalOrNull() ?: return null
         if (targetAmount.compareTo(requestAmount) == 0) return null
-        val request = adjustedAmount?.let { FeeAdjustedRequest(quoteKey = quoteKey, amount = it.toPlainString()) }
+        val request = adjustedAmount?.let {
+            FeeAdjustedRequest(quoteKey = quoteKey, amount = it.toPlainString(), quoteFlow = state.quoteFlow)
+        }
         return copy(feeAdjustedRequest = request)
     }
 
-    private fun answersRequest(state: SwapState.QuotesLoadedState): Boolean {
+    /**
+     * The fee-cut amount [error] was quoted for, so the error can name the fee that pushed it there; `null` when the
+     * request isn't cut or [error] answers an older request.
+     */
+    fun feeAdjustedAmountFor(error: SwapState.SwapError): SwapAmount? {
+        if (!isRequestFeeAdjusted || !answersRequest(error.fromTokenInfo)) return null
+        return error.fromTokenInfo.tokenAmount
+    }
+
+    /**
+     * Whether [error] is the provider's minimum missed only because of the fee cut: the entered amount meets it, the
+     * cut amount quoted doesn't.
+     */
+    fun isMinimumMissedByFeeCut(error: SwapState.SwapError): Boolean {
+        val tooSmall = error.error as? ExpressDataError.ExchangeTooSmallAmountError ?: return false
+        if (feeAdjustedAmountFor(error) == null) return false
+        val enteredAmount = amount?.parseBigDecimalOrNull() ?: return false
+        return enteredAmount >= tooSmall.amount.value
+    }
+
+    /** Whether [state] quotes the amount requested now, not one asked for before a fee cut or an undo of it. */
+    fun answersRequest(state: SwapState.QuotesLoadedState): Boolean = answersRequest(state.fromTokenInfo)
+
+    private fun answersRequest(fromTokenInfo: TokenSwapInfo): Boolean {
         val requestAmount = requestAmount?.parseBigDecimalOrNull() ?: return false
-        return state.fromTokenInfo.tokenAmount.value.compareTo(requestAmount) == 0
+        return fromTokenInfo.tokenAmount.value.compareTo(requestAmount) == 0
     }
 
     private fun currentQuoteKey(): SlippageQuoteKey? {
@@ -109,10 +138,15 @@ data class SwapProcessDataState(
     }
 }
 
-/** The entered amount cut by the network fee paid from it, valid only for [quoteKey]: the pair and entered amount. */
+/**
+ * The entered amount cut by the network fee paid from it, valid only for [quoteKey]: the pair and entered amount.
+ * [quoteFlow] is the flow that cut it, which decides what the fee coverage banner names: an error at this amount no
+ * longer carries it.
+ */
 data class FeeAdjustedRequest(
     val quoteKey: SlippageQuoteKey,
     val amount: String,
+    val quoteFlow: ResolvedFlow,
 )
 
 internal fun Map<SwapProvider, SwapState>.getLastLoadedSuccessStates(): SuccessLoadedSwapData {

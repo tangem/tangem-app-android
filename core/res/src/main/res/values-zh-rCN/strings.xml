@@ -1963,9 +1963,9 @@
   <string name="notification_yield_promo_title">加入 \"收益模式 \"活动</string>
   <string name="offramp_usd_account_activation_description">使用您专属的美国账户信息接收 ACH 转账。余额独立，您的卡片保持不变。</string>
   <string name="offramp_usd_account_activation_title">激活美元账户</string>
-  <string name="onboarding_access_code_feature_1_description">设置一个统一的访问代码来保护您的所有设备。</string>
+  <string name="onboarding_access_code_feature_1_description">设置一个统一的访问代码来保护您的所有卡片</string>
   <string name="onboarding_access_code_feature_1_title">保护</string>
-  <string name="onboarding_access_code_feature_2_description">稍后为每张卡或指环设置单独的访问密码。</string>
+  <string name="onboarding_access_code_feature_2_description">访问代码可通过关联的卡片恢复。请勿将所有卡片放在同一个地方。</string>
   <string name="onboarding_access_code_feature_2_title">个性化</string>
   <string name="onboarding_access_code_feature_3_description">使用关联的卡片或指环恢复访问代码。不要把所有设备都放在同一个地方。</string>
   <string name="onboarding_access_code_feature_3_title">恢复</string>

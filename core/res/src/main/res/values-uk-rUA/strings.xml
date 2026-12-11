@@ -2030,9 +2030,9 @@
   <string name="notification_yield_promo_title">Кампанія Yield Mode!</string>
   <string name="offramp_usd_account_activation_description">Отримуйте перекази ACH за власними реквізитами рахунку в США. Окремий баланс, картка залишається як є.</string>
   <string name="offramp_usd_account_activation_title">Активувати рахунок у USD</string>
-  <string name="onboarding_access_code_feature_1_description">Налаштуйте єдиний код доступу для захисту всіх ваших карток або кілець</string>
+  <string name="onboarding_access_code_feature_1_description">Налаштуйте єдиний код доступу для захисту всіх ваших карток.</string>
   <string name="onboarding_access_code_feature_1_title">Захист</string>
-  <string name="onboarding_access_code_feature_2_description">Встановіть індивідуальний код доступу для кожної картки або кільця пізніше.</string>
+  <string name="onboarding_access_code_feature_2_description">Код доступу можна відновити за допомогою прив\'язаної картки. Не зберігайте всі картки в одному місці.</string>
   <string name="onboarding_access_code_feature_2_title">Персоналізація</string>
   <string name="onboarding_access_code_feature_3_description">Відновіть код доступу за допомогою прив\'язаної картки або кільця. Не зберігайте всі свої пристрої в одному місці.</string>
   <string name="onboarding_access_code_feature_3_title">Відновлення</string>
@@ -3927,6 +3927,9 @@
     <item quantity="many">%d найбільших активів</item>
     <item quantity="other">%d найбільших активів</item>
   </plurals>
+  <string name="transaction_history_account_activated">Акаунт активовано</string>
+  <string name="transaction_history_account_activation_explanation_description">Ваш акаунт %1$s активовано. %2$s утримується як обов’язковий резерв мережі.</string>
+  <string name="transaction_history_account_activation_explanation_title">Що це означає?</string>
   <string name="transaction_history_awaiting_signatures">Очікує підписів</string>
   <string name="transaction_history_claiming_reward">Отримання нагороди</string>
   <string name="transaction_history_contract_address">контракт: %s</string>

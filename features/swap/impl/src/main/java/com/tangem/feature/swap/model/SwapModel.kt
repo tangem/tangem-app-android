@@ -1770,11 +1770,25 @@ internal class SwapModel @Inject constructor(
             fromToken = state.fromTokenInfo,
             toSwapCurrencyStatus = dataState.toSwapCurrencyStatus,
             expressDataError = state.error,
-            balanceStatus = state.balanceStatus,
+            balanceStatus = errorBalanceStatus(state),
             additionalBadge = additionalBadge,
             swapFee = getSelectedSwapFee(),
+            enteredAmount = enteredSwapAmount()?.value,
+            feeAdjustedFlow = dataState.feeAdjustedRequest?.quoteFlow,
+            isMinimumMissedByFee = swapFeatureToggles.isMaxFeeCoverageEnabled &&
+                dataState.isMinimumMissedByFeeCut(state),
         )
         sendErrorAnalyticsEvent(state.error, provider)
+    }
+
+    /**
+     * A quote error carries the balance status of quote time, before any fee. When the error answers an amount the
+     * fee cut, it is reported as such, so the fee coverage banner explains why the amount is below the minimum.
+     */
+    private fun errorBalanceStatus(state: SwapState.SwapError): SwapBalanceStatus {
+        if (!swapFeatureToggles.isMaxFeeCoverageEnabled) return state.balanceStatus
+        val adjustedAmount = dataState.feeAdjustedAmountFor(state) ?: return state.balanceStatus
+        return SwapBalanceStatus.FeeAdjustedAmount(adjustedAmount = adjustedAmount)
     }
 
     private fun sendErrorAnalyticsEvent(error: ExpressDataError, provider: SwapProvider) {
@@ -2960,6 +2974,9 @@ internal class SwapModel @Inject constructor(
     private fun requoteIfFeeAdjustedAmountChanged(state: SwapState.QuotesLoadedState): Boolean {
         // The fee in an open sheet isn't final yet, so neither the cut amount nor Amount Ready is decided
         if (isFeeChoosingInProgress) return false
+        // A quote of an amount no longer requested waits for the re-quote already on its way: shown, it would flash
+        // its notices and enable the swap for an amount that won't be sent
+        if (swapFeatureToggles.isMaxFeeCoverageEnabled && !dataState.answersRequest(state)) return true
         val nextState = dataState.withFeeAdjustedRequestFor(state)
             ?.takeIf { swapFeatureToggles.isMaxFeeCoverageEnabled }
         if (nextState == null) {

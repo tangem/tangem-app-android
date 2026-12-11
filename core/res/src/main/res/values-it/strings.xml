@@ -1724,9 +1724,9 @@
   <string name="no_trustline_xlm_asset">Il conto di destinazione non dispone di una trustline per l’asset da inviare.</string>
   <string name="offramp_usd_account_activation_description">Ricevi bonifici ACH con le tue coordinate di conto USA. Saldo separato, la tua carta resta com’è.</string>
   <string name="offramp_usd_account_activation_title">Attiva conto in USD</string>
-  <string name="onboarding_access_code_feature_1_description">Imposti un unico codice di accesso per proteggere tutti i dispositivi.</string>
+  <string name="onboarding_access_code_feature_1_description">Imposta un unico codice di accesso per proteggere tutte le tue carte.</string>
   <string name="onboarding_access_code_feature_1_title">Proteggi</string>
-  <string name="onboarding_access_code_feature_2_description">Impostare un codice di accesso individuale per ogni carta o anello in un secondo momento.</string>
+  <string name="onboarding_access_code_feature_2_description">Il codice di accesso può essere ripristinato con una carta collegata. Non conservare tutte le carte nello stesso posto.</string>
   <string name="onboarding_access_code_feature_2_title">Personalizza</string>
   <string name="onboarding_access_code_feature_3_description">Ripristini il codice di accesso con una carta o un anello collegato. Non conservi tutti i dispositivi nello stesso posto.</string>
   <string name="onboarding_access_code_feature_3_title">Ripristina</string>
