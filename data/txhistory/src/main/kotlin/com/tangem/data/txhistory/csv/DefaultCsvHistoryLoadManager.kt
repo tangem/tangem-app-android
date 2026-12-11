@@ -23,16 +23,20 @@ import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.time.CurrentTimeProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
@@ -166,18 +170,24 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
     private suspend fun load(userWalletId: UserWalletId) {
         val accountList = allAccounts.mapNotNull { it[userWalletId] }.first()
         val dump = dumpRepository.getDump(userWalletId) ?: dumpRepository.takeDump(accountList)
+        val loadingContext = currentCoroutineContext()
+        // A loader keeps a coroutine in its scope that never ends, so the scope is cancelled with the report: in the
+        // scope of the loading itself the loading would never return and the next start would find it running
+        val loadersScope = CoroutineScope(loadingContext + SupervisorJob(loadingContext.job))
 
-        coroutineScope {
+        try {
             val loaders = createLoaders(
                 userWalletId = userWalletId,
                 dump = dump,
                 from = periodStart(dump.createdAtMillis),
-                scope = this,
+                scope = loadersScope,
             )
             val loaded = loaders - loadAll(loaders)
             val report = if (loaders.isNotEmpty() && loaded.isEmpty()) null else writeReport(userWalletId, dump, loaded)
 
             if (report == null) fail(userWalletId) else complete(userWalletId, report)
+        } finally {
+            loadersScope.cancel()
         }
     }
 

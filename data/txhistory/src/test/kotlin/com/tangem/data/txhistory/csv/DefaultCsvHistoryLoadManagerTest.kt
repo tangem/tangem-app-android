@@ -45,11 +45,14 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -222,6 +225,36 @@ internal class DefaultCsvHistoryLoadManagerTest {
 
                 // Assert
                 assertThat(manager.state.first()).isEqualTo(CsvHistoryLoadState.InProgress(userWalletId))
+            }
+
+        @Test
+        fun `GIVEN loaders that keep a coroutine in their scope WHEN the loading completes THEN a new start loads again`() =
+            runTest {
+                // Arrange
+                every {
+                    loaderFactory.create(
+                        provider = provider,
+                        address = ETHEREUM_ADDRESS,
+                        dumped = ethereum,
+                        from = PERIOD_START,
+                        userWalletId = userWalletId,
+                        scope = any(),
+                    )
+                } answers {
+                    arg<CoroutineScope>(LOADER_SCOPE_ARGUMENT).launch { awaitCancellation() }
+                    ethereumLoader
+                }
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId)
+                advanceUntilIdle()
+                manager.start(userWalletId)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(manager.state.first()).isEqualTo(completedState)
+                coVerify(exactly = 2) { ethereumLoader.load() }
             }
 
         @Test
@@ -1160,6 +1193,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
         const val BITCOIN_ADDRESS = "bc1q2h9dg7krrys54u53wrhnts4gncmv99dg4uqglw"
         const val SOLANA_ADDRESS = "FKvZwBTjikJVTKPvM1UzmA1GJwawWScLAMvC6XtNa7f5"
         const val XRP_ADDRESS = "rJi7H7dvvMJgWFAfGS1DvDXV631oAPr7Wp"
+        const val LOADER_SCOPE_ARGUMENT = 5
         val OTHER_WALLET_ID = UserWalletId("fedcba9876543210")
         val NOW_MILLIS = Instant.parse("2026-11-27T14:30:05Z").toEpochMilli()
         val PERIOD_START: Instant = Instant.parse("2025-01-01T00:00:00Z")
