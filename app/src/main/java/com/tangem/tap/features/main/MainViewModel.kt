@@ -11,10 +11,13 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.remote.config.managers.ApiConfigsManager
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
+import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.closeBs
 import com.tangem.core.ui.message.modalMessage
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_eye_cross_28
 import com.tangem.domain.appcurrency.FetchAppCurrenciesUseCase
 import com.tangem.domain.balancehiding.BalanceHidingSettings
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
@@ -198,10 +201,11 @@ internal class MainViewModel @Inject constructor(
                     listenToFlipsUseCase.changeUpdateEnabled(false)
 
                     val message = modalMessage {
-                        infoBlock {
+                        status {
+                            variant = TangemModalStatus.Variant.Neutral
                             title = resourceReference(R.string.balance_hidden_title)
-                            body = resourceReference(R.string.balance_hidden_description)
-                            icon(CoreUiR.drawable.ic_eye_off_outline_24)
+                            description = resourceReference(R.string.balance_hidden_description)
+                            glyph(Icons.ic_eye_cross_28)
                         }
                         onDismiss { onBottomSheetDismissed() }
                         primaryButton {
