@@ -235,7 +235,7 @@ internal class SolanaAddressLoaderTest {
         }
 
     @Test
-    fun `GIVEN token accounts that fail once WHEN load THEN they are asked again before any page`() = runTest {
+    fun `GIVEN token accounts that fail once WHEN load THEN they are asked again and their pages are loaded`() = runTest {
         // Arrange
         coEvery { provider.getAssociatedTokenAccounts(WALLET, any()) } returns
             Result.Failure(BlockchainSdkError.CustomError("no network")) andThen
@@ -313,24 +313,22 @@ internal class SolanaAddressLoaderTest {
         }
 
     @Test
-    fun `GIVEN token accounts that fail on every try WHEN load THEN it gives up before any page`() = runTest {
-        // Arrange
-        coEvery { provider.getAssociatedTokenAccounts(WALLET, any()) } returns
-            Result.Failure(BlockchainSdkError.CustomError("no network"))
+    fun `GIVEN token accounts that fail on every try WHEN load THEN the wallet is loaded and the token accounts are skipped`() =
+        runTest {
+            // Arrange
+            coEvery { provider.getAssociatedTokenAccounts(WALLET, any()) } returns
+                Result.Failure(BlockchainSdkError.CustomError("no network"))
+            coEvery { repository.loadTransactionsPage(any(), any(), any(), any(), any(), any()) } returns
+                page(next = null)
 
-        // Act
-        val actual = try {
+            // Act
             loader.load()
-            null
-        } catch (e: LoadGaveUpException) {
-            e
-        }
 
-        // Assert
-        assertThat(actual).isInstanceOf(LoadGaveUpException::class.java)
-        coVerify(exactly = MAX_RETRIES + 1) { provider.getAssociatedTokenAccounts(WALLET, any()) }
-        coVerify(exactly = 0) { repository.loadTransactionsPage(any(), any(), any(), any(), any(), any()) }
-    }
+            // Assert
+            coVerify(exactly = MAX_RETRIES + 1) { provider.getAssociatedTokenAccounts(WALLET, any()) }
+            coVerify(exactly = 1) { repository.loadTransactionsPage(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { repository.loadTransactionsPage(provider, network, WALLET, WALLET, null, null) }
+        }
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)

@@ -19,6 +19,7 @@ import com.tangem.domain.txhistory.models.DumpedAddress
 import com.tangem.domain.txhistory.models.SolanaHistoryCursor
 import com.tangem.domain.txhistory.models.SolanaHistoryQuery
 import com.tangem.domain.txhistory.models.SolanaLoadState
+import com.tangem.utils.logging.TangemLogger
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -37,7 +38,9 @@ import java.time.Instant
  * the node leaves out the transactions of the older blocks, so nothing older is loaded or stored.
  *
  * A call that fails is made again, up to three times with growing pauses, see [LoadRetry]; a list never starts over. A
- * call that fails on every try ends the loading of the address with [LoadGaveUpException], what was stored stays.
+ * page that fails on every try ends the loading of the address with [LoadGaveUpException], what was stored stays. The
+ * token accounts are asked for after the wallet is loaded; when that fails on every try the loading goes on without
+ * them: the history of the wallet is in the report, the transfers of the tokens are not.
  *
  * @param from the oldest moment the history is needed from, `null` for the whole history
  */
@@ -67,9 +70,11 @@ internal class SolanaAddressLoader @AssistedInject constructor(
     )
 
     override suspend fun load() {
-        val tokenAccounts = loadTokenAccounts()
+        loadAccount(address)
 
-        (listOf(address) + tokenAccounts.map(SolanaAssociatedTokenAccount::address))
+        loadTokenAccounts()
+            .map(SolanaAssociatedTokenAccount::address)
+            .filterNot { account -> account == address }
             .distinct()
             .forEach { account -> loadAccount(account) }
     }
@@ -130,11 +135,16 @@ internal class SolanaAddressLoader @AssistedInject constructor(
         val mints = dumped.tokens.map { it.contractAddress }.distinct()
         if (mints.isEmpty()) return emptyList()
 
-        return retry.run(description = "the token accounts of $address") {
-            when (val result = provider.getAssociatedTokenAccounts(address, mints)) {
-                is Result.Success -> result.data
-                is Result.Failure -> throw result.error
+        return try {
+            retry.run(description = "the token accounts of $address") {
+                when (val result = provider.getAssociatedTokenAccounts(address, mints)) {
+                    is Result.Success -> result.data
+                    is Result.Failure -> throw result.error
+                }
             }
+        } catch (e: LoadGaveUpException) {
+            TangemLogger.e("TxHistory CSV: the token accounts of $address are skipped", e)
+            emptyList()
         }
     }
 
