@@ -41,6 +41,11 @@ internal class AccessCodeRecoveryAnalyticsEventTest {
             ),
         ),
         EventModel(
+            name = "flow started without source",
+            event = AccessCodeRecoveryAnalyticsEvent.FlowStarted(source = null),
+            expected = EventSpec(id = "[Access Code Recovery] Flow Started"),
+        ),
+        EventModel(
             name = "intro screen opened",
             event = AccessCodeRecoveryAnalyticsEvent.IntroScreenOpened(),
             expected = EventSpec(id = "[Access Code Recovery] Intro Screen Opened"),

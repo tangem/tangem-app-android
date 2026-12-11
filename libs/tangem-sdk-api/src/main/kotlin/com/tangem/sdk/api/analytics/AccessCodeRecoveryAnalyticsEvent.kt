@@ -3,16 +3,16 @@ package com.tangem.sdk.api.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 
-sealed class AccessCodeRecoveryAnalyticsEvent(
+internal sealed class AccessCodeRecoveryAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = "Access Code Recovery", event = event, params = params) {
 
     class FlowStarted(
-        source: AnalyticsParam.ScreensSources,
+        source: AnalyticsParam.ScreensSources?,
     ) : AccessCodeRecoveryAnalyticsEvent(
         event = "Flow Started",
-        params = mapOf(SOURCE to source.value),
+        params = source?.let { mapOf(SOURCE to it.value) }.orEmpty(),
     )
 
     class IntroScreenOpened : AccessCodeRecoveryAnalyticsEvent(event = "Intro Screen Opened")

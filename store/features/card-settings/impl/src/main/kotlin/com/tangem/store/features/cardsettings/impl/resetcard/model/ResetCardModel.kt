@@ -3,6 +3,7 @@ package com.tangem.store.features.cardsettings.impl.resetcard.model
 import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -186,7 +187,11 @@ internal class ResetCardModel @Inject constructor(
 
     private fun makeFullReset() {
         modelScope.launch {
-            resetCardUseCase(cardId = primaryCardId, params = currentUserCodeParams).onRight {
+            resetCardUseCase(
+                cardId = primaryCardId,
+                params = currentUserCodeParams,
+                analyticsSource = AnalyticsParam.ScreensSources.CardSettings,
+            ).onRight {
                 deleteSavedAccessCodesUseCase(cardId = primaryCardId)
                 deleteWalletUseCase(userWalletId = currentUserWalletId).getOrElse { error ->
                     TangemLogger.e("Unable to delete user wallet: $error")
@@ -211,6 +216,7 @@ internal class ResetCardModel @Inject constructor(
                 cardNumber = resetBackupCardCount + 1,
                 params = currentUserCodeParams,
                 userWallet = userWallet,
+                analyticsSource = AnalyticsParam.ScreensSources.CardSettings,
             )
                 .onRight { isResetCompleted ->
                     if (isResetCompleted) {

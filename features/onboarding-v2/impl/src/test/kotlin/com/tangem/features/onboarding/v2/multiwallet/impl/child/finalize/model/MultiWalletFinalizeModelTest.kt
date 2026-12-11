@@ -45,8 +45,10 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBack
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.AccessCodePasswordSaver
+import com.tangem.sdk.api.AccessCodeSaveResult
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested
 import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.*
@@ -89,7 +91,7 @@ internal class MultiWalletFinalizeModelTest {
     private val derivationsHelper: DerivationsHelper = mockk(relaxUnitFun = true)
     private val deleteSocialBackupAfterUpgradeUseCase: DeleteSocialBackupAfterUpgradeUseCase = mockk(relaxed = true)
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase = mockk()
-    private val accessCodePasswordSaver: AccessCodePasswordSaver = mockk(relaxUnitFun = true)
+    private val accessCodePasswordSaver: AccessCodePasswordSaver = mockk()
     private val simpleRestoreExperiments: SimpleRestoreExperiments = mockk()
     private val paramsContainer: ParamsContainer = mockk()
 
@@ -159,6 +161,7 @@ internal class MultiWalletFinalizeModelTest {
         coEvery { onboardingRepository.saveUnfinishedFinalizeOnboarding(any()) } just Runs
         every { backupValidator.isValidBackupStatus(any()) } returns true
         every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns false
+        coEvery { accessCodePasswordSaver.offerToSave(any(), any(), any()) } returns AccessCodeSaveResult.Saved
         multiWalletStateFlow.value = multiWalletStateFlow.value.copy(accessCode = null)
     }
 
@@ -1058,6 +1061,65 @@ internal class MultiWalletFinalizeModelTest {
     }
 
     data class SourceModel(val mode: OnboardingMultiWalletComponent.Mode, val expectedSource: AccessCodeSource)
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SavePasswordRequestedEvent {
+
+        @BeforeEach
+        fun arrangeOffer() {
+            clearMocks(analyticsEventHandler, answers = false)
+            arrangeHotWalletUpgrade()
+            coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
+            every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
+            multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+                accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
+            )
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN the user answers the save prompt WHEN backup finishes THEN save password requested is sent`(
+            model: SaveResultModel,
+        ) = runTest {
+            // Arrange
+            coEvery { accessCodePasswordSaver.offerToSave(any(), any(), any()) } returns model.offerResult
+
+            // Act
+            finishBackupAsUpgrade()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    eq(SavePasswordRequested(SavePasswordRequested.Trigger.Create, model.expectedResult)),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN the save prompt was not shown WHEN backup finishes THEN save password requested is not sent`() =
+            runTest {
+                // Arrange
+                coEvery { accessCodePasswordSaver.offerToSave(any(), any(), any()) } returns
+                    AccessCodeSaveResult.NotShown
+
+                // Act
+                finishBackupAsUpgrade()
+
+                // Assert
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<SavePasswordRequested>()) }
+            }
+
+        private fun provideTestModels() = listOf(
+            SaveResultModel(AccessCodeSaveResult.Saved, SavePasswordRequested.SaveResult.Saved),
+            SaveResultModel(AccessCodeSaveResult.Dismissed, SavePasswordRequested.SaveResult.Dismissed),
+        )
+    }
+
+    data class SaveResultModel(
+        val offerResult: AccessCodeSaveResult,
+        val expectedResult: SavePasswordRequested.SaveResult,
+    )
 
     private fun createModel(testScope: TestScope): MultiWalletFinalizeModel {
         return MultiWalletFinalizeModel(

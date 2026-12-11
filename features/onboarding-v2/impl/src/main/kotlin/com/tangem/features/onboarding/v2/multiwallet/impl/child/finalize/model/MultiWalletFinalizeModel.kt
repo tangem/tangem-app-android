@@ -57,8 +57,10 @@ import com.tangem.operations.backup.BackupService
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
 import com.tangem.sdk.R
 import com.tangem.sdk.api.AccessCodePasswordSaver
+import com.tangem.sdk.api.AccessCodeSaveResult
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested
 import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -440,11 +442,17 @@ internal class MultiWalletFinalizeModel @Inject constructor(
     private suspend fun offerToSaveAccessCode(primaryCard: CardDTO) {
         if (!simpleRestoreExperiments.isAccessCodeScreensEnabled) return
         val accessCode = multiWalletState.value.accessCode?.accessCode ?: return
-        accessCodePasswordSaver.offerToSave(
+        val offerResult = accessCodePasswordSaver.offerToSave(
             cardId = primaryCard.cardId,
             isRing = isRing(primaryCard.batchId),
             accessCode = accessCode,
         )
+        val saveResult = when (offerResult) {
+            AccessCodeSaveResult.Saved -> SavePasswordRequested.SaveResult.Saved
+            AccessCodeSaveResult.Dismissed -> SavePasswordRequested.SaveResult.Dismissed
+            AccessCodeSaveResult.NotShown -> return
+        }
+        analyticsEventHandler.send(SavePasswordRequested(SavePasswordRequested.Trigger.Create, saveResult))
     }
 
     private suspend fun deleteSocialBackupAfterUpgrade(walletId: UserWalletId) {

@@ -23,6 +23,7 @@ import com.tangem.operations.backup.BackupRepo
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.analytics.CardSdkAnalyticsSender
 import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.sdk.api.featuretoggles.CardSdkFeatureToggles
 import com.tangem.sdk.AndroidStringLocator
@@ -57,6 +58,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
     private val cardSdkFeatureToggles: CardSdkFeatureToggles,
     private val simpleRestoreExperiments: SimpleRestoreExperiments,
     private val cardSdkSupportChatRouter: CardSdkSupportChatRouter,
+    private val cardSdkAnalyticsSender: CardSdkAnalyticsSender,
 ) : CardSdkProvider, CardSdkOwner, BackupServiceProvider {
 
     private val observer = Observer()
@@ -159,6 +161,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
                 isForgotAccessCodeEnabled = { simpleRestoreExperiments.isForgotAccessCodeEnabled },
             ),
             onSupportRequested = cardSdkSupportChatRouter::request,
+            onAnalyticsEvent = cardSdkAnalyticsSender::send,
         )
         viewDelegate.sdkConfig = config
 

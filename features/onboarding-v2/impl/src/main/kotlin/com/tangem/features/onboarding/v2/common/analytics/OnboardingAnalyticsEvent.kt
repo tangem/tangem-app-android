@@ -183,14 +183,6 @@ internal sealed class OnboardingAnalyticsEvent(
         params: Map<String, String> = emptyMap(),
     ) : OnboardingAnalyticsEvent(category = "Onboarding / Existing Wallet", event = event, params = params) {
 
-        class AlreadyActivatedScreenOpened : ExistingWallet("Already Activated Screen Opened")
-
-        class ButtonActivatedEarlier : ExistingWallet("Button - Activated Earlier")
-
-        class ButtonNewWallet : ExistingWallet("Button - New Wallet")
-
-        class ButtonClose : ExistingWallet("Button - Close")
-
         class SyncScreenOpened : ExistingWallet("Sync Screen Opened")
 
         class ButtonSyncWallet : ExistingWallet("Button - Sync Wallet")

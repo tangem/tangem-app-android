@@ -7,6 +7,7 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.common.test.domain.card.MockScanResponseFactory
 import com.tangem.core.analytics.api.AnalyticsErrorHandler
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Router
 import com.tangem.domain.card.configs.GenericCardConfig
 import com.tangem.domain.models.scan.ProductType
@@ -65,7 +66,7 @@ internal class SecurityModeModelTest {
     fun `GIVEN passcode selected WHEN save changes succeeds THEN scan response updated and screen popped`() = runTest {
         // Arrange
         cardSettingsInteractor.initialize(createTwinScanResponse())
-        coEvery { tangemSdkManager.setPasscode(any()) } returns CompletionResult.Success(
+        coEvery { tangemSdkManager.setPasscode(any(), any()) } returns CompletionResult.Success(
             SuccessResponse(cardId = CARD_ID),
         )
 
@@ -80,7 +81,7 @@ internal class SecurityModeModelTest {
         val card = cardSettingsInteractor.scannedScanResponse.value?.card
         assertThat(card?.isPasscodeSet).isTrue()
         assertThat(card?.isAccessCodeSet).isFalse()
-        coVerify(exactly = 1) { tangemSdkManager.setPasscode(any()) }
+        coVerify(exactly = 1) { tangemSdkManager.setPasscode(any(), AnalyticsParam.ScreensSources.CardSettings) }
         verify(exactly = 1) { router.pop(any()) }
 
         model.onDestroy()
@@ -90,7 +91,7 @@ internal class SecurityModeModelTest {
     fun `GIVEN passcode selected WHEN user cancels save changes THEN scan response is not updated`() = runTest {
         // Arrange
         cardSettingsInteractor.initialize(createTwinScanResponse())
-        coEvery { tangemSdkManager.setPasscode(any()) } returns CompletionResult.Failure(TangemSdkError.UserCancelled())
+        coEvery { tangemSdkManager.setPasscode(any(), any()) } returns CompletionResult.Failure(TangemSdkError.UserCancelled())
 
         val model = createModel()
 
@@ -112,7 +113,7 @@ internal class SecurityModeModelTest {
     fun `GIVEN passcode selected WHEN user cancels save changes THEN selection rolled back to long tap`() = runTest {
         // Arrange
         cardSettingsInteractor.initialize(createTwinScanResponse())
-        coEvery { tangemSdkManager.setPasscode(any()) } returns CompletionResult.Failure(TangemSdkError.UserCancelled())
+        coEvery { tangemSdkManager.setPasscode(any(), any()) } returns CompletionResult.Failure(TangemSdkError.UserCancelled())
 
         val model = createModel()
 
@@ -133,7 +134,7 @@ internal class SecurityModeModelTest {
     fun `GIVEN passcode card WHEN long tap change is cancelled THEN passcode stays set`() = runTest {
         // Arrange
         cardSettingsInteractor.initialize(createTwinScanResponse(isPasscodeSet = true))
-        coEvery { tangemSdkManager.setLongTap(any()) } returns CompletionResult.Failure(TangemSdkError.UserCancelled())
+        coEvery { tangemSdkManager.setLongTap(any(), any()) } returns CompletionResult.Failure(TangemSdkError.UserCancelled())
 
         val model = createModel()
 

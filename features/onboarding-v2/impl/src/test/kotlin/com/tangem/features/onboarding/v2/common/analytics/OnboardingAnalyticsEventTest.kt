@@ -257,26 +257,6 @@ internal class OnboardingAnalyticsEventTest {
             ),
         ),
         EventModel(
-            name = "already activated screen opened",
-            event = events.alreadyActivatedScreenOpened(),
-            expected = EventSpec(id = "[Onboarding / Existing Wallet] Already Activated Screen Opened"),
-        ),
-        EventModel(
-            name = "activated earlier button",
-            event = events.buttonActivatedEarlier(),
-            expected = EventSpec(id = "[Onboarding / Existing Wallet] Button - Activated Earlier"),
-        ),
-        EventModel(
-            name = "new wallet button",
-            event = events.buttonNewWallet(),
-            expected = EventSpec(id = "[Onboarding / Existing Wallet] Button - New Wallet"),
-        ),
-        EventModel(
-            name = "already activated close button",
-            event = events.buttonCloseAlreadyActivated(),
-            expected = EventSpec(id = "[Onboarding / Existing Wallet] Button - Close"),
-        ),
-        EventModel(
             name = "sync screen opened",
             event = OnboardingAnalyticsEvent.ExistingWallet.SyncScreenOpened(),
             expected = EventSpec(id = "[Onboarding / Existing Wallet] Sync Screen Opened"),
