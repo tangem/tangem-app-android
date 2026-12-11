@@ -8,7 +8,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,6 +42,8 @@ import com.tangem.core.res.R as CoreResR
 
 private const val VISIBILITY_THRESHOLD = 0.5f
 
+internal typealias WalletTopBarAccessory = @Composable (onExpandedChange: (Boolean) -> Unit) -> Unit
+
 /**
  * Wallet screen collapsing top bar
  *
@@ -47,6 +51,8 @@ private const val VISIBILITY_THRESHOLD = 0.5f
  * @param walletBalance wallet balance text reference
  * @param isBalanceHidden whether the balance must be masked with stars
  * @param behavior collapsing behavior
+ * @param accessory standalone button before the trailing group; hidden while the balance sits in the bar.
+ * While it is expanded the balance waits and takes the bar once the accessory has collapsed
  */
 @Composable
 internal fun WalletTopBar(
@@ -54,11 +60,14 @@ internal fun WalletTopBar(
     walletBalance: TextReference?,
     isBalanceHidden: Boolean,
     behavior: TangemCollapsingAppBarBehavior,
+    accessory: WalletTopBarAccessory? = null,
 ) {
     val hapticManager = LocalHapticManager.current
-    val isWrappedBalanceShown by remember {
+    val isScrolledPastBalance by remember {
         derivedStateOf { behavior.state.collapsedFraction > VISIBILITY_THRESHOLD }
     }
+    var isAccessoryExpanded by remember { mutableStateOf(false) }
+    val isWrappedBalanceShown = isScrolledPastBalance && !(accessory != null && isAccessoryExpanded)
 
     val wrappedBalance = remember(walletBalance, isWrappedBalanceShown, isBalanceHidden) {
         walletBalance?.orMaskWithStars(isBalanceHidden).takeIf { isWrappedBalanceShown }
@@ -72,6 +81,9 @@ internal fun WalletTopBar(
                 onAllServicesClick = topBarConfig.onAllServicesClick,
                 isMaterial = wrappedBalance != null,
             )
+        },
+        endAccessory = accessory?.takeIf { !isWrappedBalanceShown }?.let { content ->
+            { content { isAccessoryExpanded = it } }
         },
         endButtonsGroup = if (topBarConfig.endActions.isNotEmpty()) {
             {

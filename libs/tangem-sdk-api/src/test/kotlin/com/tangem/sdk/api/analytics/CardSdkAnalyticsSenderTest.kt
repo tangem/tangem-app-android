@@ -235,6 +235,87 @@ internal class CardSdkAnalyticsSenderTest {
             expected = AccessCodeRecoveryAnalyticsEvent.NewCodeScreenOpened(),
         ),
         MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ScreenOpened(Screen.ResetCodesScanTarget),
+            expected = AccessCodeRecoveryAnalyticsEvent.ScanScreenOpened(
+                AccessCodeRecoveryAnalyticsEvent.ScanStep.Target,
+            ),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ScreenOpened(Screen.ResetCodesScanBackup),
+            expected = AccessCodeRecoveryAnalyticsEvent.ScanScreenOpened(
+                AccessCodeRecoveryAnalyticsEvent.ScanStep.Backup,
+            ),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ScreenOpened(Screen.ResetCodesScanTargetAgain),
+            expected = AccessCodeRecoveryAnalyticsEvent.ScanScreenOpened(
+                AccessCodeRecoveryAnalyticsEvent.ScanStep.TargetAgain,
+            ),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ScreenOpened(Screen.ResetCodesCodeChanged),
+            expected = AccessCodeRecoveryAnalyticsEvent.CodeChangedScreenOpened(),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ButtonTapped(Button.Finish, Screen.ResetCodesCodeChanged),
+            expected = AccessCodeRecoveryAnalyticsEvent.ButtonFinish(),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesScanFailed(Screen.ResetCodesScanTarget, errorCode = 50002),
+            expected = AccessCodeRecoveryAnalyticsEvent.ScanError(
+                step = AccessCodeRecoveryAnalyticsEvent.ScanStep.Target,
+                errorCode = 50002,
+            ),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesScanFailed(Screen.ResetCodesScanBackup, errorCode = 50002),
+            expected = AccessCodeRecoveryAnalyticsEvent.ScanError(
+                step = AccessCodeRecoveryAnalyticsEvent.ScanStep.Backup,
+                errorCode = 50002,
+            ),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesScanFailed(Screen.ResetCodesScanTargetAgain, errorCode = 50002),
+            expected = AccessCodeRecoveryAnalyticsEvent.ScanError(
+                step = AccessCodeRecoveryAnalyticsEvent.ScanStep.TargetAgain,
+                errorCode = 50002,
+            ),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesScanFailed(Screen.EnterAccessCode, errorCode = 50002),
+            expected = null,
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesCanceled(Screen.ResetCodesIntro),
+            expected = AccessCodeRecoveryAnalyticsEvent.FlowCanceled(AccessCodeRecoveryAnalyticsEvent.FlowStep.Intro),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesCanceled(Screen.ResetCodesNewCode),
+            expected = AccessCodeRecoveryAnalyticsEvent.FlowCanceled(AccessCodeRecoveryAnalyticsEvent.FlowStep.NewCode),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesCanceled(Screen.ResetCodesScanTarget),
+            expected = AccessCodeRecoveryAnalyticsEvent.FlowCanceled(AccessCodeRecoveryAnalyticsEvent.FlowStep.Target),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesCanceled(Screen.ResetCodesScanBackup),
+            expected = AccessCodeRecoveryAnalyticsEvent.FlowCanceled(AccessCodeRecoveryAnalyticsEvent.FlowStep.Backup),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesCanceled(Screen.ResetCodesScanTargetAgain),
+            expected = AccessCodeRecoveryAnalyticsEvent.FlowCanceled(
+                AccessCodeRecoveryAnalyticsEvent.FlowStep.TargetAgain,
+            ),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesCanceled(Screen.ResetCodesCodeChanged),
+            expected = null,
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ButtonTapped(Button.Finish, Screen.EnterAccessCode),
+            expected = null,
+        ),
+        MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ButtonTapped(Button.ForgotCode, Screen.EnterAccessCode),
             expected = AccessCodeAnalyticsEvent.ButtonForgotCode(source = null),
         ),

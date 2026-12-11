@@ -64,6 +64,28 @@ internal class DefaultHotWalletRepositoryTest {
         assertThat(dataStore.data.first()).isEqualTo(emptyPreferences())
     }
 
+    @Test
+    fun `GIVEN two mobile wallets remembered WHEN checked THEN only the first one is the first`() = runTest {
+        // Arrange
+        repository.rememberFirstMobileWallet(WALLET_ID)
+
+        // Act
+        repository.rememberFirstMobileWallet(OTHER_WALLET_ID)
+
+        // Assert
+        assertThat(repository.isFirstMobileWallet(WALLET_ID)).isTrue()
+        assertThat(repository.isFirstMobileWallet(OTHER_WALLET_ID)).isFalse()
+    }
+
+    @Test
+    fun `GIVEN nothing remembered WHEN checked THEN no wallet is the first`() = runTest {
+        // Act
+        val actual = repository.isFirstMobileWallet(WALLET_ID)
+
+        // Assert
+        assertThat(actual).isFalse()
+    }
+
     private companion object {
         val WALLET_ID = UserWalletId("011")
         val OTHER_WALLET_ID = UserWalletId("022")

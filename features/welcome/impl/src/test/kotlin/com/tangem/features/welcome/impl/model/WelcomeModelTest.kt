@@ -9,6 +9,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -229,6 +230,38 @@ internal class WelcomeModelTest {
             // Assert
             coVerify(exactly = 1) { nonBiometricUnlockWalletUseCase(walletId, AnalyticsParam.ScreensSources.SignIn) }
             assertThat(sentEvents.filterIsInstance<SignInAnalyticsEvent.ButtonWallet>()).hasSize(1)
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN unlocked card and mobile wallets WHEN the card is tapped THEN signed in sent with counts`() =
+        runTest {
+            // Arrange
+            val hotWallet = mockk<UserWallet.Hot>()
+            every { coldWallet.walletId } returns walletId
+            every { coldWallet.isLocked } returns false
+            every { coldWallet.isImported } returns false
+            coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(coldWallet, hotWallet)
+            coEvery { isWalletBackedUpUseCase(coldWallet) } returns true
+            coEvery { getCompletedBackupsUseCase(coldWallet) } returns emptySet()
+            val model = createModel()
+            val onWalletClick = capturedOnWalletClick()
+            sentEvents.clear()
+
+            // Act
+            onWalletClick(walletId)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sentEvents.filterIsInstance<Basic.SignedIn>()).containsExactly(
+                Basic.SignedIn(
+                    signInType = AnalyticsParam.SignInType.NoSecurity,
+                    walletsCount = 2,
+                    mobileWalletsCount = 1,
+                    isImported = false,
+                    isBackedUp = true,
+                ),
+            )
             model.onDestroy()
         }
 

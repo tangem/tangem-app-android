@@ -172,6 +172,11 @@ internal class IntroductionCardScannerTest {
     fun `GIVEN the wallet saves WHEN a card is scanned THEN the sign-in is reported and the wallet opens`() = runTest {
         // Arrange
         coEvery { saveWalletUseCase(any(), any(), any()) } returns Unit.right()
+        coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(
+            mockk<UserWallet.Cold>(),
+            mockk<UserWallet.Hot>(),
+            mockk<UserWallet.Hot>(),
+        )
 
         var isLeavingReported = false
 
@@ -183,7 +188,8 @@ internal class IntroductionCardScannerTest {
         )
 
         // Assert
-        assertThat(sentEvents.filterIsInstance<Basic.SignedIn>()).hasSize(1)
+        val signedIn = sentEvents.filterIsInstance<Basic.SignedIn>().single()
+        assertThat(signedIn.params).containsAtLeast("Wallets Count", "3", "Mobile Wallets Count", "2")
         assertThat(isLeavingReported).isTrue()
         verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
     }

@@ -36,4 +36,9 @@ interface HotWalletRepository {
     fun isBalanceThresholdReached(userWalletId: UserWalletId): Flow<Boolean>
 
     suspend fun setBalanceThresholdReached(userWalletId: UserWalletId, isReached: Boolean)
+
+    /** Persists [userWalletId] as the first mobile wallet this install has had, unless one is persisted already */
+    suspend fun rememberFirstMobileWallet(userWalletId: UserWalletId)
+
+    suspend fun isFirstMobileWallet(userWalletId: UserWalletId): Boolean
 }

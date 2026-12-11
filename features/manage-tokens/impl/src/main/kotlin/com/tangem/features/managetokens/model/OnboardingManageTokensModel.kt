@@ -249,7 +249,7 @@ internal class OnboardingManageTokensModel @Inject constructor(
         },
     ) {
         val event = ManageTokensAnalyticEvent.TokenAdded(
-            tokensCount = manageTokensListManager.currenciesToAdd.value.values.sumOf { it.size },
+            currenciesToAdd = manageTokensListManager.currenciesToAdd.value,
             source = ManageTokensSource.ONBOARDING,
         )
         analyticsEventHandler.send(event)

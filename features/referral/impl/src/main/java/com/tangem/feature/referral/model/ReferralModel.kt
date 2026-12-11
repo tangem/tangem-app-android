@@ -89,7 +89,7 @@ internal class ReferralModel @Inject constructor(
     }
 
     init {
-        analyticsEventHandler.send(ReferralEvents.ReferralScreenOpened())
+        analyticsEventHandler.send(ReferralEvents.ReferralScreenOpened(source = params.source))
 
         combine(
             flow = referralData.filterNotNull().onEach(::selectAccount),

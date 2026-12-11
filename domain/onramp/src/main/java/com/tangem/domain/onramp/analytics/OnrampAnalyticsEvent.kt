@@ -123,12 +123,14 @@ sealed class OnrampAnalyticsEvent(
         private val providerName: String,
         private val currency: String,
         private val tokenSymbol: String,
+        private val blockchain: String,
         private val residence: String,
         private val paymentMethod: String,
     ) : OnrampAnalyticsEvent(
         event = "Buying In Progress Screen Opened",
         params = mapOf(
             TOKEN_PARAM to tokenSymbol,
+            BLOCKCHAIN to blockchain,
             PROVIDER to providerName,
             RESIDENCE to residence,
             "Currency Type" to currency,

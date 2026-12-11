@@ -129,7 +129,7 @@ internal class SupportDeepLinkHandlerTest {
         stack = listOf(
             WalletFeatureEntry,
             settingsUsedeskRoute,
-            ReferralFeatureEntry(userWalletId = USER_WALLET_ID),
+            ReferralFeatureEntry(userWalletId = USER_WALLET_ID, source = AnalyticsParam.ScreensSources.Deeplink),
         )
 
         // Act

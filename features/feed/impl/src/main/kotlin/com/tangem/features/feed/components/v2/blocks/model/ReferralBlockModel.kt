@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
@@ -181,7 +182,7 @@ internal class ReferralBlockModel @Inject constructor(
     private fun openReferral(walletId: UserWalletId) {
         isReferralScreenOpen = true
         router.pushZooming(
-            route = ReferralFeatureEntry(userWalletId = walletId),
+            route = ReferralFeatureEntry(userWalletId = walletId, source = AnalyticsParam.ScreensSources.Markets),
             sourceKey = ReferralBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

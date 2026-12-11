@@ -70,8 +70,12 @@ internal class PolymarketPriceIntervalTest {
             val actual = model.interval.historyQuery(lifetime, NOW)
 
             // Assert
-            val window = if (model.interval == MAX && lifetime.start != null) {
-                PolymarketPriceHistoryQuery.Window.Range(lifetime.start)
+            val useOpenRange = model.interval == MAX &&
+                model.age != null &&
+                !model.age.isNegative &&
+                model.age <= Duration.ofDays(14)
+            val window = if (useOpenRange) {
+                PolymarketPriceHistoryQuery.Window.Range(requireNotNull(lifetime.start))
             } else {
                 PolymarketPriceHistoryQuery.Window.Interval(model.resolved)
             }
@@ -79,12 +83,15 @@ internal class PolymarketPriceIntervalTest {
         }
 
         private fun provideTestModels() = listOf(
+            GridCase(MAX, Duration.ofMinutes(-5), MAX, 720),
             GridCase(MAX, Duration.ZERO, MAX, 1),
             GridCase(MAX, Duration.ofHours(6).minusSeconds(1), MAX, 1),
             GridCase(MAX, Duration.ofHours(6), MAX, 5),
             GridCase(MAX, Duration.ofDays(1), MAX, 15),
             GridCase(MAX, Duration.ofHours(84), MAX, 30),
             GridCase(MAX, Duration.ofDays(7), MAX, 60),
+            GridCase(MAX, Duration.ofDays(14), MAX, 60),
+            GridCase(MAX, Duration.ofDays(14).plusSeconds(1), MAX, 60),
             GridCase(MAX, Duration.ofDays(15), MAX, 180),
             GridCase(MAX, Duration.ofDays(30), MAX, 720),
             GridCase(SIX_HOURS, Duration.ofMinutes(30), HOUR, 1),
@@ -116,24 +123,159 @@ internal class PolymarketPriceIntervalTest {
             val actual = MAX.historyQuery(lifetime, NOW)
 
             // Assert
+            assertThat(actual).isEqualTo(PolymarketPriceHistoryQuery(model.expectedWindow, model.fidelity))
+        }
+
+        private fun provideTestModels() = listOf(
+            ClosedCase(
+                START.plus(Duration.ofHours(3)),
+                null,
+                PolymarketPriceHistoryQuery.Window.Range(START, START.plus(Duration.ofHours(3))),
+                5,
+            ),
+            ClosedCase(
+                START.plus(Duration.ofDays(6)),
+                NOW,
+                PolymarketPriceHistoryQuery.Window.Range(START, START.plus(Duration.ofDays(6))),
+                30,
+            ),
+            ClosedCase(
+                START.plus(Duration.ofDays(14)),
+                null,
+                PolymarketPriceHistoryQuery.Window.Range(START, START.plus(Duration.ofDays(14))),
+                60,
+            ),
+            ClosedCase(
+                START.plus(Duration.ofDays(14)).plusSeconds(1),
+                null,
+                PolymarketPriceHistoryQuery.Window.Interval(MAX),
+                720,
+            ),
+            ClosedCase(
+                START.plus(Duration.ofDays(20)),
+                null,
+                PolymarketPriceHistoryQuery.Window.Interval(MAX),
+                720,
+            ),
+            ClosedCase(
+                null,
+                START.plus(Duration.ofDays(2)),
+                PolymarketPriceHistoryQuery.Window.Interval(MAX),
+                720,
+            ),
+            ClosedCase(
+                null,
+                NOW.plus(Duration.ofDays(30)),
+                PolymarketPriceHistoryQuery.Window.Interval(MAX),
+                720,
+            ),
+            ClosedCase(
+                null,
+                null,
+                PolymarketPriceHistoryQuery.Window.Interval(MAX),
+                720,
+            ),
+            ClosedCase(
+                START.minusSeconds(1),
+                null,
+                PolymarketPriceHistoryQuery.Window.Interval(MAX),
+                720,
+            ),
+        )
+
+        @Test
+        fun `GIVEN recent closed market without confirmed close WHEN requesting MAX THEN bucket sizes from full open span`() {
+            // Arrange
+            val recentStart = NOW.minus(Duration.ofDays(10))
+            val lifetime = PolymarketMarketLifetime(
+                recentStart,
+                PolymarketMarketLifetime.Status.Closed(
+                    closedAt = null,
+                    scheduledEnd = recentStart.plus(Duration.ofHours(2)),
+                ),
+            )
+
+            // Act
+            val actual = MAX.historyQuery(lifetime, NOW)
+
+            // Assert
             assertThat(actual).isEqualTo(
                 PolymarketPriceHistoryQuery(
-                    PolymarketPriceHistoryQuery.Window.Range(START, model.expectedEnd),
-                    model.fidelity,
+                    PolymarketPriceHistoryQuery.Window.Range(recentStart, null),
+                    60,
                 ),
             )
         }
 
-        private fun provideTestModels() = listOf(
-            ClosedCase(START.plus(Duration.ofDays(6)), NOW, START.plus(Duration.ofDays(6)), 30),
-            ClosedCase(START.plus(Duration.ofDays(14)), null, START.plus(Duration.ofDays(14)), 60),
-            ClosedCase(START.plus(Duration.ofDays(14)).plusSeconds(1), null, null, 60),
-            ClosedCase(START.plus(Duration.ofDays(20)), null, null, 180),
-            ClosedCase(null, START.plus(Duration.ofDays(2)), null, 15),
-            ClosedCase(null, NOW.plus(Duration.ofDays(30)), null, 720),
-            ClosedCase(null, null, null, 720),
-            ClosedCase(START.minusSeconds(1), null, null, 1),
-        )
+        @Test
+        fun `GIVEN recent closed market with corrupt close before start WHEN requesting MAX THEN bucket sizes from full open span`() {
+            // Arrange
+            val recentStart = NOW.minus(Duration.ofDays(10))
+            val lifetime = PolymarketMarketLifetime(
+                recentStart,
+                PolymarketMarketLifetime.Status.Closed(
+                    closedAt = recentStart.minusSeconds(1),
+                    scheduledEnd = null,
+                ),
+            )
+
+            // Act
+            val actual = MAX.historyQuery(lifetime, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketPriceHistoryQuery(
+                    PolymarketPriceHistoryQuery.Window.Range(recentStart, null),
+                    60,
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN recent short closed market within retention WHEN requesting MAX THEN minute bucket is kept`() {
+            // Arrange
+            val recentStart = NOW.minus(Duration.ofDays(3))
+            val closedAt = recentStart.plus(Duration.ofHours(3))
+            val lifetime = PolymarketMarketLifetime(
+                recentStart,
+                PolymarketMarketLifetime.Status.Closed(closedAt = closedAt, scheduledEnd = null),
+            )
+
+            // Act
+            val actual = MAX.historyQuery(lifetime, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketPriceHistoryQuery(
+                    PolymarketPriceHistoryQuery.Window.Range(recentStart, closedAt),
+                    1,
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN 20-day closed market without confirmed close WHEN requesting MAX THEN interval fallback sizes from open span`() {
+            // Arrange
+            val start = NOW.minus(Duration.ofDays(20))
+            val lifetime = PolymarketMarketLifetime(
+                start,
+                PolymarketMarketLifetime.Status.Closed(
+                    closedAt = null,
+                    scheduledEnd = start.plus(Duration.ofHours(2)),
+                ),
+            )
+
+            // Act
+            val actual = MAX.historyQuery(lifetime, NOW)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketPriceHistoryQuery(
+                    PolymarketPriceHistoryQuery.Window.Interval(MAX),
+                    180,
+                ),
+            )
+        }
     }
 
     data class AvailabilityCase(val age: Duration?, val expected: List<PolymarketPriceInterval>)
@@ -146,7 +288,7 @@ internal class PolymarketPriceIntervalTest {
     data class ClosedCase(
         val closedAt: Instant?,
         val scheduledEnd: Instant?,
-        val expectedEnd: Instant?,
+        val expectedWindow: PolymarketPriceHistoryQuery.Window,
         val fidelity: Int,
     )
 

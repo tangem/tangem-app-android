@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.tangem.common.test.domain.card.MockScanResponseFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.card.configs.GenericCardConfig
@@ -56,7 +57,10 @@ internal class ReferralDeepLinkHandlerTest {
         handler.handle(createRequest())
 
         // Assert
-        val expectedRoute = ReferralFeatureEntry(userWalletId = model.userWallet.walletId)
+        val expectedRoute = ReferralFeatureEntry(
+            userWalletId = model.userWallet.walletId,
+            source = AnalyticsParam.ScreensSources.Deeplink,
+        )
         verify(exactly = if (model.isReferralOpened) 1 else 0) { router.push(expectedRoute, any()) }
     }
 

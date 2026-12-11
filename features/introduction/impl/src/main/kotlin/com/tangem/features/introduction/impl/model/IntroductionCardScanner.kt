@@ -17,6 +17,7 @@ import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.card.models.ScanConfig
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWalletId
@@ -153,10 +154,12 @@ internal class IntroductionCardScanner @Inject constructor(
                 }
             },
             ifRight = {
+                val userWallets = userWalletsListRepository.userWalletsSync()
                 analyticsEventHandler.send(
                     Basic.SignedIn(
                         signInType = AnalyticsParam.SignInType.Card,
-                        walletsCount = userWalletsListRepository.userWalletsSync().size,
+                        walletsCount = userWallets.size,
+                        mobileWalletsCount = userWallets.hotWalletsCount(),
                         isImported = userWallet.isImported,
                         isBackedUp = scanResponse.card.backupStatus?.isActive == true,
                     ),
