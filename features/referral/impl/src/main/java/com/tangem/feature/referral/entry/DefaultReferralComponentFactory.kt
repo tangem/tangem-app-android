@@ -14,7 +14,7 @@ internal class DefaultReferralComponentFactory @Inject constructor(
     override fun create(context: AppComponentContext, entry: ReferralFeatureEntry): ComposableContentComponent {
         return referralComponentFactory.create(
             context = context,
-            params = ReferralComponent.Params(entry.userWalletId),
+            params = ReferralComponent.Params(userWalletId = entry.userWalletId, source = entry.source),
         )
     }
 }

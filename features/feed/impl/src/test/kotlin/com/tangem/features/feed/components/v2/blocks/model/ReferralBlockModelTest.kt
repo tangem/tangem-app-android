@@ -1,6 +1,7 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Router
 import com.tangem.domain.card.CardTypesResolver
 import com.tangem.domain.card.common.util.cardTypesResolver
@@ -257,7 +258,7 @@ internal class ReferralBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = ReferralFeatureEntry(userWalletId = walletAId),
+                route = ReferralFeatureEntry(userWalletId = walletAId, source = AnalyticsParam.ScreensSources.Markets),
                 onComplete = any(),
             )
         }
@@ -326,7 +327,7 @@ internal class ReferralBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = ReferralFeatureEntry(userWalletId = walletBId),
+                route = ReferralFeatureEntry(userWalletId = walletBId, source = AnalyticsParam.ScreensSources.Markets),
                 onComplete = any(),
             )
         }

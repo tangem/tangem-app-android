@@ -143,6 +143,7 @@ dependencies {
     api(projects.features.polymarket.api)
     api(projects.features.promoBanners.api)
     api(projects.features.pushNotifications.api)
+    implementation(projects.features.referral.api)
     api(projects.features.send.api)
     implementation(projects.features.survey.api)
     api(projects.features.tangempay.details.api)

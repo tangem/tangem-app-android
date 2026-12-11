@@ -75,6 +75,7 @@ import com.tangem.feature.wallet.presentation.wallet.ui.components.common.Wallet
 import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletListContent
 import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletPagerIndicator
 import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletTopBar
+import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletTopBarAccessory
 import com.tangem.feature.wallet.presentation.wallet.ui.utils.lazyListStateMapSaver
 import com.tangem.features.feed.v2.FeedV2Component
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
@@ -94,7 +95,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @OptIn(ExperimentalDecomposeApi::class)
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LongMethod")
 @Composable
 internal fun WalletScreen(
     state: WalletScreenState,
@@ -103,6 +104,7 @@ internal fun WalletScreen(
     tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     modifier: Modifier = Modifier,
+    topBarAccessory: WalletTopBarAccessory? = null,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     shtorkaAutoOpen: ShtorkaAutoOpenController? = null,
@@ -170,6 +172,7 @@ internal fun WalletScreen(
         tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
         polymarketComponent = polymarketComponent,
         behavior = behavior,
+        topBarAccessory = topBarAccessory,
         isShtorkaBlurEnabled = isShtorkaBlurEnabled,
         isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
         shtorkaAutoOpen = shtorkaAutoOpen,
@@ -205,6 +208,7 @@ private fun WalletContent(
     behavior: TangemCollapsingAppBarBehavior,
     listStates: ImmutableMap<Int, LazyListState>,
     modifier: Modifier = Modifier,
+    topBarAccessory: WalletTopBarAccessory? = null,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     shtorkaAutoOpen: ShtorkaAutoOpenController? = null,
@@ -236,6 +240,7 @@ private fun WalletContent(
                 walletBalance = walletBalance,
                 isBalanceHidden = state.isHidingMode,
                 behavior = behavior,
+                accessory = topBarAccessory,
             )
         },
     ) { paddingValues, sheet ->

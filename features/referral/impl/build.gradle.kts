@@ -27,6 +27,8 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.common.ui)
     implementation(projects.common)
+    implementation(projects.core.configToggles)
+    implementation(projects.core.local)
 
     /** AndroidX */
     implementation(deps.androidx.annotation)

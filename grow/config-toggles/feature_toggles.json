@@ -118,5 +118,9 @@
     {
         "name": "AND_16409_STAKING_TX_VALIDATION_V2_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "TWI_1991_MAIN_REFERRAL_BUTTON_ENABLED",
+        "version": "6.13"
     }
 ]

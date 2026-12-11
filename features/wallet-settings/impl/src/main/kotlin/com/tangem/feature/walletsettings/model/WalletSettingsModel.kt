@@ -374,7 +374,7 @@ internal class WalletSettingsModel @Inject constructor(
 
     private fun onReferralClick(userWallet: UserWallet) {
         demoModeGuard.runUnlessDemo(userWallet) {
-            pushRoute(ReferralFeatureEntry(userWallet.walletId))
+            pushRoute(ReferralFeatureEntry(userWallet.walletId, AnalyticsParam.ScreensSources.WalletSettings))
         }
     }
 

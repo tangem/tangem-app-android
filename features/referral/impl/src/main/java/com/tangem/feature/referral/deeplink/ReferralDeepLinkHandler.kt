@@ -1,5 +1,6 @@
 package com.tangem.feature.referral.deeplink
 
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.card.common.util.cardTypesResolver
@@ -23,7 +24,10 @@ internal class ReferralDeepLinkHandler @Inject constructor(
             ifRight = { userWallet ->
                 if (userWallet.hasReferralProgram()) {
                     request.router.push(
-                        ReferralFeatureEntry(userWalletId = userWallet.walletId),
+                        ReferralFeatureEntry(
+                            userWalletId = userWallet.walletId,
+                            source = AnalyticsParam.ScreensSources.Deeplink,
+                        ),
                     )
                 }
             },

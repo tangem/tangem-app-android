@@ -115,7 +115,7 @@ internal class ReferralBlockComponent(
 }
 
 /** Fixed in the copy by design — the programme's award is not read from the backend here. */
-private const val REFERRAL_AWARD = "$5"
+private const val REFERRAL_AWARD = "$10"
 
 @Composable
 private fun ReferralIcon() {

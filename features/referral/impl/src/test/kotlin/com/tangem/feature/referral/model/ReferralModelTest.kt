@@ -6,6 +6,8 @@ import com.tangem.common.test.domain.card.MockScanResponseFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.common.ui.alerts.demoModeDialogMessage
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.Router
@@ -15,6 +17,7 @@ import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.demo.models.DemoConfig
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.feature.referral.analytics.ReferralEvents
 import com.tangem.feature.referral.api.ReferralComponent
 import com.tangem.feature.referral.domain.ReferralInteractor
 import com.tangem.feature.referral.domain.models.DiscountType
@@ -48,6 +51,7 @@ internal class ReferralModelTest {
     private val uiMessageSender: UiMessageSender = mockk()
     private val referralInteractor: ReferralInteractor = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val portfolioSelectorController: PortfolioSelectorController = mockk(relaxed = true) {
         every { isAccountMode } returns flowOf(false)
         every { selectedAccountsSync } returns setOf(mockk())
@@ -76,13 +80,34 @@ internal class ReferralModelTest {
             model.onDestroy()
         }
 
-    private fun TestScope.createModel() = ReferralModel(
-        paramsContainer = MutableParamsContainer(ReferralComponent.Params(userWalletId = demoWallet.walletId)),
+    @Test
+    fun `GIVEN source in params WHEN model created THEN screen opened sent with that source`() = runTest {
+        // Arrange
+        every { getUserWalletUseCase(demoWallet.walletId) } returns demoWallet.right()
+        coEvery { referralInteractor.getReferralStatus(demoWallet.walletId) } returns nonParticipantData
+
+        // Act
+        val model = createModel(source = AnalyticsParam.ScreensSources.Main)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(ReferralEvents.ReferralScreenOpened(source = AnalyticsParam.ScreensSources.Main))
+        }
+        model.onDestroy()
+    }
+
+    private fun TestScope.createModel(
+        source: AnalyticsParam.ScreensSources = AnalyticsParam.ScreensSources.WalletSettings,
+    ) = ReferralModel(
+        paramsContainer = MutableParamsContainer(
+            ReferralComponent.Params(userWalletId = demoWallet.walletId, source = source),
+        ),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         portfolioSelectorController = portfolioSelectorController,
         portfolioFetcherFactory = mockk(relaxed = true),
         referralInteractor = referralInteractor,
-        analyticsEventHandler = mockk(relaxed = true),
+        analyticsEventHandler = analyticsEventHandler,
         shareManager = mockk(relaxed = true),
         urlOpener = mockk(relaxed = true),
         getUserWalletUseCase = getUserWalletUseCase,
