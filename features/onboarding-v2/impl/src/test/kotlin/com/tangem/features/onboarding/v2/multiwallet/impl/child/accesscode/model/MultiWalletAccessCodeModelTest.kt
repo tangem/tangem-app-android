@@ -199,6 +199,23 @@ internal class MultiWalletAccessCodeModelTest {
         }
 
     @Test
+    fun `GIVEN edge spaces warning shown WHEN back to intro and the same code entered THEN warning shown again`() =
+        runTest {
+            // Arrange
+            every { cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled } returns true
+            val model = createModel()
+            model.enterFirstCode(" $FIRST_CODE")
+
+            // Act
+            model.onBack()
+            model.enterFirstCode(" $FIRST_CODE")
+
+            // Assert
+            assertThat(model.uiState.value.step).isEqualTo(Step.AccessCode)
+            assertThat(model.uiState.value.hasEdgeSpacesWarning).isTrue()
+        }
+
+    @Test
     fun `GIVEN edge spaces toggle on WHEN code of spaces only THEN too short error`() = runTest {
         // Arrange
         every { cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled } returns true

@@ -62,6 +62,7 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
                 modelScope.launch { onDismiss.emit(Unit) }
             }
             MultiWalletAccessCodeUM.Step.AccessCode -> {
+                edgeSpacesWarnedCode = null
                 _uiState.update { state ->
                     state.copy(
                         step = MultiWalletAccessCodeUM.Step.Intro,
