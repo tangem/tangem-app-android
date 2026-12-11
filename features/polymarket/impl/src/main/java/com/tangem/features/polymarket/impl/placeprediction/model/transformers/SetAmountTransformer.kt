@@ -18,6 +18,11 @@ internal class SetAmountTransformer(
         val isQuotable = newState.enteredAmount() != null && !newState.isBelowMinAmount()
         return newState.copy(
             quote = if (isQuotable) QuoteUM.Loading else QuoteUM.Empty,
+            market = if (newState.priceError == null) {
+                newState.market.copy(isPriceUnavailable = false)
+            } else {
+                newState.market
+            },
         ).recomputeGate()
     }
 }

@@ -852,6 +852,58 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
+        fun `GIVEN a failed buy quote dashed the price WHEN amount changed THEN header shows the last price`() = runTest {
+            // Arrange
+            coEvery { getQuoteUseCase(any(), request = any()) } returnsMany listOf(
+                createQuote().copy(averagePrice = BigDecimal("0.61")).right(),
+                PredictionOrderQuoteError.Network.left(),
+            )
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+            model.onResume()
+            model.onAmountChange(value = "10")
+            advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+            val priced = model.uiState.value.market
+            advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS + 1)
+            val failed = model.uiState.value.market
+
+            // Act
+            model.onAmountChange(value = "12")
+
+            // Assert
+            val state = model.uiState.value
+            assertThat(failed.priceLabel()).isEqualTo(DASH_SIGN)
+            assertThat(state.quote).isEqualTo(QuoteUM.Loading)
+            assertThat(state.market).isEqualTo(priced)
+            assertThat(state.market.priceLabel()).isEqualTo("61¢")
+
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a failed price request dashed the price WHEN amount changed THEN header price stays dashed`() =
+            runTest {
+                // Arrange
+                coEvery { getPriceUseCase(assetId = any(), side = any()) } returns
+                    PredictionPriceError.MarketClosed.left()
+                val model = createAmountModel(testScope = this)
+                advanceUntilIdle()
+                model.onResume()
+                advanceTimeBy(delayTimeMillis = 1)
+
+                // Act
+                model.onAmountChange(value = "10")
+
+                // Assert
+                val state = model.uiState.value
+                assertThat(state.priceError).isNotNull()
+                assertThat(state.market.isPriceUnavailable).isTrue()
+                assertThat(state.market.priceLabel()).isEqualTo(DASH_SIGN)
+
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN a priced quote WHEN liquidity disappears and returns THEN header price hidden and restored`() =
             runTest {
                 // Arrange
