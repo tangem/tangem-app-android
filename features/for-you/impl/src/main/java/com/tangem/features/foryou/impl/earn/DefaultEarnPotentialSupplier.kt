@@ -112,19 +112,17 @@ internal data class EarnHolding(val isActive: Boolean, val idleYearlyRewards: Bi
 /**
  * An active holding can still keep part of its balance idle — a stake next to a free balance, a Yield Mode token
  * with funds not supplied yet — and only that part is counted. What would bring less than a cent a year, like a
- * fee reserve, is left out so it can't keep the card up forever.
+ * fee reserve or dust, is left out so it can't keep the card up forever or promise "less than a cent".
  */
 internal fun EarnApyInfo.toHolding(status: CryptoCurrencyStatus): EarnHolding {
-    if (!isActive) return EarnHolding(isActive = false, idleYearlyRewards = potentialRewards.orZero())
+    if (!isActive) return EarnHolding(isActive = false, idleYearlyRewards = potentialRewards?.countedRewards())
 
     // An idle balance without a rate is still idle: the card stays, it just can't count it
     val idleFiatAmount = status.idleFiatAmount() ?: return EarnHolding(isActive = true, idleYearlyRewards = null)
-    val idleRewards = idleFiatAmount.multiply(apy.orZero())
-    return EarnHolding(
-        isActive = true,
-        idleYearlyRewards = if (idleRewards < MIN_COUNTED_REWARDS) BigDecimal.ZERO else idleRewards,
-    )
+    return EarnHolding(isActive = true, idleYearlyRewards = idleFiatAmount.multiply(apy.orZero()).countedRewards())
 }
+
+private fun BigDecimal.countedRewards(): BigDecimal = if (this < MIN_COUNTED_REWARDS) BigDecimal.ZERO else this
 
 /**
  * The balance not working yet. Stakes, lending and vault positions sit on top of `amount`, so `amount` is all idle;
@@ -147,7 +145,7 @@ private fun CryptoCurrencyStatus.idleFiatAmount(): BigDecimal? {
 
 /** Earn-eligible holdings summed up into an [EarnPotential]. */
 internal fun List<EarnHolding>.toEarnPotential(): EarnPotential {
-    val canEarnMore = filter { !it.isActive || it.idleYearlyRewards == null || it.idleYearlyRewards.signum() > 0 }
+    val canEarnMore = filter { it.idleYearlyRewards == null || it.idleYearlyRewards.signum() > 0 }
     val isEarning = any { it.isActive }
 
     return when {
