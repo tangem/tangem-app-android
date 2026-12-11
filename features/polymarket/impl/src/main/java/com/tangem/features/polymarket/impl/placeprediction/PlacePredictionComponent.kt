@@ -24,11 +24,9 @@ import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsAction
-import com.tangem.features.polymarket.impl.placeprediction.amount.PlacePredictionAmountComponent
 import com.tangem.features.polymarket.impl.placeprediction.order.PlacePredictionOrderComponent
 import com.tangem.features.polymarket.impl.placeprediction.slippage.PlacePredictionSlippageComponent
 import com.tangem.features.polymarket.impl.placeprediction.status.PlacePredictionStatusComponent
-import com.tangem.features.polymarket.impl.placeprediction.summary.PlacePredictionSummaryComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import java.math.BigDecimal
 
@@ -36,7 +34,6 @@ internal class PlacePredictionComponent(
     appComponentContext: AppComponentContext,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val params: Params,
-    isQuickOrderEnabled: Boolean,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val stackNavigation = StackNavigation<PlacePredictionRoute>()
@@ -50,7 +47,7 @@ internal class PlacePredictionComponent(
         key = "placePredictionStack",
         source = stackNavigation,
         serializer = null,
-        initialConfiguration = if (isQuickOrderEnabled) PlacePredictionRoute.Order else PlacePredictionRoute.Amount,
+        initialConfiguration = PlacePredictionRoute.Order,
         handleBackButton = false,
         childFactory = { configuration, factoryContext ->
             getChildComponent(
@@ -83,18 +80,12 @@ internal class PlacePredictionComponent(
         configuration: PlacePredictionRoute,
         factoryContext: AppComponentContext,
     ): ComposableContentComponent = when (configuration) {
-        is PlacePredictionRoute.Amount -> PlacePredictionAmountComponent(
-            appComponentContext = factoryContext,
-            params = params,
-            tokenReceiveComponentFactory = tokenReceiveComponentFactory,
-        )
         is PlacePredictionRoute.Order -> PlacePredictionOrderComponent(
             appComponentContext = factoryContext,
             params = params,
             tokenReceiveComponentFactory = tokenReceiveComponentFactory,
         )
         is PlacePredictionRoute.Slippage -> PlacePredictionSlippageComponent(factoryContext, configuration)
-        is PlacePredictionRoute.Summary -> PlacePredictionSummaryComponent(factoryContext, configuration.order)
         is PlacePredictionRoute.Status -> PlacePredictionStatusComponent(factoryContext, configuration)
     }
 

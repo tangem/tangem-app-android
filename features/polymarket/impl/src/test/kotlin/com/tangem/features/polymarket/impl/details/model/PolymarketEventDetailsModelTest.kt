@@ -376,10 +376,10 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN a live event and fast orders WHEN outcome clicked THEN the quick order opens`() = runTest {
+    fun `GIVEN a live event WHEN outcome clicked THEN the quick order opens`() = runTest {
         // Arrange
         coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
-        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        val model = createModel(testScope = this, sportsEnabled = true)
         advanceUntilIdle()
 
         // Act
@@ -403,37 +403,11 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN a live event and fast orders off WHEN outcome clicked THEN the order screen opens`() = runTest {
-        // Arrange
-        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
-        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = false)
-        advanceUntilIdle()
-
-        // Act
-        model.market().outcomes.single().onClick()
-
-        // Assert
-        verify {
-            router.push(
-                route = PolymarketRoute.PlacePrediction(
-                    userWalletId = UserWalletId("011"),
-                    eventId = "event-1",
-                    marketId = "market-1",
-                    assetId = "asset-1",
-                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
-                ),
-                onComplete = any(),
-            )
-        }
-        assertThat(quickOrders?.configuration).isNull()
-    }
-
-    @Test
-    fun `GIVEN fast orders on and a held live outcome WHEN cashed out THEN the quick sale opens`() = runTest {
+    fun `GIVEN a held live outcome WHEN cashed out THEN the quick sale opens`() = runTest {
         // Arrange
         holdLiveOutcome()
         coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
-        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        val model = createModel(testScope = this, sportsEnabled = true)
         advanceUntilIdle()
         model.onResume()
         runCurrent()
@@ -465,7 +439,7 @@ internal class PolymarketEventDetailsModelTest {
         // Arrange
         holdLiveOutcome()
         coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
-        val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+        val model = createModel(testScope = this, sportsEnabled = true)
         advanceUntilIdle()
         model.onResume()
         runCurrent()
@@ -492,7 +466,7 @@ internal class PolymarketEventDetailsModelTest {
                 createLiveEvent().right(),
                 createLiveEvent().copy(isLive = false).right(),
             )
-            val model = createModel(testScope = this, sportsEnabled = true, fastOrdersEnabled = true)
+            val model = createModel(testScope = this, sportsEnabled = true)
             model.onResume()
             runCurrent()
             assertThat(model.market().bets).isNotEmpty()
@@ -539,36 +513,6 @@ internal class PolymarketEventDetailsModelTest {
             model.onPause()
         }
 
-    @Test
-    fun `GIVEN fast orders off and a held live outcome WHEN cashed out THEN the sale screen opens`() = runTest {
-        // Arrange
-        holdLiveOutcome()
-        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
-        val model = createModel(testScope = this, sportsEnabled = true)
-        advanceUntilIdle()
-        model.onResume()
-        runCurrent()
-        val content = model.uiState.value as PolymarketEventDetailsUM.Content
-
-        // Act
-        content.onCashOutClick(content.activeMarkets.single().bets.single())
-
-        // Assert
-        verify {
-            router.push(
-                route = PolymarketRoute.ClosePosition(
-                    userWalletId = UserWalletId("011"),
-                    positionId = LIVE_POSITION,
-                    marketId = "market-1",
-                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
-                ),
-                onComplete = any(),
-            )
-        }
-        model.onPause()
-    }
-
     @ParameterizedTest
     @CsvSource("false, true", "true, false")
     fun `GIVEN sports off or not live WHEN resumed THEN no positions AND the order screen opens`(
@@ -578,7 +522,7 @@ internal class PolymarketEventDetailsModelTest {
         // Arrange
         holdLiveOutcome()
         coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().copy(isLive = isLive).right()
-        val model = createModel(testScope = this, sportsEnabled = sportsEnabled, fastOrdersEnabled = true)
+        val model = createModel(testScope = this, sportsEnabled = sportsEnabled)
         advanceUntilIdle()
         model.onResume()
         runCurrent()
@@ -1511,7 +1455,6 @@ internal class PolymarketEventDetailsModelTest {
         kind: PolymarketEventKind? = null,
         cryptoUpDownEnabled: Boolean = false,
         sportsEnabled: Boolean = false,
-        fastOrdersEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
             paramsContainer = MutableParamsContainer(
@@ -1538,7 +1481,6 @@ internal class PolymarketEventDetailsModelTest {
                 every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatchEnabled
                 every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
                 every { isPolymarketSportsEnabled } returns sportsEnabled
-                every { isPolymarketFastOrdersEnabled } returns fastOrdersEnabled
             },
             getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },

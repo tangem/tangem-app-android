@@ -187,7 +187,6 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
         PlacePredictionComponent(
             appComponentContext = factoryContext,
             tokenReceiveComponentFactory = tokenReceiveComponentFactory,
-            isQuickOrderEnabled = polymarketFeatureToggles.isPolymarketFastOrdersEnabled,
             params = when (configuration) {
                 is PolymarketRoute.ClosePosition -> PlacePredictionComponent.Params.Sell(
                     userWalletId = configuration.userWalletId,

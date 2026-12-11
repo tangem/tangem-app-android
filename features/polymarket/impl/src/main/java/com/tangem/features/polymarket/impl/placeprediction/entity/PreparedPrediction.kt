@@ -8,7 +8,7 @@ import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import java.math.BigDecimal
 
 /**
- * The conditions accepted on Amount, shared by the summary display and the signing request.
+ * The conditions accepted for an order, shared by the status screen and the signing request.
  *
  * @property closesAtMillis end of the order's crypto Up/Down window by the backend's clock: the order is neither
  *  signed nor sent from that moment on

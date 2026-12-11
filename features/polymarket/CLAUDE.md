@@ -23,8 +23,6 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - `TWI_1996_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` alone switches the crypto Up/Down event screen with its price
   stream and quotes, as on iOS. An event is Up/Down by its `cryptoWindow`, never by `eventType`, which is
   `crypto` for every crypto event.
-- `TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED` (`isPolymarketFastOrdersEnabled`) picks the order flow and gates
-  session keys.
 - The feed's Predictions block is gated by Amplitude `twi_1576_polymarket = on`. Accounts, balances and the
   wallet-screen row are not gated.
 
@@ -65,10 +63,10 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   and withdraw.
 - Main returns to the gate the moment the stored credentials are gone, so an `Unauthorized` placement shows no
   dialog: the gate explains it.
-- Welcome offers fast trading with the same tap: a switch, on by default, shown only with fast orders on;
-  Reconnect has none. What the run brings goes to `PolymarketOnboardingFastTradingHandover` before Main opens: a
-  signed authorization is sent silently in the background; anything else is a failure the root model reports
-  with a modal over Main, not over the story, unless fast trading already works.
+- Welcome offers fast trading with the same tap: a switch, on by default; Reconnect has none. What the run brings
+  goes to `PolymarketOnboardingFastTradingHandover` before Main opens: a signed authorization is sent silently in
+  the background; anything else is a failure the root model reports with a modal over Main, not over the story,
+  unless fast trading already works.
 
 ## Main screen
 
@@ -83,15 +81,13 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 
 ## Order flow
 
-- Three presentations share the quote engine, the submitter and the button style, so a change there reaches all
-  of them. Two are screens, chosen once per opening by the fast-orders toggle and ending in the shared result
-  screen: the single-step Order (on) and the legacy Amount → Summary (off). The third is the quick order
-  (`quickorder/`): a sheet with a model of its own, over the crypto Up/Down screen and from a crypto Up/Down card
-  (Main, Category, Search) whatever that toggle says. With fast orders on it also opens over the match screen and,
-  with sports on too, over the generic screen of a live event and from a live game card (Main, Category, Search). It
-  ends in a toast and the screen underneath; only an order whose fill is not known yet is reported inside the
-  sheet. A market without a window has no countdown or expiry: a closed one shows MarketClosed, as the order
-  screens do.
+- Two presentations share the quote engine, the submitter and the button style, so a change there reaches both.
+  The single-step Order screen ends in the shared result screen. The quick order (`quickorder/`) is a sheet with a
+  model of its own, over the crypto Up/Down screen, from a crypto Up/Down card (Main, Category, Search) and over the
+  match screen; with sports on it also opens over the generic screen of a live event and from a live game card
+  (Main, Category, Search). It ends in a toast and the screen underneath; only an order whose fill is not known yet
+  is reported inside the sheet. A market without a window has no countdown or expiry: a closed one shows
+  MarketClosed, as the order screen does.
 - The button shows the signer: card/hold signs with the owner only, plain with the session key only. A plain
   button that cannot sign falls back to the owner button and signs nothing.
 - The place button stays disabled until the signer is known, so its style never changes under a finger.

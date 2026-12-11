@@ -114,7 +114,6 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         router = router,
         messageSender = messageSender,
         regionAccess = regionAccess,
-        isQuickOrderEnabled = { polymarketFeatureToggles.isPolymarketFastOrdersEnabled },
         orderOrigin = PredictionsAnalytics.Origin.eventDetails(params.analyticsOrigin.category),
     )
     val quickOrderNavigation = orders.quickOrderNavigation

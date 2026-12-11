@@ -16,17 +16,12 @@ import kotlinx.collections.immutable.toImmutableList
 internal fun ManagedCryptoCurrency.Token.toUiNetworksModel(
     isExpanded: Boolean,
     isItemsEditable: Boolean,
-    isNetworksRankingEnabled: Boolean,
     updates: CurrencyUpdates,
     onSelectedStateChange: (SourceNetwork, Boolean) -> Unit,
     onLongTap: (SourceNetwork) -> Unit,
 ): NetworksUM {
     return if (isExpanded) {
-        val displayedNetworks = if (isNetworksRankingEnabled) {
-            availableNetworks.rankedForDisplay { it.rank }
-        } else {
-            availableNetworks
-        }
+        val displayedNetworks = availableNetworks.rankedForDisplay { it.rank }
         NetworksUM.Expanded(
             networks = displayedNetworks.map { sourceNetwork ->
                 val isSelectedByDefault = sourceNetwork.network in addedIn

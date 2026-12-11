@@ -74,7 +74,6 @@ internal class DefaultPolymarketComponentTest {
             PolymarketModel::class.java to Provider<Model> {
                 PolymarketModel(
                     paramsContainer = paramsContainers.last(),
-                    featureToggles = mockk(relaxed = true),
                     observeSessionKeyOutcome = mockk(relaxed = true),
                     observeSessionKeyOperation = mockk(relaxed = true),
                     acknowledgeSessionKeyOutcome = mockk(relaxed = true),

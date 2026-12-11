@@ -31,7 +31,6 @@ internal class PolymarketFeedOrders(
         router = router,
         messageSender = messageSender,
         regionAccess = regionAccess,
-        isQuickOrderEnabled = { true },
     )
 
     val quickOrderNavigation = orders.quickOrderNavigation
@@ -82,7 +81,7 @@ internal class PolymarketFeedOrders(
     }
 
     private fun opensAsQuickOrder(event: PolymarketEvent, game: PolymarketSportsState.Game): Boolean {
-        if (!toggles.isPolymarketFastOrdersEnabled || !toggles.isPolymarketSportsEnabled) return false
+        if (!toggles.isPolymarketSportsEnabled) return false
         val match = event.kind as? PolymarketEventKind.Match
         val hasMatchScreen = match != null && toggles.isMatchScreenEnabled(match.sport)
         return hasMatchScreen || game.isLive && !game.isEnded

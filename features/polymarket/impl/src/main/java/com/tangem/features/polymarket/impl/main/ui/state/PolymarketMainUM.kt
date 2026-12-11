@@ -31,7 +31,6 @@ internal data class PolymarketMainUM(
     val pendingScrollPosition: PolymarketFeedScrollPosition? = null,
     val isAwaitingFunds: Boolean = false,
     val isRegionRestricted: Boolean = false,
-    val isFastTradingSettingsAvailable: Boolean = false,
     val isHowItWorksAvailable: Boolean = false,
     val fastTradingBanner: PolymarketFastTradingBannerUM? = null,
 )

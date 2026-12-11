@@ -11,8 +11,6 @@ import com.tangem.domain.tangempay.model.TangemPayOrderInfo
 import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.domain.tangempay.repository.TangemPayIssueCardRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.features.tangempay.TangemPayFeatureToggles
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
@@ -40,21 +38,19 @@ class RestoreActiveCardOrdersUseCase(
     private val customerOrderRepository: CustomerOrderRepository,
     private val issueCardRepository: TangemPayIssueCardRepository,
     private val startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val appCoroutineScope: AppCoroutineScope,
 ) {
     suspend operator fun invoke(userWalletId: UserWalletId): Either<TangemPayApiError, Unit> = either {
-        val restoredOrderTypes = restoredOrderTypes()
         val orders = catch(
             block = {
                 customerOrderRepository.findOrders(
                     userWalletId = userWalletId,
-                    types = restoredOrderTypes,
+                    types = OrderType.issueCardTypes,
                     statuses = OrderStatus.activeStatuses,
                 ).bind()
             },
             catch = { handleError(it) },
-        ).filter { it.status.isActive && it.type in restoredOrderTypes }
+        ).filter { it.status.isActive && it.type in OrderType.issueCardTypes }
 
         orders.forEach { order ->
             if (order.type.isIssuing) {
@@ -75,24 +71,8 @@ class RestoreActiveCardOrdersUseCase(
         }
     }
 
-    private fun restoredOrderTypes(): Set<OrderType> {
-        return if (tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) {
-            OrderType.issueCardTypes
-        } else {
-            OrderType.issueCardTypes + PLASTIC_ORDER_TYPES
-        }
-    }
-
     private fun Raise<TangemPayApiError>.handleError(throwable: Throwable): Nothing {
         TangemLogger.e("Error in RestoreActiveCardOrdersUseCase", throwable)
         raise(TangemPayApiError.Unspecified)
-    }
-
-    private companion object {
-        @RemoveWithToggle(toggleName = "AND_19789_ORDER_FRAMEWORK_PLASTIC_ENABLED")
-        val PLASTIC_ORDER_TYPES = setOf(
-            OrderType.CARD_REISSUE_PLASTIC_RAIN,
-            OrderType.CARD_ACTIVATION_PLASTIC_RAIN,
-        )
     }
 }

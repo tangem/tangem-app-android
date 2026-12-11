@@ -1014,7 +1014,6 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN a prepared session key signing WHEN the plain button is tapped THEN the prepared signing is confirmed`() =
         runSheetTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             sessionKeyWindow.value = SIGNING_WINDOW
             coEvery {
                 confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
@@ -1037,7 +1036,6 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN the signing window closed WHEN the plain button is tapped THEN no prepared signing is passed`() =
         runSheetTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             sessionKeyWindow.value = SIGNING_WINDOW
             coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
             val model = openSheet()

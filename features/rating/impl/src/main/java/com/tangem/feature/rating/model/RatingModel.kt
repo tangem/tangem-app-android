@@ -10,7 +10,6 @@ import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.TangemToastMessage
-import com.tangem.feature.rating.toggles.RatingFeatureToggles
 import com.tangem.feature.rating.ui.RatingFeedbackBS
 import com.tangem.feature.rating.ui.RatingUM
 import com.tangem.feature.swap.domain.SwapFeedbackUseCase
@@ -35,16 +34,9 @@ internal class RatingModel @Inject constructor(
     private val swapFeedbackUseCase: SwapFeedbackUseCase,
     private val uiMessageSender: UiMessageSender,
     private val appCoroutineScope: AppCoroutineScope,
-    ratingFeatureToggles: RatingFeatureToggles,
 ) : Model() {
 
     private val params: RatingComponent.Params = paramsContainer.require()
-
-    /**
-     * Read once, so a screen never switches between the inline stars and the button while it is open.
-     * In this mode the rating is known only from the local store: the survey vendor is called solely on submit.
-     */
-    val isRateExperienceButtonEnabled: Boolean = ratingFeatureToggles.isRateExperienceButtonEnabled
 
     val state: StateFlow<RatingUM>
         field = MutableStateFlow(
@@ -57,21 +49,14 @@ internal class RatingModel @Inject constructor(
         )
 
     init {
-        if (isRateExperienceButtonEnabled) {
-            subscribeOnRatingUpdates()
-        } else {
-            modelScope.launch {
-                swapFeedbackUseCase.ensureLoaded(params.txExternalId)
-                subscribeOnRatingUpdates()
-            }
-        }
+        subscribeOnRatingUpdates()
     }
 
     fun onRatingSelected(rating: Int) {
         state.update { current ->
             val ratingState = current.state as? RatingUM.RatingState.Unrated ?: return@update current
             val openContent = current.feedbackBottomSheet.content as? RatingFeedbackBS
-            val feedbackBottomSheet = if (isRateExperienceButtonEnabled && openContent != null) {
+            val feedbackBottomSheet = if (openContent != null) {
                 // The stars live inside the open sheet, so changing them must keep the text typed so far
                 current.feedbackBottomSheet.copy(content = openContent.copy(selectedRating = rating))
             } else {
@@ -86,7 +71,7 @@ internal class RatingModel @Inject constructor(
 
     fun onRateExperienceClick() {
         state.update { current ->
-            if (!isRateExperienceButtonEnabled || current.state !is RatingUM.RatingState.Unrated) {
+            if (current.state !is RatingUM.RatingState.Unrated) {
                 return@update current
             }
             if ((current.feedbackBottomSheet.content as? RatingFeedbackBS)?.isSubmitting == true) {
@@ -106,8 +91,7 @@ internal class RatingModel @Inject constructor(
             .launchIn(modelScope)
     }
 
-    // A null means nothing is stored: either the remote load finished without storing anything (inline stars)
-    // or the swap was never rated from this device (button). Either way the user is offered the rating.
+    // The rating is known only from the local store, so a null means the swap was never rated from this device
     private fun toRatingState(entry: SwapRating?): RatingUM.RatingState {
         return when (entry) {
             is SwapRating.Rated -> RatingUM.RatingState.AlreadyRated(entry.rating)
@@ -169,7 +153,7 @@ internal class RatingModel @Inject constructor(
             swapFeedbackUseCase.submit(submitParams)
                 .onRight {
                     applyRatingState(RatingUM.RatingState.AlreadyRated(rating = selectedRating))
-                    if (isRateExperienceButtonEnabled) showFeedbackSentToast()
+                    showFeedbackSentToast()
                 }
                 .onLeft { error ->
                     TangemLogger.e("RatingModel: failed to submit swap feedback: $error")

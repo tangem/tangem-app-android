@@ -288,7 +288,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     fun youSwapAccount(accountName: String): KNode = child {
         hasTestTag(SwapTokenScreenTestTags.SWAP_BLOCK_HEADER)
-        hasAnyDescendant(withText(getResourceString(R.string.swapping_from_account_title)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.swapping_from_account_title)))
         hasAnyDescendant(withText(accountName))
         useUnmergedTree = true
     }

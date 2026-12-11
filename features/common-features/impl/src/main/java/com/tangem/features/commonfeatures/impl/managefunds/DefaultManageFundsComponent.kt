@@ -12,7 +12,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -23,12 +22,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.*
-import com.tangem.core.ui.ds.topbar.TangemTopBar
-import com.tangem.core.ui.ds.topbar.TangemTopBarType
-import com.tangem.core.ui.ds2.button.TangemButton
-import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
@@ -36,7 +30,6 @@ import com.tangem.core.ui.ds2.modal.reportMeasuredHeight
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemeRedesign
-import com.tangem.core.ui.test.BaseBottomSheetTestTags
 import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenComponent
 import com.tangem.features.commonfeatures.api.managefunds.ManageFundsComponent
 import com.tangem.features.commonfeatures.impl.managefunds.model.ManageFundsModel
@@ -44,7 +37,6 @@ import com.tangem.features.commonfeatures.impl.managefunds.model.uiSpec
 import com.tangem.features.commonfeatures.impl.tokenactions.TokenActionsComponent
 import com.tangem.features.commonfeatures.impl.userportfolio.UserPortfolioComponent
 import com.tangem.features.jointaccount.slotbusy.JointOperationSlotBusyComponent
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -57,13 +49,9 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
     tokenActionsComponentFactory: TokenActionsComponent.Factory,
     userPortfolioComponentFactory: UserPortfolioComponent.Factory,
     jointOperationSlotBusyComponentFactory: JointOperationSlotBusyComponent.Factory,
-    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : AppComponentContext by appComponentContext, ManageFundsComponent {
 
     private val model: ManageFundsModel = getOrCreateModel(params)
-
-    // The Add token flow inside is a DS3 modal under this toggle; a legacy sheet's dialog window would cover it
-    private val isDs3Modal = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     private val isCompactTokenActions: Boolean = params.launchMode is ManageFundsComponent.LaunchMode.TokenActionsOnly
 
@@ -142,11 +130,7 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
         }
 
         TangemThemeRedesign {
-            if (isDs3Modal) {
-                ManageFundsModal(route = route, canGoBack = canGoBack)
-            } else {
-                ManageFundsLegacySheet(route = route, canGoBack = canGoBack)
-            }
+            ManageFundsModal(route = route, canGoBack = canGoBack)
             jointSlotBusy.child?.instance?.BottomSheet()
         }
     }
@@ -180,46 +164,6 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
                     is ManageFundsComponent.LaunchMode.TokenActionsOnly -> Modifier.reportMeasuredHeight()
                 }
                 ManageFundsAnimatedContent(route = route, modifier = heightModifier)
-            },
-        )
-    }
-
-    @Composable
-    private fun ManageFundsLegacySheet(route: ManageFundsModel.UiRoute, canGoBack: Boolean) {
-        TangemBottomSheet<TangemBottomSheetConfigContent.Empty>(
-            onBack = if (canGoBack) model::onBack else ::dismiss,
-            config = TangemBottomSheetConfig(
-                isShown = true,
-                onDismissRequest = ::dismiss,
-                content = TangemBottomSheetConfigContent.Empty,
-            ),
-            type = when (params.launchMode) {
-                is ManageFundsComponent.LaunchMode.TokenActionsOnly -> TangemBottomSheetType.Modal
-                is ManageFundsComponent.LaunchMode.ChooseToken -> TangemBottomSheetType.Default
-                is ManageFundsComponent.LaunchMode.FilteredByRawId ->
-                    if (route is ManageFundsModel.UiRoute.TokenActions) {
-                        TangemBottomSheetType.Default
-                    } else {
-                        TangemBottomSheetType.Modal
-                    }
-            },
-            containerColor = TangemTheme.colors3.bg.primary,
-            title = {
-                ManageFundsBottomSheetTitle(
-                    route = route,
-                    canGoBack = canGoBack,
-                    onBackClick = model::onBack,
-                    onCloseClick = ::dismiss,
-                )
-            },
-            content = {
-                val animatedContentModifier =
-                    if (params.launchMode is ManageFundsComponent.LaunchMode.ChooseToken) {
-                        Modifier.fillMaxSize()
-                    } else {
-                        Modifier
-                    }
-                ManageFundsAnimatedContent(route = route, modifier = animatedContentModifier)
             },
         )
     }
@@ -265,42 +209,6 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
             }
             is ManageFundsModel.UiRoute.TokenActions -> tokenActionsComponent.Content(modifier)
         }
-    }
-
-    @Composable
-    private fun ManageFundsBottomSheetTitle(
-        route: ManageFundsModel.UiRoute,
-        canGoBack: Boolean,
-        onBackClick: () -> Unit,
-        onCloseClick: () -> Unit,
-    ) {
-        val spec = route.uiSpec(model.flowType)
-        TangemTopBar(
-            title = route.barTitle(),
-            subtitle = spec.subtitle,
-            type = TangemTopBarType.BottomSheet,
-            startContent = if (canGoBack) {
-                {
-                    TangemButton(
-                        iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_back_28),
-                        onClick = onBackClick,
-                        size = TangemButton.Size.X11,
-                        variant = TangemButton.Variant.Secondary,
-                    )
-                }
-            } else {
-                null
-            },
-            endContent = {
-                TangemButton(
-                    modifier = Modifier.testTag(BaseBottomSheetTestTags.CLOSE_BUTTON),
-                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_close_24),
-                    onClick = onCloseClick,
-                    size = TangemButton.Size.X11,
-                    variant = TangemButton.Variant.Secondary,
-                )
-            },
-        )
     }
 
     private fun ManageFundsModel.UiRoute.barTitle(): TextReference =

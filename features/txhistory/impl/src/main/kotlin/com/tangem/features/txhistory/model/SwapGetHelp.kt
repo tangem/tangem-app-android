@@ -8,10 +8,9 @@ import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
 
 internal fun TxHistoryDetailsUM.withSwapGetHelp(
     txInfo: TxHistoryInfo,
-    isEnabled: Boolean,
     onClick: (ExpressTx.Swap) -> Unit,
 ): TxHistoryDetailsUM {
-    if (!isEnabled || this !is TxHistoryDetailsUM.TwoAssets || txInfo !is ExpressTx.Swap) return this
+    if (this !is TxHistoryDetailsUM.TwoAssets || txInfo !is ExpressTx.Swap) return this
     return copy(
         getHelpButton = TxHistoryDetailsUM.GetHelpButtonUM(
             text = resourceReference(R.string.tx_history_details_get_help_button),

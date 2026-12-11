@@ -24,25 +24,7 @@ internal class PolymarketFastTradingBannerControllerTest {
     private val router: Router = mockk(relaxed = true)
 
     @Test
-    fun `GIVEN fast orders off WHEN resumed THEN no banner AND fast trading is neither observed nor refreshed`() =
-        runTest {
-            // Arrange
-            val fake = FakeFastTradingBanner(isFastOrdersEnabled = false)
-            fake.banner.value = PolymarketFastTradingBanner.Activate
-            val controller = createController(fake)
-
-            // Act
-            controller.resume()
-            runCurrent()
-
-            // Assert
-            assertThat(controller.banner.value).isNull()
-            verify(exactly = 0) { fake.observe(any(), any(), any()) }
-            coVerify(exactly = 0) { fake.refresh(any()) }
-        }
-
-    @Test
-    fun `GIVEN fast orders on WHEN refreshed THEN fast trading is refreshed for the wallet`() = runTest {
+    fun `GIVEN a controller WHEN refreshed THEN fast trading is refreshed for the wallet`() = runTest {
         // Arrange
         val fake = FakeFastTradingBanner()
         val controller = createController(fake)

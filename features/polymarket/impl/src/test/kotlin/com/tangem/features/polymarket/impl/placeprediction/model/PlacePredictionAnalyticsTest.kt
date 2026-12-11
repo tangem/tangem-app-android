@@ -64,28 +64,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 analyticsEventHandler.send(PredictionsAnalyticsEvent.OrderScreenOpened(order = params.analyticsOrder))
             }
         }
-
-        @Test
-        fun `GIVEN amount model opened WHEN resumed repeatedly THEN OrderScreenOpened is sent once`() =
-            runAnalyticsTest {
-                // Arrange
-                val params = SELL_PARAMS.copy(orderOrigin = PredictionsAnalytics.Origin.PositionDetails)
-
-                // Act
-                val model = createAmountModel(testScope = this, params = params)
-                model.onResume()
-                runCurrent()
-                model.onPause()
-                model.onResume()
-                runCurrent()
-
-                // Assert
-                verify(exactly = 1) {
-                    analyticsEventHandler.send(
-                        PredictionsAnalyticsEvent.OrderScreenOpened(order = params.analyticsOrder),
-                    )
-                }
-            }
     }
 
     @Nested
@@ -129,23 +107,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
             gate.complete(Unit)
             runCurrent()
         }
-
-        @Test
-        fun `GIVEN amount model WHEN Add Funds clicked THEN sends ButtonAddFunds`() = runAnalyticsTest {
-            // Arrange
-            val model = createAmountModel(testScope = this)
-            model.onResume()
-            runCurrent()
-
-            // Act
-            model.onAddFundsClick()
-            runCurrent()
-
-            // Assert
-            verify(exactly = 1) {
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds())
-            }
-        }
     }
 
     @Nested
@@ -158,43 +119,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
                 val params = setupCryptoWindow(category = category)
                 val model = createOrderModel(testScope = this, params = params)
-                model.onResume()
-                runCurrent()
-                advanceTimeBy(delayTimeMillis = WINDOW_MILLIS)
-                runCurrent()
-
-                // Act
-                model.onLiveMarketClick()
-                runCurrent()
-
-                // Assert
-                verify(exactly = 1) {
-                    router.replaceCurrent(
-                        PolymarketRoute.EventDetails(
-                            eventId = NEXT_EVENT_ID,
-                            userWalletId = USER_WALLET_ID,
-                            analyticsOrigin = PredictionsAnalytics.Origin(
-                                source = PredictionsAnalytics.Source.Other,
-                                category = category,
-                            ),
-                            analyticsEvent = PredictionsAnalytics.EventProperties(
-                                id = NEXT_EVENT_ID,
-                                slug = null,
-                                type = "crypto_up_down",
-                            ),
-                        ),
-                        any(),
-                    )
-                }
-            }
-
-        @Test
-        fun `GIVEN amount model with category WHEN live market clicked THEN EventDetails preserves category`() =
-            runAnalyticsTest {
-                // Arrange
-                val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
-                val params = setupCryptoWindow(category = category)
-                val model = createAmountModel(testScope = this, params = params)
                 model.onResume()
                 runCurrent()
                 advanceTimeBy(delayTimeMillis = WINDOW_MILLIS)
@@ -240,37 +164,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 // Act
                 nowMillis += QUOTE_STALE_AGE_MILLIS
                 model.tapPlace()
-                runCurrent()
-
-                // Assert
-                verifyOrderResult(
-                    order = params.analyticsOrder,
-                    result = PredictionsAnalytics.OrderResult.Failed,
-                    errorCode = PredictionsAnalytics.OrderErrorCode.QuoteExpired,
-                )
-            }
-
-        @Test
-        fun `GIVEN summary model with stale quote WHEN place clicked THEN sends OrderResult Failed QuoteExpired`() =
-            runAnalyticsTest {
-                // Arrange
-                val params = BUY_PARAMS.copy(
-                    orderOrigin = PredictionsAnalytics.Origin.discovery(
-                        PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
-                    ),
-                )
-                val amountModel = createAmountModel(testScope = this, params = params)
-                amountModel.onResume()
-                runCurrent()
-                amountModel.onAmountChange("10")
-                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-                val summaryModel = createSummaryModel(testScope = this, amountModel = amountModel)
-                summaryModel.onResume()
-                runCurrent()
-
-                // Act
-                nowMillis += QUOTE_STALE_AGE_MILLIS
-                summaryModel.tapPlace()
                 runCurrent()
 
                 // Assert
@@ -556,7 +449,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
         @Test
         fun `GIVEN session key lost on submit WHEN fallback triggers THEN OrderResult is not sent`() = runAnalyticsTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             sessionKeyWindow.value = SIGNING_WINDOW
             coEvery {
                 confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
@@ -572,23 +464,6 @@ internal class PlacePredictionAnalyticsTest : PlacePredictionModelTestBase() {
                 analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.OrderResult::class))
             }
         }
-
-        @Test
-        fun `GIVEN stale plain button without fast orders WHEN tapped THEN OrderResult is not sent`() =
-            runAnalyticsTest {
-                // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-                val model = createQuotedOrderModel()
-
-                // Act
-                model.onPlaceClick(confirmedWith = PlaceButtonStyleUM.PLAIN)
-                runCurrent()
-
-                // Assert
-                verify(exactly = 0) {
-                    analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.OrderResult::class))
-                }
-            }
 
         private fun delayedOutcomes(): List<Arguments> = listOf(
             Arguments.of(

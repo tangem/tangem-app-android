@@ -14,7 +14,6 @@ import com.tangem.common.extensions.getQuantityString
 import com.tangem.common.utils.assertUrlOpenedStartingWith
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.common.utils.stubExternalUrlOpening
-import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.core.res.R
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.settings.repositories.SettingsRepository
@@ -57,10 +56,6 @@ import javax.inject.Inject
 
 @HiltAndroidTest
 class AllServicesTest : BaseTestCase() {
-
-    override val featureToggleOverrides = mapOf(
-        FeatureToggles.TWI_1720_ALL_SERVICES_ENABLED.rawName to true,
-    )
 
     @Inject
     lateinit var userWalletsListRepository: UserWalletsListRepository

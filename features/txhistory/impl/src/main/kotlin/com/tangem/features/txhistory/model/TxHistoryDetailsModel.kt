@@ -42,7 +42,6 @@ import com.tangem.domain.staking.model.StakingTarget
 import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
 import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.domain.tokens.model.analytics.TokenScreenAnalyticsEvent
-import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
@@ -101,7 +100,6 @@ internal class TxHistoryDetailsModel @Inject constructor(
     private val balanceHidingSettings: GetBalanceHidingSettingsUseCase,
     private val router: Router,
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
-    private val txHistoryFeatureToggles: TxHistoryFeatureToggles,
     isAddressBookCompatibleUseCase: IsAddressBookCompatibleUseCase,
     getCachedTokenInfoUseCase: GetCachedTokenInfoUseCase,
     getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
@@ -248,7 +246,6 @@ internal class TxHistoryDetailsModel @Inject constructor(
             }
         }.withSwapGetHelp(
             txInfo = txInfo,
-            isEnabled = txHistoryFeatureToggles.isSwapGetHelpEnabled,
             onClick = ::openSupportChat,
         ).also { um ->
             if (!isScreenOpenedAnalyticsSent) {

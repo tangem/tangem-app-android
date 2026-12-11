@@ -31,7 +31,6 @@ import com.tangem.domain.stories.GetStoryContentUseCase
 import com.tangem.domain.stories.ShouldShowStoriesInteractor
 import com.tangem.domain.stories.models.StoryContentIds
 import com.tangem.feature.stories.api.StoriesFeatureEntry
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
@@ -81,7 +80,6 @@ internal class PolymarketOnboardingModel @Inject constructor(
     private val shouldShowStoriesInteractor: ShouldShowStoriesInteractor,
     private val getStoryContentUseCase: GetStoryContentUseCase,
     private val imagePreloader: ImagePreloader,
-    private val featureToggles: PolymarketFeatureToggles,
     private val fastTradingHandover: PolymarketOnboardingFastTradingHandover,
     private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -102,7 +100,6 @@ internal class PolymarketOnboardingModel @Inject constructor(
         onRegionRestrictionsDismiss = ::dismissRegionRestrictions,
         onFastTradingToggle = ::toggleFastTrading,
         onFastTradingFaqShown = ::setFastTradingFaqShown,
-        isFastTradingOffered = { featureToggles.isPolymarketFastOrdersEnabled },
     )
 
     val uiState: StateFlow<PolymarketOnboardingUM>

@@ -15,7 +15,6 @@ import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.domain.mcp.models.McpSession
 import com.tangem.domain.mcp.models.analytics.McpSessionsAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
-import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.features.walletconnect.connections.entity.McpSessionInfoUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -34,7 +33,6 @@ import com.tangem.core.ui.R as CoreUiR
 internal class McpSessionInfoModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val mcpRepository: McpRepository,
-    private val mcpFeatureToggles: McpFeatureToggles,
     private val messageSender: UiMessageSender,
     private val analytics: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
@@ -74,8 +72,7 @@ internal class McpSessionInfoModel @Inject constructor(
             onClick = {},
         ),
         isRevoking = isRevoking,
-        onIntentsHistoryClick = { openIntentsHistory(session = this) }
-            .takeIf { mcpFeatureToggles.isIntentsHistoryEnabled },
+        onIntentsHistoryClick = { openIntentsHistory(session = this) },
         onRevokeClick = { revokeSession(session = this) },
         onDismiss = params.onDismiss,
     )

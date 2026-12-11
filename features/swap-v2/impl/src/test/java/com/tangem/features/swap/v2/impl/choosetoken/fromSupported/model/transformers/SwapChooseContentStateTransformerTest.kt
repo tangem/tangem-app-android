@@ -13,14 +13,10 @@ import com.tangem.domain.swap.models.SwapCurrenciesGroup
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkContentUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory
-import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
 
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SwapChooseContentStateTransformerTest {
 
     private val tokenName = "Shiba Inu"
@@ -51,40 +47,20 @@ internal class SwapChooseContentStateTransformerTest {
             .isInstanceOf(SwapChooseTokenNetworkContentUM.Error::class.java)
     }
 
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN available networks WHEN transform THEN networks are ordered by rank only when ranking is enabled`(
-        model: OrderModel,
-    ) {
+    @Test
+    fun `GIVEN available networks WHEN transform THEN networks are ordered by rank`() {
         // Arrange
         val pairs = swapCurrencies(available = expressOrder, availableForSwap = emptyList())
 
         // Act
-        val result = transformer(
-            pairs = pairs,
-            sourceNetworks = tokenNetworks,
-            isNetworksRankingEnabled = model.isNetworksRankingEnabled,
-        ).transform(prevState())
+        val result = transformer(pairs = pairs, sourceNetworks = tokenNetworks).transform(prevState())
 
         // Assert
         val content = result.bottomSheetConfig.content as SwapChooseTokenNetworkContentUM.Content
         assertThat(content.swapNetworks.map { it.title })
-            .containsExactlyElementsIn(model.expectedOrder.map(::stringReference))
+            .containsExactlyElementsIn(listOf(SOLANA, BSC, ETHEREUM, TRON, POLYGON, TON).map(::stringReference))
             .inOrder()
     }
-
-    private fun provideTestModels() = listOf(
-        OrderModel(
-            isNetworksRankingEnabled = true,
-            expectedOrder = listOf(SOLANA, BSC, ETHEREUM, TRON, POLYGON, TON),
-        ),
-        OrderModel(
-            isNetworksRankingEnabled = false,
-            expectedOrder = listOf(ETHEREUM, POLYGON, TON, TRON, SOLANA, BSC),
-        ),
-    )
-
-    data class OrderModel(val isNetworksRankingEnabled: Boolean, val expectedOrder: List<String>)
 
     /** /v1/coins order (by liquidity); TON is offered by express but not listed for the token */
     private val tokenNetworks = listOf(
@@ -107,12 +83,10 @@ internal class SwapChooseContentStateTransformerTest {
     private fun transformer(
         pairs: SwapCurrencies,
         sourceNetworks: List<SourceNetwork> = emptyList(),
-        isNetworksRankingEnabled: Boolean = false,
     ) = SwapChooseContentStateTransformer(
         pairs = pairs,
         tokenName = tokenName,
         sourceNetworks = sourceNetworks,
-        isNetworksRankingEnabled = isNetworksRankingEnabled,
         onNetworkClick = { _, _ -> },
         onDismiss = {},
         onSwapClick = {},

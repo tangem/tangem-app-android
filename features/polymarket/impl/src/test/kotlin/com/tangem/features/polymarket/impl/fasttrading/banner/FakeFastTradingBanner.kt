@@ -9,7 +9,6 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingBannerUs
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -21,7 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-internal class FakeFastTradingBanner(isFastOrdersEnabled: Boolean = true) {
+internal class FakeFastTradingBanner {
 
     val banner = MutableStateFlow<PolymarketFastTradingBanner?>(value = null)
     val rechecks = slot<Flow<Unit>>()
@@ -36,9 +35,6 @@ internal class FakeFastTradingBanner(isFastOrdersEnabled: Boolean = true) {
     }
     val getUserWallet: GetUserWalletUseCase = mockk {
         every { this@mockk.invoke(any()) } returns GetUserWalletError.UserWalletNotFound.left()
-    }
-    val featureToggles: PolymarketFeatureToggles = mockk {
-        every { isPolymarketFastOrdersEnabled } returns isFastOrdersEnabled
     }
 
     fun factory(dispatchers: CoroutineDispatcherProvider) = object : PolymarketFastTradingBannerController.Factory {
@@ -56,7 +52,6 @@ internal class FakeFastTradingBanner(isFastOrdersEnabled: Boolean = true) {
             observeBanner = observe,
             dismissBanner = dismiss,
             refreshFastTrading = refresh,
-            featureToggles = featureToggles,
             getUserWallet = getUserWallet,
         )
     }

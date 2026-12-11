@@ -20,7 +20,6 @@ import com.tangem.features.commonfeatures.api.tokenactions.BottomAction
 import com.tangem.features.commonfeatures.impl.addtoportfolio.model.AddToPortfolioRoutes
 import com.tangem.features.commonfeatures.impl.tokenactions.TokenActionsComponent
 import com.tangem.features.commonfeatures.impl.userportfolio.UserPortfolioComponent
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -35,11 +34,9 @@ internal class DefaultAddToPortfolioComponent @AssistedInject constructor(
     tokenActionsComponentFactory: TokenActionsComponent.Factory,
     private val chooseNetworkComponentFactory: ChooseNetworkComponent.Factory,
     private val userPortfolioComponentFactory: UserPortfolioComponent.Factory,
-    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : AppComponentContext by context, AddToPortfolioComponent {
 
     private val model: AddToPortfolioModel = getOrCreateModel(params)
-    private val isDs3Modal = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     private val portfolioSelectorComponent: PortfolioSelectorComponent = portfolioSelectorComponentFactory.create(
         context = child("portfolioSelectorComponent"),
@@ -48,7 +45,7 @@ internal class DefaultAddToPortfolioComponent @AssistedInject constructor(
             controller = model.portfolioSelectorController,
             settings = PortfolioSelectorComponent.Settings(
                 isJointAccountsIncluded = true,
-                isDs3Modal = isDs3Modal,
+                isDs3Modal = true,
             ),
         ),
     )
@@ -103,7 +100,6 @@ internal class DefaultAddToPortfolioComponent @AssistedInject constructor(
             childStack = childStack.subscribeAsState(),
             onBack = ::onBack,
             onDismiss = ::dismiss,
-            isDs3Modal = isDs3Modal,
             userPortfolioState = userPortfolioState,
             onAddFromUserPortfolioClick = model::onContinueFromUserPortfolio,
         )

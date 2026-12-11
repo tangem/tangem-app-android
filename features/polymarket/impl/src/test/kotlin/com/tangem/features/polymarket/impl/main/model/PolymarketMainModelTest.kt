@@ -891,28 +891,11 @@ internal class PolymarketMainModelTest {
             model.onDestroy()
         }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN the session keys toggle WHEN the screen opens THEN fast trading settings follow it`(
-        isFastOrdersEnabled: Boolean,
-    ) = runTest {
-        // Arrange
-        coEvery { getCategoriesUseCase(any()) } returns categories().right()
-
-        // Act
-        val model = createModel(testScope = this, isFastOrdersEnabled = isFastOrdersEnabled)
-        advanceUntilIdle()
-
-        // Assert
-        assertThat(model.uiState.value.isFastTradingSettingsAvailable).isEqualTo(isFastOrdersEnabled)
-        model.onDestroy()
-    }
-
     @Test
     fun `WHEN fast trading settings clicked THEN its screen opens for the wallet`() = runTest {
         // Arrange
         coEvery { getCategoriesUseCase(any()) } returns categories().right()
-        val model = createModel(testScope = this, isFastOrdersEnabled = true)
+        val model = createModel(testScope = this)
         advanceUntilIdle()
 
         // Act
@@ -3176,14 +3159,12 @@ internal class PolymarketMainModelTest {
         testScope: TestScope,
         isPhaseTwoEnabled: Boolean = false,
         isSportsEnabled: Boolean = isPhaseTwoEnabled,
-        isFastOrdersEnabled: Boolean = false,
         isCryptoUpDownEnabled: Boolean = false,
         entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
     ): PolymarketMainModel {
         val featureToggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
             every { isPolymarketSportsEnabled } returns isSportsEnabled
-            every { isPolymarketFastOrdersEnabled } returns isFastOrdersEnabled
             every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
         }
         every { predictionAccountStatusSupplier(any<UserWalletId>()) } returns statusFlow

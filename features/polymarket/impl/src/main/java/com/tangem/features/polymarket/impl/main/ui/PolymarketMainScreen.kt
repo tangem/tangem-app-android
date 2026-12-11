@@ -227,9 +227,7 @@ private fun PolymarketMainScaffold(
                         onHowItWorksClick = onHowItWorksClick.takeIf { state.isHowItWorksAvailable },
                         onHistoryClick = onHistoryClick,
                         onSupportChatClick = onSupportChatClick,
-                        onFastTradingSettingsClick = onFastTradingSettingsClick.takeIf {
-                            state.isFastTradingSettingsAvailable
-                        },
+                        onFastTradingSettingsClick = onFastTradingSettingsClick,
                     )
                 },
             )

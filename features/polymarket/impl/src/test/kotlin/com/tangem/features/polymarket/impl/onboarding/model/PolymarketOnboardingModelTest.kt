@@ -147,7 +147,6 @@ internal class PolymarketOnboardingModelTest {
         }
         coEvery { walletLinkGate.ensureLinked(any()) } returns true
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns heroVideo
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         allowsNewAccount(PolymarketNewAccountAllowance.ALLOWED)
         storyWasSeen()
@@ -217,7 +216,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN the gate failed to resolve WHEN start is tapped THEN the run decides`() = runTest {
         // Arrange
         gateFails(PolymarketOnboardingError.Network)
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -226,7 +225,7 @@ internal class PolymarketOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { runOnboardingUseCase(userWalletId) }
+        verify(exactly = 1) { runOnboardingUseCase(userWalletId, any()) }
         verify(exactly = 1) {
             router.replaceAll(
                 routes = arrayOf(
@@ -267,7 +266,7 @@ internal class PolymarketOnboardingModelTest {
         fun `GIVEN an undetermined entry WHEN start is pressed THEN the run is launched`() = runTest {
             // Arrange
             gateResolves(PolymarketEntry.Undetermined)
-            every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.AwaitingSignature)
+            every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.AwaitingSignature)
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -276,7 +275,7 @@ internal class PolymarketOnboardingModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { runOnboardingUseCase(userWalletId) }
+            verify(exactly = 1) { runOnboardingUseCase(userWalletId, any()) }
             model.onDestroy()
         }
 
@@ -285,7 +284,7 @@ internal class PolymarketOnboardingModelTest {
             runTest {
                 // Arrange
                 gateResolves(PolymarketEntry.Undetermined)
-                every { runOnboardingUseCase(userWalletId) } returns flowOf(
+                every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
                     PolymarketOnboardingProgress.Failed(
                         error = PolymarketOnboardingError.Signing(PolymarketSigningError.UserCancelled),
                         isRetryable = true,
@@ -303,7 +302,7 @@ internal class PolymarketOnboardingModelTest {
                 assertThat(state.isInProgress).isFalse()
                 assertThat(state.isRegionRestrictionsShown).isFalse()
                 verify(exactly = 0) { messageSender.send(any()) }
-                verify(exactly = 1) { runOnboardingUseCase(userWalletId) }
+                verify(exactly = 1) { runOnboardingUseCase(userWalletId, any()) }
                 model.onDestroy()
             }
 
@@ -312,7 +311,7 @@ internal class PolymarketOnboardingModelTest {
             runTest {
                 // Arrange
                 gateResolves(PolymarketEntry.Onboard(status = PolymarketWalletStatus.NOT_CREATED))
-                every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.AwaitingSignature)
+                every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.AwaitingSignature)
                 val model = createModel(testScope = this)
                 advanceUntilIdle()
 
@@ -323,7 +322,7 @@ internal class PolymarketOnboardingModelTest {
                 // Assert
                 coVerify(exactly = 0) { resolvePolymarketEntryInteractor(userWalletId) }
                 coVerify(exactly = 1) { resolvePolymarketEntryInteractor.withoutPrompting(userWalletId) }
-                verify(exactly = 1) { runOnboardingUseCase(userWalletId) }
+                verify(exactly = 1) { runOnboardingUseCase(userWalletId, any()) }
                 model.onDestroy()
             }
 
@@ -345,7 +344,7 @@ internal class PolymarketOnboardingModelTest {
                 assertThat(state.isRegionRestrictionsShown).isTrue()
                 assertThat(state.isInProgress).isFalse()
                 coVerify(exactly = 0) { resolvePolymarketEntryInteractor(userWalletId) }
-                verify(exactly = 0) { runOnboardingUseCase(userWalletId) }
+                verify(exactly = 0) { runOnboardingUseCase(userWalletId, any()) }
                 verify(exactly = 0) { messageSender.send(any()) }
                 model.onDestroy()
             }
@@ -403,7 +402,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN entry owes onboarding WHEN start clicked THEN run is launched`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.AwaitingSignature)
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.AwaitingSignature)
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -412,7 +411,7 @@ internal class PolymarketOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { runOnboardingUseCase(userWalletId) }
+        verify(exactly = 1) { runOnboardingUseCase(userWalletId, any()) }
         model.onDestroy()
     }
 
@@ -462,7 +461,7 @@ internal class PolymarketOnboardingModelTest {
         fun progressMapping(model: ProgressModel) = runTest {
             // Arrange
             owesOnboarding()
-            every { runOnboardingUseCase(userWalletId) } returns flowOf(model.progress)
+            every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(model.progress)
             val subject = createModel(testScope = this)
             advanceUntilIdle()
             val idleState = subject.welcome()
@@ -512,7 +511,7 @@ internal class PolymarketOnboardingModelTest {
         // Arrange
         owesOnboarding()
         val release = storyArrivesOnRelease()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -534,7 +533,7 @@ internal class PolymarketOnboardingModelTest {
         // Arrange
         owesOnboarding()
         storyIsUnseen()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -580,7 +579,7 @@ internal class PolymarketOnboardingModelTest {
         // Arrange
         owesOnboarding()
         storyIsUnseen()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -601,7 +600,7 @@ internal class PolymarketOnboardingModelTest {
         // Arrange
         owesOnboarding()
         storyWasSeen()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -620,7 +619,7 @@ internal class PolymarketOnboardingModelTest {
         // Arrange
         owesOnboarding()
         storyIsUnseen()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Ready(isNewAccount = true),
         )
         val model = createModel(testScope = this)
@@ -640,7 +639,7 @@ internal class PolymarketOnboardingModelTest {
         // Arrange
         owesOnboarding()
         storyWasSeen()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Ready(isNewAccount = true),
         )
         val model = createModel(testScope = this)
@@ -659,7 +658,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN an account that existed before WHEN run reports ready THEN nothing is sent`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Ready(isNewAccount = false),
         )
         val model = createModel(testScope = this)
@@ -695,7 +694,7 @@ internal class PolymarketOnboardingModelTest {
             gateResolves(entry)
             storyIsUnseen()
             coEvery { getStoryContentUseCase.invokeSync(id = STORY_ID, refresh = true) } returns STORY_CONTENT.right()
-            every { runOnboardingUseCase(userWalletId) } returns flowOf(
+            every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
                 PolymarketOnboardingProgress.Ready(isNewAccount = false),
             )
             val model = createModel(testScope = this)
@@ -723,7 +722,7 @@ internal class PolymarketOnboardingModelTest {
             coEvery { getStoryContentUseCase.invokeSync(id = STORY_ID, refresh = true) } coAnswers {
                 awaitCancellation()
             }
-            every { runOnboardingUseCase(userWalletId) } returns flowOf(
+            every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
                 PolymarketOnboardingProgress.Ready(isNewAccount = false),
             )
             val model = createModel(testScope = this)
@@ -745,7 +744,7 @@ internal class PolymarketOnboardingModelTest {
         // Arrange
         gateResolves(PolymarketEntry.Onboard(status = PolymarketWalletStatus.APPROVALS_IN_PROGRESS))
         storyIsUnseen()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Ready(isNewAccount = true),
         )
         val model = createModel(testScope = this)
@@ -784,7 +783,7 @@ internal class PolymarketOnboardingModelTest {
         owesOnboarding()
         storyIsUnseen()
         coEvery { getStoryContentUseCase.invokeSync(id = STORY_ID, refresh = true) } coAnswers { awaitCancellation() }
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -832,7 +831,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN run reports ready WHEN collected THEN opens the feed in trading mode`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -853,7 +852,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN the run failed WHEN start is pressed again THEN a new run is started`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Failed(
                 error = PolymarketOnboardingError.Network,
                 isRetryable = true,
@@ -869,7 +868,7 @@ internal class PolymarketOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 2) { runOnboardingUseCase(userWalletId) }
+        verify(exactly = 2) { runOnboardingUseCase(userWalletId, any()) }
         model.onDestroy()
     }
 
@@ -877,7 +876,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN start is tapped WHEN the run has not emitted yet THEN the button already spins`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns emptyFlow()
+        every { runOnboardingUseCase(userWalletId, any()) } returns emptyFlow()
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -894,7 +893,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN a run is in flight WHEN start is tapped again THEN the second tap is ignored`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flow {
+        every { runOnboardingUseCase(userWalletId, any()) } returns flow {
             emit(PolymarketOnboardingProgress.AwaitingSignature)
             awaitCancellation()
         }
@@ -908,7 +907,7 @@ internal class PolymarketOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { runOnboardingUseCase(userWalletId) }
+        verify(exactly = 1) { runOnboardingUseCase(userWalletId, any()) }
         model.onDestroy()
     }
 
@@ -998,7 +997,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN the run fails WHEN collected THEN the button returns to idle AND the failure is reported`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Failed(error = PolymarketOnboardingError.Network, isRetryable = true),
         )
         val model = createModel(testScope = this)
@@ -1042,7 +1041,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN the gate is destroyed WHEN the in-flight run fails THEN nothing is reported`() = runTest {
         // Arrange
         gateResolves(PolymarketEntry.Undetermined)
-        every { runOnboardingUseCase(userWalletId) } returns flow {
+        every { runOnboardingUseCase(userWalletId, any()) } returns flow {
             delay(RESOLUTION_DELAY_MILLIS)
             emit(
                 PolymarketOnboardingProgress.Failed(
@@ -1091,7 +1090,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN the Reconnect screen WHEN the action is tapped THEN the same onboarding run is started`() = runTest {
         // Arrange
         gateResolves(PolymarketEntry.Reconnect)
-        every { runOnboardingUseCase(userWalletId) } returns emptyFlow()
+        every { runOnboardingUseCase(userWalletId, any()) } returns emptyFlow()
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -1101,7 +1100,7 @@ internal class PolymarketOnboardingModelTest {
         // Assert
         assertThat(model.reconnect().isInProgress).isTrue()
         advanceUntilIdle()
-        verify(exactly = 1) { runOnboardingUseCase(userWalletId) }
+        verify(exactly = 1) { runOnboardingUseCase(userWalletId, any()) }
         model.onDestroy()
     }
 
@@ -1109,7 +1108,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN the Reconnect screen WHEN the run fails THEN the button goes idle again`() = runTest {
         // Arrange
         gateResolves(PolymarketEntry.Reconnect)
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Failed(error = PolymarketOnboardingError.Network, isRetryable = true),
         )
         val model = createModel(testScope = this)
@@ -1142,7 +1141,7 @@ internal class PolymarketOnboardingModelTest {
             val dialog = sentDialog()
             assertThat(dialog.title).isEqualTo(resourceReference(R.string.prediction_region_restrictions_title))
             assertThat(dialog.message).isEqualTo(resourceReference(R.string.prediction_region_restrictions_subtitle))
-            verify(exactly = 0) { runOnboardingUseCase(userWalletId) }
+            verify(exactly = 0) { runOnboardingUseCase(userWalletId, any()) }
             model.onDestroy()
         }
 
@@ -1150,7 +1149,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN the run fails for good WHEN collected THEN an OK dialog explains why`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Failed(
                 error = PolymarketOnboardingError.AddressMismatch(expected = "0xA", actual = "0xB"),
                 isRetryable = false,
@@ -1176,7 +1175,7 @@ internal class PolymarketOnboardingModelTest {
     fun `GIVEN a retry dialog WHEN try again is tapped THEN the run starts again`() = runTest {
         // Arrange
         owesOnboarding()
-        every { runOnboardingUseCase(userWalletId) } returns flowOf(
+        every { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
             PolymarketOnboardingProgress.Failed(error = PolymarketOnboardingError.Network, isRetryable = true),
         )
         val model = createModel(testScope = this)
@@ -1189,7 +1188,7 @@ internal class PolymarketOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 2) { runOnboardingUseCase(userWalletId) }
+        verify(exactly = 2) { runOnboardingUseCase(userWalletId, any()) }
         model.onDestroy()
     }
 
@@ -1212,7 +1211,7 @@ internal class PolymarketOnboardingModelTest {
             coEvery { shouldShowStoriesInteractor.neverToShow(STORY_ID) } just Runs
             coEvery { shouldShowStoriesInteractor.isNotShownYet(STORY_ID) } returns true
             owesOnboarding()
-            every { runOnboardingUseCase(userWalletId) } returns
+            every { runOnboardingUseCase(userWalletId, any()) } returns
                 flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         }
 
@@ -1311,7 +1310,7 @@ internal class PolymarketOnboardingModelTest {
             // Arrange
             storyIsUnseen()
             coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
-            every { runOnboardingUseCase(userWalletId) } returns
+            every { runOnboardingUseCase(userWalletId, any()) } returns
                 flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = false))
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -1379,9 +1378,8 @@ internal class PolymarketOnboardingModelTest {
     inner class FastTrading {
 
         @Test
-        fun `GIVEN fast orders are on WHEN Welcome is shown THEN fast trading is offered switched on`() = runTest {
+        fun `GIVEN Welcome is shown WHEN it opens THEN fast trading is offered switched on`() = runTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             owesOnboarding()
 
             // Act
@@ -1394,24 +1392,9 @@ internal class PolymarketOnboardingModelTest {
         }
 
         @Test
-        fun `GIVEN fast orders are off WHEN Welcome is shown THEN fast trading is not offered`() = runTest {
-            // Arrange
-            owesOnboarding()
-
-            // Act
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(model.welcome().fastTrading).isNull()
-            model.onDestroy()
-        }
-
-        @Test
         fun `GIVEN Welcome with fast trading WHEN the info is tapped THEN the FAQ opens and the choice stays`() =
             runTest {
                 // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
                 owesOnboarding()
                 val model = createModel(testScope = this)
                 advanceUntilIdle()
@@ -1428,7 +1411,6 @@ internal class PolymarketOnboardingModelTest {
         @Test
         fun `GIVEN the FAQ is open WHEN it is dismissed THEN it closes`() = runTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             owesOnboarding()
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -1448,7 +1430,6 @@ internal class PolymarketOnboardingModelTest {
             isChosen: Boolean,
         ) = runTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             owesOnboarding()
             every { runOnboardingUseCase(userWalletId, any()) } returns emptyFlow()
             val model = createModel(testScope = this)
@@ -1469,7 +1450,6 @@ internal class PolymarketOnboardingModelTest {
         fun `GIVEN a run in progress WHEN fast trading is switched off THEN the choice the run took stays`() =
             runTest {
                 // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
                 owesOnboarding()
                 every { runOnboardingUseCase(userWalletId, true) } returns flow {
                     emit(PolymarketOnboardingProgress.AwaitingSignature)
@@ -1492,7 +1472,6 @@ internal class PolymarketOnboardingModelTest {
         fun `GIVEN an account to reconnect WHEN the action is tapped THEN the run is not asked for fast trading`() =
             runTest {
                 // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
                 gateResolves(PolymarketEntry.Reconnect)
                 every { runOnboardingUseCase(userWalletId, any()) } returns emptyFlow()
                 val model = createModel(testScope = this)
@@ -1513,7 +1492,6 @@ internal class PolymarketOnboardingModelTest {
             fastTrading: PolymarketOnboardingFastTrading,
         ) = runTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             owesOnboarding()
             every { runOnboardingUseCase(userWalletId, true) } returns flowOf(
                 PolymarketOnboardingProgress.Ready(isNewAccount = true, fastTrading = fastTrading),
@@ -1544,7 +1522,6 @@ internal class PolymarketOnboardingModelTest {
         fun `GIVEN the gate is closed during the story check WHEN the run is ready THEN fast trading is handed over`() =
             runTest {
                 // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
                 owesOnboarding()
                 storyArrivesOnRelease()
                 val signed = PolymarketOnboardingFastTrading.Signed(SIGNED_AUTHORIZATION)
@@ -1568,7 +1545,6 @@ internal class PolymarketOnboardingModelTest {
         @Test
         fun `GIVEN the run fails WHEN it ends THEN nothing is handed over for fast trading`() = runTest {
             // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             owesOnboarding()
             every { runOnboardingUseCase(userWalletId, true) } returns flowOf(
                 PolymarketOnboardingProgress.Failed(error = PolymarketOnboardingError.Network, isRetryable = true),
@@ -2319,7 +2295,6 @@ internal class PolymarketOnboardingModelTest {
         shouldShowStoriesInteractor = shouldShowStoriesInteractor,
         getStoryContentUseCase = getStoryContentUseCase,
         imagePreloader = imagePreloader,
-        featureToggles = featureToggles,
         fastTradingHandover = fastTradingHandover,
         remoteOnboardingStory = PolymarketRemoteOnboardingStory(
             featureToggles = featureToggles,

@@ -38,7 +38,7 @@ internal fun PolymarketMainMenu(
     onHowItWorksClick: (() -> Unit)?,
     onHistoryClick: () -> Unit,
     onSupportChatClick: () -> Unit,
-    onFastTradingSettingsClick: (() -> Unit)?,
+    onFastTradingSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
@@ -72,12 +72,10 @@ internal fun PolymarketMainMenu(
                 isExpanded = false
                 onSupportChatClick()
             })
-            if (onFastTradingSettingsClick != null) {
-                FastTradingSettingsMenuItem(onClick = {
-                    isExpanded = false
-                    onFastTradingSettingsClick()
-                })
-            }
+            FastTradingSettingsMenuItem(onClick = {
+                isExpanded = false
+                onFastTradingSettingsClick()
+            })
         }
     }
 }

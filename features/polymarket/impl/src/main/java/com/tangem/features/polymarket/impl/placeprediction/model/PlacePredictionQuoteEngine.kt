@@ -38,7 +38,6 @@ import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLin
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
-import com.tangem.features.polymarket.impl.placeprediction.entity.AmountFractionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPrediction
@@ -52,7 +51,6 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.isMarketClosed
 import com.tangem.features.polymarket.impl.placeprediction.entity.isQuotable
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAddFundsAvailabilityTransformer
-import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAmountFractionTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAmountTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAwaitingFundsTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetBalanceTransformer
@@ -236,11 +234,6 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             roundingMode = RoundingMode.DOWN,
         )
         uiState.update(SetAmountTransformer(value = value, isAmountFromFraction = true))
-    }
-
-    fun onFractionClick(fraction: AmountFractionUM) {
-        uiState.update(SetAmountFractionTransformer(fraction = fraction))
-        restartQuoteLoop(withDebounce = false, isUserAction = true)
     }
 
     fun applySlippage(percent: BigDecimal) {

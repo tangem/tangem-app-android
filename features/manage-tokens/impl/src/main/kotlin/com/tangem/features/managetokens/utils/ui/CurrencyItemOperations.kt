@@ -12,7 +12,6 @@ import kotlinx.collections.immutable.toImmutableList
 internal fun CurrencyItemUM.toggleExpanded(
     currency: ManagedCryptoCurrency,
     isEditable: Boolean,
-    isNetworksRankingEnabled: Boolean,
     updates: CurrencyUpdates,
     onSelectCurrencyNetwork: (SourceNetwork, Boolean) -> Unit,
     onLongTap: (SourceNetwork) -> Unit,
@@ -34,7 +33,6 @@ internal fun CurrencyItemUM.toggleExpanded(
                 networks = currency.toUiNetworksModel(
                     isExpanded = isExpanded,
                     isItemsEditable = isEditable,
-                    isNetworksRankingEnabled = isNetworksRankingEnabled,
                     updates = updates,
                     onSelectedStateChange = onSelectCurrencyNetwork,
                     onLongTap = onLongTap,

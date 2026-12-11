@@ -9,15 +9,11 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.SelectedPortfolio
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ChooseNetworkComponent
 import com.tangem.features.managetokens.entity.NetworkLabelUM
 import com.tangem.features.managetokens.entity.toNetworkLabelUM
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
-import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
 
 internal class ChooseNetworkModelTest {
-
-    private val featureToggles: ManageTokensFeatureToggles = mockk()
 
     private val networks = linkedSetOf(
         network(networkId = "solana", contractAddress = "Es9vMF"),
@@ -28,25 +24,7 @@ internal class ChooseNetworkModelTest {
     )
 
     @Test
-    fun `GIVEN ranking disabled WHEN model built THEN networks keep the backend order without DS rows`() {
-        // Arrange
-        every { featureToggles.isNetworksRankingRedesignEnabled } returns false
-
-        // Act
-        val state = createModel().uiState.value
-
-        // Assert
-        assertThat(state.networks.map { it.id })
-            .containsExactly("solana", "arbitrum-one", "tron", "ethereum", "binance-smart-chain")
-            .inOrder()
-        assertThat(state.rows).isEmpty()
-    }
-
-    @Test
-    fun `GIVEN ranking enabled WHEN model built THEN rows are ranked and labelled by rank`() {
-        // Arrange
-        every { featureToggles.isNetworksRankingRedesignEnabled } returns true
-
+    fun `GIVEN networks WHEN model built THEN rows are ranked and labelled by rank`() {
         // Act
         val state = createModel().uiState.value
 
@@ -64,9 +42,6 @@ internal class ChooseNetworkModelTest {
 
     @Test
     fun `GIVEN unranked token WHEN model built THEN its label is the token standard`() {
-        // Arrange
-        every { featureToggles.isNetworksRankingRedesignEnabled } returns true
-
         // Act
         val state = createModel(
             networks = linkedSetOf(network(networkId = "ethereum", contractAddress = "0xdac17f")),
@@ -78,9 +53,6 @@ internal class ChooseNetworkModelTest {
 
     @Test
     fun `GIVEN unranked token on an L2 chain WHEN model built THEN it has no label`() {
-        // Arrange
-        every { featureToggles.isNetworksRankingRedesignEnabled } returns true
-
         // Act
         val state = createModel(
             networks = linkedSetOf(network(networkId = "arbitrum-one", contractAddress = "0xaf88d0")),
@@ -92,9 +64,6 @@ internal class ChooseNetworkModelTest {
 
     @Test
     fun `GIVEN a network already picked WHEN model built THEN only its row is checked`() {
-        // Arrange
-        every { featureToggles.isNetworksRankingRedesignEnabled } returns true
-
         // Act
         val state = createModel(selectedNetworkId = "tron").uiState.value
 
@@ -112,9 +81,6 @@ internal class ChooseNetworkModelTest {
 
     @Test
     fun `GIVEN nothing picked WHEN model built THEN no row is checked`() {
-        // Arrange
-        every { featureToggles.isNetworksRankingRedesignEnabled } returns true
-
         // Act
         val state = createModel().uiState.value
 
@@ -144,7 +110,6 @@ internal class ChooseNetworkModelTest {
         ),
         checkCurrencyUnsupportedDelegate = mockk(),
         dispatchers = TestingCoroutineDispatcherProvider(),
-        manageTokensFeatureToggles = featureToggles,
     )
 
     private fun network(

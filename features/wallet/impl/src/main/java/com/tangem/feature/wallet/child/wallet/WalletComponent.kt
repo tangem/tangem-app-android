@@ -48,8 +48,6 @@ import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.send.api.NetworkSelectionComponent
 import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
-import com.tangem.features.tangempay.TangemPayFeatureToggles
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
@@ -82,8 +80,6 @@ internal class WalletComponent @AssistedInject constructor(
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val yieldSupplyDepositedWarningComponent: YieldSupplyDepositedWarningComponent.Factory,
     private val promoBannersBlockComponentFactory: PromoBannersBlockComponent.Factory,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
-    private val walletFeatureToggles: WalletFeatureToggles,
     private val networkSelectionComponentFactory: NetworkSelectionComponent.Factory,
     private val tokenActionsComponentFactory: TokenActionsComponent.Factory,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
@@ -382,9 +378,7 @@ internal class WalletComponent @AssistedInject constructor(
             promoBannersBlockComponent = promoBannersBlockComponent,
             tangemPayComponent = tangemPayMainBlockComponent,
             moneyAccountComponent = moneyAccountMainBlockComponent,
-            tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent.takeIf {
-                tangemPayFeatureToggles.isReduceMainDependenciesEnabled
-            },
+            tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
             polymarketComponent = polymarketWalletBlockComponent,
             modifier = modifier.trackUserInteraction(model.userInteractionTracker),
             topBarAccessory = if (isReferralButtonVisible) {
@@ -396,7 +390,7 @@ internal class WalletComponent @AssistedInject constructor(
             },
             isShtorkaBlurEnabled = { isShtorkaBlurEnabled },
             isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
-            shtorkaAutoOpen = model.shtorkaAutoOpen.takeIf { walletFeatureToggles.isShtorkaAutoOpenEnabled },
+            shtorkaAutoOpen = model.shtorkaAutoOpen,
             shtorkaHeaderContent = { sheetExpansion, onExpandSheet ->
                 feedV2Component.Header(
                     sheetExpansion = sheetExpansion,
@@ -424,9 +418,7 @@ internal class WalletComponent @AssistedInject constructor(
             is ComposableBottomSheetComponent -> dialogComponent.BottomSheet()
             else -> {}
         }
-        if (tangemPayFeatureToggles.isReduceMainDependenciesEnabled) {
-            tangemPayAccountsBlockComponent.BottomSheets()
-        }
+        tangemPayAccountsBlockComponent.BottomSheets()
     }
 
     @AssistedFactory

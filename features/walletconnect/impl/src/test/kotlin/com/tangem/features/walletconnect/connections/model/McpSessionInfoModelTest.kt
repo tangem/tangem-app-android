@@ -15,10 +15,8 @@ import com.tangem.domain.mcp.models.McpSession
 import com.tangem.domain.mcp.models.analytics.McpSessionsAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
-import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -38,7 +36,6 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
 import java.io.IOException
 import com.tangem.core.ui.R as CoreUiR
 
@@ -47,7 +44,6 @@ import com.tangem.core.ui.R as CoreUiR
 internal class McpSessionInfoModelTest {
 
     private val mcpRepository: McpRepository = mockk()
-    private val mcpFeatureToggles: McpFeatureToggles = mockk()
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val callback: McpSessionInfoComponent.ModelCallback = mockk(relaxed = true)
@@ -66,9 +62,8 @@ internal class McpSessionInfoModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(mcpRepository, mcpFeatureToggles, messageSender, analytics, callback)
+        clearMocks(mcpRepository, messageSender, analytics, callback)
         every { mcpRepository.getSessions() } returns flowOf(listOf(session()).lceContent())
-        every { mcpFeatureToggles.isIntentsHistoryEnabled } returns true
     }
 
     @Test
@@ -135,25 +130,6 @@ internal class McpSessionInfoModelTest {
         model.onDestroy()
     }
 
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN history toggle WHEN session loaded THEN entry point is available only when enabled`(
-        isEnabled: Boolean,
-    ) = runTest {
-        // Arrange
-        every { mcpFeatureToggles.isIntentsHistoryEnabled } returns isEnabled
-
-        // Act
-        val model = createModel(testScope = this)
-        advanceUntilIdle()
-
-        // Assert
-        assertThat(model.uiState.value!!.onIntentsHistoryClick != null).isEqualTo(isEnabled)
-        model.onDestroy()
-    }
-
-    private fun provideTestModels() = listOf(true, false)
-
     @Test
     fun `GIVEN revocation in progress WHEN intents history clicked THEN history is not opened`() = runTest {
         // Arrange
@@ -197,7 +173,6 @@ internal class McpSessionInfoModelTest {
     private fun createModel(testScope: TestScope) = McpSessionInfoModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         mcpRepository = mcpRepository,
-        mcpFeatureToggles = mcpFeatureToggles,
         messageSender = messageSender,
         analytics = analytics,
         paramsContainer = MutableParamsContainer(

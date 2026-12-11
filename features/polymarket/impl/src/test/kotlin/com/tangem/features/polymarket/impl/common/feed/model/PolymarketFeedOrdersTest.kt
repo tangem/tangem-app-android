@@ -30,7 +30,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PolymarketFeedOrdersTest {
@@ -61,7 +60,6 @@ internal class PolymarketFeedOrdersTest {
         // Arrange
         val orders = createOrders(
             sports = model.sports,
-            fastOrders = model.fastOrders,
             soccerMatch = model.soccerMatch,
             americanFootballMatch = model.americanFootballMatch,
         )
@@ -108,9 +106,9 @@ internal class PolymarketFeedOrdersTest {
     }
 
     @Test
-    fun `GIVEN fast orders WHEN a regular card outcome tapped THEN the order screen opens`() {
+    fun `GIVEN a regular card WHEN an outcome tapped THEN the order screen opens`() {
         // Arrange
-        val orders = createOrders(sports = true, fastOrders = true, soccerMatch = true)
+        val orders = createOrders(sports = true, soccerMatch = true)
         val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
         val event = createPolymarketEvent(id = "event")
 
@@ -132,13 +130,10 @@ internal class PolymarketFeedOrdersTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN fast orders either way WHEN a crypto Up Down card outcome tapped THEN quick order opens as on iOS`(
-        fastOrders: Boolean,
-    ) {
+    @Test
+    fun `GIVEN a crypto Up Down card WHEN an outcome tapped THEN quick order opens as on iOS`() {
         // Arrange
-        val orders = createOrders(sports = false, fastOrders = fastOrders, soccerMatch = false)
+        val orders = createOrders(sports = false, soccerMatch = false)
         val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
         val event = createCryptoEvent(index = 1)
         val windowEndMillis = event.cryptoWindow?.end?.toEpochMilli()
@@ -167,7 +162,7 @@ internal class PolymarketFeedOrdersTest {
     @Test
     fun `GIVEN restricted region WHEN a crypto Up Down card outcome tapped THEN nothing opens`() {
         // Arrange
-        val orders = createOrders(sports = false, fastOrders = true, soccerMatch = false, isRestricted = true)
+        val orders = createOrders(sports = false, soccerMatch = false, isRestricted = true)
         val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
 
         // Act
@@ -182,7 +177,7 @@ internal class PolymarketFeedOrdersTest {
     @Test
     fun `GIVEN a 3-way soccer card WHEN an outcome is tapped THEN quick order gets that market title`() {
         // Arrange
-        val orders = createOrders(sports = true, fastOrders = true, soccerMatch = true)
+        val orders = createOrders(sports = true, soccerMatch = true)
         val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
         val event = createPolymarketEvent(
             id = "event",
@@ -217,7 +212,7 @@ internal class PolymarketFeedOrdersTest {
     @Test
     fun `GIVEN restricted region WHEN a live score card outcome tapped THEN nothing opens`() {
         // Arrange
-        val orders = createOrders(sports = true, fastOrders = true, soccerMatch = true, isRestricted = true)
+        val orders = createOrders(sports = true, soccerMatch = true, isRestricted = true)
         val quickOrders = FakeSlotHost(orders.quickOrderNavigation)
         val event = createPolymarketEvent(id = "event").copy(eventType = "basketball", teams = teams)
 
@@ -243,8 +238,6 @@ internal class PolymarketFeedOrdersTest {
             americanFootballMatch = true,
             opensQuickOrder = true,
         ),
-        GameModel(eventType = "basketball", isLive = true, fastOrders = false, opensQuickOrder = false),
-        GameModel(eventType = "soccer", isLive = true, fastOrders = false, opensQuickOrder = false),
         GameModel(eventType = "basketball", isLive = true, sports = false, opensQuickOrder = false),
     )
 
@@ -254,14 +247,12 @@ internal class PolymarketFeedOrdersTest {
         val opensQuickOrder: Boolean,
         val isEnded: Boolean = false,
         val sports: Boolean = true,
-        val fastOrders: Boolean = true,
         val soccerMatch: Boolean = true,
         val americanFootballMatch: Boolean = false,
     )
 
     private fun createOrders(
         sports: Boolean,
-        fastOrders: Boolean,
         soccerMatch: Boolean,
         americanFootballMatch: Boolean = false,
         isRestricted: Boolean = false,
@@ -272,7 +263,6 @@ internal class PolymarketFeedOrdersTest {
         regionAccess = mockk<PredictionRegionAccess> { every { this@mockk.isRestricted } returns isRestricted },
         toggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketSportsEnabled } returns sports
-            every { isPolymarketFastOrdersEnabled } returns fastOrders
             every { isPolymarketSoccerMatchEnabled } returns soccerMatch
             every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatch
         },

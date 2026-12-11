@@ -20,7 +20,6 @@ internal class PolymarketEventOrders(
     private val router: Router,
     private val messageSender: UiMessageSender,
     private val regionAccess: PredictionRegionAccess,
-    private val isQuickOrderEnabled: () -> Boolean,
     private val orderOrigin: PredictionsAnalytics.Origin =
         PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
 ) {
@@ -41,7 +40,7 @@ internal class PolymarketEventOrders(
     ) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
-        if (eventTitle != null && isQuickOrderEnabled()) {
+        if (eventTitle != null) {
             val order = PlacePredictionComponent.Params.Buy(
                 userWalletId = userWalletId,
                 eventId = eventId,
@@ -85,29 +84,16 @@ internal class PolymarketEventOrders(
         if (!position.canCashOut(market)) return
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
-        if (isQuickOrderEnabled()) {
-            val order = PlacePredictionComponent.Params.Sell(
-                userWalletId = userWalletId,
-                positionId = position.id,
-                marketId = market.id,
-                outcomePresentation = outcomePresentation,
-                orderOrigin = orderOrigin,
-                analyticsEvent = analyticsEvent,
-            )
-            quickOrderNavigation.activate(
-                PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = null),
-            )
-        } else {
-            router.push(
-                PolymarketRoute.ClosePosition(
-                    userWalletId = userWalletId,
-                    positionId = position.id,
-                    marketId = market.id,
-                    outcomePresentation = outcomePresentation,
-                    orderOrigin = orderOrigin,
-                    analyticsEvent = analyticsEvent,
-                ),
-            )
-        }
+        val order = PlacePredictionComponent.Params.Sell(
+            userWalletId = userWalletId,
+            positionId = position.id,
+            marketId = market.id,
+            outcomePresentation = outcomePresentation,
+            orderOrigin = orderOrigin,
+            analyticsEvent = analyticsEvent,
+        )
+        quickOrderNavigation.activate(
+            PolymarketQuickOrderConfig(order = order, eventTitle = eventTitle, windowEndMillis = null),
+        )
     }
 }

@@ -25,11 +25,10 @@ internal class DefaultAllServicesFeatureTogglesTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(featureTogglesManager, abTestsManager)
-        every { featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1720_ALL_SERVICES_ENABLED) } returns true
     }
 
     @Test
-    fun `GIVEN toggle on and any wallet in treatment WHEN variant fetched THEN enabled`() = runTest {
+    fun `GIVEN any wallet in treatment WHEN variant fetched THEN enabled`() = runTest {
         // Arrange
         stubVariant(TREATMENT)
         val toggles = createToggles()
@@ -43,7 +42,7 @@ internal class DefaultAllServicesFeatureTogglesTest {
     }
 
     @Test
-    fun `GIVEN toggle on and control WHEN variant fetched THEN disabled`() = runTest {
+    fun `GIVEN control WHEN variant fetched THEN disabled`() = runTest {
         // Arrange
         stubVariant(CONTROL)
         val toggles = createToggles()
@@ -65,21 +64,6 @@ internal class DefaultAllServicesFeatureTogglesTest {
 
         // Assert
         assertThat(actual).isFalse()
-        coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
-    }
-
-    @Test
-    fun `GIVEN toggle off WHEN variant fetched THEN disabled without reading the variant`() = runTest {
-        // Arrange
-        every { featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1720_ALL_SERVICES_ENABLED) } returns false
-        stubVariant(TREATMENT)
-        val toggles = createToggles()
-
-        // Act
-        toggles.fetchAllServicesVariant()
-
-        // Assert
-        assertThat(toggles.isAllServicesEnabled).isFalse()
         coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
     }
 

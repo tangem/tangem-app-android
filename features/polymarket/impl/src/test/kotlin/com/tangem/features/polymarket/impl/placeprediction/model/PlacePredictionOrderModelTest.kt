@@ -681,11 +681,6 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
     @Nested
     inner class SessionKey {
 
-        @BeforeEach
-        fun enableSessionKeys() {
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-        }
-
         @Test
         fun `GIVEN a card wallet with a usable session key WHEN the screen opens THEN the button is plain`() =
             runOrderTest {
@@ -827,22 +822,6 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
-        fun `GIVEN fast orders are off WHEN the signing window opens THEN the session key is not observed`() =
-            runOrderTest {
-                // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-                val model = openOrderModel()
-
-                // Act
-                sessionKeyWindow.value = SIGNING_WINDOW
-                runCurrent()
-
-                // Assert
-                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-                verify(exactly = 0) { observeSessionKeyWindowUseCase(userWalletId = any()) }
-            }
-
-        @Test
         fun `GIVEN an order being signed WHEN the signing window opens THEN the style waits for idle`() =
             runOrderTest {
                 // Arrange
@@ -918,22 +897,6 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.HOLD)
-            }
-
-        @Test
-        fun `GIVEN a hot wallet and session keys disabled WHEN the screen opens THEN it is held unchecked`() =
-            runOrderTest {
-                // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-                sessionKeyWindow.value = SIGNING_WINDOW
-                every { getUserWalletUseCase(any()) } returns hotWallet().right()
-
-                // Act
-                val model = openOrderModel()
-
-                // Assert
-                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.HOLD)
-                verify(exactly = 0) { observeSessionKeyWindowUseCase(userWalletId = any()) }
             }
 
         @Test
@@ -1217,26 +1180,6 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN session keys turned off WHEN a plain tap places THEN the owner key never signs`() = runOrderTest {
-            // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-            coEvery { getSigningRoute(addresses = ADDRESSES) } returns PredictionOrderSigningRoute.Owner
-            val model = createQuotedModel()
-            runCurrent()
-
-            // Act
-            model.onPlaceClick(confirmedWith = PlaceButtonStyleUM.PLAIN)
-            runCurrent()
-
-            // Assert
-            coVerify(exactly = 0) { deriveAddressesUseCase.stored(userWalletId = any()) }
-            coVerify(exactly = 0) { getSigningRoute(addresses = any()) }
-            coVerify(exactly = 0) { signOrderInteractor(request = any()) }
-            verify(exactly = 1) { messageSender.send(any()) }
-            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-        }
-
-        @Test
         fun `GIVEN a cached plain style WHEN an owner placement fails THEN the session key is checked again`() =
             runOrderTest {
                 // Arrange
@@ -1256,24 +1199,6 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 verify(exactly = 2) { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) }
                 assertThat(model.uiState.value.submit).isEqualTo(SubmitUM.Idle)
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-            }
-
-        @Test
-        fun `GIVEN session keys disabled WHEN the screen opens and resumes THEN the session key is not checked`() =
-            runOrderTest {
-                // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-                sessionKeyWindow.value = SIGNING_WINDOW
-                val model = openOrderModel()
-                model.onPause()
-
-                // Act
-                model.onResume()
-                runCurrent()
-
-                // Assert
-                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-                verify(exactly = 0) { observeSessionKeyWindowUseCase(userWalletId = any()) }
             }
 
         @Test
@@ -1312,20 +1237,6 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
             }
-
-        @Test
-        fun `GIVEN session keys disabled WHEN the order is quoted THEN the place button is enabled`() = runOrderTest {
-            // Arrange
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-
-            // Act
-            val model = createQuotedModel()
-            runCurrent()
-
-            // Assert
-            assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
-            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-        }
 
         @Test
         fun `GIVEN the wallet is not found WHEN the order is quoted THEN the place button is enabled`() =
@@ -1587,7 +1498,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN a priced sell WHEN place clicked THEN it is signed and placed once without a summary`() =
+        fun `GIVEN a priced sell WHEN place clicked THEN it is signed and placed once`() =
             runOrderTest {
                 // Arrange
                 coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns createSellQuote(shares = HELD).right()
@@ -1624,7 +1535,6 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                     )
                 }
                 coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
-                verify(exactly = 0) { router.push(any<PlacePredictionRoute.Summary>(), any()) }
             }
 
         @Test

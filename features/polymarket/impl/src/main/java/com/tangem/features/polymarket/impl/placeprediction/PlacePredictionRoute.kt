@@ -6,7 +6,6 @@ import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPrediction
 import java.math.BigDecimal
 
 /**
@@ -16,15 +15,11 @@ import java.math.BigDecimal
  */
 internal sealed interface PlacePredictionRoute : Route {
 
-    data object Amount : PlacePredictionRoute
-
     data object Order : PlacePredictionRoute
 
     data class Slippage(val value: BigDecimal, val onConfirm: (BigDecimal) -> Unit) : PlacePredictionRoute
 
-    data class Summary(val order: PreparedPrediction) : PlacePredictionRoute
-
-    /** Terminal: must be entered via `replaceAll`, so back never returns to [Summary]. */
+    /** Terminal: must be entered via `replaceAll`, so back never returns to [Order]. */
     data class Status(
         val result: PlaceResultUM,
         val market: MarketHeaderUM,

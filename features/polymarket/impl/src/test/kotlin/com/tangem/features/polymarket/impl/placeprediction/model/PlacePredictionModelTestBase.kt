@@ -91,7 +91,6 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import java.math.BigDecimal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -206,7 +205,6 @@ internal abstract class PlacePredictionModelTestBase {
         coEvery { checkGeoblockUseCase() } returns PolymarketGeoblock.ALLOWED.right()
         coEvery { signOrderInteractor(request = any()) } returns SIGNED_ORDER.right()
         coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns createPlaceResult().right()
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false
         every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns sessionKeyWindow
@@ -219,21 +217,6 @@ internal abstract class PlacePredictionModelTestBase {
     fun tearDown() {
         models.forEach(Model::onDestroy)
         models.clear()
-    }
-
-    protected fun createAmountModel(
-        testScope: TestScope,
-        params: PlacePredictionComponent.Params = BUY_PARAMS,
-        router: Router = this.router,
-    ): PlacePredictionAmountModel {
-        val dispatchers = testScope.createTestingCoroutineDispatcherProvider()
-        return PlacePredictionAmountModel(
-            paramsContainer = MutableParamsContainer(value = params),
-            router = router,
-            dispatchers = dispatchers,
-            quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers, router = router),
-            analyticsEventHandler = analyticsEventHandler,
-        ).also(models::add)
     }
 
     protected fun createQuoteEngineFactory(dispatchers: CoroutineDispatcherProvider, router: Router = this.router) =
@@ -299,35 +282,6 @@ internal abstract class PlacePredictionModelTestBase {
         depositAddress = depositAddress,
     )
 
-    protected fun prepareOrder(amountModel: PlacePredictionAmountModel): PreparedPrediction {
-        val route = slot<PlacePredictionRoute.Summary>()
-        every { router.push(capture(route), any()) } returns Unit
-        amountModel.onNextClick()
-        amountModel.onPause()
-        return route.captured.order
-    }
-
-    protected fun createSummaryModel(
-        testScope: TestScope,
-        amountModel: PlacePredictionAmountModel,
-    ): PlacePredictionSummaryModel = createSummaryModel(testScope = testScope, order = prepareOrder(amountModel))
-
-    protected fun createSummaryModel(
-        testScope: TestScope,
-        order: PreparedPrediction,
-        router: Router = this.router,
-    ): PlacePredictionSummaryModel =
-        PlacePredictionSummaryModel(
-            paramsContainer = MutableParamsContainer(value = order),
-            router = router,
-            urlOpener = urlOpener,
-            dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
-            orderSubmitterFactory = createOrderSubmitterFactory(testScope),
-            signingFactory = createSigningFactory(testScope.createTestingCoroutineDispatcherProvider()),
-            quoteFreshness = createQuoteFreshness(),
-            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
-        ).also(models::add)
-
     protected fun createOrderSubmitterFactory(
         testScope: TestScope,
         dispatchers: CoroutineDispatcherProvider = testScope.createTestingCoroutineDispatcherProvider(),
@@ -365,7 +319,6 @@ internal abstract class PlacePredictionModelTestBase {
             predictionFundingWindow = fundingWindow,
             reportPolymarketOrderUseCase = reportOrderUseCase,
             analyticsEventHandler = analyticsEventHandler,
-            featureToggles = featureToggles,
         )
     }
 
@@ -407,7 +360,6 @@ internal abstract class PlacePredictionModelTestBase {
                 uiState = uiState,
                 scope = scope,
                 getUserWalletUseCase = getUserWalletUseCase,
-                featureToggles = featureToggles,
                 observePredictionOrderSessionKeyWindowUseCase = observeSessionKeyWindowUseCase,
                 serverClock = { serverNowMillis() },
                 dispatchers = dispatchers,
@@ -615,5 +567,3 @@ internal abstract class PlacePredictionModelTestBase {
 }
 
 internal fun PlacePredictionOrderModel.tapPlace() = onPlaceClick(confirmedWith = uiState.value.placeButtonStyle)
-
-internal fun PlacePredictionSummaryModel.tapPlace() = onPlaceClick(confirmedWith = uiState.value.placeButtonStyle)

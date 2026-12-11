@@ -347,22 +347,20 @@ internal class PolymarketSoccerModelTest {
         assertThat(content().isDescriptionExpanded).isTrue()
         assertThat(selected.rules?.description).isEqualTo("Rules p1")
         val market = card.markets.first { it.id == "p1" }
-        verify {
-            router.push(
-                PolymarketRoute.PlacePrediction(
-                    userWalletId = wallet,
-                    eventId = "child-p1",
-                    marketId = "p1",
-                    assetId = "p1-left",
-                    market = market.withMatchIcon(),
-                    outcomePresentation = PolymarketOutcomePresentation(
-                        title = stringReference("HOM +1.5"),
-                        accent = PolymarketOutcomeAccent.Info,
-                    ),
-                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
+        assertThat(quickOrders?.configuration?.order).isEqualTo(
+            PlacePredictionComponent.Params.Buy(
+                userWalletId = wallet,
+                eventId = "child-p1",
+                marketId = "p1",
+                assetId = "p1-left",
+                market = market.withMatchIcon(),
+                outcomePresentation = PolymarketOutcomePresentation(
+                    title = stringReference("HOM +1.5"),
+                    accent = PolymarketOutcomeAccent.Info,
                 ),
-            )
-        }
+                analyticsEvent = SOCCER_EVENT_PROPERTIES,
+            ),
+        )
         model.onDestroy()
     }
 
@@ -381,22 +379,20 @@ internal class PolymarketSoccerModelTest {
         model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
 
         // Assert
-        verify {
-            router.push(
-                PolymarketRoute.PlacePrediction(
-                    userWalletId = wallet,
-                    eventId = market.eventId,
-                    marketId = market.id,
-                    assetId = outcome.assetId,
-                    market = market.withMatchIcon(),
-                    outcomePresentation = PolymarketOutcomePresentation(
-                        title = stringReference("AWY -1.5"),
-                        accent = PolymarketOutcomeAccent.Error,
-                    ),
-                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
+        assertThat(quickOrders?.configuration?.order).isEqualTo(
+            PlacePredictionComponent.Params.Buy(
+                userWalletId = wallet,
+                eventId = market.eventId,
+                marketId = market.id,
+                assetId = outcome.assetId,
+                market = market.withMatchIcon(),
+                outcomePresentation = PolymarketOutcomePresentation(
+                    title = stringReference("AWY -1.5"),
+                    accent = PolymarketOutcomeAccent.Error,
                 ),
-            )
-        }
+                analyticsEvent = SOCCER_EVENT_PROPERTIES,
+            ),
+        )
         model.onDestroy()
     }
 
@@ -417,18 +413,16 @@ internal class PolymarketSoccerModelTest {
         model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
 
         // Assert
-        verify {
-            router.push(
-                PolymarketRoute.PlacePrediction(
-                    userWalletId = wallet,
-                    eventId = "main",
-                    marketId = market.id,
-                    assetId = outcome.assetId,
-                    market = market.withMatchIcon(),
-                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
-                ),
-            )
-        }
+        assertThat(quickOrders?.configuration?.order).isEqualTo(
+            PlacePredictionComponent.Params.Buy(
+                userWalletId = wallet,
+                eventId = "main",
+                marketId = market.id,
+                assetId = outcome.assetId,
+                market = market.withMatchIcon(),
+                analyticsEvent = SOCCER_EVENT_PROPERTIES,
+            ),
+        )
         model.onDestroy()
     }
 
@@ -440,7 +434,7 @@ internal class PolymarketSoccerModelTest {
             val card = rawCard.copy(markets = rawCard.markets.map { it.copy(eventId = "main") })
             val nflMatch = soccerEvent(listOf(card), sport = PolymarketMatchSport.AMERICAN_FOOTBALL)
             coEvery { getEvent(any(), any(), any()) } returns nflMatch.right()
-            val model = createModel(sport = PolymarketMatchSport.AMERICAN_FOOTBALL, fastOrders = true)
+            val model = createModel(sport = PolymarketMatchSport.AMERICAN_FOOTBALL)
             model.onResume()
             runCurrent()
             val market = card.markets.first()
@@ -492,22 +486,20 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         val middleMarket = card.markets.first { it.id == "middle" }
-        verify {
-            router.push(
-                PolymarketRoute.PlacePrediction(
-                    userWalletId = wallet,
-                    eventId = "main",
-                    marketId = "middle",
-                    assetId = "middle-yes",
-                    market = middleMarket.withMatchIcon(),
-                    outcomePresentation = PolymarketOutcomePresentation(
-                        title = resourceReference(R.string.prediction_sports_draw),
-                        accent = PolymarketOutcomeAccent.Neutral,
-                    ),
-                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
+        assertThat(quickOrders?.configuration?.order).isEqualTo(
+            PlacePredictionComponent.Params.Buy(
+                userWalletId = wallet,
+                eventId = "main",
+                marketId = "middle",
+                assetId = "middle-yes",
+                market = middleMarket.withMatchIcon(),
+                outcomePresentation = PolymarketOutcomePresentation(
+                    title = resourceReference(R.string.prediction_sports_draw),
+                    accent = PolymarketOutcomeAccent.Neutral,
                 ),
-            )
-        }
+                analyticsEvent = SOCCER_EVENT_PROPERTIES,
+            ),
+        )
         model.onDestroy()
     }
 
@@ -516,7 +508,7 @@ internal class PolymarketSoccerModelTest {
         // Arrange
         val card = soccerPickerCard()
         coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
-        val model = createModel(fastOrders = true)
+        val model = createModel()
         model.onResume()
         runCurrent()
         val market = card.markets.first()
@@ -551,7 +543,7 @@ internal class PolymarketSoccerModelTest {
     @Test
     fun `GIVEN fast orders before the match is loaded WHEN outcome tapped THEN the order screen opens`() = runTest {
         // Arrange
-        val model = createModel(fastOrders = true)
+        val model = createModel()
 
         // Act
         model.onOutcomeClick(PolymarketSoccerCardUM.Target("child", "market", "token"))
@@ -594,7 +586,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN fast orders and a held outcome WHEN cashed out THEN the quick sheet opens the sale of the pick`() = runTest {
         // Arrange
         heldOnHome()
-        val model = createModel(fastOrders = true)
+        val model = createModel()
         model.onResume()
         runCurrent()
 
@@ -616,38 +608,6 @@ internal class PolymarketSoccerModelTest {
                 windowEndMillis = null,
             ),
         )
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN fast orders off and a held outcome WHEN cashed out THEN the sale screen opens with the pick`() = runTest {
-        // Arrange
-        heldOnHome()
-        val model = createModel()
-        model.onResume()
-        runCurrent()
-
-        // Act
-        model.onCashOutClick(content().cards.single().bets.single())
-
-        // Assert
-        verify {
-            router.push(
-                PolymarketRoute.ClosePosition(
-                    userWalletId = wallet,
-                    positionId = HOME_POSITION,
-                    marketId = "left",
-                    outcomePresentation = HOME_PICK,
-                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                    analyticsEvent = PredictionsAnalytics.EventProperties(
-                        id = "main",
-                        slug = "match",
-                        type = "soccer",
-                    ),
-                ),
-            )
-        }
-        assertThat(quickOrders?.configuration).isNull()
         model.onDestroy()
     }
 
@@ -684,14 +644,11 @@ internal class PolymarketSoccerModelTest {
         model.onDestroy()
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN the my bets sheet open WHEN cashed out and dismissed THEN the sale opens once after the dismissal`(
-        fastOrders: Boolean,
-    ) = runTest {
+    @Test
+    fun `GIVEN the my bets sheet open WHEN cashed out and dismissed THEN the sale opens once after the dismissal`() = runTest {
         // Arrange
         heldOnHome()
-        val model = createModel(fastOrders = fastOrders)
+        val model = createModel()
         model.onResume()
         runCurrent()
         model.onMyBetsClick()
@@ -703,35 +660,16 @@ internal class PolymarketSoccerModelTest {
         model.onMyBetsDismiss()
 
         // Assert
-        if (fastOrders) {
-            assertThat(quickOrders?.configuration?.order).isEqualTo(
-                PlacePredictionComponent.Params.Sell(
-                    userWalletId = wallet,
-                    positionId = HOME_POSITION,
-                    marketId = "left",
-                    outcomePresentation = HOME_PICK,
-                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
-                ),
-            )
-        } else {
-            verify(exactly = 1) {
-                router.push(
-                    PolymarketRoute.ClosePosition(
-                        userWalletId = wallet,
-                        positionId = HOME_POSITION,
-                        marketId = "left",
-                        outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                        analyticsEvent = PredictionsAnalytics.EventProperties(
-                            id = "main",
-                            slug = "match",
-                            type = "soccer",
-                        ),
-                    ),
-                )
-            }
-        }
+        assertThat(quickOrders?.configuration?.order).isEqualTo(
+            PlacePredictionComponent.Params.Sell(
+                userWalletId = wallet,
+                positionId = HOME_POSITION,
+                marketId = "left",
+                outcomePresentation = HOME_PICK,
+                orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                analyticsEvent = SOCCER_EVENT_PROPERTIES,
+            ),
+        )
         model.onDestroy()
     }
 
@@ -753,22 +691,20 @@ internal class PolymarketSoccerModelTest {
             advanceTimeBy(1_001)
 
             // Assert
-            verify(exactly = 1) {
-                router.push(
-                    PolymarketRoute.ClosePosition(
-                        userWalletId = wallet,
-                        positionId = HOME_POSITION,
-                        marketId = "left",
-                        outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                        analyticsEvent = PredictionsAnalytics.EventProperties(
-                            id = "main",
-                            slug = "match",
-                            type = "soccer",
-                        ),
+            assertThat(quickOrders?.configuration?.order).isEqualTo(
+                PlacePredictionComponent.Params.Sell(
+                    userWalletId = wallet,
+                    positionId = HOME_POSITION,
+                    marketId = "left",
+                    outcomePresentation = HOME_PICK,
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "main",
+                        slug = "match",
+                        type = "soccer",
                     ),
-                )
-            }
+                ),
+            )
             model.onDestroy()
         }
 
@@ -788,46 +724,16 @@ internal class PolymarketSoccerModelTest {
             advanceTimeBy(1_001)
 
             // Assert
-            verify(exactly = 0) { router.push(ofType<PolymarketRoute.ClosePosition>()) }
+            assertThat(quickOrders?.configuration).isNull()
             model.onDestroy()
         }
-
-    @Test
-    fun `GIVEN a held spread outcome WHEN cashed out THEN the sale screen gets the card presentation`() = runTest {
-        // Arrange
-        heldOnAwaySpread()
-        val model = createModel()
-        model.onResume()
-        runCurrent()
-
-        // Act
-        model.onCashOutClick(content().cards.single().bets.single())
-        model.onDestroy()
-
-        // Assert
-        verify {
-            router.push(
-                PolymarketRoute.ClosePosition(
-                    userWalletId = wallet,
-                    positionId = AWAY_SPREAD_POSITION,
-                    marketId = "p1",
-                    outcomePresentation = PolymarketOutcomePresentation(
-                        title = stringReference("AWY -1.5"),
-                        accent = PolymarketOutcomeAccent.Error,
-                    ),
-                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
-                ),
-            )
-        }
-    }
 
     @Test
     fun `GIVEN fast orders and a held spread outcome WHEN cashed out THEN the sale gets the card presentation`() =
         runTest {
             // Arrange
             heldOnAwaySpread()
-            val model = createModel(fastOrders = true)
+            val model = createModel()
             model.onResume()
             runCurrent()
 
@@ -890,21 +796,19 @@ internal class PolymarketSoccerModelTest {
             model.onDestroy()
 
             // Assert
-            verify {
-                router.push(
-                    PolymarketRoute.ClosePosition(
-                        userWalletId = wallet,
-                        positionId = AWAY_SPREAD_POSITION,
-                        marketId = "p1",
-                        outcomePresentation = PolymarketOutcomePresentation(
-                            title = stringReference("Away -1.5"),
-                            accent = PolymarketOutcomeAccent.Error,
-                        ),
-                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                        analyticsEvent = SOCCER_EVENT_PROPERTIES,
+            assertThat(quickOrders?.configuration?.order).isEqualTo(
+                PlacePredictionComponent.Params.Sell(
+                    userWalletId = wallet,
+                    positionId = AWAY_SPREAD_POSITION,
+                    marketId = "p1",
+                    outcomePresentation = PolymarketOutcomePresentation(
+                        title = stringReference("Away -1.5"),
+                        accent = PolymarketOutcomeAccent.Error,
                     ),
-                )
-            }
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
+                ),
+            )
         }
 
     @Test
@@ -922,22 +826,20 @@ internal class PolymarketSoccerModelTest {
             advanceTimeBy(1_001)
 
             // Assert
-            verify(exactly = 1) {
-                router.push(
-                    PolymarketRoute.ClosePosition(
-                        userWalletId = wallet,
-                        positionId = HOME_POSITION,
-                        marketId = "left",
-                        outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                        analyticsEvent = PredictionsAnalytics.EventProperties(
-                            id = "main",
-                            slug = "match",
-                            type = "soccer",
-                        ),
+            assertThat(quickOrders?.configuration?.order).isEqualTo(
+                PlacePredictionComponent.Params.Sell(
+                    userWalletId = wallet,
+                    positionId = HOME_POSITION,
+                    marketId = "left",
+                    outcomePresentation = HOME_PICK,
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "main",
+                        slug = "match",
+                        type = "soccer",
                     ),
-                )
-            }
+                ),
+            )
             model.onDestroy()
         }
 
@@ -957,22 +859,20 @@ internal class PolymarketSoccerModelTest {
             model.onMyBetsDismiss()
 
             // Assert
-            verify(exactly = 1) {
-                router.push(
-                    PolymarketRoute.ClosePosition(
-                        userWalletId = wallet,
-                        positionId = HOME_POSITION,
-                        marketId = "left",
-                        outcomePresentation = HOME_PICK,
-                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                        analyticsEvent = PredictionsAnalytics.EventProperties(
-                            id = "main",
-                            slug = "match",
-                            type = "soccer",
-                        ),
+            assertThat(quickOrders?.configuration?.order).isEqualTo(
+                PlacePredictionComponent.Params.Sell(
+                    userWalletId = wallet,
+                    positionId = HOME_POSITION,
+                    marketId = "left",
+                    outcomePresentation = HOME_PICK,
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = PredictionsAnalytics.EventProperties(
+                        id = "main",
+                        slug = "match",
+                        type = "soccer",
                     ),
-                )
-            }
+                ),
+            )
             model.onDestroy()
         }
 
@@ -993,7 +893,7 @@ internal class PolymarketSoccerModelTest {
 
             // Assert
             assertThat(content().myBets?.isSheetShown).isTrue()
-            verify(exactly = 0) { router.push(ofType<PolymarketRoute.ClosePosition>()) }
+            assertThat(quickOrders?.configuration).isNull()
             model.onDestroy()
         }
 
@@ -1021,14 +921,11 @@ internal class PolymarketSoccerModelTest {
             model.onDestroy()
         }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN the my bets sheet open WHEN cashed out THEN the sheet closes and the sale waits for the dismissal`(
-        fastOrders: Boolean,
-    ) = runTest {
+    @Test
+    fun `GIVEN the my bets sheet open WHEN cashed out THEN the sheet closes and the sale waits for the dismissal`() = runTest {
         // Arrange
         heldOnHome()
-        val model = createModel(fastOrders = fastOrders)
+        val model = createModel()
         model.onResume()
         runCurrent()
         model.onMyBetsClick()
@@ -1069,7 +966,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN a shown bet WHEN its sale turns pending before the tap THEN cash out opens nothing`() = runTest {
         // Arrange
         heldOnHome()
-        val model = createModel(fastOrders = true)
+        val model = createModel()
         model.onResume()
         runCurrent()
         val shownBet = content().cards.single().bets.single()
@@ -1556,23 +1453,21 @@ internal class PolymarketSoccerModelTest {
             model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
 
             // Assert
-            verify(exactly = 1) {
-                router.push(
-                    PolymarketRoute.PlacePrediction(
-                        userWalletId = wallet,
-                        eventId = market.eventId,
-                        marketId = market.id,
-                        assetId = outcome.assetId,
-                        market = market.copy(iconUrl = "league.png", imageUrl = null),
-                        outcomePresentation = PolymarketOutcomePresentation(
-                            title = stringReference("AWY -1.5"),
-                            accent = PolymarketOutcomeAccent.Error,
-                        ),
-                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
-                        analyticsEvent = SOCCER_EVENT_PROPERTIES,
+            assertThat(quickOrders?.configuration?.order).isEqualTo(
+                PlacePredictionComponent.Params.Buy(
+                    userWalletId = wallet,
+                    eventId = market.eventId,
+                    marketId = market.id,
+                    assetId = outcome.assetId,
+                    market = market.copy(iconUrl = "league.png", imageUrl = null),
+                    outcomePresentation = PolymarketOutcomePresentation(
+                        title = stringReference("AWY -1.5"),
+                        accent = PolymarketOutcomeAccent.Error,
                     ),
-                )
-            }
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = SOCCER_EVENT_PROPERTIES,
+                ),
+            )
             model.onDestroy()
         }
 
@@ -1620,7 +1515,7 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
-    fun `GIVEN soccer match with category WHEN outcome clicked THEN both quick order and order route carry EventDetails origin and parent event properties`() =
+    fun `GIVEN soccer match with category WHEN outcome clicked THEN quick order carries EventDetails origin and parent event properties`() =
         runTest {
             // Arrange
             val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS)
@@ -1631,43 +1526,18 @@ internal class PolymarketSoccerModelTest {
             val market = card.markets.first()
             val outcome = market.outcomes.first()
             val target = PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId)
-            val fastModel = createModel(fastOrders = true, analyticsOrigin = origin)
-            fastModel.onResume()
+            val model = createModel(analyticsOrigin = origin)
+            model.onResume()
             runCurrent()
 
             // Act
-            fastModel.onOutcomeClick(target)
-            val quickOrder = quickOrders?.configuration?.order
-            fastModel.onDestroy()
-
-            val fullModel = createModel(fastOrders = false, analyticsOrigin = origin)
-            fullModel.onResume()
-            runCurrent()
-            fullModel.onOutcomeClick(target)
+            model.onOutcomeClick(target)
 
             // Assert
-            val expectedOrigin = PredictionsAnalytics.Origin.eventDetails(category)
-            val expectedEvent = PredictionsAnalytics.EventProperties.from(match)
-            assertThat(quickOrder?.orderOrigin).isEqualTo(expectedOrigin)
-            assertThat(quickOrder?.analyticsEvent).isEqualTo(expectedEvent)
-            verify(exactly = 1) {
-                router.push(
-                    PolymarketRoute.PlacePrediction(
-                        userWalletId = wallet,
-                        eventId = market.eventId,
-                        marketId = market.id,
-                        assetId = outcome.assetId,
-                        market = market.withMatchIcon(),
-                        outcomePresentation = PolymarketOutcomePresentation(
-                            title = stringReference("AWY -1.5"),
-                            accent = PolymarketOutcomeAccent.Error,
-                        ),
-                        orderOrigin = expectedOrigin,
-                        analyticsEvent = expectedEvent,
-                    ),
-                )
-            }
-            fullModel.onDestroy()
+            val quickOrder = quickOrders?.configuration?.order
+            assertThat(quickOrder?.orderOrigin).isEqualTo(PredictionsAnalytics.Origin.eventDetails(category))
+            assertThat(quickOrder?.analyticsEvent).isEqualTo(PredictionsAnalytics.EventProperties.from(match))
+            model.onDestroy()
         }
 
     private fun soccerGame(event: PolymarketSoccerEvent, ended: Boolean) = PolymarketSportsState.Game(
@@ -1680,7 +1550,6 @@ internal class PolymarketSoccerModelTest {
     private fun TestScope.createModel(
         enabled: Boolean = true,
         sport: PolymarketMatchSport = PolymarketMatchSport.SOCCER,
-        fastOrders: Boolean = false,
         analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
         analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(
             id = "child",
@@ -1716,7 +1585,6 @@ internal class PolymarketSoccerModelTest {
             val isSoccer = sport == PolymarketMatchSport.SOCCER
             every { isPolymarketSoccerMatchEnabled } returns (enabled && isSoccer)
             every { isPolymarketAmericanFootballMatchEnabled } returns (enabled && !isSoccer)
-            every { isPolymarketFastOrdersEnabled } returns fastOrders
             every { isPolymarketSportsEnabled } returns sports
         },
         analyticsEventHandler = analyticsEventHandler,

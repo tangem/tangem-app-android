@@ -20,7 +20,6 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.every
@@ -71,7 +70,6 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PolymarketModelTest {
 
-    private val featureToggles: PolymarketFeatureToggles = mockk()
     private val observeOutcome: ObservePolymarketSessionKeyOutcomeUseCase = mockk()
     private val acknowledgeOutcome: AcknowledgePolymarketSessionKeyOutcomeUseCase = mockk()
     private val observeOperation: ObservePolymarketSessionKeyOperationUseCase = mockk()
@@ -96,7 +94,6 @@ internal class PolymarketModelTest {
     @BeforeEach
     fun setup() {
         clearMocks(
-            featureToggles,
             observeOutcome,
             acknowledgeOutcome,
             observeOperation,
@@ -106,7 +103,6 @@ internal class PolymarketModelTest {
             router,
             messageSender,
         )
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns true
         fastTrading.value = fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable)
         every { observeFastTrading(any()) } returns fastTrading
         onboardingFastTrading = PolymarketOnboardingFastTradingHandover(startSessionKeyOperation)
@@ -326,22 +322,6 @@ internal class PolymarketModelTest {
             verify(exactly = 0) { acknowledgeOutcome(USER_WALLET_ID, any()) }
             verify(exactly = 1) { acknowledgeOutcome(OTHER_WALLET_ID, OTHER_REVOKE_FAILED.id) }
         }
-
-    @Test
-    fun `GIVEN toggle off WHEN outcome arrives THEN nothing is observed sent or acknowledged`() = runTest {
-        // Arrange
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-        createVisibleModel(USER_WALLET_ID)
-
-        // Act
-        finish(USER_WALLET_ID, REVOKE_FAILED)
-
-        // Assert
-        verify(exactly = 0) { observeOutcome(any()) }
-        verify(exactly = 0) { observeOperation(any()) }
-        verify(exactly = 0) { messageSender.send(any()) }
-        verify(exactly = 0) { acknowledgeOutcome(any(), any()) }
-    }
 
     @Test
     fun `GIVEN no settled wallet WHEN host becomes visible THEN outcomes are not observed`() = runTest {
@@ -771,20 +751,6 @@ internal class PolymarketModelTest {
         sentModal()
     }
 
-    @Test
-    fun `GIVEN toggle off WHEN fast trading failed at onboarding THEN nothing is sent`() = runTest {
-        // Arrange
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-        createVisibleModel(USER_WALLET_ID)
-
-        // Act
-        onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
-        advanceUntilIdle()
-
-        // Assert
-        verify(exactly = 0) { messageSender.send(any()) }
-    }
-
     private fun sentMessages(): List<UiMessage> {
         val sent = mutableListOf<UiMessage>()
         verify(atLeast = 0) { messageSender.send(capture(sent)) }
@@ -911,7 +877,6 @@ internal class PolymarketModelTest {
                 welcomeFirstSource = welcomeFirstSource,
             ),
         ),
-        featureToggles = featureToggles,
         observeSessionKeyOutcome = observeOutcome,
         acknowledgeSessionKeyOutcome = acknowledgeOutcome,
         observeSessionKeyOperation = observeOperation,

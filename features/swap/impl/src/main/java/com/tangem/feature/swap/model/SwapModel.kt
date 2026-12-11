@@ -367,11 +367,10 @@ internal class SwapModel @Inject constructor(
     internal val actions = createUiActions()
 
     /**
-     * Read once so a tester-menu flip mid-session can't mix the old and new behaviour on one screen. Account flows
-     * (top-up, withdraw) reuse this model but keep their fixed source and destination, so they stay on the old path.
+     * Account flows (top-up, withdraw) reuse this model but keep their fixed source and destination, so they stay on
+     * the old path.
      */
-    private val isSourceAmountBeforeReceiveTokenEnabled =
-        swapFeatureToggles.isSwapFromAmountBeforeToEnabled && accountFlow == null
+    private val isSourceAmountBeforeReceiveTokenEnabled = accountFlow == null
 
     private val stateBuilder = StateBuilder(
         actions = actions,
@@ -381,7 +380,7 @@ internal class SwapModel @Inject constructor(
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         predictionTopUpLimitsProvider = Provider { predictionTopUpLimits },
         isSourceAmountBeforeReceiveTokenEnabled = isSourceAmountBeforeReceiveTokenEnabled,
-        isLiquidityWordingProvider = Provider { swapFeatureToggles.isSwapLiquidityImpactEnabled },
+        isLiquidityWordingProvider = Provider { true },
         isMaxFeeCoverageEnabled = Provider { swapFeatureToggles.isMaxFeeCoverageEnabled },
     )
 

@@ -9,7 +9,6 @@ import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
-import com.tangem.features.polymarket.impl.placeprediction.entity.AmountFractionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.CollateralUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.DEFAULT_SLIPPAGE_PERCENT
@@ -28,10 +27,8 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.SignableQuoteU
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.TradingPermissionUM
-import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionAmountIntents
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionOrderIntents
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionStatusIntents
-import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSummaryIntents
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSlippageIntents
 import com.tangem.features.polymarket.impl.placeprediction.model.recomputeGate
 import kotlinx.collections.immutable.persistentListOf
@@ -120,13 +117,10 @@ internal class PlaceResultPreviewProvider : PreviewParameterProvider<PlaceResult
 
 @Suppress("TooManyFunctions")
 internal object PlacePredictionPreviewIntents :
-    PlacePredictionAmountIntents,
-    PlacePredictionSummaryIntents,
     PlacePredictionOrderIntents,
     PlacePredictionStatusIntents,
     PlacePredictionSlippageIntents {
     override fun onAmountChange(value: String) = Unit
-    override fun onFractionClick(fraction: AmountFractionUM) = Unit
     override fun onPresetClick(preset: AmountPresetUM) = Unit
     override fun onMaxClick() = Unit
     override fun onSlippageClick() = Unit
@@ -139,7 +133,6 @@ internal object PlacePredictionPreviewIntents :
     override fun onLiveMarketClick() = Unit
     override fun onPolymarketTermsClick() = Unit
     override fun onTangemTermsClick() = Unit
-    override fun onNextClick() = Unit
     override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) = Unit
     override fun onBackClick() = Unit
     override fun onCloseClick() = Unit

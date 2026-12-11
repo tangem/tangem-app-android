@@ -6,7 +6,6 @@ import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.usecase.ObservePredictionOrderSessionKeyWindowUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
@@ -49,7 +48,6 @@ internal class PlacePredictionSigning @AssistedInject constructor(
     @Assisted private val uiState: MutableStateFlow<PlacePredictionUM>,
     @Assisted private val scope: CoroutineScope,
     getUserWalletUseCase: GetUserWalletUseCase,
-    private val featureToggles: PolymarketFeatureToggles,
     private val observePredictionOrderSessionKeyWindowUseCase: ObservePredictionOrderSessionKeyWindowUseCase,
     private val serverClock: PolymarketServerClock,
     private val dispatchers: CoroutineDispatcherProvider,
@@ -102,10 +100,6 @@ internal class PlacePredictionSigning @AssistedInject constructor(
     private fun observe(lastWindowClosesAt: Instant?) {
         val owner = owner ?: return
         lookup?.cancel()
-        if (!featureToggles.isPolymarketFastOrdersEnabled) {
-            set(owner)
-            return
-        }
         val untilLastWindowCloses = lastWindowClosesAt?.let { closesAt ->
             Duration.between(Instant.ofEpochMilli(serverClock.nowMillis()), closesAt)
         }

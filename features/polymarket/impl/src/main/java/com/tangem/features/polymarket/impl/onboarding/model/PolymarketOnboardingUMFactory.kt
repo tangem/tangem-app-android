@@ -14,7 +14,6 @@ internal class PolymarketOnboardingUMFactory(
     private val onRegionRestrictionsDismiss: () -> Unit,
     private val onFastTradingToggle: (Boolean) -> Unit,
     private val onFastTradingFaqShown: (Boolean) -> Unit,
-    private val isFastTradingOffered: () -> Boolean,
 ) {
 
     fun welcome(
@@ -34,7 +33,7 @@ internal class PolymarketOnboardingUMFactory(
             isFaqShown = false,
             onInfoClick = { onFastTradingFaqShown(true) },
             onFaqDismiss = { onFastTradingFaqShown(false) },
-        ).takeIf { isFastTradingOffered() },
+        ),
     )
 
     fun reconnect(onActionClick: () -> Unit) = PolymarketOnboardingUM.Reconnect(

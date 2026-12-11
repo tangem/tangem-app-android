@@ -5,7 +5,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.settings.models.ShtorkaAutoOpenState
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -33,7 +32,6 @@ import kotlin.time.Duration.Companion.hours
 internal class ShtorkaAutoOpenTriggerTest {
 
     private val settingsRepository: SettingsRepository = mockk()
-    private val walletFeatureToggles: WalletFeatureToggles = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val storedState = MutableStateFlow(ShtorkaAutoOpenState(isDisabled = false, lastOpenedAtMillis = null))
@@ -48,7 +46,6 @@ internal class ShtorkaAutoOpenTriggerTest {
             isScreenBusy = isScreenBusy,
             settingsRepository = settingsRepository,
             currentTimeProvider = { nowMillis },
-            walletFeatureToggles = walletFeatureToggles,
             analyticsEventHandler = analyticsEventHandler,
         ).also { trigger ->
             createdTrigger = trigger
@@ -57,8 +54,7 @@ internal class ShtorkaAutoOpenTriggerTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(settingsRepository, walletFeatureToggles, analyticsEventHandler)
-        every { walletFeatureToggles.isShtorkaAutoOpenEnabled } returns true
+        clearMocks(settingsRepository, analyticsEventHandler)
         every { settingsRepository.getShtorkaAutoOpenState() } returns storedState
         coEvery { settingsRepository.setShtorkaAutoOpenedAt(any()) } answers {
             storedState.update { it.copy(lastOpenedAtMillis = firstArg()) }
@@ -287,19 +283,6 @@ internal class ShtorkaAutoOpenTriggerTest {
             // Assert
             assertThat(requestTimes).isEmpty()
         }
-
-        @Test
-        fun `GIVEN toggle off WHEN screen stays free THEN open never requested`() = runTest {
-            // Arrange
-            every { walletFeatureToggles.isShtorkaAutoOpenEnabled } returns false
-
-            // Act
-            val requestTimes = collectRequestTimes()
-            advanceTimeBy(OPEN_DELAY_MILLIS * 3)
-
-            // Assert
-            assertThat(requestTimes).isEmpty()
-        }
     }
 
     @Nested
@@ -345,19 +328,6 @@ internal class ShtorkaAutoOpenTriggerTest {
             // Assert
             coVerify(exactly = 0) { settingsRepository.setShtorkaAutoOpenedAt(any()) }
         }
-
-        @Test
-        fun `GIVEN toggle off WHEN user raised the shtorka THEN nothing stored`() = runTest {
-            // Arrange
-            every { walletFeatureToggles.isShtorkaAutoOpenEnabled } returns false
-
-            // Act
-            trigger.onShtorkaUserRaised()
-            runCurrent()
-
-            // Assert
-            coVerify(exactly = 0) { settingsRepository.setShtorkaAutoOpenedAt(any()) }
-        }
     }
 
     @Nested
@@ -378,19 +348,6 @@ internal class ShtorkaAutoOpenTriggerTest {
         fun `GIVEN auto open already disabled WHEN user engaged THEN nothing stored`() = runTest {
             // Arrange
             storedState.value = ShtorkaAutoOpenState(isDisabled = true, lastOpenedAtMillis = null)
-
-            // Act
-            trigger.onShtorkaUsed()
-            runCurrent()
-
-            // Assert
-            coVerify(exactly = 0) { settingsRepository.disableShtorkaAutoOpen() }
-        }
-
-        @Test
-        fun `GIVEN toggle off WHEN user engaged THEN nothing stored`() = runTest {
-            // Arrange
-            every { walletFeatureToggles.isShtorkaAutoOpenEnabled } returns false
 
             // Act
             trigger.onShtorkaUsed()

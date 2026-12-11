@@ -17,14 +17,8 @@ internal class DefaultTangemPayFeatureToggles(
     override val isGoogleWalletButtonAlwaysShown: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1062_GOOGLE_WALLET_BUTTON_ALWAYS_SHOWN)
 
-    override val isPlasticOrderFrameworkEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19789_ORDER_FRAMEWORK_PLASTIC_ENABLED)
-
     override val isBankDetailsScreenLoadingEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED)
-
-    override val isReduceMainDependenciesEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED)
 
     override val isEurBankWithdrawEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20276_EUR_BANK_WITHDRAW_ENABLED)

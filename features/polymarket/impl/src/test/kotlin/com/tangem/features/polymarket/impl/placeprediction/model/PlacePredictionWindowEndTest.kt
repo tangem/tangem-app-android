@@ -437,30 +437,6 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
         verify(exactly = 0) { router.replaceCurrent(any(), any()) }
     }
 
-    @Test
-    fun `GIVEN an order taken to the summary step WHEN it is confirmed after the window ended THEN it is not signed`() =
-        runWindowTest {
-            // Arrange
-            useWindow()
-            val amountModel = createAmountModel(testScope = this)
-            runCurrent()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
-            advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-            val model = createSummaryModel(testScope = this, amountModel = amountModel)
-            advanceTimeBy(delayTimeMillis = WINDOW_LEFT_MILLIS)
-            runCurrent()
-
-            // Act
-            model.tapPlace()
-            runCurrent()
-
-            // Assert
-            coVerify(exactly = 0) { signOrderInteractor(request = any()) }
-            verify(exactly = 0) { messageSender.send(any()) }
-            assertThat(model.uiState.value.notifications).contains(PredictionNotificationUM.MarketClosed)
-        }
-
     private fun TestScope.useWindow(
         leftMillis: Long = WINDOW_LEFT_MILLIS,
         isToggleOn: Boolean = true,

@@ -11,11 +11,9 @@ import com.tangem.features.commonfeatures.impl.addtoportfolio.ChooseNetworkCompo
 import com.tangem.features.commonfeatures.impl.addtoportfolio.converter.BlockchainRowUMConverter
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.state.ChooseNetworkUM
 import com.tangem.features.managetokens.entity.toNetworkLabelUM
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,16 +21,13 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @ModelScoped
-@Suppress("LongParameterList")
 internal class ChooseNetworkModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val checkCurrencyUnsupportedDelegate: CheckCurrencyUnsupportedDelegate,
     override val dispatchers: CoroutineDispatcherProvider,
-    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<ChooseNetworkComponent.Params>()
-    private val isNetworksRankingEnabled = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     val uiState: StateFlow<ChooseNetworkUM> = MutableStateFlow(buildUI())
 
@@ -43,15 +38,11 @@ internal class ChooseNetworkModel @Inject constructor(
         val converter = BlockchainRowUMConverter(
             alreadyAddedNetworks = alreadyAdded.mapTo(mutableSetOf()) { it.networkId },
         )
-        val displayedNetworks = if (isNetworksRankingEnabled) {
-            allAvailable.toList().rankedForDisplay { it.toNetworkRank() }
-        } else {
-            allAvailable.toList()
-        }
+        val displayedNetworks = allAvailable.toList().rankedForDisplay { it.toNetworkRank() }
         val networks = converter.convertList(displayedNetworks.map { it to true })
         return ChooseNetworkUM(
             networks = networks.toPersistentList(),
-            rows = if (isNetworksRankingEnabled) displayedNetworks.toRows(networks) else persistentListOf(),
+            rows = displayedNetworks.toRows(networks),
             onNetworkClick = onNetworkClick@{ row ->
                 val network = allAvailable
                     .find { it.networkId == row.id }

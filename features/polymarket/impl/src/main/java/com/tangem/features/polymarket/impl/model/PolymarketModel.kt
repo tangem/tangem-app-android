@@ -14,7 +14,6 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
 import com.tangem.features.polymarket.api.PolymarketComponent
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsWalletContext
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
@@ -51,7 +50,6 @@ import kotlin.time.Duration.Companion.seconds
 @Suppress("LongParameterList")
 internal class PolymarketModel @Inject constructor(
     paramsContainer: ParamsContainer,
-    featureToggles: PolymarketFeatureToggles,
     private val observeSessionKeyOutcome: ObservePolymarketSessionKeyOutcomeUseCase,
     private val observeSessionKeyOperation: ObservePolymarketSessionKeyOperationUseCase,
     private val acknowledgeSessionKeyOutcome: AcknowledgePolymarketSessionKeyOutcomeUseCase,
@@ -81,12 +79,10 @@ internal class PolymarketModel @Inject constructor(
     private val isVisible = MutableStateFlow(false)
 
     init {
-        if (featureToggles.isPolymarketFastOrdersEnabled) {
-            toastSessionKeyOutcomes()
-            toastSubmittedOperations()
-            reportFailedOnboardingActivations()
-            presentSettledWallet()
-        }
+        toastSessionKeyOutcomes()
+        toastSubmittedOperations()
+        reportFailedOnboardingActivations()
+        presentSettledWallet()
     }
 
     override fun onDestroy() {

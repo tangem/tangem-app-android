@@ -878,9 +878,9 @@ internal class PolymarketSearchModelTest {
     }
 
     @Test
-    fun `GIVEN fast orders and sports on WHEN a live game outcome is tapped THEN the quick order opens`() = runTest {
+    fun `GIVEN sports on WHEN a live game outcome is tapped THEN the quick order opens`() = runTest {
         // Arrange
-        val model = createModel(testScope = this, isSportsEnabled = true, isFastOrdersEnabled = true)
+        val model = createModel(testScope = this, isSportsEnabled = true)
         val quickOrders = FakeSlotHost(model.quickOrderNavigation)
         model.uiState.value.onQueryChange("warriors")
         advanceUntilIdle()
@@ -915,47 +915,9 @@ internal class PolymarketSearchModelTest {
     }
 
     @Test
-    fun `GIVEN fast orders off and sports on WHEN a live game outcome is tapped THEN the order route is pushed`() =
-        runTest {
-            // Arrange
-            val model = createModel(testScope = this, isSportsEnabled = true, isFastOrdersEnabled = false)
-            val quickOrders = FakeSlotHost(model.quickOrderNavigation)
-            model.uiState.value.onQueryChange("warriors")
-            advanceUntilIdle()
-            batchState.value = resultsOf(liveMatch())
-            sportsState.value = PolymarketSportsState(mapOf(MATCH_ID to liveGame()))
-            runCurrent()
-            val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
-
-            // Act
-            card.rows.single().outcomes.single { it.assetId == "home" }.onClick()
-
-            // Assert
-            assertThat(card.sports).isNotNull()
-            assertThat(quickOrders.configuration).isNull()
-            verify {
-                router.push(
-                    PolymarketRoute.PlacePrediction(
-                        userWalletId = userWalletId,
-                        eventId = MATCH_ID,
-                        marketId = "market-1",
-                        assetId = "home",
-                        outcomePresentation = PolymarketOutcomePresentation(
-                            title = stringReference("Warriors"),
-                            accent = PolymarketOutcomeAccent.Error,
-                        ),
-                        orderOrigin = PredictionsAnalytics.Origin.Search,
-                        analyticsEvent = PredictionsAnalytics.EventProperties.from(liveMatch()),
-                    ),
-                    any(),
-                )
-            }
-        }
-
-    @Test
     fun `GIVEN sports off WHEN a live game outcome is tapped THEN the order route is pushed`() = runTest {
         // Arrange
-        val model = createModel(testScope = this, isSportsEnabled = false, isFastOrdersEnabled = true)
+        val model = createModel(testScope = this, isSportsEnabled = false)
         val quickOrders = FakeSlotHost(model.quickOrderNavigation)
         model.uiState.value.onQueryChange("warriors")
         advanceUntilIdle()
@@ -1041,7 +1003,6 @@ internal class PolymarketSearchModelTest {
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         isCryptoUpDownEnabled: Boolean = false,
         isSportsEnabled: Boolean = false,
-        isFastOrdersEnabled: Boolean = false,
     ): PolymarketSearchModel {
         every { searchEventsUseCase(any(), capture(contextSlot), any()) } answers {
             // The model owns the actions flow; collecting it here is what makes the dispatched actions assertable.
@@ -1076,7 +1037,6 @@ internal class PolymarketSearchModelTest {
                 every { this@mockk.isPolymarketPhaseTwoEnabled } returns false
                 every { this@mockk.isPolymarketSportsEnabled } returns isSportsEnabled
                 every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
-                every { this@mockk.isPolymarketFastOrdersEnabled } returns isFastOrdersEnabled
                 every { this@mockk.isPolymarketSoccerMatchEnabled } returns false
                 every { this@mockk.isPolymarketAmericanFootballMatchEnabled } returns false
             },

@@ -128,7 +128,6 @@ internal class PolymarketSoccerModel @Inject constructor(
         router = router,
         messageSender = messageSender,
         regionAccess = regionAccess,
-        isQuickOrderEnabled = { toggles.isPolymarketFastOrdersEnabled },
         orderOrigin = PredictionsAnalytics.Origin.eventDetails(params.analyticsOrigin.category),
     )
     val quickOrderNavigation = orders.quickOrderNavigation

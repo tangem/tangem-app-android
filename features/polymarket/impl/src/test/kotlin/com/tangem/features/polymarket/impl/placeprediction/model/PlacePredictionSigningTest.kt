@@ -36,9 +36,8 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
     private val uiState = MutableStateFlow(PlacePredictionUM.initial(side = PredictionOrderSide.BUY))
 
     @BeforeEach
-    fun enableSessionKeys() {
+    fun resetSigningState() {
         uiState.value = PlacePredictionUM.initial(side = PredictionOrderSide.BUY)
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns true
         every { getUserWalletUseCase(any()) } returns coldWallet().right()
     }
 
@@ -249,25 +248,6 @@ internal class PlacePredictionSigningTest : PlacePredictionModelTestBase() {
         assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.HOLD)
         assertThat(uiState.value.isSignerKnown).isTrue()
     }
-
-    @Test
-    fun `GIVEN a prepared signing WHEN fast orders are turned off and started again THEN the owner style comes without a prepared signing`() =
-        runTest {
-            // Arrange
-            sessionKeyWindow.value = SIGNING_WINDOW
-            val signing = createSigning()
-            signing.start()
-            runCurrent()
-            every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-
-            // Act
-            signing.start()
-            runCurrent()
-
-            // Assert
-            assertThat(uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-            assertThat(signing.sessionKeySigning).isNull()
-        }
 
     @Test
     fun `GIVEN a prepared signing WHEN the placement fails and the new lookup finds no window THEN the card style comes`() = runTest {

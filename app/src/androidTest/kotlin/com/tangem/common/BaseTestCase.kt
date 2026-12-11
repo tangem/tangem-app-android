@@ -22,7 +22,6 @@ import com.tangem.common.constants.TestConstants.ALLURE_LABEL_VALUE
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.rules.ApiEnvironmentRule
 import com.tangem.common.utils.resetWireMockScenarios
-import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.core.remote.config.managers.ApiConfigsManager
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
@@ -236,27 +235,20 @@ abstract class BaseTestCase : TestCase(
 
     /**
      * Per-test feature-toggle overrides, keyed by [com.tangem.core.configtoggle.FeatureToggles] `rawName`.
-     * A subclass overrides this to flip a toggle only for its own tests, without changing the shared base
-     * defaults (which would leak into every other test). Merged between the base map and the launch-time
-     * overrides, so a launch arg still wins.
+     * A subclass overrides this to flip a toggle only for its own tests. Launch-time overrides merge on top,
+     * so a launch arg still wins.
      */
     protected open val featureToggleOverrides: Map<String, Boolean> = emptyMap()
 
     private fun applicationInjectionRule(): ApplicationInjectionExecutionRule {
-        // Toggle states can be set from code here — base defaults for the UI-test build. Launch-time
-        // overrides (the `feature_toggles` GitHub Actions input / Allure TestOps launch parameter, delivered
-        // via the `featureToggles` instrumentation arg) merge on top and win. Keys must be current
-        // FeatureToggles rawNames; stale keys match nothing and are logged as ignored.
-        // The auto-opened shtorka covers the Main token list, so taps land on its blocks (e.g. Referral)
-        val baseToggles = mapOf(FeatureToggles.TWI_1961_SHTORKA_AUTO_OPEN_ENABLED.rawName to false)
         // Overrides supplied at launch time (GitHub Actions `feature_toggles` input / Allure TestOps launch
-        // parameter, delivered via the `featureToggles` instrumentation arg) win over the base map. Empty
-        // when nothing was passed, so the default behaviour is unchanged.
+        // parameter, delivered via the `featureToggles` instrumentation arg) win over the per-test ones. Keys
+        // must be current FeatureToggles rawNames; stale keys match nothing and are logged as ignored.
         val launchOverrides = FeatureToggleArgs.fromInstrumentation()
 
         // Lazy: featureToggleOverrides is a subclass property, initialized after this rule is constructed.
         return ApplicationInjectionExecutionRule(
-            toggleStates = { baseToggles + featureToggleOverrides + launchOverrides },
+            toggleStates = { featureToggleOverrides + launchOverrides },
         )
     }
 

@@ -32,7 +32,6 @@ import com.tangem.domain.polymarket.usecase.CheckPredictionSellRefusalUseCase
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.analytics.isUserCancelled
@@ -84,7 +83,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private val predictionFundingWindow: PredictionFundingWindow,
     private val reportPolymarketOrderUseCase: ReportPolymarketOrderUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val featureToggles: PolymarketFeatureToggles,
 ) {
 
     private var isAwaitingResultDate = false
@@ -120,8 +118,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
         val preference = PredictionOrderSigningPreference.of(
             isSessionKeyConfirmed = confirmedWith == PlaceButtonStyleUM.PLAIN,
-            isFastOrdersEnabled = featureToggles.isPolymarketFastOrdersEnabled,
-        ) ?: return onSessionKeyLost(onKeyLost)
+        )
         return placeSigned(
             prepared = prepared,
             preference = preference,

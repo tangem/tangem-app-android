@@ -5,7 +5,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.settings.models.ShtorkaAutoOpenState
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.utils.time.CurrentTimeProvider
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -19,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -52,7 +50,6 @@ internal class ShtorkaAutoOpenTrigger @AssistedInject constructor(
     @Assisted isScreenBusy: Flow<Boolean>,
     private val settingsRepository: SettingsRepository,
     private val currentTimeProvider: CurrentTimeProvider,
-    private val walletFeatureToggles: WalletFeatureToggles,
     private val analyticsEventHandler: AnalyticsEventHandler,
 ) : ShtorkaAutoOpenController {
 
@@ -95,8 +92,6 @@ internal class ShtorkaAutoOpenTrigger @AssistedInject constructor(
     }
 
     private fun isOpenRequested(isScreenBusy: Flow<Boolean>): Flow<Boolean> {
-        if (!walletFeatureToggles.isShtorkaAutoOpenEnabled) return flowOf(false)
-
         return combine(
             flow = settingsRepository.getShtorkaAutoOpenState(),
             flow2 = isScreenBusy,
@@ -124,8 +119,7 @@ internal class ShtorkaAutoOpenTrigger @AssistedInject constructor(
     }
 
     private suspend fun isActive(): Boolean {
-        return walletFeatureToggles.isShtorkaAutoOpenEnabled &&
-            !settingsRepository.getShtorkaAutoOpenState().first().isDisabled
+        return !settingsRepository.getShtorkaAutoOpenState().first().isDisabled
     }
 
     private fun ShtorkaAutoOpenState.isDue(): Boolean {

@@ -12,14 +12,12 @@ import com.tangem.domain.tangempay.model.TangemPayOrderInfo
 import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.domain.tangempay.repository.TangemPayIssueCardRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.CapturingSlot
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
@@ -34,27 +32,23 @@ internal class RestoreActiveCardOrdersUseCaseTest {
     private val orderRepository: CustomerOrderRepository = mockk()
     private val issueCardRepository: TangemPayIssueCardRepository = mockk(relaxed = true)
     private val startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase = mockk(relaxed = true)
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
     private val useCase = RestoreActiveCardOrdersUseCase(
         customerOrderRepository = orderRepository,
         issueCardRepository = issueCardRepository,
         startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-        tangemPayFeatureToggles = tangemPayFeatureToggles,
         appCoroutineScope = TestAppCoroutineScope(),
     )
     private val userWalletId = UserWalletId("1234567890ABCDEF")
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(orderRepository, issueCardRepository, startTangemPayOrderPollingUseCase, tangemPayFeatureToggles)
-        every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns false
+        clearMocks(orderRepository, issueCardRepository, startTangemPayOrderPollingUseCase)
     }
 
     @Test
-    fun `GIVEN plastic order framework toggle WHEN invoke THEN plastic orders are left to the order framework`() =
+    fun `GIVEN a plastic reissue order WHEN invoke THEN it is left to the order framework`() =
         runTest {
             // Arrange
-            every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns true
             val issue = order(id = "issue", type = OrderType.CARD_ISSUE_PLASTIC_RAIN, status = OrderStatus.NEW)
             val reissue = order(id = "reissue", type = OrderType.CARD_REISSUE_PLASTIC_RAIN, status = OrderStatus.NEW)
             coEvery {
@@ -255,8 +249,6 @@ internal class RestoreActiveCardOrdersUseCaseTest {
         RestoredTypeModel(type = OrderType.CARD_ISSUE_VIRTUAL_RAIN_KYC, isStoredAsIssueOrder = true),
         RestoredTypeModel(type = OrderType.CARD_ISSUE_VIRTUAL_RAIN_KYC_V2, isStoredAsIssueOrder = true),
         RestoredTypeModel(type = OrderType.CARD_ISSUE_PLASTIC_RAIN, isStoredAsIssueOrder = true),
-        RestoredTypeModel(type = OrderType.CARD_REISSUE_PLASTIC_RAIN, isStoredAsIssueOrder = false),
-        RestoredTypeModel(type = OrderType.CARD_ACTIVATION_PLASTIC_RAIN, isStoredAsIssueOrder = false),
     )
 
     internal data class RestoredTypeModel(val type: OrderType, val isStoredAsIssueOrder: Boolean) {
@@ -269,8 +261,6 @@ internal class RestoreActiveCardOrdersUseCaseTest {
             OrderType.CARD_ISSUE_VIRTUAL_RAIN_KYC,
             OrderType.CARD_ISSUE_VIRTUAL_RAIN_KYC_V2,
             OrderType.CARD_ISSUE_PLASTIC_RAIN,
-            OrderType.CARD_REISSUE_PLASTIC_RAIN,
-            OrderType.CARD_ACTIVATION_PLASTIC_RAIN,
         )
         val ACTIVE_STATUSES = OrderStatus.activeStatuses
     }

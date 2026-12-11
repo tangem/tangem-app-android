@@ -21,7 +21,6 @@ import com.tangem.features.managetokens.analytics.ManageTokensAnalyticEvent
 import com.tangem.features.managetokens.component.ManageTokensMode
 import com.tangem.features.managetokens.component.ManageTokensSource
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import com.tangem.features.managetokens.utils.ui.toggleExpanded
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
@@ -49,7 +48,6 @@ internal class ManageTokensListManager @AssistedInject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val clipboardManager: ClipboardManager,
     manageTokensWarningDelegateFactory: ManageTokensWarningDelegate.Factory,
-    manageTokensFeatureToggles: ManageTokensFeatureToggles,
     @Assisted private val useCasesFacade: ManageTokensUseCasesFacade,
     @Assisted private val source: ManageTokensSource,
     @Assisted private val mode: ManageTokensMode,
@@ -58,7 +56,6 @@ internal class ManageTokensListManager @AssistedInject constructor(
 ) : ManageTokensUiActions {
 
     private val jobHolder = JobHolder()
-    private val isNetworksRankingEnabled = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
     private val actionsFlow: MutableSharedFlow<ManageTokensBatchAction> = MutableSharedFlow(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -333,7 +330,6 @@ internal class ManageTokensListManager @AssistedInject constructor(
             val updatedUiItem = uiBatch.data[currencyIndex].toggleExpanded(
                 currency = currencyBatch.data[currencyIndex],
                 isEditable = batches.canEditItems,
-                isNetworksRankingEnabled = isNetworksRankingEnabled,
                 updates = CurrencyUpdates(
                     toAdd = currenciesToAdd.value,
                     toRemove = currenciesToRemove.value,

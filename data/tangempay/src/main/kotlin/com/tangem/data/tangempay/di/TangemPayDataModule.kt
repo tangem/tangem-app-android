@@ -51,7 +51,6 @@ import com.tangem.domain.tangempay.GetTangemPayCustomerIdUseCase
 import com.tangem.domain.tangempay.TangemPayWithdrawUseCase
 import com.tangem.domain.tangempay.TangemPayWithdrawWithSwapUseCase
 import com.tangem.feature.swap.domain.api.SwapRepository
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.spend.datasource.tangempay.store.entity.CashbackSummaryDM
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
@@ -419,14 +418,12 @@ internal interface TangemPayDataModule {
             ordersStore: OrdersStore,
             orderPoller: OrderPoller,
             onboardingRepository: OnboardingRepository,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
         ): RestoreOrdersUseCase {
             return RestoreOrdersUseCase(
                 orderRepository = orderRepository,
                 ordersStore = ordersStore,
                 orderPoller = orderPoller,
                 onboardingRepository = onboardingRepository,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
             )
         }
 
@@ -601,14 +598,12 @@ internal interface TangemPayDataModule {
             customerOrderRepository: CustomerOrderRepository,
             issueCardRepository: TangemPayIssueCardRepository,
             startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
             appCoroutineScope: AppCoroutineScope,
         ): RestoreActiveCardOrdersUseCase {
             return RestoreActiveCardOrdersUseCase(
                 customerOrderRepository = customerOrderRepository,
                 issueCardRepository = issueCardRepository,
                 startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
                 appCoroutineScope = appCoroutineScope,
             )
         }
@@ -648,42 +643,13 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
-        @Suppress("LongParameterList")
-        fun provideReissuePlasticCardUseCase(
-            startOrderUseCase: StartOrderUseCase,
-            customerOrderRepository: CustomerOrderRepository,
-            reissueCardRepository: TangemPayReissueCardRepository,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
-            appCoroutineScope: AppCoroutineScope,
-        ): ReissuePlasticCardUseCase {
-            return ReissuePlasticCardUseCase(
-                startOrderUseCase = startOrderUseCase,
-                customerOrderRepository = customerOrderRepository,
-                reissueCardRepository = reissueCardRepository,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
-                appCoroutineScope = appCoroutineScope,
-            )
+        fun provideReissuePlasticCardUseCase(startOrderUseCase: StartOrderUseCase): ReissuePlasticCardUseCase {
+            return ReissuePlasticCardUseCase(startOrderUseCase = startOrderUseCase)
         }
 
         @Provides
-        fun provideActivatePlasticCardUseCase(
-            startOrderUseCase: StartOrderUseCase,
-            customerOrderRepository: CustomerOrderRepository,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
-            appCoroutineScope: AppCoroutineScope,
-        ): ActivatePlasticCardUseCase {
-            return ActivatePlasticCardUseCase(
-                startOrderUseCase = startOrderUseCase,
-                customerOrderRepository = customerOrderRepository,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
-                appCoroutineScope = appCoroutineScope,
-            )
+        fun provideActivatePlasticCardUseCase(startOrderUseCase: StartOrderUseCase): ActivatePlasticCardUseCase {
+            return ActivatePlasticCardUseCase(startOrderUseCase = startOrderUseCase)
         }
 
         @Provides

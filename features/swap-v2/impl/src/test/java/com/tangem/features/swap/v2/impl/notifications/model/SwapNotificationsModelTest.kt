@@ -15,7 +15,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapAmountType
-import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
 import com.tangem.features.swap.v2.impl.amount.entity.PriceImpact
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import com.tangem.features.swap.v2.impl.notifications.DefaultSwapNotificationsUpdateTrigger
@@ -58,7 +57,6 @@ internal class SwapNotificationsModelTest {
     }
     private val updateTrigger: DefaultSwapNotificationsUpdateTrigger = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
-    private val featureToggles: SendWithSwapFeatureToggles = mockk()
 
     private val currencyFactory = MockCryptoCurrencyFactory()
     private val fromCurrency = currencyFactory.createCoin(Blockchain.Ethereum)
@@ -68,10 +66,9 @@ internal class SwapNotificationsModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(updateTrigger, analyticsEventHandler, featureToggles)
+        clearMocks(updateTrigger, analyticsEventHandler)
         sentEvents.clear()
         every { analyticsEventHandler.send(capture(sentEvents)) } just Runs
-        every { featureToggles.isSwapLiquidityImpactEnabled } returns false
     }
 
     @Test
@@ -269,7 +266,6 @@ internal class SwapNotificationsModelTest {
             model: PriceImpactModel,
         ) = runTest {
             // Arrange
-            every { featureToggles.isSwapLiquidityImpactEnabled } returns model.isLiquidityWording
             val swapModel = createModel(
                 testScope = this,
                 quote = contentQuote(isRestricted = false),
@@ -303,7 +299,6 @@ internal class SwapNotificationsModelTest {
         @Test
         fun `GIVEN price impact up to 10 percent WHEN model created THEN no warning and no analytics`() = runTest {
             // Arrange
-            every { featureToggles.isSwapLiquidityImpactEnabled } returns true
             val swapModel = createModel(
                 testScope = this,
                 quote = contentQuote(isRestricted = false),
@@ -327,25 +322,6 @@ internal class SwapNotificationsModelTest {
             PriceImpactModel(
                 type = PriceImpact.Type.MEDIUM,
                 amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
-                isLiquidityWording = false,
-                expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
-                    PriceImpactWarning.Moderate.HIGH_PRICE_IMPACT,
-                ),
-                expectedEventId = "[Token / Send] Notice - High price impact",
-            ),
-            PriceImpactModel(
-                type = PriceImpact.Type.HIGH,
-                amountSignificance = PriceImpact.AmountSignificance.HIGH,
-                isLiquidityWording = false,
-                expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
-                    PriceImpactWarning.Severe.TRADE_TOO_LARGE,
-                ),
-                expectedEventId = "[Token / Send] Notice - Trade too large",
-            ),
-            PriceImpactModel(
-                type = PriceImpact.Type.MEDIUM,
-                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
-                isLiquidityWording = true,
                 expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
                     PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_LOW_AMOUNT,
                 ),
@@ -354,7 +330,6 @@ internal class SwapNotificationsModelTest {
             PriceImpactModel(
                 type = PriceImpact.Type.MEDIUM,
                 amountSignificance = PriceImpact.AmountSignificance.HIGH,
-                isLiquidityWording = true,
                 expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
                     PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_HIGH_AMOUNT,
                 ),
@@ -363,7 +338,6 @@ internal class SwapNotificationsModelTest {
             PriceImpactModel(
                 type = PriceImpact.Type.HIGH,
                 amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
-                isLiquidityWording = true,
                 expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
                     PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED,
                 ),
@@ -372,7 +346,6 @@ internal class SwapNotificationsModelTest {
             PriceImpactModel(
                 type = PriceImpact.Type.HIGH,
                 amountSignificance = PriceImpact.AmountSignificance.HIGH,
-                isLiquidityWording = true,
                 expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
                     PriceImpactWarning.Severe.TRADE_TOO_LARGE,
                 ),
@@ -384,7 +357,6 @@ internal class SwapNotificationsModelTest {
     data class PriceImpactModel(
         val type: PriceImpact.Type,
         val amountSignificance: PriceImpact.AmountSignificance,
-        val isLiquidityWording: Boolean,
         val expectedNotification: NotificationUM,
         val expectedEventId: String,
     )
@@ -436,7 +408,6 @@ internal class SwapNotificationsModelTest {
             swapAmountUpdateTrigger = mockk(relaxed = true),
             isMemoRequiredUseCase = mockk(relaxed = true),
             analyticsEventHandler = analyticsEventHandler,
-            sendWithSwapFeatureToggles = featureToggles,
             paramsContainer = MutableParamsContainer(value = params),
         )
     }

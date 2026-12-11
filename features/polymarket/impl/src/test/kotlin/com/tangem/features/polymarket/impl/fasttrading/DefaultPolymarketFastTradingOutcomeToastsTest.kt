@@ -18,7 +18,6 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationStateUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -37,7 +36,6 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DefaultPolymarketFastTradingOutcomeToastsTest {
 
-    private val featureToggles: PolymarketFeatureToggles = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val observeOperationState: ObservePolymarketSessionKeyOperationStateUseCase = mockk()
     private val acknowledgeOutcome: AcknowledgePolymarketSessionKeyOutcomeUseCase = mockk()
@@ -54,8 +52,7 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
 
     @BeforeEach
     fun setup() {
-        clearMocks(featureToggles, userWalletsListRepository, observeOperationState, acknowledgeOutcome)
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+        clearMocks(userWalletsListRepository, observeOperationState, acknowledgeOutcome)
         every { userWalletsListRepository.selectedUserWallet } returns selectedWallet
         every { userWalletsListRepository.userWallets } returns wallets
         wallets.value = listOf(walletOf(USER_WALLET_ID), walletOf(OTHER_WALLET_ID))
@@ -326,21 +323,6 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
         verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, SIGNED_ACTIVATION_FAILED.id) }
     }
 
-    @Test
-    fun `GIVEN toggle off WHEN an outcome finishes THEN nothing is observed or sent`() = runTest {
-        // Arrange
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-        selectedWallet.value = walletOf(USER_WALLET_ID)
-        startToasts()
-
-        // Act
-        finish(USER_WALLET_ID, REVOKE_FAILED)
-
-        // Assert
-        assertThat(sent).isEmpty()
-        verify(exactly = 0) { observeOperationState(any()) }
-    }
-
     private fun TestScope.lock(walletId: UserWalletId, isLocked: Boolean) {
         val wallet = walletOf(walletId, isLocked)
         wallets.value = wallets.value.orEmpty().map { if (it.walletId == walletId) wallet else it }
@@ -361,7 +343,6 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
     }
 
     private fun createToasts() = DefaultPolymarketFastTradingOutcomeToasts(
-        featureToggles = featureToggles,
         presentedWallets = presentedWallets,
         userWalletsListRepository = userWalletsListRepository,
         observeOperationState = observeOperationState,

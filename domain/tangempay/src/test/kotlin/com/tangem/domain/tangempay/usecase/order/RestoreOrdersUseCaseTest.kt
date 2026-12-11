@@ -13,7 +13,6 @@ import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -30,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class RestoreOrdersUseCaseTest {
@@ -39,20 +37,17 @@ internal class RestoreOrdersUseCaseTest {
     private val ordersStore: OrdersStore = mockk()
     private val orderPoller: OrderPoller = mockk()
     private val onboardingRepository: OnboardingRepository = mockk()
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
 
     private val useCase = RestoreOrdersUseCase(
         orderRepository = orderRepository,
         ordersStore = ordersStore,
         orderPoller = orderPoller,
         onboardingRepository = onboardingRepository,
-        tangemPayFeatureToggles = tangemPayFeatureToggles,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(orderRepository, ordersStore, orderPoller, onboardingRepository, tangemPayFeatureToggles)
-        every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns false
+        clearMocks(orderRepository, ordersStore, orderPoller, onboardingRepository)
         coEvery { onboardingRepository.isTangemPayInitialDataProduced(USER_WALLET_ID) } returns true
         coEvery { ordersStore.getAll(USER_WALLET_ID) } returns emptyList()
         coEvery { ordersStore.save(any()) } just Runs
@@ -119,14 +114,8 @@ internal class RestoreOrdersUseCaseTest {
             coVerify(exactly = 0) { ordersStore.save(any()) }
         }
 
-    @ParameterizedTest
-    @MethodSource("provideRequestedTypesModels")
-    fun `GIVEN order framework toggles WHEN invoke THEN active orders of supported types are requested`(
-        model: RequestedTypesModel,
-    ) = runTest {
-        // Arrange
-        every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns model.isPlasticEnabled
-
+    @Test
+    fun `GIVEN tangem pay data WHEN invoke THEN active orders of supported types are requested`() = runTest {
         // Act
         useCase(USER_WALLET_ID)
 
@@ -134,7 +123,14 @@ internal class RestoreOrdersUseCaseTest {
         coVerify(exactly = 1) {
             orderRepository.findOrders(
                 userWalletId = USER_WALLET_ID,
-                types = model.expectedTypes,
+                types = setOf(
+                    TangemPayOrder.Type.CARD_FREEZE,
+                    TangemPayOrder.Type.CARD_UNFREEZE,
+                    TangemPayOrder.Type.CARD_CLOSE,
+                    TangemPayOrder.Type.CARD_REISSUE_VIRTUAL,
+                    TangemPayOrder.Type.CARD_ACTIVATION_PLASTIC,
+                    TangemPayOrder.Type.CARD_REISSUE_PLASTIC,
+                ),
                 statuses = setOf(TangemPayOrder.Status.NEW, TangemPayOrder.Status.PROCESSING),
             )
         }
@@ -199,34 +195,6 @@ internal class RestoreOrdersUseCaseTest {
         status = TangemPayOrder.Status.PROCESSING,
         step = OrderStep.UNKNOWN,
         details = OrderDetails.CardFreeze(productInstanceId = "pi-1"),
-    )
-
-    private fun provideRequestedTypesModels() = listOf(
-        RequestedTypesModel(
-            isPlasticEnabled = false,
-            expectedTypes = setOf(
-                TangemPayOrder.Type.CARD_FREEZE,
-                TangemPayOrder.Type.CARD_UNFREEZE,
-                TangemPayOrder.Type.CARD_CLOSE,
-                TangemPayOrder.Type.CARD_REISSUE_VIRTUAL,
-            ),
-        ),
-        RequestedTypesModel(
-            isPlasticEnabled = true,
-            expectedTypes = setOf(
-                TangemPayOrder.Type.CARD_FREEZE,
-                TangemPayOrder.Type.CARD_UNFREEZE,
-                TangemPayOrder.Type.CARD_CLOSE,
-                TangemPayOrder.Type.CARD_REISSUE_VIRTUAL,
-                TangemPayOrder.Type.CARD_ACTIVATION_PLASTIC,
-                TangemPayOrder.Type.CARD_REISSUE_PLASTIC,
-            ),
-        ),
-    )
-
-    internal data class RequestedTypesModel(
-        val isPlasticEnabled: Boolean,
-        val expectedTypes: Set<TangemPayOrder.Type>,
     )
 
     private companion object {

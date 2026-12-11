@@ -10,11 +10,10 @@ internal class PredictionOrderSigningPreferenceTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN the confirmed button and the toggle WHEN of THEN picks the signer`(model: PreferenceModel) {
+    fun `GIVEN the confirmed button WHEN of THEN picks the signer`(model: PreferenceModel) {
         // Act
         val actual = PredictionOrderSigningPreference.of(
             isSessionKeyConfirmed = model.isSessionKeyConfirmed,
-            isFastOrdersEnabled = model.isFastOrdersEnabled,
         )
 
         // Assert
@@ -22,27 +21,12 @@ internal class PredictionOrderSigningPreferenceTest {
     }
 
     private fun provideTestModels() = listOf(
-        PreferenceModel(
-            isSessionKeyConfirmed = false,
-            isFastOrdersEnabled = false,
-            expected = PredictionOrderSigningPreference.OWNER_ONLY,
-        ),
-        PreferenceModel(
-            isSessionKeyConfirmed = false,
-            isFastOrdersEnabled = true,
-            expected = PredictionOrderSigningPreference.OWNER_ONLY,
-        ),
-        PreferenceModel(
-            isSessionKeyConfirmed = true,
-            isFastOrdersEnabled = true,
-            expected = PredictionOrderSigningPreference.SESSION_KEY_ONLY,
-        ),
-        PreferenceModel(isSessionKeyConfirmed = true, isFastOrdersEnabled = false, expected = null),
+        PreferenceModel(isSessionKeyConfirmed = false, expected = PredictionOrderSigningPreference.OWNER_ONLY),
+        PreferenceModel(isSessionKeyConfirmed = true, expected = PredictionOrderSigningPreference.SESSION_KEY_ONLY),
     )
 
     data class PreferenceModel(
         val isSessionKeyConfirmed: Boolean,
-        val isFastOrdersEnabled: Boolean,
-        val expected: PredictionOrderSigningPreference?,
+        val expected: PredictionOrderSigningPreference,
     )
 }

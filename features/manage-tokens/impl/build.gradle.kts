@@ -29,7 +29,6 @@ dependencies {
     api(projects.core.ui)
     implementation(projects.core.res)
     api(projects.core.utils)
-    implementation(projects.core.configToggles)
     implementation(projects.core.pagination)
     implementation(projects.common.ui)
 

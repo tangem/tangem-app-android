@@ -12,7 +12,6 @@ import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapAmountType
 import com.tangem.domain.transaction.usecase.IsMemoRequiredUseCase
 import com.tangem.features.swap.v2.api.subcomponents.SwapAmountUpdateTrigger
-import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import com.tangem.features.swap.v2.impl.common.resolveAmountErrorCurrency
 import com.tangem.features.swap.v2.impl.notifications.DefaultSwapNotificationsUpdateTrigger
@@ -42,7 +41,6 @@ internal class SwapNotificationsModel @Inject constructor(
     private val swapAmountUpdateTrigger: SwapAmountUpdateTrigger,
     private val isMemoRequiredUseCase: IsMemoRequiredUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val sendWithSwapFeatureToggles: SendWithSwapFeatureToggles,
     paramsContainer: ParamsContainer,
 ) : Model() {
 
@@ -210,9 +208,7 @@ internal class SwapNotificationsModel @Inject constructor(
 
     private fun MutableList<NotificationUM>.maybeAddPriceImpactNotification() {
         val priceImpact = notificationData.priceImpact ?: return
-        val isLiquidityWording = sendWithSwapFeatureToggles.isSwapLiquidityImpactEnabled
-
-        val notification = when (val warning = priceImpact.warningOrNull(isLiquidityWording)) {
+        val notification = when (val warning = priceImpact.warningOrNull(isLiquidityWording = true)) {
             is PriceImpactWarning.Moderate -> SwapNotificationUM.Warning.HighPriceImpact(warning)
             is PriceImpactWarning.Severe -> SwapNotificationUM.Warning.TradeTooHigh(warning)
             null -> return

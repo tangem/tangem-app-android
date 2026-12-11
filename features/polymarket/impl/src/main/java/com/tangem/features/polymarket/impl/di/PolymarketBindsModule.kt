@@ -48,10 +48,8 @@ import com.tangem.features.polymarket.impl.positions.model.PolymarketPositionsMo
 import com.tangem.features.polymarket.impl.positiondetails.model.PolymarketPositionDetailsModel
 import com.tangem.features.polymarket.impl.positionresult.model.PolymarketPositionResultModel
 import com.tangem.features.polymarket.impl.model.PolymarketModel
-import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionAmountModel
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionOrderModel
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionStatusModel
-import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSummaryModel
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSlippageModel
 import com.tangem.features.polymarket.impl.onboarding.model.PolymarketOnboardingModel
 import com.tangem.features.polymarket.impl.onboarding.walletchoice.model.PolymarketWalletChoiceModel
@@ -194,16 +192,6 @@ internal interface PolymarketModelModule {
     @IntoMap
     @ClassKey(PolymarketEventDetailsModel::class)
     fun bindPolymarketEventDetailsModel(impl: PolymarketEventDetailsModel): Model
-
-    @Binds
-    @IntoMap
-    @ClassKey(PlacePredictionAmountModel::class)
-    fun bindPlacePredictionAmountModel(impl: PlacePredictionAmountModel): Model
-
-    @Binds
-    @IntoMap
-    @ClassKey(PlacePredictionSummaryModel::class)
-    fun bindPlacePredictionSummaryModel(impl: PlacePredictionSummaryModel): Model
 
     @Binds
     @IntoMap

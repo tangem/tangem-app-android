@@ -15,10 +15,8 @@ import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioComponent
 import com.tangem.features.managetokens.choosetoken.entity.ChooseManageTokensBottomSheetConfig
 import com.tangem.features.managetokens.choosetoken.model.ChooseManagedTokensModel
-import com.tangem.features.managetokens.choosetoken.ui.ChooseManagedTokenContent
 import com.tangem.features.managetokens.choosetoken.ui.ChooseManagedTokenContentDs
 import com.tangem.features.managetokens.component.ChooseManagedTokensComponent
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import com.tangem.features.swap.v2.api.choosetoken.SwapChooseTokenNetworkComponent
 import com.tangem.features.swap.v2.api.choosetoken.SwapChooseTokenNetworkTrigger
 import dagger.assisted.Assisted
@@ -32,11 +30,9 @@ internal class DefaultChooseManagedTokensComponent @AssistedInject constructor(
     private val swapChooseTokenNetworkFactory: SwapChooseTokenNetworkComponent.Factory,
     private val swapChooseTokenNetworkTrigger: SwapChooseTokenNetworkTrigger,
     private val addToPortfolioComponentFactory: AddToPortfolioComponent.Factory,
-    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : ChooseManagedTokensComponent, AppComponentContext by context {
 
     private val model: ChooseManagedTokensModel = getOrCreateModel(params)
-    private val isRedesignEnabled = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     private val bottomSheetSlot = childSlot(
         source = model.bottomSheetNavigation,
@@ -50,11 +46,7 @@ internal class DefaultChooseManagedTokensComponent @AssistedInject constructor(
         val uiState by model.uiState.collectAsStateWithLifecycle()
         val bottomSheet by bottomSheetSlot.subscribeAsState()
 
-        if (isRedesignEnabled) {
-            ChooseManagedTokenContentDs(state = uiState, modifier = modifier)
-        } else {
-            ChooseManagedTokenContent(state = uiState)
-        }
+        ChooseManagedTokenContentDs(state = uiState, modifier = modifier)
         bottomSheet.child?.instance?.BottomSheet()
     }
 
@@ -72,7 +64,7 @@ internal class DefaultChooseManagedTokensComponent @AssistedInject constructor(
                 selectedCurrency = config.selectedCurrency,
                 token = config.token,
                 isSearchedToken = config.isSearchedToken,
-                isDs3Modal = isRedesignEnabled,
+                isDs3Modal = true,
                 onDismiss = model.bottomSheetNavigation::dismiss,
                 onResult = { swapCurrencies, cryptoCurrency ->
                     componentScope.launch {

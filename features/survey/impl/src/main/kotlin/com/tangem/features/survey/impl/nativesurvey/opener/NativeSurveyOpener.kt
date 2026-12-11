@@ -11,8 +11,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.survey.SurveyFeatureEntry
-import com.tangem.features.survey.SurveyFeatureToggles
-import com.tangem.features.survey.impl.nativesurvey.model.NativeSurvey
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
 import com.tangem.features.survey.impl.nativesurvey.model.toSurveySource
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
@@ -28,14 +26,13 @@ import kotlin.coroutines.resume
 @Singleton
 internal class NativeSurveyOpener @Inject constructor(
     private val repository: NativeSurveyRepository,
-    private val surveyFeatureToggles: SurveyFeatureToggles,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
     private val dispatchers: CoroutineDispatcherProvider,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
 ) {
 
     val isAvailable: Boolean
-        get() = repository.isAvailable && NativeSurvey.Type.entries.any(::isEnabled)
+        get() = repository.isAvailable
 
     suspend fun open(request: Request, router: Router) {
         val userWallet = selectedUnlockedWallet()
@@ -65,7 +62,6 @@ internal class NativeSurveyOpener @Inject constructor(
                     ),
                 )
             }
-            Outcome.Disabled -> TangemLogger.i("Native survey: the type of survey ${request.surveyId} is disabled")
         }
     }
 
@@ -82,7 +78,6 @@ internal class NativeSurveyOpener @Inject constructor(
         }
 
         val loaded = repository.load(entry) ?: return Outcome.Failed
-        if (!isEnabled(loaded.survey.type)) return Outcome.Disabled
 
         return Outcome.Show(request.toRoute(userWallet, isAlreadyAnswered = false, isFromCache = loaded.isFromCache))
     }
@@ -108,10 +103,6 @@ internal class NativeSurveyOpener @Inject constructor(
         }
     }
 
-    private fun isEnabled(type: NativeSurvey.Type): Boolean = when (type) {
-        NativeSurvey.Type.NPS -> surveyFeatureToggles.isNpsSurveyEnabled
-    }
-
     private fun Request.toRoute(userWallet: UserWallet, isAlreadyAnswered: Boolean, isFromCache: Boolean) =
         SurveyFeatureEntry.NativeSurvey(
             surveyId = surveyId,
@@ -127,7 +118,6 @@ internal class NativeSurveyOpener @Inject constructor(
     private sealed interface Outcome {
         data class Show(val route: SurveyFeatureEntry.NativeSurvey) : Outcome
         data object Failed : Outcome
-        data object Disabled : Outcome
     }
 
     data class Request(
