@@ -72,7 +72,8 @@ internal class BlockpitCsvWriter @Inject constructor(
     /**
      * The same for any provider: it reads the pages, turns each transaction into its row and writes the rows.
      *
-     * @param timestampMillisOf the time of a transaction
+     * @param timestampMillisOf the time of a transaction, `null` when the provider did not give it: such a transaction
+     * has no date for a row, so it is left out, and it does not tell that the period is over
      * @param toRows the rows of a transaction: none when it has nothing to report, two when a withdrawal from yield
      * came with it
      * @param readPage one page of the stored history, starting at the cursor
@@ -80,7 +81,7 @@ internal class BlockpitCsvWriter @Inject constructor(
     suspend fun <T, C> appendRows(
         file: File,
         fromSeconds: Long?,
-        timestampMillisOf: (T) -> Long,
+        timestampMillisOf: (T) -> Long?,
         toRows: suspend (T) -> List<BlockpitRow>,
         readPage: suspend (cursor: C?) -> BlockpitPage<T, C>,
     ) {
@@ -109,7 +110,7 @@ internal class BlockpitCsvWriter @Inject constructor(
     private suspend fun <T, C> stageNewestFirst(
         staging: File,
         fromMillis: Long?,
-        timestampMillisOf: (T) -> Long,
+        timestampMillisOf: (T) -> Long?,
         toRows: suspend (T) -> List<BlockpitRow>,
         readPage: suspend (cursor: C?) -> BlockpitPage<T, C>,
     ): List<Int> {
@@ -119,11 +120,12 @@ internal class BlockpitCsvWriter @Inject constructor(
             var cursor: C? = null
             do {
                 val page = readPage(cursor)
-                val inPeriod = page.transactions.filter {
-                    fromMillis == null || timestampMillisOf(it) >= fromMillis
+                val dated = page.transactions.mapNotNull { tx ->
+                    timestampMillisOf(tx)?.let { timestamp -> tx to timestamp }
                 }
+                val inPeriod = dated.filter { (_, timestamp) -> fromMillis == null || timestamp >= fromMillis }
 
-                inPeriod.forEach { tx ->
+                inPeriod.forEach { (tx, _) ->
                     val rows = toRows(tx).joinToString(separator = "") { it.toCsvLine() + BlockpitCsv.LINE_SEPARATOR }
                     val bytes = rows.toByteArray(Charsets.UTF_8)
 
@@ -132,7 +134,7 @@ internal class BlockpitCsvWriter @Inject constructor(
                         sizes += bytes.size
                     }
                 }
-                cursor = if (inPeriod.size < page.transactions.size) null else page.nextCursor
+                cursor = if (inPeriod.size < dated.size) null else page.nextCursor
             } while (cursor != null)
         }
 

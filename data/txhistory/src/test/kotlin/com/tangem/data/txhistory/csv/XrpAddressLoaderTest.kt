@@ -328,7 +328,7 @@ internal class XrpAddressLoaderTest {
             // Arrange
             val file = File("report.csv")
             val toRows = slot<suspend (XrpTransaction) -> List<BlockpitRow>>()
-            val timestampMillisOf = slot<(XrpTransaction) -> Long>()
+            val timestampMillisOf = slot<(XrpTransaction) -> Long?>()
             coEvery {
                 blockpitCsvWriter.appendRows<XrpTransaction, XrpHistoryCursor>(
                     file = file,
@@ -353,6 +353,7 @@ internal class XrpAddressLoaderTest {
 
             // Assert
             assertThat(timestampMillisOf.captured(tx)).isEqualTo(XrpModelFixtures.TIME_MILLIS)
+            assertThat(timestampMillisOf.captured(tx.copy(timestampMillis = null))).isNull()
             assertThat(row.integrationName).isEqualTo(INTEGRATION_NAME)
             assertThat(row.outgoingAsset).isEqualTo("XRP")
             assertThat(row.outgoingAmount).isEqualTo("1.044314")

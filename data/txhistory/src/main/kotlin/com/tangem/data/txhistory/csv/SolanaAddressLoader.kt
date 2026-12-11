@@ -19,6 +19,7 @@ import com.tangem.domain.txhistory.models.DumpedAddress
 import com.tangem.domain.txhistory.models.SolanaHistoryCursor
 import com.tangem.domain.txhistory.models.SolanaHistoryQuery
 import com.tangem.domain.txhistory.models.SolanaLoadState
+import com.tangem.domain.txhistory.models.SolanaTransaction
 import com.tangem.utils.logging.TangemLogger
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -95,7 +96,7 @@ internal class SolanaAddressLoader @AssistedInject constructor(
         blockpitCsvWriter.appendRows(
             file = file,
             fromSeconds = fromSeconds,
-            timestampMillisOf = { it.timestampMillis ?: 0L },
+            timestampMillisOf = SolanaTransaction::timestampMillis,
             toRows = { transaction ->
                 val (type, feeType) = txTypeDetector.detect(transaction)
                 val info = BlockpitInfo.of(

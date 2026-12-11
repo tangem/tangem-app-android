@@ -445,7 +445,7 @@ internal class SolanaAddressLoaderTest {
         runTest {
             // Arrange
             val toRows = slot<suspend (SolanaTransaction) -> List<BlockpitRow>>()
-            val timestampMillisOf = slot<(SolanaTransaction) -> Long>()
+            val timestampMillisOf = slot<(SolanaTransaction) -> Long?>()
             stubWriter(timestampMillisOf, toRows)
             val tx = SolanaModelFixtures.solSent(amount = "0.5", fee = "0.000005")
             val fee = coinAmount(coin, SolanaModelFixtures.sol("0.000005"))
@@ -462,6 +462,7 @@ internal class SolanaAddressLoaderTest {
 
             // Assert
             assertThat(timestampMillisOf.captured(tx)).isEqualTo(SolanaModelFixtures.TIME_MILLIS)
+            assertThat(timestampMillisOf.captured(tx.copy(timestampMillis = null))).isNull()
             assertThat(row.integrationName).isEqualTo("$WALLET_NAME / Main account / ${coin.network.name}")
             assertThat(row.outgoingAsset).isEqualTo(coin.symbol)
             assertThat(row.outgoingAmount).isEqualTo("0.5")
@@ -482,7 +483,7 @@ internal class SolanaAddressLoaderTest {
         runTest {
             // Arrange
             val toRows = slot<suspend (SolanaTransaction) -> List<BlockpitRow>>()
-            stubWriter(slot<(SolanaTransaction) -> Long>(), toRows)
+            stubWriter(slot<(SolanaTransaction) -> Long?>(), toRows)
             every { txTypeDetector.cachedSymbolOf(any()) } returns null
             every { txTypeDetector.cachedSymbolOf(SolanaModelFixtures.BSOL_MINT) } returns "bSOL"
             coEvery { txTypeDetector.detect(any<SolanaTransaction>()) } returns
@@ -502,7 +503,7 @@ internal class SolanaAddressLoaderTest {
         }
 
     private fun stubWriter(
-        timestampMillisOf: CapturingSlot<(SolanaTransaction) -> Long>,
+        timestampMillisOf: CapturingSlot<(SolanaTransaction) -> Long?>,
         toRows: CapturingSlot<suspend (SolanaTransaction) -> List<BlockpitRow>>,
     ) {
         coEvery {

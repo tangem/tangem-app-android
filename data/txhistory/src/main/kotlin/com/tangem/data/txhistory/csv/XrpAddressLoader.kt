@@ -93,7 +93,7 @@ internal class XrpAddressLoader @AssistedInject constructor(
         blockpitCsvWriter.appendRows(
             file = file,
             fromSeconds = fromSeconds,
-            timestampMillisOf = { transaction: XrpTransaction -> transaction.timestampMillis ?: 0L },
+            timestampMillisOf = XrpTransaction::timestampMillis,
             toRows = { transaction ->
                 val (type, feeType) = txTypeDetector.detect(transaction)
                 val info = BlockpitInfo.of(transaction, address, dumped.coin)
