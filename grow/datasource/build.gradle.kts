@@ -22,6 +22,7 @@ dependencies {
     api(deps.okHttp)
     api(deps.okio)
 
+    implementation(deps.androidx.annotation)
     implementation(deps.hilt.android)
     ksp(deps.hilt.compiler)
 

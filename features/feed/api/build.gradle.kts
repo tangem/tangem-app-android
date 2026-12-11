@@ -29,6 +29,7 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.ui)
     implementation(projects.core.res)
+    implementation(projects.core.utils)
 
     /* Project - Domain */
     api(projects.domain.appCurrency.models)

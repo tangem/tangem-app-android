@@ -55,6 +55,7 @@ dependencies {
     implementation(deps.decompose.ext.compose)
 
     /** Other */
+    implementation(deps.androidx.annotation)
     implementation(deps.arrow.core)
     implementation(deps.kotlin.immutable.collections)
     implementation(deps.kotlin.serialization.core)

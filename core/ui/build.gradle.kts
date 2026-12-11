@@ -201,7 +201,6 @@ dependencies {
     implementation(deps.lottie)
     implementation(deps.lottie.compose)
     api(deps.markdown)
-    implementation(deps.material)
     implementation(deps.zxing.qrCore)
     // endregion
 
