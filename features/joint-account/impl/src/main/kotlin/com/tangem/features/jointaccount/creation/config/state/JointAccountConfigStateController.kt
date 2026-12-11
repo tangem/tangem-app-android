@@ -2,10 +2,10 @@ package com.tangem.features.jointaccount.creation.config.state
 
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.features.jointaccount.creation.config.ui.state.JointAccountConfigUM
-import com.tangem.features.jointaccount.impl.R
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow

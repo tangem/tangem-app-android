@@ -59,12 +59,15 @@ import com.tangem.spend.datasource.tangempay.entity.PaymentAccountStatusValueDM
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.data.tangempay.store.DefaultAcceptedTermsOrdersStore
 import com.tangem.data.tangempay.store.DefaultOrdersStore
+import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
 import com.tangem.domain.tangempay.order.ActiveOrdersRegistry
 import com.tangem.domain.tangempay.usecase.order.ApplyActiveOrdersUseCase
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
+import com.tangem.domain.tangempay.usecase.order.CancelOrderUseCase
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import dagger.Binds
@@ -439,6 +442,17 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        fun provideCancelOrderUseCase(
+            orderRepository: TangemPayOrderRepository,
+            startOrderUseCase: StartOrderUseCase,
+        ): CancelOrderUseCase {
+            return CancelOrderUseCase(
+                orderRepository = orderRepository,
+                startOrderUseCase = startOrderUseCase,
+            )
+        }
+
+        @Provides
         @Singleton
         fun provideGetPlasticCardDeliveryDatesUseCase(
             orderRepository: TangemPayOrderRepository,
@@ -736,10 +750,23 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        @Singleton
+        fun provideAcceptedTermsOrdersStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+        ): AcceptedTermsOrdersStore {
+            return DefaultAcceptedTermsOrdersStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys)
+        }
+
+        @Provides
         fun provideResolveMoneyAccountStatusFromSummaryUseCase(
             orderRepository: TangemPayOrderRepository,
+            acceptedTermsOrdersStore: AcceptedTermsOrdersStore,
         ): ResolveMoneyAccountStatusFromSummaryUseCase {
-            return ResolveMoneyAccountStatusFromSummaryUseCase(orderRepository = orderRepository)
+            return ResolveMoneyAccountStatusFromSummaryUseCase(
+                orderRepository = orderRepository,
+                acceptedTermsOrdersStore = acceptedTermsOrdersStore,
+            )
         }
 
         @Provides

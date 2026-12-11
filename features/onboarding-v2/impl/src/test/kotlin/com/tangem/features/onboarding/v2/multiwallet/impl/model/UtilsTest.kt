@@ -1,8 +1,8 @@
 package com.tangem.features.onboarding.v2.multiwallet.impl.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.onboarding.v2.impl.R
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments

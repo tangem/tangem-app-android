@@ -18,12 +18,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.LocalUserInteractionTracker
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.extensions.trackUserInteraction
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.wallet.R
 
 @Composable
 internal fun ScanFailsDialogContent(state: ScanFailsUM) {

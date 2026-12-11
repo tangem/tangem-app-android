@@ -3,6 +3,7 @@ package com.tangem.features.send.feeselector.model
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
@@ -10,7 +11,6 @@ import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.api.subcomponents.feeSelector.utils.FeeCalculationUtils
-import com.tangem.features.send.impl.R
 import java.math.BigDecimal
 import javax.inject.Inject
 

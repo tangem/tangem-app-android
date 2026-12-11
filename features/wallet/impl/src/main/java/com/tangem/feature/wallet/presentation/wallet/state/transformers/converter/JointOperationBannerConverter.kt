@@ -21,7 +21,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import java.math.BigInteger
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 /**
  * @param yieldSupplyApyMap the APY a token would earn in Yield Mode, see `YieldSupplyApyFlowUseCase`
@@ -71,13 +71,13 @@ internal class JointOperationBannerConverter(
             is JointYieldIntent.Enable -> Texts(
                 title = requested(
                     operation = operation,
-                    ownId = CoreUiR.string.joint_operation_banner_title_yield_enable_own,
-                    memberId = CoreUiR.string.joint_operation_banner_title_yield_enable,
+                    ownId = CoreResR.string.joint_operation_banner_title_yield_enable_own,
+                    memberId = CoreResR.string.joint_operation_banner_title_yield_enable,
                 ),
                 subtitle = yieldApyPercentOf(currency = subject.currency, yieldModuleApyMap = yieldSupplyApyMap)
                     ?.let { apyPercent ->
                         resourceReference(
-                            id = CoreUiR.string.joint_operation_banner_subtitle_yield_enable,
+                            id = CoreResR.string.joint_operation_banner_subtitle_yield_enable,
                             formatArgs = wrappedList(apyPercent.toPercentText()),
                         )
                     }
@@ -86,10 +86,10 @@ internal class JointOperationBannerConverter(
             is JointYieldIntent.Disable -> Texts(
                 title = requested(
                     operation = operation,
-                    ownId = CoreUiR.string.joint_operation_banner_title_yield_disable_own,
-                    memberId = CoreUiR.string.joint_operation_banner_title_yield_disable,
+                    ownId = CoreResR.string.joint_operation_banner_title_yield_disable_own,
+                    memberId = CoreResR.string.joint_operation_banner_title_yield_disable,
                 ),
-                subtitle = resourceReference(CoreUiR.string.joint_operation_banner_subtitle_yield_disable),
+                subtitle = resourceReference(CoreResR.string.joint_operation_banner_subtitle_yield_disable),
             )
             is JointYieldIntent.Approve,
             is JointYieldIntent.Withdraw,
@@ -104,17 +104,17 @@ internal class JointOperationBannerConverter(
         return Texts(
             title = if (operation.isOwn) {
                 resourceReference(
-                    id = CoreUiR.string.joint_operation_banner_title_own,
+                    id = CoreResR.string.joint_operation_banner_title_own,
                     formatArgs = wrappedList(currency.symbol),
                 )
             } else {
                 resourceReference(
-                    id = CoreUiR.string.joint_operation_banner_title,
+                    id = CoreResR.string.joint_operation_banner_title,
                     formatArgs = wrappedList(initiatorOf(operation), currency.symbol),
                 )
             },
             subtitle = resourceReference(
-                id = CoreUiR.string.joint_operation_banner_subtitle,
+                id = CoreResR.string.joint_operation_banner_subtitle,
                 formatArgs = wrappedList(amount.orMaskWithStars(isBalanceHidden), shorten(recipient)),
             ),
         )
@@ -143,7 +143,7 @@ internal class JointOperationBannerConverter(
         val named = operation.initiatorName ?: operation.initiatorAddress?.let(::shorten)
 
         return named?.let(::stringReference)
-            ?: resourceReference(CoreUiR.string.joint_account_invite_members_member)
+            ?: resourceReference(CoreResR.string.joint_account_invite_members_member)
     }
 
     private fun shorten(address: String): String {

@@ -1,6 +1,6 @@
 package com.tangem.store.features.cardsettings.impl.common.utils
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.card.CardTypesResolver
 

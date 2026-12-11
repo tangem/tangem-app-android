@@ -2,6 +2,7 @@ package com.tangem.features.tangempay.withdraw.bank.preview.state
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
@@ -17,7 +18,6 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.model.bankofframp.PostalAddress
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote

@@ -1,6 +1,7 @@
 package com.tangem.features.onramp.main.entity.factory
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.fiat
@@ -10,7 +11,6 @@ import com.tangem.domain.onramp.model.OnrampCurrency
 import com.tangem.domain.onramp.model.OnrampQuote
 import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.domain.tokens.model.AmountType
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.*
 import com.tangem.features.onramp.main.entity.converter.OnrampAmountFieldChangeConverter
 import com.tangem.utils.Provider

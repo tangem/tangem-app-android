@@ -3,6 +3,7 @@ package com.tangem.features.managetokens.utils.list
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -21,7 +22,6 @@ import com.tangem.features.managetokens.component.ManageTokensMode
 import com.tangem.features.managetokens.component.ManageTokensSource
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
 import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.ui.toggleExpanded
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction

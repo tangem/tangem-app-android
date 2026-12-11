@@ -1,7 +1,7 @@
 package com.tangem.features.tokenreceive.helper
 
 import androidx.annotation.StringRes
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import kotlinx.serialization.Serializable
 
 @Serializable

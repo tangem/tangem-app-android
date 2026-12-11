@@ -6,6 +6,7 @@ import com.domain.blockaid.models.transaction.ValidationResult
 import com.domain.blockaid.models.transaction.simultation.AmountInfo
 import com.domain.blockaid.models.transaction.simultation.ApproveInfo
 import com.domain.blockaid.models.transaction.simultation.SimulationData
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -14,7 +15,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.walletconnect.model.WcApprovedAmount
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.blockaid.BlockAidNotificationUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangeUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangesUM
@@ -24,6 +24,7 @@ import com.tangem.utils.toBriefAddressFormat
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 private const val DECIMALS_AMOUNT = 2
 
@@ -102,7 +103,7 @@ internal class WcSendAndReceiveBlockAidUiConverter :
     private fun convertApprove(item: ApproveInfo, isApprovalDecoded: Boolean): WcEstimatedWalletChangeUM? {
         return when (item) {
             is ApproveInfo.NonFungibleToken -> WcEstimatedWalletChangeUM(
-                iconRes = R.drawable.img_approvale_new_24,
+                iconRes = CoreUiR.drawable.img_approvale_new_24,
                 title = TextReference.Res(R.string.common_approve),
                 description = stringReference(item.name),
                 tokenIconUrl = item.logoUrl,
@@ -117,7 +118,7 @@ internal class WcSendAndReceiveBlockAidUiConverter :
         val approvedAmount = item.approvedAmount
         val spender = item.spenderAddress.toBriefAddressFormat(SPENDER_START_CHARS, SPENDER_END_CHARS)
         return WcEstimatedWalletChangeUM(
-            iconRes = R.drawable.img_approvale_new_24,
+            iconRes = CoreUiR.drawable.img_approvale_new_24,
             title = TextReference.Res(R.string.common_approve),
             description = when {
                 item.isUnlimited -> combinedReference(
@@ -142,14 +143,14 @@ internal class WcSendAndReceiveBlockAidUiConverter :
         return send.map { amountInfo ->
             convertAmountInfo(
                 amountInfo = amountInfo,
-                iconRes = R.drawable.ic_send_new_24,
+                iconRes = CoreUiR.drawable.ic_send_new_24,
                 titleRes = R.string.common_send,
                 sign = StringsSigns.MINUS,
             )
         } + receive.map { amountInfo ->
             convertAmountInfo(
                 amountInfo = amountInfo,
-                iconRes = R.drawable.ic_receive_new_24,
+                iconRes = CoreUiR.drawable.ic_receive_new_24,
                 titleRes = R.string.common_receive,
                 sign = StringsSigns.PLUS,
             )

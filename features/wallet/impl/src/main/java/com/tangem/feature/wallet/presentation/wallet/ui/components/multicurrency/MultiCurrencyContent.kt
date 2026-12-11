@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.common.ui.tokens.SlideInItemVisibility
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.toBoxSize
@@ -51,6 +52,7 @@ import com.tangem.core.ui.ds2.expandable.EXPANDABLE_ROW_REVEAL_DURATION_MILLIS
 import com.tangem.core.ui.ds2.expandable.ExpandableRowRevealItem
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow as TangemTokenRowV2
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
@@ -58,7 +60,6 @@ import com.tangem.core.ui.test.MainScreenTestTags
 import com.tangem.core.ui.utils.ProvideSharedTransitionScope
 import com.tangem.core.ui.utils.lazyListItemPosition
 import com.tangem.core.ui.utils.sharedBoundsSafely
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokensListItemUM2
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListState
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListUM
@@ -710,7 +711,7 @@ internal fun PortfolioRowItem(
                         ?.text?.orMaskWithStars(isBalanceHidden),
                     titleContent = composables.title,
                     headContent = composables.icon,
-                    tailUM = TangemRowTailUM.Icon(R.drawable.ic_minimize_24),
+                    tailUM = TangemRowTailUM.Icon(CoreUiR.drawable.ic_minimize_24),
                     onItemClick = item.tokenRowUM.onItemClick,
                 )
             } else {
@@ -782,7 +783,7 @@ internal fun NonContentItemContentV2(textColor: Color, modifier: Modifier = Modi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_empty_64),
+            painter = painterResource(id = CoreUiR.drawable.ic_empty_64),
             contentDescription = null,
             modifier = Modifier.size(64.dp),
             tint = TangemTheme.colors3.icon.tertiary,

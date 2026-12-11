@@ -1,6 +1,6 @@
 package com.tangem.features.collectibles.impl.stories.model
 
-import android.view.SurfaceView
+import android.view.TextureView
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.navigation.Router
 import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoryVideoPlayer
@@ -231,16 +231,16 @@ internal class CollectiblesStoriesModelTest {
         fun `GIVEN a surface WHEN attached and detached THEN the player gets the same view`() = runTest {
             // Arrange
             val model = createModel(testScope = this)
-            val surfaceView: SurfaceView = mockk()
+            val textureView: TextureView = mockk()
 
             // Act
-            model.uiState.value.onSurfaceAttach(surfaceView)
-            model.uiState.value.onSurfaceDetach(surfaceView)
+            model.uiState.value.onSurfaceAttach(textureView)
+            model.uiState.value.onSurfaceDetach(textureView)
 
             // Assert
             verifyOrder {
-                videoPlayer.attachSurface(surfaceView)
-                videoPlayer.detachSurface(surfaceView)
+                videoPlayer.attachSurface(textureView)
+                videoPlayer.detachSurface(textureView)
             }
             model.onDestroy()
         }

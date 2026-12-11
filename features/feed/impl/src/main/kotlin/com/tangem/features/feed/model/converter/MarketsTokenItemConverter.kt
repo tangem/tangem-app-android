@@ -6,13 +6,13 @@ import com.tangem.common.ui.charts.state.converter.PriceAndTimePointValuesConver
 import com.tangem.common.ui.charts.state.sorted
 import com.tangem.common.ui.markets.models.MarketsListItemUM
 import com.tangem.common.ui.markets.toMarketsListItemPriceAnnotated
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.marketprice.PriceChangeType
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.*
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.TokenMarket
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.model.market.list.state.MarketsListUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList

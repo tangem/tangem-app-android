@@ -1,6 +1,7 @@
 package com.tangem.features.moneyaccount.details.addfunds.options
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
@@ -9,7 +10,6 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_government_20
 import com.tangem.core.ui.res.generated.icons.ic_grid_20
 import com.tangem.domain.models.tangempay.TangemPayProduct
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList

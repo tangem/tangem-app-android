@@ -16,6 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.PrimaryButtonIconEnd
 import com.tangem.core.ui.components.SpacerH16
@@ -23,8 +24,8 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemAnimations
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.twin.impl.ui.state.OnboardingTwinUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("UnusedPrivateMember", "MagicNumber")
 @Composable
@@ -106,9 +107,9 @@ private fun ResetWarning(state: OnboardingTwinUM.ResetWarning, modifier: Modifie
                         Icon(
                             painter = painterResource(
                                 if (checked) {
-                                    R.drawable.ic_accepted_20
+                                    CoreUiR.drawable.ic_accepted_20
                                 } else {
-                                    R.drawable.ic_unticked_20
+                                    CoreUiR.drawable.ic_unticked_20
                                 },
                             ),
                             contentDescription = null,
@@ -178,7 +179,7 @@ private fun ScanCard(state: OnboardingTwinUM.ScanCard, modifier: Modifier = Modi
                 .fillMaxWidth(),
             text = stringResourceSafe(R.string.onboarding_button_backup_card_format, state.cardNumber),
             showProgress = state.isLoading,
-            iconResId = R.drawable.ic_tangem_24,
+            iconResId = CoreUiR.drawable.ic_tangem_24,
             onClick = state.onScanClick,
         )
     }

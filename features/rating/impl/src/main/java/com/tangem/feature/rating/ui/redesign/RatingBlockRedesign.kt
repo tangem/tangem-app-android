@@ -29,6 +29,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.RatingTestTags
 import com.tangem.feature.rating.ui.RatingUM
+import com.tangem.core.res.R as CoreResR
 
 private const val STARS_COUNT = 5
 
@@ -77,7 +78,7 @@ private fun RatingCard(modifier: Modifier = Modifier, content: @Composable Colum
 @Composable
 private fun TitleAndStars(selectedRating: Int?, onRatingSelect: (Int) -> Unit) {
     Text(
-        text = stringResourceSafe(R.string.swapping_rate_experience_title),
+        text = stringResourceSafe(CoreResR.string.swapping_rate_experience_title),
         style = TangemTheme.typography3.body.medium,
         color = TangemTheme.colors3.text.primary,
         textAlign = TextAlign.Center,

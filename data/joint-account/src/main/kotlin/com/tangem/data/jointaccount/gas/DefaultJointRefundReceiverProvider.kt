@@ -3,27 +3,44 @@ package com.tangem.data.jointaccount.gas
 import com.tangem.core.remote.config.ApiEnvironment
 import com.tangem.core.remote.config.TangemGatewayApiConfig
 import com.tangem.core.remote.config.managers.ApiConfigsManager
+import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
+import com.tangem.store.datasource.jointaccount.JointAccountApi
+import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Each backend environment accepts only its own treasury, so the address follows the environment the joint account
- * requests currently go to — it can be switched at runtime and doesn't depend on the build type.
+ * Reads the treasury from the backend once and remembers it until [invalidate]: every fee estimate, every check of
+ * an operation and every history page asks for it.
  */
 internal class DefaultJointRefundReceiverProvider @Inject constructor(
+    private val jointAccountApi: JointAccountApi,
     private val apiConfigsManager: ApiConfigsManager,
+    private val dispatchers: CoroutineDispatcherProvider,
 ) : JointRefundReceiverProvider {
 
-    override suspend fun refundReceiver(): String {
-        return when (apiConfigsManager.getEnvironmentConfig(TangemGatewayApiConfig.TANGEM_TECH_ID).environment) {
-            ApiEnvironment.PROD,
-            -> PROD_TREASURY
-            else -> TEST_TREASURY
-        }
+    private val mutex = Mutex()
+
+    private val remembered = MutableStateFlow<Remembered?>(value = null)
+
+    override suspend fun refundReceiver(): String = mutex.withLock {
+        // Each backend environment has its own treasury, and the environment can be switched at runtime
+        val environment = apiConfigsManager.getEnvironmentConfig(TangemGatewayApiConfig.TANGEM_TECH_ID).environment
+        remembered.value?.takeIf { it.environment == environment }?.let { return@withLock it.address }
+
+        val address = withContext(dispatchers.io) { jointAccountApi.getFeeRecipient().getOrThrow() }
+            .feeRecipientAddress
+        remembered.value = Remembered(environment = environment, address = address)
+
+        address
     }
 
-    companion object {
-        const val PROD_TREASURY = "0x15C3B7E41cf1cdadb1AF22a43EB3e9168e432a2D"
-        const val TEST_TREASURY = "0x5F2C435DF8D00D0cF842a52Dd166B1Dcd69734C2"
-    }
+    // Under the lock, so a read still on its way cannot remember the address again after it is forgotten
+    override suspend fun invalidate() = mutex.withLock { remembered.value = null }
+
+    private class Remembered(val environment: ApiEnvironment, val address: String)
 }

@@ -23,6 +23,7 @@ import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun QuickRecap(content: String, modifier: Modifier = Modifier) {
@@ -45,7 +46,7 @@ internal fun QuickRecap(content: String, modifier: Modifier = Modifier) {
                             ),
                         ),
                     ) {
-                        append(stringResourceSafe(R.string.news_quick_recap))
+                        append(stringResourceSafe(CoreResR.string.news_quick_recap))
                     }
                 },
                 style = TangemTheme.typography3.subheading.medium,

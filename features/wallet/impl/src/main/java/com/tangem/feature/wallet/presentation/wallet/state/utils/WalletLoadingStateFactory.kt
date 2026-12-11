@@ -1,6 +1,7 @@
 package com.tangem.feature.wallet.presentation.wallet.state.utils
 
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
 import com.tangem.core.ui.components.transactions.state.TxHistoryState
@@ -12,7 +13,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletClickIntents
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletAdditionalInfoFactory
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletImageResolver
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
@@ -23,6 +23,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Factory for creating loading state [WalletState]
@@ -202,7 +203,7 @@ internal class WalletLoadingStateFactory(
         return persistentListOf(
             WalletDropDownItems(
                 text = resourceReference(id = R.string.common_rename),
-                icon = R.drawable.ic_edit_24,
+                icon = CoreUiR.drawable.ic_edit_24,
                 onClick = { clickIntents.onRenameBeforeConfirmationClick(userWalletId) },
             ),
         )

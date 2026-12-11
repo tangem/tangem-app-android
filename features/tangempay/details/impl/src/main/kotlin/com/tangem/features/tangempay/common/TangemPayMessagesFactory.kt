@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.common
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.TextReference
@@ -15,6 +15,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_28
 import com.tangem.core.ui.res.generated.icons.ic_snowflake_20
 import com.tangem.core.ui.res.generated.icons.ic_sun_20
+import com.tangem.core.ui.R as CoreUiR
 
 internal object TangemPayMessagesFactory {
 
@@ -22,7 +23,7 @@ internal object TangemPayMessagesFactory {
         return when (errorType) {
             TangemPayDetailsErrorType.Receive -> bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.img_attention_20) {
+                    icon(CoreUiR.drawable.img_attention_20) {
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                     }
                     title = TextReference.Res(R.string.tangempay_card_details_receive_error_title)
@@ -35,7 +36,7 @@ internal object TangemPayMessagesFactory {
             }
             TangemPayDetailsErrorType.Withdraw -> bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.img_attention_20) {
+                    icon(CoreUiR.drawable.img_attention_20) {
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                     }
                     title = TextReference.Res(R.string.tangempay_card_details_withdraw_error_title)
@@ -49,7 +50,7 @@ internal object TangemPayMessagesFactory {
             TangemPayDetailsErrorType.WithdrawInProgress -> createWithdrawalInProgressMessage(onDismissed = {})
             TangemPayDetailsErrorType.ServiceUnavailable -> bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.img_attention_20) {
+                    icon(CoreUiR.drawable.img_attention_20) {
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                     }
                     title = TextReference.Res(R.string.tangempay_service_unavailable_title)
@@ -154,7 +155,7 @@ internal object TangemPayMessagesFactory {
     fun createProtectionNotSetMessage(onOpenSettingsClick: () -> Unit): BottomSheetMessage {
         return bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_lock_24) {
+                icon(CoreUiR.drawable.ic_lock_24) {
                     type = MessageBottomSheetUM.Icon.Type.Attention
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                 }
@@ -178,7 +179,7 @@ internal object TangemPayMessagesFactory {
     ): BottomSheetMessage {
         return bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_heart_20) {
+                icon(CoreUiR.drawable.ic_heart_20) {
                     type = MessageBottomSheetUM.Icon.Type.Informative
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Informative
                 }
@@ -261,7 +262,7 @@ internal object TangemPayMessagesFactory {
     fun createFutureFeature(onGotItClick: () -> Unit): BottomSheetMessage {
         return bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_credit_card_add_24) {
+                icon(CoreUiR.drawable.ic_credit_card_add_24) {
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Accent
                 }
                 title = resourceReference(R.string.tangempay_feature_will_be_available_soon)
@@ -280,7 +281,7 @@ internal object TangemPayMessagesFactory {
     fun createMaximumCardsIssuedMessage(): BottomSheetMessage {
         return bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_warning_20) {
+                icon(CoreUiR.drawable.ic_warning_20) {
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                 }
                 title = resourceReference(R.string.tangempay_maximum_cards_issued_title)
@@ -296,7 +297,7 @@ internal object TangemPayMessagesFactory {
     fun createMaximumCardsForPlanIssuedMessage(onUpgradeClick: (() -> Unit)?): BottomSheetMessage {
         return bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_warning_20) {
+                icon(CoreUiR.drawable.ic_warning_20) {
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Attention
                 }
                 title = resourceReference(R.string.tangempay_maximum_cards_issued_for_plan_title)
@@ -325,7 +326,7 @@ internal object TangemPayMessagesFactory {
 }
 
 private fun MessageBottomSheetUM.withdrawInProgressInfoBlock() = infoBlock {
-    icon(R.drawable.ic_clock_24) {
+    icon(CoreUiR.drawable.ic_clock_24) {
         type = MessageBottomSheetUM.Icon.Type.Informative
         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.Informative
     }

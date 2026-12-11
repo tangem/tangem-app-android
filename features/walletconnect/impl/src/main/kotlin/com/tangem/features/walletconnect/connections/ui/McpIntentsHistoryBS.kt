@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.CircleShimmer
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -51,7 +52,6 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_up_24
 import com.tangem.core.ui.res.generated.icons.ic_binoculars_24
 import com.tangem.core.ui.res.generated.icons.ic_lightning_24
 import com.tangem.features.walletconnect.connections.entity.McpIntentsHistoryUM
-import com.tangem.features.walletconnect.impl.R
 import kotlinx.collections.immutable.persistentListOf
 
 /**

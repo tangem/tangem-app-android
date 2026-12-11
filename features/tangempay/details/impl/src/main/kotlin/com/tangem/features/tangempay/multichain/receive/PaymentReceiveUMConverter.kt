@@ -1,10 +1,10 @@
 package com.tangem.features.tangempay.multichain.receive
 
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toPersistentList
 

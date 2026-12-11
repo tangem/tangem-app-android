@@ -1,15 +1,16 @@
 package com.tangem.common.ui.navigationButtons.preview
 
-import com.tangem.common.ui.R
 import com.tangem.common.ui.navigationButtons.NavigationButton
 import com.tangem.common.ui.navigationButtons.NavigationButtonsState
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.R as CoreUiR
 
 internal object NavigationButtonsPreview {
 
     private val extraButtons = NavigationButton(
         textReference = resourceReference(R.string.common_explore),
-        iconRes = R.drawable.ic_tangem_24,
+        iconRes = CoreUiR.drawable.ic_tangem_24,
         isSecondary = true,
         isIconVisible = true,
         shouldShowProgress = false,
@@ -17,7 +18,7 @@ internal object NavigationButtonsPreview {
         onClick = {},
     ) to NavigationButton(
         textReference = resourceReference(R.string.common_share),
-        iconRes = R.drawable.ic_tangem_24,
+        iconRes = CoreUiR.drawable.ic_tangem_24,
         isSecondary = true,
         isIconVisible = true,
         shouldShowProgress = false,

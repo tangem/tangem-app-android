@@ -1769,18 +1769,19 @@
   <string name="money_account_main_status_dialog_failed_title">Nous n’avons pas pu activer votre compte</string>
   <string name="money_account_main_status_dialog_hide_account">Masquer le compte de l’écran d’accueil</string>
   <string name="money_account_main_status_dialog_join_waitlist">Rejoindre la liste d’attente</string>
-  <string name="money_account_main_status_dialog_not_started_description">Recevez des virements ACH avec vos propres coordonnées de compte américain. Solde séparé, votre carte reste inchangée. Le compte est généralement prêt sous 2 jours.</string>
+  <string name="money_account_main_status_dialog_not_started_description">Recevez des virements ACH avec vos propres coordonnées de compte américain. Solde séparé, votre carte reste inchangée.</string>
   <string name="money_account_main_status_dialog_not_started_terms_link">Conditions du compte virtuel Tangem Pay</string>
   <string name="money_account_main_status_dialog_not_started_terms_notice">En appuyant sur Activer, vous acceptez les\n%s</string>
   <string name="money_account_main_status_dialog_verification_declined_description">Désolés, nous n’avons pas pu vérifier votre identité à partir des informations fournies</string>
   <string name="money_account_main_status_dialog_verification_declined_title">Nous n’avons pas pu vérifier votre identité</string>
-  <string name="money_account_main_status_dialog_verification_description">Cela prend généralement quelques minutes. Vous pouvez consulter le statut ci-dessous</string>
+  <string name="money_account_main_status_dialog_verification_description">Cela prend généralement quelques minutes</string>
   <string name="money_account_main_status_dialog_verification_title">Vérification de votre identité</string>
   <string name="money_account_main_status_dialog_view_status">Voir le statut</string>
   <string name="money_account_main_status_failed">Échec</string>
   <string name="money_account_main_status_verification">Vérification en cours…</string>
   <string name="money_account_main_status_yield_mode_disabled">Mode rendement désactivé</string>
   <string name="money_account_main_status_yield_mode_enabled">Mode rendement activé</string>
+  <string name="money_account_menu_item_terms">Conditions</string>
   <string name="money_account_onboarding_currency_card_caption">Devise du compte</string>
   <string name="money_account_onboarding_description">Fonctionne comme un compte bancaire classique. Mais propulsé par la crypto et entièrement sous votre contrôle.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay n’est pas une banque. Les coordonnées du compte sont fournies par SSB Bank. Les fonds sont détenus en USDC, et non sous forme de dépôts auprès de SSB Bank. L’USDC n’est pas assuré par la FDIC.</string>
@@ -1789,7 +1790,7 @@
   <string name="money_account_onboarding_fees_notice">Les virements SWIFT ne sont pas pris en charge. Tout virement SWIFT sera renvoyé</string>
   <string name="money_account_onboarding_fees_provider">Prestataire</string>
   <string name="money_account_onboarding_fees_title">Frais</string>
-  <string name="money_account_onboarding_secondary_button">Conditions et frais</string>
+  <string name="money_account_onboarding_secondary_button">Conditions</string>
   <string name="money_account_onboarding_success_title">Création de votre compte en USD</string>
   <string name="money_account_onboarding_terms_link">Conditions d\'utilisation</string>
   <string name="money_account_onboarding_terms_notice">En utilisant le service, vous acceptez les %1$s du prestataire</string>
@@ -1905,6 +1906,8 @@
   <string name="notification_yield_promo_button">Conditions générales</string>
   <string name="notification_yield_promo_text">Déposez 100 $ ou plus, conservez le dépôt pendant 30 jours et recevez 10 $.</string>
   <string name="notification_yield_promo_title">Rejoignez la campagne Yield Mode !</string>
+  <string name="offramp_usd_account_activation_description">Recevez des virements ACH avec vos propres coordonnées de compte américain. Solde séparé, votre carte reste inchangée.</string>
+  <string name="offramp_usd_account_activation_title">Activer le compte en USD</string>
   <string name="onboarding_access_code_feature_1_description">Vous devez définir un seul code d\'accès pour protéger tous vos appareils.</string>
   <string name="onboarding_access_code_feature_1_title">Protéger</string>
   <string name="onboarding_access_code_feature_2_description">Vous pourrez définir un code d\'accès individuel sur chaque carte plus tard</string>
@@ -2331,6 +2334,7 @@
   <string name="prediction_search_initial_subtitle">Recherchez des événements ou vos prédictions</string>
   <string name="prediction_search_initial_title">Commencez à taper pour rechercher</string>
   <string name="prediction_search_results_title">Résultats de recherche</string>
+  <string name="prediction_session_key_activate_session_key">Activer le mode instantané</string>
   <string name="prediction_session_key_banner_activate_text">C\'est sécurisé et vous pouvez passer des ordres sans utiliser votre carte à chaque fois. Valable jusqu\'à 180 jours.</string>
   <string name="prediction_session_key_banner_activate_text_hot">C\'est sécurisé et vous pouvez passer des ordres sans saisir votre code d\'accès à chaque fois. Valable jusqu\'à 180 jours.</string>
   <string name="prediction_session_key_banner_activate_title">Faites des prédictions instantanément, sans confirmer chacune</string>
@@ -2342,6 +2346,21 @@
   </plurals>
   <string name="prediction_session_key_banner_reactivate_text">Réactivez-le une fois pour continuer à passer des ordres sans confirmer chacun.</string>
   <string name="prediction_session_key_banner_reactivate_title">Le mode instantané ne fonctionne plus sur cet appareil</string>
+  <string name="prediction_session_key_fast_trading">Mode instantané</string>
+  <string name="prediction_session_key_onboarding_failed_text">Votre compte a été créé, mais l\'activation du mode instantané a échoué. Veuillez réessayer de l\'activer.</string>
+  <string name="prediction_session_key_onboarding_failed_title">Échec de l\'activation du mode instantané</string>
+  <string name="prediction_session_key_onboarding_text">Activez le mode instantané pour 180 jours maximum. Mettez-le en pause à tout moment</string>
+  <string name="prediction_session_key_onboarding_toggle">Activez le mode instantané pour 180 jours maximum.</string>
+  <string name="prediction_session_key_pause">Mettre en pause le mode instantané</string>
+  <string name="prediction_session_key_resume">Reprendre le mode instantané</string>
+  <string name="prediction_session_key_revoke_confirm_text">Les ordres signés sur %s cessent immédiatement de fonctionner. Vous pourrez réactiver le mode instantané sur cet appareil plus tard.</string>
+  <string name="prediction_session_key_revoke_confirm_title">Désactiver le mode instantané ?</string>
+  <string name="prediction_session_key_toast_order_fallback">Le mode instantané n\'est pas disponible pour cet ordre. Confirmez-le de la manière habituelle.</string>
+  <string name="prediction_session_key_toast_reactivation_failed_revoked">Le mode instantané a été désactivé, mais la réactivation a échoué. Réactivez-le manuellement</string>
+  <string name="prediction_session_key_toast_revoking">Désactivation du mode instantané</string>
+  <string name="prediction_session_key_unknown_signer">Signataire inconnu</string>
+  <string name="prediction_session_key_wallet_busy">Une modification du mode instantané est en cours de finalisation sur ce portefeuille. Réessayez dans quelques minutes.</string>
+  <string name="prediction_session_key_what_is">Qu\'est-ce que le mode instantané ?</string>
   <string name="prediction_withdraw_balance_unavailable">Impossible de charger le solde de votre compte de prédictions. Actualisez ou rouvrez cet écran.</string>
   <string name="prediction_withdraw_confirm_fee_footer">Aucuns frais de réseau ne sont facturés pour ce retrait. Le montant reçu peut légèrement différer en raison de la conversion du pont.</string>
   <string name="prediction_withdraw_confirm_title">Confirmer le retrait</string>
@@ -3363,6 +3382,7 @@
     <item quantity="other">%d comptes</item>
   </plurals>
   <string name="tangempay_main_group_title">Pay</string>
+  <string name="tangempay_main_name">Cartes</string>
   <string name="tangempay_main_select_plan">Sélectionner un forfait</string>
   <string name="tangempay_maximum_cards_issued_description">Clôturez une carte pour en ajouter une nouvelle</string>
   <string name="tangempay_maximum_cards_issued_for_plan_description">Passez à un forfait supérieur pour plus de cartes</string>
@@ -3457,7 +3477,7 @@
   <string name="tangempay_other_networks_subtitle">Puis échangez-le sans frais vers votre compte de paiement</string>
   <string name="tangempay_other_networks_title">Envoyez des USDT/USDC sur n\'importe quelle EVM-chaîne vers votre Tangem Wallet</string>
   <string name="tangempay_pay_support">Assistance</string>
-  <string name="tangempay_payment_account">Compte de paiement</string>
+  <string name="tangempay_payment_account">Carte</string>
   <string name="tangempay_payment_account_sync_needed">Session expirée</string>
   <string name="tangempay_pin_validation_error_message">Code PIN invalide : évitez les séquences ou les répétitions</string>
   <string name="tangempay_plan_menu_subtitle">Forfait actuel : %s</string>
@@ -3582,8 +3602,8 @@
   <string name="tangempay_waitlist_joined_message">Vous avez rejoint la liste d’attente</string>
   <string name="tangempay_waitlist_marketing_consent">Je souhaite également recevoir des communications marketing de Tangem. Vous pouvez retirer ce consentement à tout moment — voir %s</string>
   <string name="tangempay_waitlist_title">Rejoindre la liste d’attente</string>
-  <string name="tangempay_withdraw_bank_account_type_checking">Checking</string>
-  <string name="tangempay_withdraw_bank_account_type_saving">Saving</string>
+  <string name="tangempay_withdraw_bank_account_type_checking">Compte courant</string>
+  <string name="tangempay_withdraw_bank_account_type_saving">Compte épargne</string>
   <string name="tangempay_withdraw_bank_account_type_screen_title">Sélectionner le type de compte</string>
   <string name="tangempay_withdraw_bank_account_type_title">Type de compte</string>
   <string name="tangempay_withdraw_bank_amount_error_min">Le montant à retirer doit être d’au moins %s</string>

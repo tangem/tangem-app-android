@@ -15,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.conditional
@@ -24,7 +25,6 @@ import com.tangem.core.ui.res.generated.icons.ic_grid_plus_20
 import com.tangem.core.ui.test.WalletConnectBottomSheetTestTags
 import com.tangem.core.ui.test.WalletConnectDetailsBottomSheetTestTags
 import com.tangem.features.walletconnect.connections.entity.VerifiedDAppState
-import com.tangem.features.walletconnect.impl.R
 
 /**
  * Logo of an MCP agent, falling back to the MCP glyph for a client that declared none.

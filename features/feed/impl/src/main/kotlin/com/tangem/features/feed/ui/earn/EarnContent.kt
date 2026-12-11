@@ -17,7 +17,7 @@ import androidx.compose.ui.layout.onFirstVisible
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerWMax
@@ -33,6 +33,7 @@ import com.tangem.domain.models.earn.EarnType
 import com.tangem.features.feed.ui.earn.components.*
 import com.tangem.features.feed.ui.earn.state.*
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 private const val EARN_LOAD_MORE_BUFFER = 3
 
@@ -406,7 +407,7 @@ private fun previewEarnListItemUM(
     tokenName = stringReference(tokenName),
     currencyIconState = CurrencyIconState.TokenIcon(
         url = null,
-        topBadgeIconResId = R.drawable.img_eth_22,
+        topBadgeIconResId = CoreUiR.drawable.img_eth_22,
         fallbackTint = TangemColorPalette.Black,
         fallbackBackground = TangemColorPalette.Meadow,
         isGrayscale = false,

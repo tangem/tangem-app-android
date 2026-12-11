@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
@@ -21,7 +22,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.utils.PreviewShimmerContainer
 import com.tangem.domain.markets.PriceChangeInterval
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.components.TokenMarketInformationBlock
 import com.tangem.features.feed.ui.market.detailed.state.InfoPointUM
 import com.tangem.features.feed.ui.market.detailed.state.InsightsUM

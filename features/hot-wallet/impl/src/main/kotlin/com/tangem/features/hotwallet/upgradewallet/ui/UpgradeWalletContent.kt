@@ -15,7 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButtonIconEnd
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
@@ -27,6 +27,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.features.hotwallet.upgradewallet.entity.UpgradeWalletUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,7 +58,7 @@ internal fun UpgradeWalletContent(state: UpgradeWalletUM, modifier: Modifier = M
             Icon(
                 modifier = Modifier
                     .fillMaxWidth(),
-                painter = painterResource(R.drawable.ic_tangem_64),
+                painter = painterResource(CoreUiR.drawable.ic_tangem_64),
                 contentDescription = null,
                 tint = Color.Unspecified,
             )
@@ -79,14 +80,14 @@ internal fun UpgradeWalletContent(state: UpgradeWalletUM, modifier: Modifier = M
                     .padding(top = 32.dp),
                 title = stringResourceSafe(R.string.hw_upgrade_key_migration_title),
                 description = stringResourceSafe(R.string.hw_upgrade_key_migration_description),
-                iconRes = R.drawable.ic_mobile_security_24,
+                iconRes = CoreUiR.drawable.ic_mobile_security_24,
             )
             FeatureBlock(
                 modifier = Modifier
                     .padding(top = 24.dp),
                 title = stringResourceSafe(R.string.hw_upgrade_backup_title),
                 description = stringResourceSafe(R.string.hw_upgrade_backup_description),
-                iconRes = R.drawable.ic_smartphone_24,
+                iconRes = CoreUiR.drawable.ic_smartphone_24,
             )
             FeatureBlock(
                 modifier = Modifier
@@ -103,7 +104,7 @@ internal fun UpgradeWalletContent(state: UpgradeWalletUM, modifier: Modifier = M
                     )
                     else -> stringResourceSafe(R.string.hw_upgrade_general_security_description)
                 },
-                iconRes = R.drawable.ic_protect_24,
+                iconRes = CoreUiR.drawable.ic_protect_24,
             )
         }
         Column(
@@ -120,7 +121,7 @@ internal fun UpgradeWalletContent(state: UpgradeWalletUM, modifier: Modifier = M
             )
             PrimaryButtonIconEnd(
                 modifier = Modifier.fillMaxWidth(),
-                iconResId = R.drawable.ic_tangem_24,
+                iconResId = CoreUiR.drawable.ic_tangem_24,
                 text = stringResourceSafe(R.string.hw_upgrade_start_action),
                 onClick = state.onContinueClick,
                 showProgress = state.isLoading,

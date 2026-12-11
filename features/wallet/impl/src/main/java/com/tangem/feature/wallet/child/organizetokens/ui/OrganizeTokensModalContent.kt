@@ -40,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.haze.hazeEffectTangem
@@ -69,11 +70,11 @@ import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeTokensUM
 import com.tangem.feature.wallet.child.organizetokens.entity.RoundingModeUM
 import com.tangem.feature.wallet.child.organizetokens.model.DragAndDropIntents
 import com.tangem.feature.wallet.child.organizetokens.ui.preview.OrganizeTokensPreview
-import com.tangem.feature.wallet.impl.R
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import org.burnoutcrew.reorderable.ItemPosition
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun OrganizeTokensModalContent(
@@ -140,7 +141,7 @@ private fun TopBar(organizeTokensUM: OrganizeTokensUM, modifier: Modifier = Modi
         },
         contentColumn = {
             TangemNavigationText(
-                text = stringResourceSafe(R.string.organize_tokens_title),
+                text = stringResourceSafe(CoreResR.string.organize_tokens_title),
                 role = TangemNavigationText.Role.Title,
             )
         },

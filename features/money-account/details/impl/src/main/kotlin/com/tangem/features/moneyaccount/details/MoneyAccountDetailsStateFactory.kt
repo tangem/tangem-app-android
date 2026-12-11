@@ -1,6 +1,7 @@
 package com.tangem.features.moneyaccount.details
 
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
@@ -16,7 +17,6 @@ import com.tangem.core.ui.res.generated.icons.ic_mail_20
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
 import com.tangem.features.tangempay.common.session.createRenewSessionBannerState
@@ -85,10 +85,10 @@ internal class MoneyAccountDetailsStateFactory(
             createDocumentMenuItem(title = R.string.money_account_menu_item_terms, onClick = onTermsClick),
         )
         MoneyAccountCurrency.EUR -> arrayOf(
-            createDocumentMenuItem(title = R.string.common_terms_of_use) {
+            createDocumentMenuItem(title = R.string.money_account_menu_item_terms_of_use) {
                 onDocumentClick(TangemPayConstants.MOONPAY_TERMS_URL)
             },
-            createDocumentMenuItem(title = R.string.common_privacy_policy) {
+            createDocumentMenuItem(title = R.string.money_account_menu_item_privacy_policy) {
                 onDocumentClick(TangemPayConstants.MOONPAY_PRIVACY_POLICY_URL)
             },
         )

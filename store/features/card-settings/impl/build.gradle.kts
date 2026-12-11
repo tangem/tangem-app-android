@@ -3,7 +3,7 @@ plugins {
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.serialization)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -22,6 +22,7 @@ dependencies {
     implementation(projects.core.decompose.ui)
     api(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /* Project - Domain */
@@ -39,6 +40,9 @@ dependencies {
     implementation(projects.features.onboardingV2.api)
     implementation(projects.features.wallet.api)
     implementation(tangemDeps.card.core)
+    implementation(tangemDeps.card.android) {
+        exclude(module = "joda-time")
+    }
 
     /* AndroidX */
     implementation(deps.androidx.activity.compose)
@@ -61,7 +65,7 @@ dependencies {
 
     /* DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /* Test */
     testImplementation(projects.test.core)

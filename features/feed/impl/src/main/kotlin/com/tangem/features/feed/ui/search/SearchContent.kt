@@ -26,7 +26,7 @@ import com.tangem.common.ui.markets.models.MarketsListItemUM
 import com.tangem.common.ui.markets.tokenselector.GroupedUserAssetItem
 import com.tangem.common.ui.markets.tokenselector.SingleUserAssetItem
 import com.tangem.common.ui.markets.tokenselector.UserAssetItemUM
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.keyboardAsState
@@ -49,6 +49,7 @@ import com.tangem.features.feed.ui.search.state.SearchCallbacks
 import com.tangem.features.feed.ui.search.state.SearchContentUM
 import com.tangem.features.feed.ui.search.state.TextHintItemUM
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 private const val PLACEHOLDER_COUNT = 10
 private const val LOAD_MORE_THRESHOLD = 5
@@ -357,7 +358,7 @@ private fun TextHintItem(hint: TextHintItemUM, onHintClick: () -> Unit) {
         )
         SpacerW(8.dp)
         Icon(
-            imageVector = ImageVector.vectorResource(id = R.drawable.ic_return_24),
+            imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_return_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
             modifier = Modifier.size(24.dp),

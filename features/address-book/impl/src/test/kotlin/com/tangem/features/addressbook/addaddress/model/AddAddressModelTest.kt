@@ -7,7 +7,7 @@ import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.addressbook.usecase.CheckAddressDuplicateUseCase

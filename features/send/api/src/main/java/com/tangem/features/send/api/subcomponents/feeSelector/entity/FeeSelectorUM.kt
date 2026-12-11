@@ -6,6 +6,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -13,12 +14,12 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
-import com.tangem.features.send.api.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 import java.math.BigDecimal
 import java.math.BigInteger
+import com.tangem.core.res.R as CoreResR
 
 @Immutable
 sealed class FeeSelectorUM {
@@ -110,7 +111,7 @@ sealed class FeeItem {
     }
 
     object Loading : FeeItem() {
-        override val title: TextReference = resourceReference(R.string.common_fee_selector_option_market)
+        override val title: TextReference = resourceReference(CoreResR.string.common_fee_selector_option_market)
         override val iconRes: Int = R.drawable.ic_bird_24
         override val fee: Fee = Fee.Common(Amount(BigDecimal.ZERO, Blockchain.Unknown))
     }
@@ -123,22 +124,22 @@ sealed class FeeItem {
     }
 
     data class Slow(override val fee: Fee) : FeeItem() {
-        override val title: TextReference = resourceReference(R.string.common_fee_selector_option_slow)
+        override val title: TextReference = resourceReference(CoreResR.string.common_fee_selector_option_slow)
         override val iconRes: Int = R.drawable.ic_tortoise_24
     }
 
     data class Market(override val fee: Fee) : FeeItem() {
-        override val title: TextReference = resourceReference(R.string.common_fee_selector_option_market)
+        override val title: TextReference = resourceReference(CoreResR.string.common_fee_selector_option_market)
         override val iconRes: Int = R.drawable.ic_bird_24
     }
 
     data class Fast(override val fee: Fee) : FeeItem() {
-        override val title: TextReference = resourceReference(R.string.common_fee_selector_option_fast)
+        override val title: TextReference = resourceReference(CoreResR.string.common_fee_selector_option_fast)
         override val iconRes: Int = R.drawable.ic_hare_24
     }
 
     data class Custom(override val fee: Fee, val customValues: ImmutableList<CustomFeeFieldUM>) : FeeItem() {
-        override val title: TextReference = resourceReference(R.string.common_custom)
+        override val title: TextReference = resourceReference(CoreResR.string.common_custom)
         override val iconRes: Int = R.drawable.ic_edit_v2_24
     }
 }

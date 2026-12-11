@@ -1,10 +1,10 @@
 package com.tangem.features.walletconnect.transaction.ui.blockaid
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.extensions.getActiveIconRes
 import com.tangem.domain.walletconnect.model.WcApprovedAmount
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.approve.WcSpendAllowanceUM
 import com.tangem.utils.converter.Converter
 

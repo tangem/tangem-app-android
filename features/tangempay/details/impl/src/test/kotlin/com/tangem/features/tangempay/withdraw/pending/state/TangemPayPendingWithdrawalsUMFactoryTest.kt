@@ -1,11 +1,11 @@
 package com.tangem.features.tangempay.withdraw.pending.state
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.tangempay.model.bankofframp.MoonpayWithdrawDraft
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.pending.model.PendingWithdrawal
 import com.tangem.features.tangempay.withdraw.pending.model.PendingWithdrawalStatus
 import com.tangem.features.tangempay.withdraw.pending.state.PendingWithdrawalBannerUM.Tone

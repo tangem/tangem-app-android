@@ -10,7 +10,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
-import com.tangem.domain.earn.vault.models.EarnVaultRisk
+import com.tangem.domain.models.earn.EarnVaultRisk
 import com.tangem.domain.models.StatusSource
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType

@@ -34,8 +34,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.material3.Text as M3Text
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -92,7 +93,7 @@ internal fun ApprovalTypeSelectorRow(
                 maxLines = 1,
             )
             Icon(
-                painter = rememberVectorPainter(ImageVector.vectorResource(id = R.drawable.ic_chevron_24)),
+                painter = rememberVectorPainter(ImageVector.vectorResource(id = CoreUiR.drawable.ic_chevron_24)),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
                 modifier = Modifier.padding(start = 2.dp),
@@ -165,7 +166,7 @@ private fun ApprovalTypeDropdown(
                             SpacerWMax()
                             Icon(
                                 painter = rememberVectorPainter(
-                                    image = ImageVector.vectorResource(id = R.drawable.ic_check_24),
+                                    image = ImageVector.vectorResource(id = CoreUiR.drawable.ic_check_24),
                                 ),
                                 tint = color,
                                 contentDescription = null,

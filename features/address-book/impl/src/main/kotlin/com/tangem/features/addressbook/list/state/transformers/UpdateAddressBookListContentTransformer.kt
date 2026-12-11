@@ -1,6 +1,6 @@
 package com.tangem.features.addressbook.list.state.transformers
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -19,6 +19,7 @@ import com.tangem.features.addressbook.route.AddressBookRoute
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 internal class UpdateAddressBookListContentTransformer(
@@ -119,7 +120,7 @@ internal class UpdateAddressBookListContentTransformer(
                         text = stringReference(walletNamesById[walletId] ?: walletId),
                         isSelected = walletId == effectiveSelected,
                         onClick = { onChipSelected(walletId) },
-                        iconRes = R.drawable.ic_key_card_20,
+                        iconRes = CoreUiR.drawable.ic_key_card_20,
                     ),
                 )
             }

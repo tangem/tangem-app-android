@@ -25,3 +25,6 @@ val OrderPollingState.isTerminal: Boolean
 
 val OrderPollingState.isCompleted: Boolean
     get() = this is Loaded && order.status == TangemPayOrder.Status.COMPLETED
+
+val OrderPollingState.isCanceled: Boolean
+    get() = this is Loaded && order.status == TangemPayOrder.Status.CANCELED

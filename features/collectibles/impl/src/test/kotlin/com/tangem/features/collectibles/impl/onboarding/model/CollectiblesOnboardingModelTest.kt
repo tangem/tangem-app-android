@@ -1,5 +1,6 @@
 package com.tangem.features.collectibles.impl.onboarding.model
 
+import com.tangem.core.res.R
 import com.tangem.features.collectibles.api.CollectiblesEntrySource
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import arrow.core.left
@@ -27,7 +28,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.collectibles.impl.R
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.collectibles.impl.CollectiblesRoute

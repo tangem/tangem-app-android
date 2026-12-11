@@ -35,6 +35,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.navigationButtons.NavigationButtonsState
 import com.tangem.common.ui.navigationButtons.NavigationPrimaryButton
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.SpacerW12
 import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshContainer
@@ -53,7 +54,6 @@ import com.tangem.domain.staking.model.BalanceType
 import com.tangem.domain.staking.model.RewardBlockType
 import com.tangem.domain.staking.model.common.RewardType
 import com.tangem.features.marketing.api.MarketingBannerComponent
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.presentation.model.StakingClickIntents
 import com.tangem.features.staking.impl.presentation.state.BalanceState
 import com.tangem.features.staking.impl.presentation.state.InnerYieldBalanceState
@@ -64,6 +64,7 @@ import com.tangem.features.staking.impl.presentation.state.utils.getRewardTypeSh
 import com.tangem.features.staking.impl.presentation.ui.utils.toImageReference
 import com.tangem.utils.StringsSigns.DOT
 import com.tangem.utils.extensions.orZero
+import com.tangem.core.ui.R as CoreUiR
 
 private const val BANNER_BLOCK_KEY = "BannerBlock"
 private const val STAKING_REWARD_BLOCK_KEY = "StakingRewardBlock"
@@ -214,7 +215,7 @@ private fun BannerBlock(onClick: () -> Unit) {
                 .fillMaxSize()
                 .testTag(StakingDetailsScreenTestTags.BANNER_IMAGE),
             contentScale = ContentScale.FillWidth,
-            painter = painterResource(R.drawable.img_staking_banner),
+            painter = painterResource(CoreUiR.drawable.img_staking_banner),
             contentDescription = null,
         )
         Text(
@@ -277,7 +278,7 @@ private fun StakingRewardBlock(
     InputRowDefault(
         title = resourceReference(R.string.staking_rewards),
         text = text,
-        iconRes = R.drawable.ic_chevron_right_24.takeIf { isShowIcon },
+        iconRes = CoreUiR.drawable.ic_chevron_right_24.takeIf { isShowIcon },
         onIconClick = onRewardsClick,
         textColor = textColor,
         modifier = Modifier
@@ -337,7 +338,7 @@ private fun ActiveStakingBlock(
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         painter = rememberVectorPainter(
-                            image = ImageVector.vectorResource(id = R.drawable.ic_staking_pending_transaction),
+                            image = ImageVector.vectorResource(id = CoreUiR.drawable.ic_staking_pending_transaction),
                         ),
                         tint = TangemTheme.colors3.icon.secondary,
                         contentDescription = null,
@@ -455,9 +456,9 @@ private fun BalanceState.getAprTextNeutral() = combinedReference(
 
 @Composable
 private fun BalanceType.getIcon() = when (this) {
-    BalanceType.UNSTAKING -> R.drawable.ic_connection_18 to TangemTheme.colors3.icon.accent.blue
-    BalanceType.UNSTAKED -> R.drawable.ic_connection_18 to TangemTheme.colors3.icon.secondary
-    BalanceType.LOCKED -> R.drawable.ic_lock_24 to TangemTheme.colors3.icon.secondary
+    BalanceType.UNSTAKING -> CoreUiR.drawable.ic_connection_18 to TangemTheme.colors3.icon.accent.blue
+    BalanceType.UNSTAKED -> CoreUiR.drawable.ic_connection_18 to TangemTheme.colors3.icon.secondary
+    BalanceType.LOCKED -> CoreUiR.drawable.ic_lock_24 to TangemTheme.colors3.icon.secondary
     else -> null to TangemTheme.colors3.icon.secondary
 }
 

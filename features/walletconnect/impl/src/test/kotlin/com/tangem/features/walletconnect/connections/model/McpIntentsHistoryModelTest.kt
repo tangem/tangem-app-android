@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.mcp.McpRequestService
@@ -19,7 +20,6 @@ import com.tangem.domain.mcp.usecase.GetMcpIntentHistoryUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
 import com.tangem.features.walletconnect.connections.entity.McpIntentsHistoryUM
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks

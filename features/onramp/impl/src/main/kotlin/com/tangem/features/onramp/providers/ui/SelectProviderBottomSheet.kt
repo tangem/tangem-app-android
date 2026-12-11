@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -35,11 +36,11 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SelectProviderBottomSheetTestTags
 import com.tangem.domain.onramp.model.OnrampPaymentMethod
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.paymentmethod.ui.PaymentMethodIcon
 import com.tangem.features.onramp.providers.entity.ProviderListItemUM
 import com.tangem.features.onramp.providers.entity.SelectPaymentAndProviderUM
 import com.tangem.features.onramp.providers.model.previewData.SelectProviderPreviewData
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun SelectProviderBottomSheet(config: TangemBottomSheetConfig, content: @Composable () -> Unit) {
@@ -116,7 +117,7 @@ private fun PaymentMethodBlock(
             modifier = Modifier
                 .size(24.dp)
                 .testTag(SelectProviderBottomSheetTestTags.PAYMENT_METHOD_EXPAND_BUTTON),
-            painter = painterResource(id = R.drawable.ic_chevron_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_chevron_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
         )
@@ -268,7 +269,7 @@ private fun UnavailableProviderItem(
 private fun OnrampMoreProviders() {
     Icon(
         painter = rememberVectorPainter(
-            ImageVector.vectorResource(R.drawable.ic_lightning_16),
+            ImageVector.vectorResource(CoreUiR.drawable.ic_lightning_16),
         ),
         contentDescription = null,
         tint = TangemTheme.colors3.icon.secondary,

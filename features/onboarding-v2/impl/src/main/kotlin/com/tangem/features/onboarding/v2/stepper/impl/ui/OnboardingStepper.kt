@@ -16,6 +16,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.progressbar.TangemLinearProgressIndicator
@@ -24,8 +25,8 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemAnimations
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.stepper.impl.ui.state.OnboardingStepperUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnboardingStepper(state: OnboardingStepperUM, modifier: Modifier = Modifier) {
@@ -91,7 +92,7 @@ private class OnboardingStepperPreviewProvider : PreviewParameterProvider<Onboar
         OnboardingStepperUM(
             title = resourceReference(R.string.common_done),
             startButton = TopAppBarButtonUM.Back {},
-            endButton = TopAppBarButtonUM.Icon(iconRes = R.drawable.ic_chat_24, onClicked = {}),
+            endButton = TopAppBarButtonUM.Icon(iconRes = CoreUiR.drawable.ic_chat_24, onClicked = {}),
             currentStep = 2,
             totalSteps = 3,
             isProgressVisible = true,

@@ -471,6 +471,25 @@ internal class InvalidatePendingTransactionsUseCaseTest {
             assertThat(actual[0]).isEqualTo(balance(BalanceType.LOCKED, "3", token, groupId = "group-2"))
             assertThat(actual[1].copy(groupId = "")).isEqualTo(stub("3", token).copy(groupId = ""))
         }
+
+        @Test
+        fun `GIVEN tron partial UNSTAKE with validator list only WHEN invoke THEN split into 7 real and 3 pending`() {
+            // Arrange
+            val balances = listOf(balance(BalanceType.STAKED, "10", token, validator = "validator-1"))
+            val actions = listOf(
+                action(StakingActionType.UNSTAKE, "3", validatorAddress = null, validatorAddresses = validators),
+            )
+
+            // Act
+            val actual = useCase(balances, actions, token)
+
+            // Assert
+            assertBalances(
+                actual,
+                balance(BalanceType.STAKED, "7", token, validator = "validator-1"),
+                balance(BalanceType.STAKED, "3", token, validator = "validator-1", isPending = true),
+            )
+        }
     }
 
     @Nested

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.TangemSwitch
 import com.tangem.core.ui.components.block.BlockCard
 import com.tangem.core.ui.extensions.TextReference
@@ -19,7 +20,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.extensions.styledResourceReference
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.pushnotificationsettings.impl.R
 import com.tangem.features.pushnotificationsettings.impl.entity.ToggleUM
 
 @Composable

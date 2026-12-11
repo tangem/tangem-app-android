@@ -51,7 +51,7 @@ internal class OnrampSelectCountryModelTest : OnrampModelTestBase() {
         advanceUntilIdle()
 
         // Act
-        model.state.value.searchBarUM.onQueryChange("sWe")
+        model.state.value.search.onQueryChange("sWe")
         advanceUntilIdle()
         val item = (model.state.value as CountryListUM.Content).items.single() as CountryItemState.WithContent.Content
         item.onClick()

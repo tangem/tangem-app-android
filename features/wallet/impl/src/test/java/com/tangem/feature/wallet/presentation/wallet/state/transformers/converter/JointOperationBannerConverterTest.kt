@@ -20,7 +20,7 @@ import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.math.BigInteger
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class JointOperationBannerConverterTest {
 
@@ -66,7 +66,7 @@ internal class JointOperationBannerConverterTest {
         val banner = actual.single().banner
         assertThat(banner.title).isEqualTo(
             resourceReference(
-                id = CoreUiR.string.joint_operation_banner_title,
+                id = CoreResR.string.joint_operation_banner_title,
                 formatArgs = wrappedList(stringReference("Jacob"), "ETH"),
             ),
         )
@@ -81,7 +81,7 @@ internal class JointOperationBannerConverterTest {
         // Assert
         assertThat(actual.single().banner.title).isEqualTo(
             resourceReference(
-                id = CoreUiR.string.joint_operation_banner_title_own,
+                id = CoreResR.string.joint_operation_banner_title_own,
                 formatArgs = wrappedList("ETH"),
             ),
         )
@@ -148,7 +148,7 @@ internal class JointOperationBannerConverterTest {
         assertThat(actual.single().banner.title)
             .isEqualTo(
                 resourceReference(
-                    id = CoreUiR.string.joint_operation_banner_title,
+                    id = CoreResR.string.joint_operation_banner_title,
                     formatArgs = wrappedList(stringReference("0x333...3333"), "ETH"),
                 ),
             )
@@ -166,9 +166,9 @@ internal class JointOperationBannerConverterTest {
         // Assert
         assertThat(actual.single().banner.title).isEqualTo(
             resourceReference(
-                id = CoreUiR.string.joint_operation_banner_title,
+                id = CoreResR.string.joint_operation_banner_title,
                 formatArgs = wrappedList(
-                    resourceReference(CoreUiR.string.joint_account_invite_members_member),
+                    resourceReference(CoreResR.string.joint_account_invite_members_member),
                     "ETH",
                 ),
             ),
@@ -245,13 +245,13 @@ internal class JointOperationBannerConverterTest {
         val banner = actual.single().banner
         assertThat(banner.title).isEqualTo(
             resourceReference(
-                id = CoreUiR.string.joint_operation_banner_title_yield_enable,
+                id = CoreResR.string.joint_operation_banner_title_yield_enable,
                 formatArgs = wrappedList(stringReference("Jacob")),
             ),
         )
         assertThat(banner.subtitle).isEqualTo(
             resourceReference(
-                id = CoreUiR.string.joint_operation_banner_subtitle_yield_enable,
+                id = CoreResR.string.joint_operation_banner_subtitle_yield_enable,
                 formatArgs = wrappedList("4.50%"),
             ),
         )
@@ -273,7 +273,7 @@ internal class JointOperationBannerConverterTest {
         // Assert
         val banner = actual.single().banner
         assertThat(banner.title)
-            .isEqualTo(resourceReference(CoreUiR.string.joint_operation_banner_title_yield_enable_own))
+            .isEqualTo(resourceReference(CoreResR.string.joint_operation_banner_title_yield_enable_own))
         assertThat(banner.subtitle).isEqualTo(TextReference.EMPTY)
     }
 
@@ -286,12 +286,12 @@ internal class JointOperationBannerConverterTest {
         val banner = actual.single().banner
         assertThat(banner.title).isEqualTo(
             resourceReference(
-                id = CoreUiR.string.joint_operation_banner_title_yield_disable,
+                id = CoreResR.string.joint_operation_banner_title_yield_disable,
                 formatArgs = wrappedList(stringReference("Jacob")),
             ),
         )
         assertThat(banner.subtitle)
-            .isEqualTo(resourceReference(CoreUiR.string.joint_operation_banner_subtitle_yield_disable))
+            .isEqualTo(resourceReference(CoreResR.string.joint_operation_banner_subtitle_yield_disable))
         assertThat(banner.onClick).isNotNull()
     }
 
@@ -302,7 +302,7 @@ internal class JointOperationBannerConverterTest {
 
         // Assert
         assertThat(actual.single().banner.title)
-            .isEqualTo(resourceReference(CoreUiR.string.joint_operation_banner_title_yield_disable_own))
+            .isEqualTo(resourceReference(CoreResR.string.joint_operation_banner_title_yield_disable_own))
     }
 
     @Test

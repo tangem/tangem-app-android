@@ -17,6 +17,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.list.InfiniteListHandler
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
 import com.tangem.core.ui.ds2.image.TangemIcon
@@ -40,7 +41,6 @@ import com.tangem.features.managetokens.choosetoken.model.ChooseManagedTokensNot
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensTopBarUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.ui.CurrencyIcon
 import com.tangem.features.managetokens.ui.Header
 import com.tangem.features.managetokens.ui.LOAD_ITEMS_BUFFER

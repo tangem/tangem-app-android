@@ -1,11 +1,11 @@
 package com.tangem.features.feed.ui.market.detailed.state
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.feed.impl.R
 
 /**
  * "Listed on" block UI model

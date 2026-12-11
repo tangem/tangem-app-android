@@ -7,6 +7,7 @@ import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.utils.converter.Converter
 
 /** Maps a wire `OrderResponse.Result` into the domain [Order] model. */
+@Deprecated("Use TangemPayOrderConverter")
 internal object OrderConverter : Converter<OrderResponse.Result, Order> {
 
     override fun convert(value: OrderResponse.Result): Order {

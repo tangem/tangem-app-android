@@ -1,6 +1,7 @@
 package com.tangem.features.swap.v2.impl.chooseprovider.model.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.audits.AuditLabelUM
 import com.tangem.core.ui.components.provider.entity.ProviderChooseUM
 import com.tangem.core.ui.extensions.TextReference
@@ -10,7 +11,6 @@ import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.swap.models.SwapAmountType
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import io.mockk.every
 import io.mockk.mockk

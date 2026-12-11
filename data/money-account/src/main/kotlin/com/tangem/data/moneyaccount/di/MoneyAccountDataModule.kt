@@ -37,6 +37,7 @@ import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.domain.tangempay.order.AcceptedTermsOrdersStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
@@ -63,7 +64,6 @@ import com.tangem.domain.moneyaccount.usecase.SignAccountIssueWalletMessageUseCa
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
 import com.tangem.domain.tangempay.usecase.CreateOnboardingOrderUseCase
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
-import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Binds
 import dagger.Module
@@ -197,12 +197,12 @@ internal interface MoneyAccountDataModule {
         @Provides
         @Singleton
         fun provideSignAccountIssueWalletMessageUseCase(
-            customerOrderRepository: CustomerOrderRepository,
+            orderRepository: TangemPayOrderRepository,
             authDataSource: TangemPayAuthDataSource,
             userWalletsListRepository: UserWalletsListRepository,
         ): SignAccountIssueWalletMessageUseCase {
             return SignAccountIssueWalletMessageUseCase(
-                repository = customerOrderRepository,
+                repository = orderRepository,
                 authDataSource = authDataSource,
                 userWalletsListRepository = userWalletsListRepository,
             )
@@ -214,11 +214,13 @@ internal interface MoneyAccountDataModule {
             orderRepository: TangemPayOrderRepository,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
             appCoroutineScope: AppCoroutineScope,
+            acceptedTermsOrdersStore: AcceptedTermsOrdersStore,
         ): AcceptMoneyAccountTermsUseCase {
             return AcceptMoneyAccountTermsUseCase(
                 orderRepository = orderRepository,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 appCoroutineScope = appCoroutineScope,
+                acceptedTermsOrdersStore = acceptedTermsOrdersStore,
             )
         }
 

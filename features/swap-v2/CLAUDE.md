@@ -16,7 +16,7 @@ features/swap-v2/
   api/   — com.tangem.features.swap.v2.api
            SendWithSwapComponent (+ Params/Factory),
            SwapAmountUpdateTrigger, subcomponents/, choosetoken/
-  impl/  — com.tangem.features.swap.v2.impl   (android-library + Hilt/kapt)
+  impl/  — com.tangem.features.swap.v2.impl   (android-library + Hilt/KSP)
            sendviaswap/   — SvS flow root, model, routes, confirm/, success/, analytics/
            amount/        — swap amount screen (model, transformers, converters, entity, ui)
            chooseprovider/— provider selector bottom sheet

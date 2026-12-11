@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.delivery
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -11,7 +12,6 @@ import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.usecase.GetPlasticCardDeliveryDatesUseCase
 import com.tangem.features.tangempay.TangemPayFeatureToggles
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate

@@ -1,5 +1,6 @@
 package com.tangem.features.managetokens.utils.ui
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -8,10 +9,10 @@ import com.tangem.domain.managetokens.model.exceptoin.CustomTokenFormValidationE
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.managetokens.entity.customtoken.CustomTokenFormUM
 import com.tangem.features.managetokens.entity.customtoken.CustomTokenFormUM.TokenFormUM.Field
-import com.tangem.features.managetokens.impl.R
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
+import com.tangem.core.ui.R as CoreUiR
 
 internal fun CustomTokenFormUM.updateTokenForm(
     block: CustomTokenFormUM.TokenFormUM.() -> CustomTokenFormUM.TokenFormUM,
@@ -137,7 +138,7 @@ internal fun CustomTokenFormUM.updateWithCurrencyNotFoundNotification(): CustomT
         config = NotificationConfig(
             title = resourceReference(R.string.custom_token_validation_error_not_found_title),
             subtitle = resourceReference(R.string.custom_token_validation_error_not_found_description),
-            iconResId = R.drawable.img_attention_20,
+            iconResId = CoreUiR.drawable.img_attention_20,
         ),
     )
 
@@ -154,7 +155,7 @@ internal fun CustomTokenFormUM.updateWithCurrencyAlreadyAddedNotification(): Cus
         config = NotificationConfig(
             title = resourceReference(R.string.custom_token_creation_error_token_already_exist_title),
             subtitle = resourceReference(R.string.custom_token_creation_error_token_already_exist_message),
-            iconResId = R.drawable.img_attention_20,
+            iconResId = CoreUiR.drawable.img_attention_20,
         ),
     )
 

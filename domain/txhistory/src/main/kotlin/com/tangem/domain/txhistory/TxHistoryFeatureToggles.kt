@@ -12,4 +12,7 @@ interface TxHistoryFeatureToggles {
 
     /** Earn vault operations replace their raw transactions in the token history */
     val isEarnVaultHistoryEnabled: Boolean
+
+    /** The transaction history of a wallet can be exported to a CSV file */
+    val isCsvExportEnabled: Boolean
 }

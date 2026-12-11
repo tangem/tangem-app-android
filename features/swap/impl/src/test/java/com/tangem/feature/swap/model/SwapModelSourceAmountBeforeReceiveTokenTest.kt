@@ -2,6 +2,7 @@ package com.tangem.feature.swap.model
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.core.ui.extensions.TextReference
@@ -20,7 +21,6 @@ import com.tangem.feature.swap.models.SwapCardState
 import com.tangem.feature.swap.models.SwapPermissionUM
 import com.tangem.feature.swap.models.TransactionCardType
 import com.tangem.feature.swap.models.states.ProviderState
-import com.tangem.feature.swap.presentation.R
 import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenResult
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM

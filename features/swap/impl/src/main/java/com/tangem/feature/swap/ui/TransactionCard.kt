@@ -54,6 +54,7 @@ import com.tangem.core.ui.test.SwapTokenScreenTestTags
 import com.tangem.feature.swap.models.SwapCardState
 import com.tangem.feature.swap.models.TransactionCardType
 import com.tangem.feature.swap.ui.preview.SwapTransactionCardPreview
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun TransactionCard(
@@ -245,7 +246,7 @@ private fun TransactionCardLoading(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             TextShimmer(
-                text = stringResourceSafe(R.string.swapping_to_title),
+                text = stringResourceSafe(CoreResR.string.swapping_to_title),
                 style = TangemTheme.typography.subtitle2,
             )
             TextShimmer(
@@ -281,7 +282,7 @@ private fun TransactionCardLoading(modifier: Modifier = Modifier) {
             }
             SecondarySmallButton(
                 config = SmallButtonConfig(
-                    text = resourceReference(R.string.common_choose_token),
+                    text = resourceReference(CoreResR.string.common_choose_token),
                     icon = TangemButtonIconPosition.End(R.drawable.ic_chevron_24),
                     isEnabled = false,
                     onClick = {},

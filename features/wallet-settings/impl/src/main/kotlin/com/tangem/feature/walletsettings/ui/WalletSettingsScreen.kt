@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.userwallet.CardImage
 import com.tangem.common.ui.userwallet.UserWalletItem
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.TangemSwitch
 import com.tangem.core.ui.components.block.BlockCard
@@ -53,10 +54,10 @@ import com.tangem.feature.walletsettings.entity.AccountReorderUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsUM
-import com.tangem.feature.walletsettings.impl.R
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WalletSettingsScreen(
@@ -143,6 +144,10 @@ private fun Content(state: WalletSettingsUM, modifier: Modifier = Modifier) {
                     onDescriptionClick = item.onClick,
                 )
                 is WalletSettingsItemUM.NotificationPermission -> NotificationAlertBlock(
+                    modifier = itemModifier,
+                    model = item,
+                )
+                is WalletSettingsItemUM.ExportHistory -> ExportHistoryBlock(
                     modifier = itemModifier,
                     model = item,
                 )
@@ -311,7 +316,7 @@ private fun NotificationAlertBlock(model: WalletSettingsItemUM.NotificationPermi
         config = NotificationConfig(
             title = model.title,
             subtitle = model.description,
-            iconResId = R.drawable.ic_alert_triangle_20,
+            iconResId = CoreUiR.drawable.ic_alert_triangle_20,
         ),
         modifier = modifier,
     )
@@ -458,7 +463,7 @@ private fun AddAccountRow(model: WalletSettingsAccountsUM.Footer.AddAccountUM, m
             Icon(
                 modifier = Modifier.size(18.dp),
                 tint = iconTint,
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_plus_24),
+                imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_plus_24),
                 contentDescription = null,
             )
         }
@@ -490,7 +495,7 @@ private fun DescriptionWithMoreBlock(
 
 private val DESCRIPTION_OFFSET = (-8).dp
 
-private val walletSettingsBlockCardColors: CardColors
+internal val walletSettingsBlockCardColors: CardColors
     @Composable
     @ReadOnlyComposable
     get() = CardColors(

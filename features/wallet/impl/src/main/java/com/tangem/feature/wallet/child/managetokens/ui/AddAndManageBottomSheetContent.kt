@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -28,7 +29,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_right_24
-import com.tangem.feature.wallet.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun AddAndManageBottomSheetContent(
@@ -82,14 +83,14 @@ private fun AddAndManageContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AddAndManageRow(
-            iconRes = R.drawable.ic_plus_24,
+            iconRes = CoreUiR.drawable.ic_plus_24,
             title = R.string.add_and_manage_sheet_manage_title,
             subtitle = R.string.add_and_manage_sheet_manage_subtitle,
             onClick = onAddTokensClick,
         )
         if (shouldShowOrganizeButton) {
             AddAndManageRow(
-                iconRes = R.drawable.ic_filter_default_24,
+                iconRes = CoreUiR.drawable.ic_filter_default_24,
                 title = R.string.add_and_manage_sheet_organize_title,
                 subtitle = R.string.add_and_manage_sheet_organize_subtitle,
                 onClick = onOrganizeTokensClick,

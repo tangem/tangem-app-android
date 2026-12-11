@@ -2,8 +2,8 @@ package com.tangem.features.foryou.impl.tokensummary.model.converter
 
 import androidx.annotation.StringRes
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -14,7 +14,6 @@ import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.CoinIndicators.Reading.Signal
 import com.tangem.domain.markets.CoinIndicators.Reading.Timeframe
 import com.tangem.domain.markets.CoinIndicators.Reading.Type
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.tokensummary.entity.IndicatorType
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM
@@ -463,7 +462,7 @@ internal class TokenSentimentConverterTest {
             // Assert
             val notEnough = actual as TokenSentimentUM.Empty.NotEnoughIndicators
             assertThat(notEnough.message)
-                .isEqualTo(resourceReference(CoreUiR.string.token_summary_not_enough_indicators))
+                .isEqualTo(resourceReference(R.string.token_summary_not_enough_indicators))
             assertThat(notEnough.hasScale).isFalse()
             assertThat(notEnough.indicators.map { it is TokenIndicatorUM.Content })
                 .containsExactly(true, true, false, false, false)

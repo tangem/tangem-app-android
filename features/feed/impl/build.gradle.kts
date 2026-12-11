@@ -2,7 +2,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -93,7 +93,7 @@ dependencies {
 
     /* DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /* Other */
     api(deps.decompose.ext.compose)
@@ -102,6 +102,7 @@ dependencies {
     api(deps.kotlin.serialization.core)
     implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
+    implementation(deps.androidx.datastore.core)
     implementation(deps.arrow.core)
     implementation(deps.haze)
     implementation(deps.jodatime)
@@ -111,6 +112,7 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.utils)
     implementation(projects.core.abTests)
     implementation(projects.core.configToggles)

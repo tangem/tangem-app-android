@@ -1,6 +1,7 @@
 package com.tangem.features.staking.impl.presentation.state.utils
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
@@ -9,7 +10,6 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.SECONDS_IN_HOUR
 import com.tangem.domain.staking.model.CooldownPeriod
 import com.tangem.domain.staking.model.Period
-import com.tangem.features.staking.impl.R
 import com.tangem.utils.StringsSigns.MINUS
 import com.tangem.utils.StringsSigns.NON_BREAKING_SPACE
 import org.junit.jupiter.api.Nested

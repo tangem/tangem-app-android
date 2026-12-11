@@ -29,6 +29,7 @@ import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSubject
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointOperationYield
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.isReviewable
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeGasToken
@@ -36,6 +37,7 @@ import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
 import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
+import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.RejectJointOperationUseCase
 import com.tangem.domain.jointaccount.usecase.SignJointOperationUseCase
@@ -47,6 +49,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.repository.JointOperationHistoryRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.txhistory.joint.operation.signers.FinishedJointOperationSigners
 import com.tangem.features.txhistory.joint.ownJointAccount
 import com.tangem.features.txhistory.model.ContactCandidate
@@ -71,6 +74,8 @@ internal class JointOperationDelegate @Inject constructor(
     private val historyRepository: JointOperationHistoryRepository,
     private val finishedSigners: FinishedJointOperationSigners,
     private val transferResolver: JointOperationTransferResolver,
+    private val yieldResolver: JointOperationYieldResolver,
+    private val jointAccountFeatureToggles: JointAccountFeatureToggles,
     private val signersResolver: JointOperationSignersResolver,
     private val ownerAddressResolver: JointOwnerAddressResolver,
     private val networkReader: JointNetworkReader,
@@ -253,12 +258,36 @@ internal class JointOperationDelegate @Inject constructor(
             currencies = account.cryptoCurrencies,
             network = currency.network,
             safeAddress = operation.safeAddress,
-        ) ?: return null
+        )
+        val tx = if (transfer != null) {
+            JointOperationTx.Transfer(operation = operation, transfer = transfer, txInfo = null)
+        } else {
+            finishedYield(account = account, currency = currency, operation = operation) ?: return null
+        }
 
         return JointOperationSnapshot.Finished(
-            tx = JointOperationTx.Transfer(operation = operation, transfer = transfer, txInfo = null),
+            tx = tx,
             signatures = finishedSigners.signatures(jointAccount = jointAccount, operation = operation),
         )
+    }
+
+    /** The Yield Mode operations the history list opens a card for: a repeated approve and a lone withdraw have none */
+    private fun finishedYield(
+        account: Account.Joint,
+        currency: CryptoCurrency,
+        operation: FinishedJointOperation,
+    ): JointOperationTx.Yield? {
+        if (!jointAccountFeatureToggles.isJointAccountYieldModeEnabled) return null
+
+        return yieldResolver
+            .resolve(
+                safeTx = operation.safeTx,
+                currencies = account.cryptoCurrencies,
+                network = currency.network,
+                safeAddress = operation.safeAddress,
+            )
+            ?.takeUnless { it.intent is JointYieldIntent.Approve || it.intent is JointYieldIntent.Withdraw }
+            ?.let { yield -> JointOperationTx.Yield(operation = operation, yield = yield, txInfo = null) }
     }
 
     private suspend fun buildState(

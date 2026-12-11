@@ -6,6 +6,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
@@ -14,7 +15,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardConfirmatio
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardPopupDismissed.Action
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.FreezeCardClicked.Source as FreezeSource
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

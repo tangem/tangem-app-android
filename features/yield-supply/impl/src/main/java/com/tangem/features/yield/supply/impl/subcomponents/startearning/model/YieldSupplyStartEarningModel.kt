@@ -16,6 +16,7 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -41,7 +42,6 @@ import com.tangem.domain.yield.supply.usecase.*
 import com.tangem.features.send.api.subcomponents.feeSelector.callbacks.FeeSelectorModelCallback
 import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelectorParams
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.YieldSupplyAlertFactory
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
 import com.tangem.features.yield.supply.impl.common.YieldSupplyFeeCurrencyChoice
@@ -779,19 +779,20 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         estimatedFee: YieldSupplyFee,
         isRebuilt: Boolean,
     ) {
-        val fee = jointRequestDelegate.loadFee(
+        val loaded = jointRequestDelegate.loadFee(
             userWalletId = userWalletId,
             switch = YieldSupplyJointSwitch.Enable,
             tokenStatus = cryptoCurrencyStatus,
             maxNetworkFee = maxFee.tokenMaxFee.movePointRight(cryptoCurrency.decimals).toBigInteger(),
             pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
-            isProcessorFeeHigh = estimatedFee.isHighFee,
             isRebuilt = isRebuilt,
         )
+        val fee = loaded.getOrNull()
         jointFee = fee
         if (fee == null) {
             feeCryptoCurrencyStatusFlow.update { pickedFeeCurrencyStatus ?: nativeFeeCurrencyStatus }
             uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Error) }
+            jointRequestDelegate.notifyAboutFee(loaded)
             return
         }
 
@@ -811,10 +812,12 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
                 gaslessFee = fee.tokenFee,
             ),
         )
+        // The notifications check the fee against the fee currency, so they hear of the fee once it is taken
+        jointRequestDelegate.notifyAboutFee(loaded, isProcessorFeeHigh = estimatedFee.isHighFee)
     }
 
     private fun createJointRequest() {
-        val fee = jointFee
+        val fee = jointFee?.takeIf(YieldSupplyJointFee::isCovered)
         if (fee == null) {
             uiState.update(YieldSupplyTransactionReadyTransformer)
             return

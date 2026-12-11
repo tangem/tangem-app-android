@@ -40,6 +40,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
 import com.tangem.features.moneyaccount.main.impl.R
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountActivationUM
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun MoneyAccountActivationBottomSheet(state: MoneyAccountActivationUM) {
@@ -134,7 +135,7 @@ private fun Footer(state: MoneyAccountActivationUM) {
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Secondary,
                 size = TangemButton.Size.X12,
-                text = resourceReference(R.string.common_later),
+                text = resourceReference(CoreResR.string.common_later),
                 onClick = state.onDismiss,
             )
         }
@@ -148,8 +149,8 @@ private fun TermsNotice(onTermsClick: () -> Unit) {
         color = TangemTheme.colors3.text.primary,
         textDecoration = TextDecoration.None,
     )
-    val termsTemplate = stringResourceSafe(R.string.money_account_main_status_dialog_not_started_terms_notice)
-    val termsLink = stringResourceSafe(R.string.money_account_main_status_dialog_not_started_terms_link)
+    val termsTemplate = stringResourceSafe(CoreResR.string.money_account_main_status_dialog_not_started_terms_notice)
+    val termsLink = stringResourceSafe(CoreResR.string.money_account_main_status_dialog_not_started_terms_link)
     val text = buildAnnotatedString {
         appendWithStyledPlaceholder(template = termsTemplate) {
             withLink(
@@ -181,10 +182,12 @@ private fun MoneyAccountActivationBottomSheet_Usd_Preview() {
             state = previewState(
                 header = MoneyAccountActivationUM.HeaderUM(
                     icon = MoneyAccountActivationUM.IconUM.MoneyAvatar,
-                    title = resourceReference(R.string.money_account_main_name),
-                    description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
+                    title = resourceReference(CoreResR.string.money_account_main_name),
+                    description = resourceReference(
+                        CoreResR.string.money_account_main_status_dialog_not_started_description,
+                    ),
                 ),
-                activateButtonText = resourceReference(R.string.common_activate),
+                activateButtonText = resourceReference(CoreResR.string.common_activate),
             ),
         )
     }
@@ -199,10 +202,12 @@ private fun MoneyAccountActivationBottomSheet_UsdWithFlag_Preview() {
             state = previewState(
                 header = MoneyAccountActivationUM.HeaderUM(
                     icon = MoneyAccountActivationUM.IconUM.Flag(res = R.drawable.img_flag_usa_40),
-                    title = resourceReference(R.string.money_account_main_name),
-                    description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
+                    title = resourceReference(CoreResR.string.money_account_main_name),
+                    description = resourceReference(
+                        CoreResR.string.money_account_main_status_dialog_not_started_description,
+                    ),
                 ),
-                activateButtonText = resourceReference(R.string.common_activate),
+                activateButtonText = resourceReference(CoreResR.string.common_activate),
             ),
         )
     }
@@ -217,12 +222,12 @@ private fun MoneyAccountActivationBottomSheet_Eur_Preview() {
             state = previewState(
                 header = MoneyAccountActivationUM.HeaderUM(
                     icon = MoneyAccountActivationUM.IconUM.Flag(res = R.drawable.img_flag_eu_40),
-                    title = resourceReference(R.string.money_account_eur_main_name),
+                    title = resourceReference(CoreResR.string.money_account_eur_main_name),
                     description = resourceReference(
-                        R.string.money_account_eur_main_status_dialog_not_started_description,
+                        CoreResR.string.money_account_eur_main_status_dialog_not_started_description,
                     ),
                 ),
-                activateButtonText = resourceReference(R.string.common_get_started),
+                activateButtonText = resourceReference(CoreResR.string.common_get_started),
                 onTermsClick = null,
             ),
         )

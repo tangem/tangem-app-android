@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -45,7 +46,6 @@ import com.tangem.core.ui.test.MoneyAccountTestTags
 import com.tangem.features.moneyaccount.common.ui.TangemBalanceHeader
 import com.tangem.features.moneyaccount.common.ui.TangemBalanceHeaderState
 import com.tangem.features.moneyaccount.common.ui.TangemCircleActionButton
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.tangempay.common.TangemPayEmptyTransactionHistoryState
 import com.tangem.features.tangempay.common.tangemPayTxHistoryCompactEmptyItem
 import com.tangem.features.tangempay.common.tangemPayTxHistoryNonContentItem

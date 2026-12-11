@@ -578,7 +578,7 @@ internal class OnrampMainComponentModel @Inject constructor(
             quotes.isEmpty() -> {
                 state.update { stateFactory.getErrorState(onRefresh = ::onRetryQuotes) }
             }
-            quotes.all { it is OnrampQuote.AmountError } -> {
+            quotes.isLimitedByAmount() -> {
                 state.update { amountStateFactory.getSecondaryFieldAmountErrorState(quotes) }
             }
             !hasAvailableOffer -> {
@@ -606,6 +606,11 @@ internal class OnrampMainComponentModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** A provider that fails for another reason must not hide the min / max limit of the others. */
+    private fun List<OnrampQuote>.isLimitedByAmount(): Boolean {
+        return none { it is OnrampQuote.Data } && any { it is OnrampQuote.AmountError }
     }
 
     private fun onRetryQuotes() {

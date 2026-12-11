@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
@@ -34,7 +35,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_24
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.pending.state.PendingWithdrawalBannerUM
 import com.tangem.features.tangempay.withdraw.pending.state.PendingWithdrawalBannerUM.Tone
 import com.tangem.features.tangempay.withdraw.pending.state.TangemPayPendingWithdrawalsUM

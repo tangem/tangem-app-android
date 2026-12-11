@@ -8,6 +8,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig.ShowRefreshState
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -81,7 +82,6 @@ import com.tangem.features.tangempay.account.cashback.TangemPayCashbackControlle
 import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
 import com.tangem.features.tangempay.customerTariffPlan
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tangemPayCard
 import com.tangem.features.tangempay.tariffPlan
 import com.tangem.features.tangempay.tariffPlanState
@@ -116,7 +116,6 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
 import java.math.BigDecimal
 import java.util.Currency
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.domain.tangempay.model.BankCredentials
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -1035,9 +1034,9 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
                 // Assert
                 val infoBlock = sentMessageInfoBlock()
-                assertThat(infoBlock.title).isEqualTo(resourceReference(CoreUiR.string.tangempay_service_unavailable_title))
+                assertThat(infoBlock.title).isEqualTo(resourceReference(R.string.tangempay_service_unavailable_title))
                 assertThat(infoBlock.body)
-                    .isEqualTo(resourceReference(CoreUiR.string.tangempay_card_details_receive_error_description))
+                    .isEqualTo(resourceReference(R.string.tangempay_card_details_receive_error_description))
                 verify(exactly = 0) { router.push(any()) }
                 coVerify(exactly = 0) { tangemPayWithdrawRepository.hasWithdrawOrder(any()) }
                 model.onDestroy()

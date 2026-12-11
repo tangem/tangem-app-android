@@ -17,6 +17,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.send.impl.R
 import kotlinx.coroutines.delay
+import com.tangem.core.res.R as CoreResR
 
 private const val TAP_HELP_KEY = "TAP_HELP_KEY"
 private const val TAP_HELP_ANIMATION_DELAY = 500L
@@ -46,7 +47,7 @@ internal fun LazyListScope.tapHelp(isDisplay: Boolean, modifier: Modifier = Modi
                     modifier = Modifier,
                 )
                 Text(
-                    text = stringResourceSafe(id = R.string.send_summary_tap_hint),
+                    text = stringResourceSafe(id = CoreResR.string.send_summary_tap_hint),
                     style = TangemTheme.typography.body2,
                     color = TangemTheme.colors3.text.secondary,
                     modifier = Modifier

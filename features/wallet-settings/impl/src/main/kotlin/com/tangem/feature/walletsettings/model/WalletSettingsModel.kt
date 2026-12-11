@@ -18,6 +18,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.settings.SettingsManager
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -51,9 +52,9 @@ import com.tangem.domain.wallets.usecase.*
 import com.tangem.feature.referral.api.ReferralFeatureEntry
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.*
-import com.tangem.feature.walletsettings.impl.R
 import com.tangem.feature.walletsettings.utils.AccountItemsDelegate
 import com.tangem.feature.walletsettings.utils.AccountListSortingSaver
+import com.tangem.feature.walletsettings.utils.ExportHistoryDelegate
 import com.tangem.feature.walletsettings.utils.ItemsBuilder
 import com.tangem.feature.walletsettings.utils.WalletCardItemDelegate
 import com.tangem.features.account.AccountFeatureEntry
@@ -73,6 +74,7 @@ import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.store.features.cardsettings.api.CardSettingsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.combine6
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -82,6 +84,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("LongParameterList", "LargeClass")
@@ -118,6 +121,7 @@ internal class WalletSettingsModel @Inject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase,
     private val hardwareUpgradeLauncher: HardwareUpgradeLauncher,
+    private val exportHistoryDelegate: ExportHistoryDelegate,
 ) : Model() {
 
     val params: WalletSettingsComponent.Params = paramsContainer.require()
@@ -167,8 +171,8 @@ internal class WalletSettingsModel @Inject constructor(
             }
         }
 
-        fun combineUI(wallet: UserWallet) = combine(
-            flow = getWalletNFTEnabledUseCase.invoke(params.userWalletId)
+        fun combineUI(wallet: UserWallet) = combine6(
+            flow1 = getWalletNFTEnabledUseCase.invoke(params.userWalletId)
                 .distinctUntilChanged()
                 .conflate(),
             flow2 = walletCardItemDelegate.cardItemFlow(wallet),
@@ -179,7 +183,8 @@ internal class WalletSettingsModel @Inject constructor(
             ),
             flow4 = isWalletBackedUpUseCase.flow(wallet),
             flow5 = isSocialWalletFlow(wallet),
-        ) { nftEnabled, cardItem, accountList, isWalletBackedUp, isSocialWallet ->
+            flow6 = exportHistoryDelegate.exportItemFlow(wallet),
+        ) { nftEnabled, cardItem, accountList, isWalletBackedUp, isSocialWallet, exportHistoryItem ->
             state.update { value ->
                 value.copy(
                     items = buildItems(
@@ -189,6 +194,7 @@ internal class WalletSettingsModel @Inject constructor(
                         cardItem = cardItem,
                         isNFTEnabled = nftEnabled,
                         accountList = accountList,
+                        exportHistoryItem = exportHistoryItem,
                     ),
                     accountReorderUM = AccountReorderUM(
                         isDragEnabled = accountList.hasReorderableAccounts(),
@@ -245,6 +251,7 @@ internal class WalletSettingsModel @Inject constructor(
         cardItem: WalletSettingsItemUM.CardBlock,
         isNFTEnabled: Boolean,
         accountList: List<WalletSettingsAccountsUM>,
+        exportHistoryItem: WalletSettingsItemUM.ExportHistory?,
     ): PersistentList<WalletSettingsItemUM> {
         val isAccountsFeatureEnabled = accountItemsDelegate.isAccountsSupported(userWallet)
         val isMultiCurrency = when (userWallet) {
@@ -300,6 +307,7 @@ internal class WalletSettingsModel @Inject constructor(
             onBackupClick = ::onBackupClick,
             onCardSettingsClick = ::onCardSettingsClick,
             accountsUM = accountList,
+            exportHistoryItem = exportHistoryItem,
         )
     }
 
@@ -487,7 +495,7 @@ internal class WalletSettingsModel @Inject constructor(
         }
         val message = bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_passcode_lock_32) {
+                icon(CoreUiR.drawable.ic_passcode_lock_32) {
                     type = MessageBottomSheetUM.Icon.Type.Accent
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -667,7 +675,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -721,7 +729,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -811,7 +819,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }

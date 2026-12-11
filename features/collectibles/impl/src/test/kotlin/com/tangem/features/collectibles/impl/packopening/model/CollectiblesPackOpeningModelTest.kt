@@ -605,7 +605,7 @@ internal class CollectiblesPackOpeningModelTest {
     }
 
     @Test
-    fun `GIVEN turbo sold the card back WHEN approve tapped THEN the payout sheet is shown`() = runTest {
+    fun `GIVEN turbo sold the card back WHEN approve tapped THEN the payout sheet shows the price without the fee`() = runTest {
         // Arrange
         coEvery { getMachineUseCase(any(), any()) } returns createMachine(
             price = BigDecimal("50"),
@@ -625,7 +625,7 @@ internal class CollectiblesPackOpeningModelTest {
         assertThat(shownSheet).isEqualTo(
             CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback(
                 amount = "+" + usdc("42.5"),
-                price = usdc("51", minDecimals = 0),
+                price = usdc("50", minDecimals = 0),
                 cardImageUrl = "https://tangem.com/thumbnail.png",
                 cardTitle = "2024 #216 Pikachu",
             ),

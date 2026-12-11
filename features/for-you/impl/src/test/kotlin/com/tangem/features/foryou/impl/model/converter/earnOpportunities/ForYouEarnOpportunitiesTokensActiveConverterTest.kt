@@ -3,7 +3,7 @@ package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.domain.models.earn.EarnError
 import com.tangem.features.foryou.impl.entity.EarnOpportunitiesUM
 import kotlinx.collections.immutable.persistentListOf

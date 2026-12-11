@@ -10,6 +10,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
+@Deprecated("Use OrdersStore from the order framework")
 internal class DefaultTangemPayIssueCardStore(
     private val prefs: AppPreferencesStore,
     private val json: Json,

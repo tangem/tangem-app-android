@@ -80,7 +80,7 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openAllServicesScreen() {
-        router.push(AllServicesFeatureEntry)
+        router.push(AllServicesFeatureEntry())
     }
 
     override fun openManageTokensScreen(accountId: AccountId, source: ManageTokensFeatureEntry.ManageTokens.Source) {

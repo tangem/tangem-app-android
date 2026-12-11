@@ -11,6 +11,7 @@ import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.earn.EarnErrorResolver
 import com.tangem.domain.earn.repository.EarnRepository
+import com.tangem.domain.earn.offer.EarnVaultOffersSupplier
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Module
 import dagger.Provides
@@ -37,6 +38,7 @@ internal object EarnDataModule {
         earnFilterStore: EarnFilterStore,
         earnErrorResolver: EarnErrorResolver,
         excludedBlockchains: ExcludedBlockchains,
+        vaultOffersSupplier: EarnVaultOffersSupplier,
     ): EarnRepository {
         return DefaultEarnRepository(
             tangemTechApi = tangemTechApi,
@@ -48,6 +50,7 @@ internal object EarnDataModule {
             earnErrorResolver = earnErrorResolver,
             excludedBlockchains = excludedBlockchains,
             earnFilterStore = earnFilterStore,
+            vaultOffersSupplier = vaultOffersSupplier,
         )
     }
 }

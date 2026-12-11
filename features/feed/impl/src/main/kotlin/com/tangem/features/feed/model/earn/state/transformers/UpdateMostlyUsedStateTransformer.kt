@@ -29,7 +29,7 @@ internal class UpdateMostlyUsedStateTransformer(
                     val newItems = list
                         .sortedWith(
                             compareByDescending<EarnTokenWithCurrency> {
-                                it.earnToken.apy.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                                it.earnToken.apy?.toBigDecimalOrNull() ?: BigDecimal.ZERO
                             }.thenBy { it.earnToken.tokenName },
                         )
                         .map(converter::convert)

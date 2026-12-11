@@ -41,6 +41,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.NotificationTestTags
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.components.notifications.NotificationConfig.ButtonsState as NotificationButtonsState
 
 /**
@@ -525,7 +526,7 @@ private class NotificationConfigProvider : CollectionPreviewParameterProvider<No
             onCloseClick = {},
         ),
         NotificationConfig(
-            subtitle = resourceReference(id = R.string.information_generated_with_ai),
+            subtitle = resourceReference(id = CoreResR.string.information_generated_with_ai),
             iconResId = R.drawable.ic_magic_28,
         ),
     ),

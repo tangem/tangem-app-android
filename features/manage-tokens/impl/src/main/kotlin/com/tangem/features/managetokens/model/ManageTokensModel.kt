@@ -10,6 +10,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
 import com.tangem.core.ui.event.consumedEvent
@@ -28,7 +29,6 @@ import com.tangem.features.managetokens.component.ManageTokensMode
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensTopBarUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.list.ChangedCurrencies
 import com.tangem.features.managetokens.utils.list.ManageTokensListManager
 import com.tangem.features.managetokens.utils.list.ManageTokensUseCasesFacade
@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList", "LargeClass")
 @ModelScoped
@@ -123,7 +124,7 @@ internal class ManageTokensModel @Inject constructor(
         title = resourceReference(id = R.string.main_manage_tokens),
         onBackButtonClick = router::pop,
         endButton = TopAppBarButtonUM.Icon(
-            iconRes = R.drawable.ic_plus_24,
+            iconRes = CoreUiR.drawable.ic_plus_24,
             onClicked = ::navigateToAddCustomToken,
         ),
     )

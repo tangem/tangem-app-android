@@ -13,12 +13,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.feature.wallet.child.organizetokens.entity.OrganizeTokensUM
-import com.tangem.feature.wallet.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OrganizeDropDownMenu(
@@ -125,7 +126,7 @@ private fun GroupTokensMenuSection(organizeMenuUM: OrganizeTokensUM.OrganizeMenu
                         ),
                 ) {
                     Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_check_default_24),
+                        imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_check_default_24),
                         contentDescription = null,
                         tint = TangemTheme.colors3.icon.inverse,
                         modifier = Modifier

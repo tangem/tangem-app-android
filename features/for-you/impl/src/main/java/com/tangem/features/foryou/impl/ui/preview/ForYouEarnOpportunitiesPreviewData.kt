@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.ui.preview
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM

@@ -1,6 +1,7 @@
 package com.tangem.feature.tokendetails.presentation.tokendetails
 
 import androidx.compose.ui.graphics.Color
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.dropdownmenu.TangemDropdownMenuItem
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
@@ -10,9 +11,9 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.*
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.components.TokenDetailsActionButton
-import com.tangem.features.tokendetails.impl.R
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LargeClass")
 internal object TokenDetailsPreviewData {
@@ -34,7 +35,7 @@ internal object TokenDetailsPreviewData {
         name = "Stellar (XLM) with long name test",
         iconState = IconState.CoinIcon(
             url = "https://s3.eu-central-1.amazonaws.com/tangem.api/coins/large/stellar.png",
-            fallbackResId = R.drawable.img_stellar_22,
+            fallbackResId = CoreUiR.drawable.img_stellar_22,
             isGrayscale = false,
         ),
         currency = TokenInfoBlockState.Currency.Native,
@@ -49,7 +50,7 @@ internal object TokenDetailsPreviewData {
         ),
         currency = TokenInfoBlockState.Currency.Token(
             standardName = "ERC20",
-            networkIcon = R.drawable.img_eth_22,
+            networkIcon = CoreUiR.drawable.img_eth_22,
             networkName = "Ethereum",
         ),
     )
@@ -64,7 +65,7 @@ internal object TokenDetailsPreviewData {
         ),
         currency = TokenInfoBlockState.Currency.Token(
             standardName = null,
-            networkIcon = R.drawable.img_shibarium_22,
+            networkIcon = CoreUiR.drawable.img_shibarium_22,
             networkName = "Shibarium",
         ),
     )
@@ -78,7 +79,7 @@ internal object TokenDetailsPreviewData {
         ),
         currency = TokenInfoBlockState.Currency.Token(
             standardName = "ERC20",
-            networkIcon = R.drawable.img_eth_22,
+            networkIcon = CoreUiR.drawable.img_eth_22,
             networkName = "Ethereum",
         ),
     )

@@ -13,6 +13,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.domain.models.account.AccountName
 import java.util.UUID
+import com.tangem.core.res.R as CoreResR
 
 internal class AddTokenPreviewProvider : PreviewParameterProvider<AddTokenUM> {
     private val tokenState
@@ -49,7 +50,7 @@ internal class AddTokenPreviewProvider : PreviewParameterProvider<AddTokenUM> {
             isEnabled = false,
             shouldShowProgress = false,
             isTangemIconVisible = false,
-            text = resourceReference(R.string.common_add),
+            text = resourceReference(CoreResR.string.common_add),
             onConfirmClick = { },
         )
 

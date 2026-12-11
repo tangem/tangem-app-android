@@ -1,6 +1,7 @@
 package com.tangem.features.yield.supply.impl.incentives.claim.result.entity
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -8,7 +9,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toTimeFormat
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.utils.StringsSigns.NEW_LINE
 import com.tangem.utils.StringsSigns.WHITE_SPACE
 

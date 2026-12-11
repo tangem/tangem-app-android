@@ -1,6 +1,7 @@
 package com.tangem.features.send.feeselector.component.extended.model
 
 import com.tangem.common.ui.tokens.TokenItemStateConverter
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.icons.IconTint
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.extensions.resourceReference
@@ -9,9 +10,9 @@ import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
-import com.tangem.features.send.impl.R
 import com.tangem.utils.Provider
 import com.tangem.utils.converter.Converter
+import com.tangem.core.res.R as CoreResR
 
 internal class SelectedTokenItemConverter(
     private val appCurrencyProvider: Provider<AppCurrency>,
@@ -58,7 +59,7 @@ internal class SelectedTokenItemConverter(
                     },
                     subtitleState = TokenItemState.SubtitleState.TextContent(
                         value = resourceReference(
-                            R.string.common_balance,
+                            CoreResR.string.common_balance,
                             wrappedList(balance),
                         ),
                         isAvailable = false,

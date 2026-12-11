@@ -1,9 +1,9 @@
 package com.tangem.features.tangempay.txhistory.details
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.features.tangempay.details.impl.R
 
 /**
  * Maps a raw decline reason coming from the transaction metadata to a localized [TextReference].

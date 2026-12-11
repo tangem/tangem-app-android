@@ -1,6 +1,7 @@
 package com.tangem.features.feed.crypto.categories.model.transformer
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.MarketCategory
@@ -13,7 +14,6 @@ import com.tangem.features.feed.crypto.categories.ui.state.FeaturedCategoryUM
 import com.tangem.features.feed.crypto.categories.ui.state.MarketCategoryItemUM
 import com.tangem.features.feed.crypto.categories.ui.state.MarketCategorySelectorFooterUM
 import com.tangem.features.feed.crypto.categories.ui.state.MarketCategorySelectorUM
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance

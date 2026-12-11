@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -27,7 +27,8 @@ import com.tangem.store.features.cardsettings.impl.common.DetailsMainButton
 import com.tangem.store.features.cardsettings.impl.main.ui.state.CardInfoUM
 import com.tangem.store.features.cardsettings.impl.main.ui.state.CardSettingsUM
 import com.tangem.store.features.cardsettings.impl.common.SettingsScreensScaffold
-import com.tangem.store.features.cardsettings.impl.R as ImplR
+import com.tangem.core.ui.R as CoreUiR
+import com.tangem.sdk.R as CardSdkR
 
 private const val CARD_PLACEHOLDER_SECONDARY_ROTATION = -15f
 private const val CARD_PLACEHOLDER_PRIMARY_ROTATION = -1f
@@ -80,7 +81,7 @@ private fun CardPlaceholderImages() {
                     top = 70.dp,
                 )
                 .rotate(CARD_PLACEHOLDER_SECONDARY_ROTATION),
-            painter = painterResource(id = ImplR.drawable.card_placeholder_secondary),
+            painter = painterResource(id = CardSdkR.drawable.card_placeholder_secondary),
             contentDescription = null,
             contentScale = ContentScale.FillWidth,
         )
@@ -92,7 +93,7 @@ private fun CardPlaceholderImages() {
                     end = 60.dp,
                 )
                 .rotate(CARD_PLACEHOLDER_PRIMARY_ROTATION),
-            painter = painterResource(id = R.drawable.card_placeholder_black),
+            painter = painterResource(id = CoreUiR.drawable.card_placeholder_black),
             contentDescription = null,
             contentScale = ContentScale.FillWidth,
         )

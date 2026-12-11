@@ -2,10 +2,10 @@ package com.tangem.features.tangempay.multichain.receive
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.extensions.networkIconResId
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
-import com.tangem.features.tangempay.details.impl.R
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic

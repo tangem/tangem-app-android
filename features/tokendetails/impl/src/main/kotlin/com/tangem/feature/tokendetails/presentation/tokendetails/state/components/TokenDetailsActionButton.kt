@@ -1,9 +1,10 @@
 package com.tangem.feature.tokendetails.presentation.tokendetails.state.components
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.actions.ActionButtonConfig
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.features.tokendetails.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Immutable
 internal sealed class TokenDetailsActionButton(val config: ActionButtonConfig) {
@@ -23,7 +24,7 @@ internal sealed class TokenDetailsActionButton(val config: ActionButtonConfig) {
     data class Buy(val shouldDimContent: Boolean, override val onClick: () -> Unit) : TokenDetailsActionButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_buy),
-            iconResId = R.drawable.ic_plus_24,
+            iconResId = CoreUiR.drawable.ic_plus_24,
             onClick = onClick,
             shouldDimContent = shouldDimContent,
         ),
@@ -38,7 +39,7 @@ internal sealed class TokenDetailsActionButton(val config: ActionButtonConfig) {
     data class Send(val shouldDimContent: Boolean, override val onClick: () -> Unit) : TokenDetailsActionButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_send),
-            iconResId = R.drawable.ic_arrow_up_24,
+            iconResId = CoreUiR.drawable.ic_arrow_up_24,
             onClick = onClick,
             shouldDimContent = shouldDimContent,
         ),
@@ -55,7 +56,7 @@ internal sealed class TokenDetailsActionButton(val config: ActionButtonConfig) {
     ) : TokenDetailsActionButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_receive),
-            iconResId = R.drawable.ic_arrow_down_24,
+            iconResId = CoreUiR.drawable.ic_arrow_down_24,
             onClick = onClick,
             onLongClick = onLongClick,
             isEnabled = true,
@@ -71,7 +72,7 @@ internal sealed class TokenDetailsActionButton(val config: ActionButtonConfig) {
     data class Sell(val shouldDimContent: Boolean, override val onClick: () -> Unit) : TokenDetailsActionButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_sell),
-            iconResId = R.drawable.ic_currency_24,
+            iconResId = CoreUiR.drawable.ic_currency_24,
             onClick = onClick,
             shouldDimContent = shouldDimContent,
         ),
@@ -90,7 +91,7 @@ internal sealed class TokenDetailsActionButton(val config: ActionButtonConfig) {
     ) : TokenDetailsActionButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.swapping_swap_action),
-            iconResId = R.drawable.ic_exchange_vertical_24,
+            iconResId = CoreUiR.drawable.ic_exchange_vertical_24,
             onClick = onClick,
             shouldDimContent = shouldDimContent,
             shouldShowBadge = shouldShowBadge,

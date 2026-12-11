@@ -1,7 +1,7 @@
 package com.tangem.features.moneyaccount.main.model.converter
 
 import androidx.annotation.StringRes
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.test.MoneyAccountTestTags
 import com.tangem.domain.models.account.MoneyAccountCurrency

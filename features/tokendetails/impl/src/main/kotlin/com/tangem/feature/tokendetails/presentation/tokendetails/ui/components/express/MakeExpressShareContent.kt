@@ -58,6 +58,8 @@ import com.tangem.features.tokendetails.impl.R
 import kotlinx.coroutines.launch
 import java.io.File
 import java.math.BigDecimal
+import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun BoxScope.ExpressShareContent(state: ExpressTransactionStateUM) {
@@ -69,8 +71,8 @@ internal fun BoxScope.ExpressShareContent(state: ExpressTransactionStateUM) {
 
     TangemThemeRedesign {
         SecondaryButtonIconStart(
-            text = stringResourceSafe(R.string.common_share),
-            iconResId = R.drawable.ic_share_24,
+            text = stringResourceSafe(CoreResR.string.common_share),
+            iconResId = CoreUiR.drawable.ic_share_24,
             onClick = {
                 coroutineScope.launch {
                     if (graphicsLayer.size.width > 0 && graphicsLayer.size.height > 0) {
@@ -152,21 +154,21 @@ private fun ExpressShareInnerContent(state: ExpressTransactionStateUM) {
         ),
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.img_tangem_logo_90_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.img_tangem_logo_90_24),
             contentDescription = null,
             tint = TangemColorPalette.White,
         )
         SpacerH(36.dp)
 
         ExpressShareImageAmount(
-            prefix = stringResourceSafe(R.string.common_send),
+            prefix = stringResourceSafe(CoreResR.string.common_send),
             amount = state.info.fromAmountValue,
             decimals = state.info.fromAmountDecimals,
             currencyIconState = state.info.fromCurrencyIcon,
             currencySymbol = state.info.fromAmountSymbol,
         )
         ExpressShareImageAddress(
-            prefix = stringResourceSafe(R.string.common_from),
+            prefix = stringResourceSafe(CoreResR.string.common_from),
             address = state.info.fromAddress,
         )
 
@@ -175,14 +177,14 @@ private fun ExpressShareInnerContent(state: ExpressTransactionStateUM) {
         SpacerH(24.dp)
 
         ExpressShareImageAmount(
-            prefix = stringResourceSafe(R.string.common_receive),
+            prefix = stringResourceSafe(CoreResR.string.common_receive),
             amount = state.info.toAmountValue,
             decimals = state.info.toAmountDecimals,
             currencyIconState = state.info.toCurrencyIcon,
             currencySymbol = state.info.toAmountSymbol,
         )
         ExpressShareImageAddress(
-            prefix = stringResourceSafe(R.string.common_to),
+            prefix = stringResourceSafe(CoreResR.string.common_to),
             address = state.info.toAddress,
         )
         SpacerH(24.dp)
@@ -191,7 +193,7 @@ private fun ExpressShareInnerContent(state: ExpressTransactionStateUM) {
         if (state.info.txExternalId != null) {
             Text(
                 text = stringResourceSafe(
-                    R.string.express_transaction_id,
+                    CoreResR.string.express_transaction_id,
                     state.info.txExternalId.orEmpty(),
                 ),
                 style = TangemTheme.typography2.bodySemibold16,
@@ -284,7 +286,7 @@ private fun ExpressShareImageProvider(state: ExpressTransactionStateUM) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = stringResourceSafe(R.string.express_by_provider),
+            text = stringResourceSafe(CoreResR.string.express_by_provider),
             style = TangemTheme.typography2.bodySemibold16,
             color = TangemTheme.colors3.text.staticDark.primary,
         )
@@ -305,7 +307,7 @@ private fun ExpressShareImageProvider(state: ExpressTransactionStateUM) {
         }
         if (providerImageUrl != null) {
             TangemIcon(
-                tangemIconUM = TangemIconUM.Url(providerImageUrl, fallbackRes = R.drawable.ic_empty_64),
+                tangemIconUM = TangemIconUM.Url(providerImageUrl, fallbackRes = CoreUiR.drawable.ic_empty_64),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -381,7 +383,7 @@ private suspend fun GraphicsLayer.saveAsShareableFile(context: Context): Uri? {
 internal fun makeExpressShareContent(state: ExpressTransactionStateUM): String? {
     val txExternalId = state.info.txExternalId
     val txId = if (txExternalId != null) {
-        stringResourceSafe(R.string.express_transaction_id, txExternalId)
+        stringResourceSafe(CoreResR.string.express_transaction_id, txExternalId)
     } else {
         ""
     }
@@ -391,20 +393,20 @@ internal fun makeExpressShareContent(state: ExpressTransactionStateUM): String? 
         is ExpressTransactionStateUM.OnrampUM -> state.providerName to state.providerType
         else -> return null
     }
-    val providerInfo = "${stringResourceSafe(R.string.express_by_provider)} $providerName $providerType"
+    val providerInfo = "${stringResourceSafe(CoreResR.string.express_by_provider)} $providerName $providerType"
     val fromAddress = if (state.info.fromAddress != null) {
-        "${stringResourceSafe(R.string.common_from)}: ${state.info.fromAddress}"
+        "${stringResourceSafe(CoreResR.string.common_from)}: ${state.info.fromAddress}"
     } else {
         ""
     }
     val text = """
-                ${stringResourceSafe(R.string.common_tangem)}
+                ${stringResourceSafe(CoreResR.string.common_tangem)}
                 
-                ${stringResourceSafe(R.string.common_send)} ${state.info.fromAmount.resolveReference()}
+                ${stringResourceSafe(CoreResR.string.common_send)} ${state.info.fromAmount.resolveReference()}
                 $fromAddress
                 
-                ${stringResourceSafe(R.string.common_receive)} ${state.info.toAmount.resolveReference()}
-                ${stringResourceSafe(R.string.common_to)}: ${state.info.toAddress}
+                ${stringResourceSafe(CoreResR.string.common_receive)} ${state.info.toAmount.resolveReference()}
+                ${stringResourceSafe(CoreResR.string.common_to)}: ${state.info.toAddress}
                 
                 $providerInfo
                 $txId

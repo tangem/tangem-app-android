@@ -6,7 +6,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 @ModelScoped
@@ -46,7 +47,7 @@ internal class AddExistingWalletImportModel @Inject constructor(
     private val passphraseInfoAlertBS
         get() = bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_passcode_lock_56) {
+                icon(CoreUiR.drawable.ic_passcode_lock_56) {
                     type = MessageBottomSheetUM.Icon.Type.Accent
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }

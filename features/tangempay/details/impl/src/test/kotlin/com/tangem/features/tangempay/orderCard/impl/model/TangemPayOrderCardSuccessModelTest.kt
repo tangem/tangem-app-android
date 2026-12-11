@@ -2,9 +2,9 @@ package com.tangem.features.tangempay.orderCard.impl.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.orderCard.api.TangemPayOrderCardIntent
 import com.tangem.features.tangempay.orderCard.impl.TangemPayOrderCardSuccessComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider

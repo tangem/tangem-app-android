@@ -15,6 +15,7 @@ dependencies {
     api(projects.core.navigation)
     implementation(projects.core.remote)
     api(projects.core.ui)
+    implementation(projects.core.res)
 
     /** Domain */
     api(projects.domain.jointAccount)

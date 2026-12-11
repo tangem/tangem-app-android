@@ -45,6 +45,7 @@ internal class DefaultEarnRepositoryYieldOffersTest {
         earnFilterStore = EarnFilterStore(),
         earnErrorResolver = DefaultEarnErrorResolver(),
         excludedBlockchains = ExcludedBlockchains(),
+        vaultOffersSupplier = mockk(),
     )
 
     @BeforeEach

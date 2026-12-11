@@ -13,6 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
@@ -22,8 +23,8 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.TokenDetailsScreenTestTags
 import com.tangem.feature.tokendetails.presentation.tokendetails.TokenDetailsPreviewData.stakingBalanceBlock
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.StakingBlockUM
-import com.tangem.features.tokendetails.impl.R
 import com.tangem.utils.StringsSigns
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun StakingBalanceBlock(
@@ -75,7 +76,7 @@ internal fun StakingBalanceBlock(
             }
         }
         Icon(
-            painter = painterResource(id = R.drawable.ic_chevron_right_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_chevron_right_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
             modifier = Modifier.testTag(TokenDetailsScreenTestTags.STAKING_CHEVRON_ICON),

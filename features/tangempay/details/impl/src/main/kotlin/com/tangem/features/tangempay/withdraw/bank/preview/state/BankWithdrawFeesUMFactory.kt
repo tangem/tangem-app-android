@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.state
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -11,7 +12,6 @@ import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.model.bankofframp.OfframpFee
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.formatPercentageFee
 import com.tangem.features.tangempay.common.MoonpayEurDisclaimerLinks
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
 import com.tangem.features.tangempay.withdraw.bank.amount.state.totalFeeText
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge

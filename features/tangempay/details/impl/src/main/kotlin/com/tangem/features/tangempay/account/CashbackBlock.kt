@@ -37,7 +37,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.*
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Cashback block shown on the Payment account screen. Renders a compact tappable row card (a "Cashback"
@@ -57,7 +57,7 @@ internal fun CashbackBlock(state: CashbackBlockUM, modifier: Modifier = Modifier
 private fun WidgetRow(state: CashbackBlockUM.Widget, modifier: Modifier = Modifier) {
     CashbackRow(
         modifier = modifier.testTag(TangemPayTestTags.CASHBACK_WIDGET),
-        caption = resourceReference(CoreUiR.string.tangempay_cashback_title),
+        caption = resourceReference(CoreResR.string.tangempay_cashback_title),
         onClick = state.onClick,
         title = { TangemRowText(text = state.title, role = TangemRowTextRole.Title) },
         startIcon = {
@@ -84,11 +84,11 @@ private fun WidgetRow(state: CashbackBlockUM.Widget, modifier: Modifier = Modifi
 private fun ErrorRow(state: CashbackBlockUM.Error, modifier: Modifier = Modifier) {
     CashbackRow(
         modifier = modifier,
-        caption = resourceReference(CoreUiR.string.tangempay_cashback_widget_error_description),
+        caption = resourceReference(CoreResR.string.tangempay_cashback_widget_error_description),
         onClick = state.onReload.takeUnless { state.isReloading },
         title = {
             Text(
-                text = stringResourceSafe(CoreUiR.string.tangempay_cashback_widget_error_title),
+                text = stringResourceSafe(CoreResR.string.tangempay_cashback_widget_error_title),
                 style = TangemTheme.typography3.body.medium,
                 color = TangemTheme.colors3.text.secondary,
                 maxLines = 1,
@@ -159,8 +159,8 @@ private fun CashbackRow(
 private fun DeactivatedBanner(state: CashbackBlockUM.DeactivatedBanner, modifier: Modifier = Modifier) {
     Box(modifier = modifier.testTag(TangemPayTestTags.CASHBACK_DEACTIVATED_BANNER)) {
         TangemMessageBanner(
-            title = resourceReference(CoreUiR.string.tangempay_cashback_deactivated_title),
-            description = resourceReference(CoreUiR.string.tangempay_cashback_deactivated_description),
+            title = resourceReference(CoreResR.string.tangempay_cashback_deactivated_title),
+            description = resourceReference(CoreResR.string.tangempay_cashback_deactivated_description),
             showGlowRing = false,
             slotEnd = {
                 Icon(
@@ -171,7 +171,7 @@ private fun DeactivatedBanner(state: CashbackBlockUM.DeactivatedBanner, modifier
                 )
             },
             secondaryButton = TangemMessageBanner.Button(
-                text = resourceReference(CoreUiR.string.common_got_it),
+                text = resourceReference(CoreResR.string.common_got_it),
                 onClick = state.onGotIt,
             ),
         )

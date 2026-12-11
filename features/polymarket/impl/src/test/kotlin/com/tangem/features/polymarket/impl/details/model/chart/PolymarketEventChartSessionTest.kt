@@ -349,6 +349,90 @@ internal class PolymarketEventChartSessionTest {
         assertThat(session.state.value.hasFailure).isTrue()
     }
 
+    @Test
+    fun `GIVEN displayed chart whose periodic reload fails WHEN rapid refreshes arrive THEN reload backs off for fidelity`() {
+        // Arrange
+        val event = createPolymarketEvent(
+            isLive = true,
+            markets = listOf(
+                createPolymarketMarket(
+                    outcomes = listOf(createPolymarketOutcome(probability = "0.6".toBigDecimal())),
+                ),
+            ),
+        )
+        val live = PolymarketChartContent.create(event, NOW)
+        val session = PolymarketEventChartSession(live)
+        session.reload(NOW)
+        session.apply(session.state.value.request!!, history, NOW)
+        session.refresh(live, NOW + 60_000, quoteTimestampsMillis = emptyMap())
+        val failedRequest = session.state.value.request!!
+        session.apply(failedRequest, null, NOW + 60_000)
+
+        // Act
+        session.refresh(live, NOW + 60_300, quoteTimestampsMillis = emptyMap())
+        val duringBackoff = session.state.value.request
+        session.refresh(live, NOW + 120_000, quoteTimestampsMillis = emptyMap())
+
+        // Assert
+        assertThat(duringBackoff).isNull()
+        assertThat(session.state.value.request?.period).isEqualTo(PolymarketChartPeriod.Hour)
+    }
+
+    @Test
+    fun `GIVEN live hour chart WHEN multiple ticks arrive within one second THEN points coalesce per second`() {
+        // Arrange
+        val live1 = PolymarketChartContent.create(
+            createPolymarketEvent(
+                isLive = true,
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(probability = "0.60".toBigDecimal())),
+                    ),
+                ),
+            ),
+            NOW,
+        )
+        val live2 = PolymarketChartContent.create(
+            createPolymarketEvent(
+                isLive = true,
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(probability = "0.63".toBigDecimal())),
+                    ),
+                ),
+            ),
+            NOW,
+            previous = live1,
+        )
+        val live3 = PolymarketChartContent.create(
+            createPolymarketEvent(
+                isLive = true,
+                markets = listOf(
+                    createPolymarketMarket(
+                        outcomes = listOf(createPolymarketOutcome(probability = "0.67".toBigDecimal())),
+                    ),
+                ),
+            ),
+            NOW,
+            previous = live2,
+        )
+        val session = PolymarketEventChartSession(live1)
+        session.reload(NOW)
+        session.apply(session.state.value.request!!, history, NOW)
+
+        // Act
+        session.refresh(live1, NOW + 1_100)
+        session.refresh(live2, NOW + 1_700)
+        session.refresh(live3, NOW + 2_200)
+
+        // Assert
+        val chart = session.state.value.chart as PolymarketProbabilityChart.State.Content
+        assertThat(chart.series.single().points.drop(2)).containsExactly(
+            Point(NOW + 1_700, 0.63),
+            Point(NOW + 2_200, 0.67),
+        ).inOrder()
+    }
+
     private fun loaded(): PolymarketEventChartSession = PolymarketEventChartSession(content).apply {
         reload(NOW)
         apply(state.value.request!!, history, NOW)

@@ -1,6 +1,6 @@
 package com.tangem.features.feed.rwa.model.list
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.markets.TokenMarketListConfig

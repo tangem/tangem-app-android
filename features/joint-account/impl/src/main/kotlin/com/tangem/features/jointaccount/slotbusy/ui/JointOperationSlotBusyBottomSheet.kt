@@ -29,7 +29,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_28
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun JointOperationSlotBusyBottomSheet(networkName: String, onDismiss: () -> Unit) {
@@ -78,14 +78,14 @@ private fun Content(networkName: String, onGotItClick: () -> Unit, modifier: Mod
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = stringResourceSafe(CoreUiR.string.joint_account_send_pending_network_title, networkName),
+                text = stringResourceSafe(CoreResR.string.joint_account_send_pending_network_title, networkName),
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
                 textAlign = TextAlign.Center,
             )
 
             Text(
-                text = stringResourceSafe(CoreUiR.string.joint_account_send_pending_network_subtitle, networkName),
+                text = stringResourceSafe(CoreResR.string.joint_account_send_pending_network_subtitle, networkName),
                 style = TangemTheme.typography3.subheading.medium,
                 color = TangemTheme.colors3.text.secondary,
                 textAlign = TextAlign.Center,
@@ -99,7 +99,7 @@ private fun Content(networkName: String, onGotItClick: () -> Unit, modifier: Mod
                 .padding(all = 16.dp),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_got_it),
+            text = resourceReference(CoreResR.string.common_got_it),
             onClick = onGotItClick,
         )
     }

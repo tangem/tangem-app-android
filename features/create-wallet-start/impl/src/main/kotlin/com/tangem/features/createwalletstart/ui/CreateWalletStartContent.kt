@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.bottomFade
 import com.tangem.core.ui.extensions.TextReference
@@ -37,9 +38,9 @@ import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
-import com.tangem.features.createwalletstart.impl.R
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.max
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod", "MagicNumber")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -66,7 +67,7 @@ internal fun CreateWalletStartContent(state: CreateWalletStartUM, modifier: Modi
             navigationIcon = {
                 IconButton(onClick = state.onBackClick) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_back_24),
+                        painter = painterResource(CoreUiR.drawable.ic_back_24),
                         tint = TangemTheme.colors3.icon.primary,
                         contentDescription = null,
                     )
@@ -212,7 +213,7 @@ internal fun CreateWalletStartContent(state: CreateWalletStartUM, modifier: Modi
                             textAlign = TextAlign.Center,
                         )
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_chevron_right_18x24),
+                            painter = painterResource(id = CoreUiR.drawable.ic_chevron_right_18x24),
                             tint = TangemTheme.colors3.icon.primary,
                             contentDescription = null,
                         )
@@ -254,7 +255,7 @@ internal fun CreateWalletStartContent(state: CreateWalletStartUM, modifier: Modi
                 Spacer(modifier = Modifier.size(2.dp))
                 Icon(
                     modifier = Modifier.size(16.dp),
-                    painter = painterResource(id = R.drawable.ic_tangem_24),
+                    painter = painterResource(id = CoreUiR.drawable.ic_tangem_24),
                     tint = TangemTheme.colors3.icon.primary,
                     contentDescription = null,
                 )
@@ -399,19 +400,19 @@ private class CreateWalletStartStateProvider : CollectionPreviewParameterProvide
             description = resourceReference(R.string.welcome_create_wallet_mobile_description_full),
             featureItems = persistentListOf(
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_shield_check_16,
+                    iconResId = CoreUiR.drawable.ic_shield_check_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_seamless),
                 ),
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_flash_16,
+                    iconResId = CoreUiR.drawable.ic_flash_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_one_tap),
                 ),
                 CreateWalletStartUM.FeatureItem(
-                    iconResId = R.drawable.ic_stack_fill_new_16,
+                    iconResId = CoreUiR.drawable.ic_stack_fill_new_16,
                     text = resourceReference(R.string.welcome_create_wallet_feature_assets),
                 ),
             ),
-            imageResId = R.drawable.img_mobile_wallet,
+            imageResId = CoreUiR.drawable.img_mobile_wallet,
             onPrimaryButtonClick = { },
             primaryButtonText = resourceReference(R.string.welcome_create_wallet_mobile_title),
             otherMethodTitle = resourceReference(R.string.welcome_create_wallet_use_hardware_title),

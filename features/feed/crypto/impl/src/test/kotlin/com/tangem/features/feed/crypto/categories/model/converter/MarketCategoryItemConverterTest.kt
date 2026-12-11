@@ -1,7 +1,7 @@
 package com.tangem.features.feed.crypto.categories.model.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.BigDecimalFormatConstants

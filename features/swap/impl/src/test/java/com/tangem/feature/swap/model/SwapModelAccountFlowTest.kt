@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.core.res.R
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -78,7 +79,6 @@ import com.tangem.feature.swap.models.TransactionCardType
 import com.tangem.feature.swap.models.UiActions
 import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.feature.swap.models.PredictionTopUpLimits
-import com.tangem.feature.swap.presentation.R
 import com.tangem.feature.swap.router.SwapRoute
 import com.tangem.feature.swap.ui.transfer.SwapTransferNotificationsFactory
 import com.tangem.feature.swap.ui.transfer.SwapTransferStateBuilder

@@ -8,7 +8,7 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class JointOperationErrorMessageTest {
@@ -32,29 +32,29 @@ internal class JointOperationErrorMessageTest {
     private fun provideTestModels() = listOf(
         ConvertModel(
             error = JointOperationSignError.OperationNotFound,
-            title = CoreUiR.string.joint_operation_completed_title,
-            message = CoreUiR.string.joint_operation_completed_subtitle,
+            title = CoreResR.string.joint_operation_completed_title,
+            message = CoreResR.string.joint_operation_completed_subtitle,
         ),
         ConvertModel(
             error = JointOperationSignError.ThresholdReached,
-            title = CoreUiR.string.joint_operation_threshold_reached_title,
-            message = CoreUiR.string.joint_operation_threshold_reached_subtitle,
+            title = CoreResR.string.joint_operation_threshold_reached_title,
+            message = CoreResR.string.joint_operation_threshold_reached_subtitle,
         ),
         ConvertModel(
             error = JointOperationSignError.VerificationFailed(reason = Reason.REFUND_MISMATCH),
-            title = CoreUiR.string.joint_operation_signing_blocked_title,
-            message = CoreUiR.string.joint_operation_signing_blocked_subtitle,
+            title = CoreResR.string.joint_operation_signing_blocked_title,
+            message = CoreResR.string.joint_operation_signing_blocked_subtitle,
             hasSecondAction = true,
         ),
         ConvertModel(
             error = JointOperationSignError.VerificationFailed(reason = Reason.OWNER_KEY_NOT_DERIVED),
-            title = CoreUiR.string.common_error,
-            message = CoreUiR.string.common_something_went_wrong,
+            title = CoreResR.string.common_error,
+            message = CoreResR.string.common_something_went_wrong,
         ),
         ConvertModel(
             error = JointOperationSignError.Failed(cause = IllegalStateException()),
-            title = CoreUiR.string.common_error,
-            message = CoreUiR.string.common_something_went_wrong,
+            title = CoreResR.string.common_error,
+            message = CoreResR.string.common_something_went_wrong,
         ),
         ConvertModel(error = JointOperationSignError.UserCancelled, title = null, message = null),
         ConvertModel(error = JointOperationSignError.Malicious, title = null, message = null),

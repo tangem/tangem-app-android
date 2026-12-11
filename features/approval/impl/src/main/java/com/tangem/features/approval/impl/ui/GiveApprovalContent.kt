@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.containers.FooterContainer
 import com.tangem.core.ui.extensions.*
@@ -40,6 +40,7 @@ import com.tangem.features.approval.impl.model.GiveApprovalUM
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockComponent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 @Suppress("LongParameterList")
@@ -213,7 +214,7 @@ private fun AmountItem(
                 maxLines = 1,
             )
             Icon(
-                painter = rememberVectorPainter(ImageVector.vectorResource(id = R.drawable.ic_chevron_24)),
+                painter = rememberVectorPainter(ImageVector.vectorResource(id = CoreUiR.drawable.ic_chevron_24)),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
                 modifier = Modifier.padding(start = 2.dp),
@@ -286,7 +287,7 @@ private fun DropdownSelector(
                             SpacerWMax()
                             Icon(
                                 painter = rememberVectorPainter(
-                                    image = ImageVector.vectorResource(id = R.drawable.ic_check_24),
+                                    image = ImageVector.vectorResource(id = CoreUiR.drawable.ic_check_24),
                                 ),
                                 tint = color,
                                 contentDescription = null,
@@ -341,7 +342,7 @@ private class GiveApprovalContentPreviewProvider : PreviewParameterProvider<Give
                 uiState = GiveApprovalUM(
                     approveType = ApproveType.LIMITED,
                     approveItems = persistentListOf(ApproveType.LIMITED, ApproveType.UNLIMITED),
-                    walletInteractionIcon = R.drawable.ic_tangem_24,
+                    walletInteractionIcon = CoreUiR.drawable.ic_tangem_24,
                     isApproveButtonEnabled = true,
                     isApproveLoading = false,
                 ),
@@ -353,7 +354,7 @@ private class GiveApprovalContentPreviewProvider : PreviewParameterProvider<Give
                 uiState = GiveApprovalUM(
                     approveType = ApproveType.UNLIMITED,
                     approveItems = persistentListOf(ApproveType.LIMITED, ApproveType.UNLIMITED),
-                    walletInteractionIcon = R.drawable.ic_tangem_24,
+                    walletInteractionIcon = CoreUiR.drawable.ic_tangem_24,
                     isApproveButtonEnabled = false,
                     isApproveLoading = true,
                 ),
@@ -365,7 +366,7 @@ private class GiveApprovalContentPreviewProvider : PreviewParameterProvider<Give
                 uiState = GiveApprovalUM(
                     approveType = ApproveType.UNLIMITED,
                     approveItems = persistentListOf(ApproveType.LIMITED, ApproveType.UNLIMITED),
-                    walletInteractionIcon = R.drawable.ic_tangem_24,
+                    walletInteractionIcon = CoreUiR.drawable.ic_tangem_24,
                     isApproveButtonEnabled = true,
                     isApproveLoading = false,
                     isResetApproval = true,

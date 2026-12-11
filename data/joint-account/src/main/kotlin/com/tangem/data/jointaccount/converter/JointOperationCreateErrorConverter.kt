@@ -23,6 +23,7 @@ internal class JointOperationCreateErrorConverter(
         val yieldStateReason = YIELD_STATE_REASONS[refusalCode]
         val error = when {
             refusalCode in NETWORK_STATE_CODES -> JointOperationCreateError.NetworkStateMoved
+            refusalCode == REFUND_RECEIVER_CODE -> JointOperationCreateError.RefundReceiverMoved
             yieldStateReason != null -> YieldStateMoved(reason = yieldStateReason)
             else -> return JointOperationCreateError.Failed(cause = value)
         }
@@ -40,6 +41,8 @@ internal class JointOperationCreateErrorConverter(
     private companion object {
         /** The chain moved between the reading the operation was built on and the backend's own check */
         val NETWORK_STATE_CODES = setOf("NONCE_MISMATCH", "GAS_PRICE_TOO_LOW", "GAS_PRICE_TOO_HIGH")
+
+        const val REFUND_RECEIVER_CODE = "INVALID_REFUND_RECEIVER"
 
         val YIELD_STATE_REASONS = mapOf(
             "YIELD_MODULE_ALREADY_DEPLOYED" to YieldStateMoved.Reason.MODULE_ALREADY_DEPLOYED,

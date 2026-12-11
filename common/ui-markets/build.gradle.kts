@@ -35,6 +35,7 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.utils)
     // endregion
 
@@ -45,7 +46,6 @@ dependencies {
 
     // region Project - Domain
     api(projects.domain.appCurrency.models)
-    api(projects.domain.demo)
     api(projects.domain.models)
     api(projects.domain.tokens)
     implementation(projects.domain.onramp.models)

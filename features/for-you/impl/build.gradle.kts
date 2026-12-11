@@ -2,7 +2,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -92,7 +92,7 @@ dependencies {
     implementation(deps.hilt.android)
     implementation(deps.androidx.annotation)
     implementation(deps.jodatime)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.common.test)

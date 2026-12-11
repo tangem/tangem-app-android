@@ -42,6 +42,8 @@ dependencies {
     // region Libs
     implementation(projects.libs.blockchainSdk)
     implementation(tangemDeps.blockchain)
+    api(tangemDeps.card.core)
+    api(tangemDeps.hot.core)
     // endregion
 
     // region Runtime

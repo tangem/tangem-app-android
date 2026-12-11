@@ -3,7 +3,7 @@ plugins {
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.serialization)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -44,6 +44,7 @@ dependencies {
     api(projects.domain.wallets)
     api(projects.domain.account)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.domain.appCurrency.models)
     implementation(projects.domain.markets.models)
     implementation(projects.domain.wallets.models)
@@ -70,7 +71,7 @@ dependencies {
     implementation(deps.compose.material3)
     implementation(deps.haze)
     implementation(deps.kotlin.serialization.core)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.test.core)

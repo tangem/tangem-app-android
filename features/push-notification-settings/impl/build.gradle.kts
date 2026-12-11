@@ -2,7 +2,7 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -24,6 +24,7 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
 
     /* Project - Domain */
     api(projects.domain.pushNotificationPreferences)
@@ -48,7 +49,7 @@ dependencies {
 
     /* DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /* Other */
     implementation(deps.arrow.core)

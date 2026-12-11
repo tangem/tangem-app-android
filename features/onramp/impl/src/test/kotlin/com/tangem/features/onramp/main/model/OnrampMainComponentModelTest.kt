@@ -10,6 +10,7 @@ import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.domain.marketing.ObserveDemandSurveyCompletedUseCase
 import com.tangem.domain.marketing.models.MarketingScreen
 import com.tangem.domain.models.account.AccountStatus
@@ -40,7 +41,8 @@ import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.domain.onramp.repositories.OnrampRepository
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.onramp.impl.R
+import com.tangem.core.ui.format.bigdecimal.fiat
+import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.marketing.api.CtaBannerRequest
 import com.tangem.features.marketing.api.LinkedBannerRequest
@@ -58,6 +60,7 @@ import com.tangem.features.onramp.main.entity.OnrampMainComponentUM
 import com.tangem.features.onramp.main.entity.OnrampOffersBlockUM
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
 import com.tangem.features.onramp.main.entity.OnrampOfferCategoryUM
+import com.tangem.features.onramp.main.entity.OnrampSecondaryFieldErrorUM
 import kotlinx.coroutines.CompletableDeferred
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
@@ -99,6 +102,9 @@ import org.junit.jupiter.params.ParameterizedTest
  * | all restricted                 | not sent                     | null              |
  * | all error (nothing restricted) | not sent                     | set               |
  * | restricted + purchasable       | sent                         | null              |
+ *
+ * Amount limit + failed quotes is checked on a `Content` state ([AmountLimits]): the limit is the only
+ * observable that tells it apart from the generic error.
  *
  * The `Content`-state effects of each branch are covered by
  * [com.tangem.features.onramp.main.entity.factory.OnrampAmountStateFactoryTest]; splitting it this way
@@ -217,6 +223,64 @@ internal class OnrampMainComponentModelTest {
         assertThat(model.state.value.errorNotification).isNotNull()
         model.onDestroy()
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AmountLimits {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN amount error and failed quotes WHEN quotes arrive THEN limit shown instead of generic error`(
+            model: AmountLimitModel,
+        ) {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+            every { getOnrampCountryUseCase.invoke() } returns flowOf(onrampCountry("USD").right())
+            val quotesFlow = quotesFlow()
+            val onrampModel = createModel(
+                scheduler = scheduler,
+                quotesFlow = quotesFlow,
+                initialFiatAmount = BigDecimal("1"),
+            )
+            scheduler.runCurrent()
+
+            // Act
+            quotesFlow.tryEmit(listOf(createAmountErrorQuote(model.amountError), createErrorQuote()).right())
+            scheduler.runCurrent()
+
+            // Assert
+            val content = onrampModel.state.value as OnrampMainComponentUM.Content
+            val fiatSymbol = content.amountBlockState.amountFieldModel.fiatAmount.currencySymbol
+            val limit = model.amountError.requiredAmount.format {
+                fiat(fiatCurrencyCode = fiatSymbol, fiatCurrencySymbol = fiatSymbol)
+            }
+            assertThat(content.errorNotification).isNull()
+            assertThat(content.amountBlockState.secondaryFieldModel).isEqualTo(
+                OnrampSecondaryFieldErrorUM.Error(resourceReference(model.messageRes, wrappedList(limit))),
+            )
+            verify(exactly = 1) { analyticsEventHandler.send(model.expectedEvent) }
+            onrampModel.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            AmountLimitModel(
+                amountError = OnrampError.AmountError.TooSmallError(requiredAmount = BigDecimal("10")),
+                messageRes = R.string.onramp_min_amount_restriction,
+                expectedEvent = OnrampAnalyticsEvent.MinAmountError(),
+            ),
+            AmountLimitModel(
+                amountError = OnrampError.AmountError.TooBigError(requiredAmount = BigDecimal("50000")),
+                messageRes = R.string.onramp_max_amount_restriction,
+                expectedEvent = OnrampAnalyticsEvent.MaxAmountError(),
+            ),
+        )
+    }
+
+    data class AmountLimitModel(
+        val amountError: OnrampError.AmountError,
+        val messageRes: Int,
+        val expectedEvent: OnrampAnalyticsEvent,
+    )
 
     @Test
     fun `GIVEN restricted and purchasable quotes WHEN quotes arrive THEN normal path is taken`() {

@@ -2,6 +2,7 @@ package com.tangem.features.commonfeatures.impl.choosetoken.converter
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.tokens.TokenConverterParams
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.components.tokenlist.state.TokensListItemUM
 import com.tangem.core.ui.extensions.pluralReference
@@ -21,7 +22,6 @@ import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenBridgeInter
 import com.tangem.features.commonfeatures.api.choosetoken.PaymentAccountTokens
 import com.tangem.features.commonfeatures.api.choosetoken.model.BalanceFilter
 import com.tangem.features.commonfeatures.api.choosetoken.model.TokenListUMData
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.choosetoken.model.ClickIntents
 import com.tangem.test.mock.MockAccounts
 import io.mockk.mockk

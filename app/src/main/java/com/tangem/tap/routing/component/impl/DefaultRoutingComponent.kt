@@ -7,6 +7,7 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.subscribe
+import com.tangem.core.res.R
 import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
@@ -67,7 +68,6 @@ import com.tangem.tap.routing.utils.PromoPageRouter
 import com.tangem.tap.routing.utils.recoverStack
 import com.tangem.tap.routing.utils.RootDeepLinkDispatcher
 import com.tangem.utils.logging.TangemLogger
-import com.tangem.wallet.R
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

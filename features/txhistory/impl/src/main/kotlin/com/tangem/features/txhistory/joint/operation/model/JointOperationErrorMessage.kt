@@ -6,7 +6,7 @@ import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed.Reason
 import com.tangem.utils.converter.Converter
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Dismissing the card tap shows nothing. A missing owner key is not a security refusal, so it takes the generic
@@ -21,21 +21,21 @@ internal class JointOperationErrorMessage(
     override fun convert(value: JointOperationSignError): DialogMessage? = when (value) {
         JointOperationSignError.UserCancelled, JointOperationSignError.Malicious -> null
         JointOperationSignError.OperationNotFound -> gone(
-            title = CoreUiR.string.joint_operation_completed_title,
-            message = CoreUiR.string.joint_operation_completed_subtitle,
+            title = CoreResR.string.joint_operation_completed_title,
+            message = CoreResR.string.joint_operation_completed_subtitle,
         )
         JointOperationSignError.ThresholdReached -> gone(
-            title = CoreUiR.string.joint_operation_threshold_reached_title,
-            message = CoreUiR.string.joint_operation_threshold_reached_subtitle,
+            title = CoreResR.string.joint_operation_threshold_reached_title,
+            message = CoreResR.string.joint_operation_threshold_reached_subtitle,
         )
         is JointOperationSignError.VerificationFailed -> when (value.reason) {
             Reason.OWNER_KEY_NOT_DERIVED -> generic()
             else -> DialogMessage(
-                title = resourceReference(CoreUiR.string.joint_operation_signing_blocked_title),
-                message = resourceReference(CoreUiR.string.joint_operation_signing_blocked_subtitle),
+                title = resourceReference(CoreResR.string.joint_operation_signing_blocked_title),
+                message = resourceReference(CoreResR.string.joint_operation_signing_blocked_subtitle),
                 firstActionBuilder = {
                     EventMessageAction(
-                        title = resourceReference(CoreUiR.string.common_support),
+                        title = resourceReference(CoreResR.string.common_support),
                         onClick = onSupportClick,
                     )
                 },
@@ -49,17 +49,17 @@ internal class JointOperationErrorMessage(
         title = resourceReference(title),
         message = resourceReference(message),
         firstActionBuilder = {
-            EventMessageAction(title = resourceReference(CoreUiR.string.common_got_it), onClick = {})
+            EventMessageAction(title = resourceReference(CoreResR.string.common_got_it), onClick = {})
         },
     )
 
     private fun generic() = DialogMessage(
-        title = resourceReference(CoreUiR.string.common_error),
-        message = resourceReference(CoreUiR.string.common_something_went_wrong),
+        title = resourceReference(CoreResR.string.common_error),
+        message = resourceReference(CoreResR.string.common_something_went_wrong),
     )
 
     private fun EventMessageAction.BuilderScope.closeAction() = EventMessageAction(
-        title = resourceReference(CoreUiR.string.common_close),
+        title = resourceReference(CoreResR.string.common_close),
         onClick = onDismissRequest,
     )
 }

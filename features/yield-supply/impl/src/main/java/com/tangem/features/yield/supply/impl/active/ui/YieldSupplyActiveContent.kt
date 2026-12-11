@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH4
 import com.tangem.core.ui.components.SpacerH8
@@ -42,9 +43,9 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.res.TangemThemeRedesign
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.active.entity.YieldSupplyActiveContentUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 /** The 16dp glyph from the design, grown to a tappable size without letting it widen the row. */
 private val INFO_ICON_SIZE = 16.dp
@@ -209,7 +210,7 @@ private fun CurrentApy(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_arrow_up_8),
+                        painter = painterResource(CoreUiR.drawable.ic_arrow_up_8),
                         tint = TangemTheme.colors3.text.accent.blue,
                         contentDescription = null,
                         modifier = Modifier
@@ -257,7 +258,7 @@ private fun YieldSupplyActiveMyFunds(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Image(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_aave_36),
+                imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_aave_36),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
@@ -394,7 +395,7 @@ private fun HighComissionInfoRow(title: TextReference, info: TextReference?, isH
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_token_info_24),
+                            painter = painterResource(CoreUiR.drawable.ic_token_info_24),
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                             tint = TangemTheme.colors3.text.accent.red,
@@ -434,7 +435,7 @@ private fun BoostRow(text: TextReference, onClick: () -> Unit, modifier: Modifie
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_gift_promo_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_gift_promo_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.accent.blue,
         )
@@ -447,7 +448,7 @@ private fun BoostRow(text: TextReference, onClick: () -> Unit, modifier: Modifie
                 .padding(start = 12.dp),
         )
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_chevron_right_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
             modifier = Modifier.size(20.dp),

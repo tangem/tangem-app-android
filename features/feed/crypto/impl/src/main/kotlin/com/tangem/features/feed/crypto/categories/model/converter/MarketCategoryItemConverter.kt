@@ -1,6 +1,6 @@
 package com.tangem.features.feed.crypto.categories.model.converter
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList

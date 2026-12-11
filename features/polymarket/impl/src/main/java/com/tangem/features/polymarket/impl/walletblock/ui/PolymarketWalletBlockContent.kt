@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.text.applyBladeBrush
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
@@ -36,7 +37,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import com.tangem.core.ui.R as CoreUiR

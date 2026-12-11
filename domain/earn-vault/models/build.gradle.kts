@@ -10,6 +10,7 @@ dependencies {
     // endregion
 
     // region Domain models
+    api(projects.domain.models)
     api(projects.domain.transaction.models)
     // endregion
 }

@@ -3,7 +3,7 @@ package com.tangem.features.marketing.impl.model
 import android.net.Uri
 import arrow.core.getOrElse
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference

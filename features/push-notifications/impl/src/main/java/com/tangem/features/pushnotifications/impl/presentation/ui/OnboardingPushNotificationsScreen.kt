@@ -8,6 +8,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.tangem.common.ui.onboarding.OnboardingShowcase
 import com.tangem.common.ui.onboarding.OnboardingShowcaseHeroIcon
 import com.tangem.common.ui.onboarding.OnboardingShowcaseItem
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -17,9 +18,9 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_bell_20
 import com.tangem.core.ui.res.generated.icons.ic_star_20
 import com.tangem.core.ui.utils.requestPermission
-import com.tangem.feature.pushnotifications.impl.R
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnboardingPushNotificationsScreen(
@@ -59,7 +60,7 @@ internal fun OnboardingPushNotificationsScreen(
         modifier = modifier.navigationBarsPadding(),
         hero = {
             OnboardingShowcaseHeroIcon(
-                iconRes = R.drawable.ic_notification_56,
+                iconRes = CoreUiR.drawable.ic_notification_56,
                 tint = TangemTheme.colors3.icon.tertiary,
             )
         },

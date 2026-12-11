@@ -9,6 +9,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.polymarket.model.PolymarketEvent
@@ -18,7 +19,6 @@ import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.PolymarketUrlBuilder
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
@@ -129,7 +129,12 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             positions.state.collect { if (uiState.value is PolymarketEventDetailsUM.Content) refreshContent() }
         }
         modelScope.launch {
-            liveQuotes.state.collect { if (uiState.value is PolymarketEventDetailsUM.Content) refreshContent() }
+            liveQuotes.state.collect {
+                if (uiState.value is PolymarketEventDetailsUM.Content) {
+                    if (isResumed) updateChart(isRestUpdate = false)
+                    refreshContent()
+                }
+            }
         }
         load()
     }
@@ -222,9 +227,18 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             redirectToOwnScreen()
             return
         }
-        chartController.update(loaded)
         updateLiveSources()
+        updateChart(isRestUpdate = true)
         refreshContent()
+    }
+
+    private fun updateChart(isRestUpdate: Boolean) {
+        val loaded = event ?: return
+        chartController.update(
+            event = loaded,
+            quotes = if (isTrackingPositions()) liveQuotes.state.value else emptyMap(),
+            isRestUpdate = isRestUpdate,
+        )
     }
 
     private fun isTrackingPositions(): Boolean =

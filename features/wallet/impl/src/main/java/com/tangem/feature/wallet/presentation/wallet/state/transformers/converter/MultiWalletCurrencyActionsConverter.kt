@@ -1,6 +1,7 @@
 package com.tangem.feature.wallet.presentation.wallet.state.transformers.converter
 
 import com.tangem.common.ui.tokens.rendersActionAsEnabled
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.account.AccountId
@@ -9,13 +10,13 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletCurrencyActionsClickIntents
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.utils.isSingleWalletWithToken
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.isNullOrZero
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 internal class MultiWalletCurrencyActionsConverter(
     private val userWallet: UserWallet,
@@ -69,34 +70,34 @@ internal class MultiWalletCurrencyActionsConverter(
         when (actionsState) {
             is TokenActionsState.ActionState.Buy -> {
                 title = resourceReference(R.string.common_buy)
-                icon = R.drawable.ic_plus_24
+                icon = CoreUiR.drawable.ic_plus_24
                 action = { clickIntents.onBuyClick(accountId, cryptoCurrencyStatus, reason) }
             }
             is TokenActionsState.ActionState.Receive -> {
                 title = resourceReference(R.string.common_receive)
-                icon = R.drawable.ic_arrow_down_24
+                icon = CoreUiR.drawable.ic_arrow_down_24
                 action = { clickIntents.onReceiveClick(accountId, cryptoCurrencyStatus) }
             }
             is TokenActionsState.ActionState.Stake -> {
                 title = resourceReference(R.string.common_stake)
-                icon = R.drawable.ic_staking_24
+                icon = CoreUiR.drawable.ic_staking_24
                 action = unavailableAwareAction(reason) {
                     clickIntents.onStakeClick(accountId, cryptoCurrencyStatus, actionsState.option)
                 }
             }
             is TokenActionsState.ActionState.Sell -> {
                 title = resourceReference(R.string.common_sell)
-                icon = R.drawable.ic_currency_24
+                icon = CoreUiR.drawable.ic_currency_24
                 action = { clickIntents.onSellClick(cryptoCurrencyStatus, reason) }
             }
             is TokenActionsState.ActionState.Send -> {
                 title = resourceReference(R.string.common_send)
-                icon = R.drawable.ic_arrow_up_24
+                icon = CoreUiR.drawable.ic_arrow_up_24
                 action = { clickIntents.onSendClick(accountId, cryptoCurrencyStatus, reason) }
             }
             is TokenActionsState.ActionState.Swap -> {
                 title = resourceReference(R.string.swapping_swap_action)
-                icon = R.drawable.ic_exchange_horizontal_24
+                icon = CoreUiR.drawable.ic_exchange_horizontal_24
                 action = {
                     clickIntents.onSwapClick(
                         cryptoCurrencyStatus = cryptoCurrencyStatus,
@@ -107,22 +108,22 @@ internal class MultiWalletCurrencyActionsConverter(
             }
             is TokenActionsState.ActionState.CopyAddress -> {
                 title = resourceReference(R.string.common_copy_address)
-                icon = R.drawable.ic_copy_24
+                icon = CoreUiR.drawable.ic_copy_24
                 action = { clickIntents.onCopyAddressClick(accountId, cryptoCurrencyStatus) }
             }
             is TokenActionsState.ActionState.HideToken -> {
                 title = resourceReference(R.string.token_details_hide_token)
-                icon = R.drawable.ic_hide_24
+                icon = CoreUiR.drawable.ic_hide_24
                 action = { clickIntents.onHideTokensClick(accountId, cryptoCurrencyStatus) }
             }
             is TokenActionsState.ActionState.Analytics -> {
                 title = resourceReference(R.string.common_analytics)
-                icon = R.drawable.ic_analytics_24
+                icon = CoreUiR.drawable.ic_analytics_24
                 action = { clickIntents.onAnalyticsClick(cryptoCurrencyStatus) }
             }
             is TokenActionsState.ActionState.YieldMode -> {
                 title = resourceReference(R.string.yield_module_start_earning)
-                icon = R.drawable.ic_analytics_up_mini_24
+                icon = CoreUiR.drawable.ic_analytics_up_mini_24
                 action = unavailableAwareAction(reason) { /* no-op */ }
             }
         }

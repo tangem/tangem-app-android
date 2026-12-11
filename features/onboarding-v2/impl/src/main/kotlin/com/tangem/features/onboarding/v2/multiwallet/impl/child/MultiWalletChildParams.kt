@@ -2,6 +2,7 @@ package com.tangem.features.onboarding.v2.multiwallet.impl.child
 
 import com.tangem.common.card.Card.Manufacturer
 import com.tangem.common.card.FirmwareVersion
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent.Backup.AccessCodeSource
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.MultiWalletInnerNavigationState
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
@@ -43,3 +44,13 @@ class MultiWalletChildParams(
         }
     }
 }
+
+internal val MultiWalletChildParams.accessCodeSource: AccessCodeSource
+    get() = when (parentParams.mode) {
+        OnboardingMultiWalletComponent.Mode.AddBackup -> AccessCodeSource.WalletSettingsBackup
+        OnboardingMultiWalletComponent.Mode.Onboarding,
+        OnboardingMultiWalletComponent.Mode.ContinueFinalize,
+        is OnboardingMultiWalletComponent.Mode.UpgradeHotWallet,
+        is OnboardingMultiWalletComponent.Mode.AddressSync,
+        -> AccessCodeSource.Onboarding
+    }

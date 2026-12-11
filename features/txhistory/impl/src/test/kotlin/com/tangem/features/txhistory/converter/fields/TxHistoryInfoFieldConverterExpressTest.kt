@@ -7,6 +7,7 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.account.getResId
 import com.tangem.common.ui.account.getUiColor
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.ContentSubtitle
@@ -28,7 +29,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.Amount
 import com.tangem.domain.tokens.model.AmountType
 import com.tangem.domain.txhistory.model.ExpressTx
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TestContacts
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.features.txhistory.model.TxHistoryLookupContext

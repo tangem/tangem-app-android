@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.common.ui.tokens.toTokenIconState
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.flicker
@@ -33,11 +34,11 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_dots_horizontal_12
 import com.tangem.core.ui.res.generated.icons.ic_dots_horizontal_24
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.components.state.DonutSegmentColor
 import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
 import com.tangem.features.foryou.impl.entity.ForYouWalletGroupUM
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun ForYouPortfolioTokenListV2(items: ImmutableList<ForYouTokenListItemUM>, modifier: Modifier = Modifier) {
@@ -243,8 +244,8 @@ private fun TangemTokenRowUM.toAvatar(): TangemAvatar.UiState {
         is CurrencyIconState.CoinIcon -> iconState.url?.let { TangemAvatar.UiState.Asset(url = it) }
             ?: TangemAvatar.UiState.Asset(iconRes = iconState.fallbackResId)
         is CurrencyIconState.TokenIcon -> iconState.url?.let { TangemAvatar.UiState.Asset(url = it) }
-            ?: TangemAvatar.UiState.Asset(iconRes = R.drawable.ic_empty_64)
+            ?: TangemAvatar.UiState.Asset(iconRes = CoreUiR.drawable.ic_empty_64)
         null, is CurrencyIconState.Empty -> TangemAvatar.UiState.Icon(Icons.ic_dots_horizontal_12)
-        else -> TangemAvatar.UiState.Asset(iconRes = R.drawable.ic_empty_64)
+        else -> TangemAvatar.UiState.Asset(iconRes = CoreUiR.drawable.ic_empty_64)
     }
 }

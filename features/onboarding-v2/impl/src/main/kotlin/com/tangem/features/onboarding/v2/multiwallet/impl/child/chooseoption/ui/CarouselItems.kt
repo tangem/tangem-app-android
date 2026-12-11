@@ -1,8 +1,8 @@
 package com.tangem.features.onboarding.v2.multiwallet.impl.child.chooseoption.ui
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.onboarding.v2.impl.R
 
 internal val CarouselItems = listOf(
     CarouselItem(

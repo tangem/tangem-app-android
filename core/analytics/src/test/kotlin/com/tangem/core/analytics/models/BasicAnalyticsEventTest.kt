@@ -38,6 +38,11 @@ internal class BasicAnalyticsEventTest {
             expectedParams = mapOf("Source" to "Access Code"),
         ),
         RequestSupportModel(
+            name = "Forgot access code screens",
+            create = { Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.AccessCodeRecovery) },
+            expectedParams = mapOf("Source" to "Access Code Recovery"),
+        ),
+        RequestSupportModel(
             name = "Pay Source ID with destination",
             create = { Basic.ButtonSupport(sourceId = "kyc_rejected_popup", destination = "desk") },
             expectedParams = mapOf("Source" to "kyc_rejected_popup", "Destination" to "desk"),

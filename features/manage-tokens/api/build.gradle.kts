@@ -26,6 +26,7 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
+    implementation(projects.core.res)
 
     /* Compose */
     implementation(deps.compose.runtime)

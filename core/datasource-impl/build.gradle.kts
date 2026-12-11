@@ -1,11 +1,9 @@
 import com.tangem.plugin.configuration.configurations.EnvironmentConfigGenerator
-import com.tangem.plugin.configuration.configurations.extension.kaptForObfuscatingVariants
 import com.tangem.plugin.configuration.model.BuildType
 
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.ksp)
@@ -57,7 +55,7 @@ dependencies {
 
     // region DI
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region Kotlin
@@ -81,7 +79,6 @@ dependencies {
     api(deps.retrofit)
     api(deps.retrofit.moshi)
     implementation(deps.retrofit.kotlinxSerialization)
-    kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
     // endregion
 
     // region Other libraries

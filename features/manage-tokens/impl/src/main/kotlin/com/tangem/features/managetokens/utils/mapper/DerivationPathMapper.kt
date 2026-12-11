@@ -1,11 +1,11 @@
 package com.tangem.features.managetokens.utils.mapper
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.network.Network
 import com.tangem.features.managetokens.entity.customtoken.SelectedNetwork
 import com.tangem.features.managetokens.entity.item.DerivationPathUM
-import com.tangem.features.managetokens.impl.R
 
 internal fun Network.toDerivationPathModel(
     isSelected: Boolean,

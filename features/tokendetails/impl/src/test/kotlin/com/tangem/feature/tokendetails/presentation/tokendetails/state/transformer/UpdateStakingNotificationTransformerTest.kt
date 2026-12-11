@@ -348,19 +348,67 @@ class UpdateStakingNotificationTransformerTest {
         assertThat(rate).isEqualTo(BigDecimal("0.0135").format { percent() })
     }
 
-    private fun stakeKitOption(validators: List<Yield.Validator>): StakingOption.StakeKit {
+    @Test
+    fun `GIVEN active stake at a jailed validator WHEN transform THEN subtitle shows jailed validator rate`() {
+        // Arrange
+        val jailedAddress = "pool_jailed"
+        val status = buildStatus(
+            networkRawId = "cardano",
+            symbol = "ADA",
+            isCoin = true,
+            stakingBalance = stakeKitBalance(
+                staked = BigDecimal("100"),
+                rewards = BigDecimal("5"),
+                validatorAddress = jailedAddress,
+            ),
+        )
+        val active = validator(address = "pool_other", apr = BigDecimal("0.0179"))
+        val jailed = validator(
+            address = jailedAddress,
+            apr = BigDecimal("0.0135"),
+            status = Yield.Validator.ValidatorStatus.JAILED,
+        )
+        val transformer = createTransformer(
+            availability = StakingAvailability.Available(
+                option = stakeKitOption(validators = listOf(active), allValidators = listOf(active, jailed)),
+            ),
+            entryInfo = StakingEntryInfo(tokenSymbol = "ADA"),
+            status = status,
+        )
+
+        // Act
+        val result = transformer.transform(initialState())
+
+        // Assert
+        val content = result.earnBlockState as EarnBlockUM.Content
+        val subtitle = content.subtitleUM as EarnBlockUM.SubtitleUM.Text
+        val rateLabel = (subtitle.text as TextReference.Combined).refs.data.first() as TextReference.Combined
+        val rate = (rateLabel.refs.data.first() as TextReference.Str).value
+        assertThat(rate).isEqualTo(BigDecimal("0.0135").format { percent() })
+    }
+
+    private fun stakeKitOption(
+        validators: List<Yield.Validator>,
+        allValidators: List<Yield.Validator> = validators,
+    ): StakingOption.StakeKit {
         val yield = mockk<Yield>(relaxed = true) {
             every { this@mockk.validators } returns validators
+            every { this@mockk.allValidators } returns allValidators
             every { preferredValidators } returns validators.filter { it.isPreferred }
+            every { rewardType } returns RewardType.APR
         }
         return mockk(relaxed = true) {
             every { this@mockk.yield } returns yield
         }
     }
 
-    private fun validator(address: String, apr: BigDecimal): Yield.Validator = Yield.Validator(
+    private fun validator(
+        address: String,
+        apr: BigDecimal,
+        status: Yield.Validator.ValidatorStatus = Yield.Validator.ValidatorStatus.ACTIVE,
+    ): Yield.Validator = Yield.Validator(
         address = address,
-        status = Yield.Validator.ValidatorStatus.ACTIVE,
+        status = status,
         name = address,
         rewardInfo = RewardInfo(rate = apr, type = RewardType.APR),
         isPreferred = true,

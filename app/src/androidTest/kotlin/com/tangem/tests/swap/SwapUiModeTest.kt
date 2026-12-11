@@ -7,7 +7,7 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.scenarios.openSwapAmountScreen
 import com.tangem.scenarios.switchSwapMode
 import com.tangem.screens.onSwapTokenScreen

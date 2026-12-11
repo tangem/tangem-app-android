@@ -22,7 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.small.TangemIconButton
 import com.tangem.core.ui.components.fields.SimpleTextField
 import com.tangem.core.ui.components.icons.identicon.IdentIcon
@@ -36,6 +36,7 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SendAddressScreenTestTags
 import com.tangem.core.ui.utils.DEFAULT_ANIMATION_DURATION
 import kotlinx.coroutines.delay
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * * [Design Reference](https://www.figma.com/file/14ISV23YB1yVW1uNVwqrKv/Android?type=design&node-id=2100-826&mode=design&t=IQ5lBJEkFGU4WSvi-4)
@@ -169,7 +170,7 @@ private fun QrButton(visible: Boolean, onQrCodeClick: () -> Unit, modifier: Modi
         modifier = modifier,
     ) {
         TangemIconButton(
-            iconRes = R.drawable.ic_scan_16,
+            iconRes = CoreUiR.drawable.ic_scan_16,
             onClick = onQrCodeClick,
             background = TangemTheme.colors3.bg.tertiary,
             iconTint = TangemTheme.colors3.text.primary,

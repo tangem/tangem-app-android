@@ -8,16 +8,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheetTitle
 import com.tangem.core.ui.decompose.ComposableModularContentComponent
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.subcomponents.feepolicy.ui.YieldSupplyFeePolicyContent
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.res.R as CoreResR
 
 internal class YieldSupplyFeePolicyComponent(
     private val appComponentContext: AppComponentContext,
@@ -45,7 +46,7 @@ internal class YieldSupplyFeePolicyComponent(
     @Composable
     override fun Footer() {
         SecondaryButton(
-            text = stringResourceSafe(R.string.common_got_it),
+            text = stringResourceSafe(CoreResR.string.common_got_it),
             onClick = params.callback::onBackClick,
             modifier = Modifier
                 .fillMaxWidth()

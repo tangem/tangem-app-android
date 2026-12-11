@@ -1,11 +1,11 @@
 package com.tangem.features.addressbook.editcontact.state.transformers
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
 import com.tangem.features.addressbook.editcontact.ui.state.EditContactUM
-import com.tangem.features.addressbook.impl.R
 import com.tangem.utils.transformer.Transformer
 
 internal class UpdateSaveButtonTransformer(

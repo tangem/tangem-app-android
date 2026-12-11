@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -315,7 +316,7 @@ internal class JointAccountMembersModel @Inject constructor(
         clipboardManager.setText(text = address, isSensitive = false)
         uiMessageSender.send(
             SnackbarMessage(
-                message = resourceReference(CoreUiR.string.wallet_notification_address_copied),
+                message = resourceReference(CoreResR.string.wallet_notification_address_copied),
                 startIconId = CoreUiR.drawable.ic_check_24,
             ),
         )
@@ -378,7 +379,7 @@ internal class JointAccountMembersModel @Inject constructor(
                 if (error is JointAccountInviteIssueError.Failed) {
                     analyticsEventHandler.send(JointAccountError(source = ErrorSource.Invite, cause = error.cause))
                     uiMessageSender.send(
-                        SnackbarMessage(message = resourceReference(CoreUiR.string.common_unknown_error)),
+                        SnackbarMessage(message = resourceReference(CoreResR.string.common_unknown_error)),
                     )
                 }
             }

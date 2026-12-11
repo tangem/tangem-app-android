@@ -9,6 +9,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
+import com.tangem.features.onboarding.v2.multiwallet.impl.child.accessCodeSource
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.sdk.api.BackupServiceProvider
@@ -42,7 +43,8 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
     val onDismiss = MutableSharedFlow<Unit>()
 
     init {
-        analyticsHandler.send(OnboardingEvent.Backup.SettingAccessCodeStarted())
+        analyticsHandler.send(OnboardingEvent.Backup.CreateAccessCodeScreenOpened(params.accessCodeSource))
+        analyticsHandler.send(OnboardingEvent.Backup.SettingAccessCodeStarted(params.accessCodeSource))
 
         params.multiWalletState.update {
             it.copy(accessCode = null)

@@ -20,11 +20,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.conditional
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.feature.wallet.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Hint above the markets bottom sheet suggesting to pull it up to add tokens.
@@ -67,7 +68,7 @@ internal fun MarketsHint(isVisible: Boolean, modifier: Modifier = Modifier, obst
         )
         Icon(
             modifier = Modifier.size(size = 24.dp),
-            painter = painterResource(id = R.drawable.ic_chevron_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_chevron_24),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
         )

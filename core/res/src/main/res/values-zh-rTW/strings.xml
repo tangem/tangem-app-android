@@ -1622,18 +1622,19 @@
   <string name="money_account_main_status_dialog_failed_title">無法啟用您的帳戶</string>
   <string name="money_account_main_status_dialog_hide_account">從首頁隱藏帳戶</string>
   <string name="money_account_main_status_dialog_join_waitlist">加入候補名單</string>
-  <string name="money_account_main_status_dialog_not_started_description">使用您專屬的美國帳戶資訊接收 ACH 轉帳。餘額獨立，您的卡片維持不變。通常 2 天內即可開通。</string>
+  <string name="money_account_main_status_dialog_not_started_description">使用您專屬的美國帳戶資訊接收 ACH 轉帳。餘額獨立，您的卡片維持不變。</string>
   <string name="money_account_main_status_dialog_not_started_terms_link">Tangem Pay 虛擬帳戶條款</string>
   <string name="money_account_main_status_dialog_not_started_terms_notice">點擊「啟用」即表示您同意\n%s</string>
   <string name="money_account_main_status_dialog_verification_declined_description">很抱歉，根據您提供的資訊，我們無法驗證您的身分</string>
   <string name="money_account_main_status_dialog_verification_declined_title">我們無法驗證您的身分</string>
-  <string name="money_account_main_status_dialog_verification_description">通常需要幾分鐘。您可以在下方查看狀態</string>
+  <string name="money_account_main_status_dialog_verification_description">通常需要幾分鐘</string>
   <string name="money_account_main_status_dialog_verification_title">正在驗證您的身分</string>
   <string name="money_account_main_status_dialog_view_status">查看狀態</string>
   <string name="money_account_main_status_failed">失敗</string>
   <string name="money_account_main_status_verification">身分驗證進行中…</string>
   <string name="money_account_main_status_yield_mode_disabled">收益模式已停用</string>
   <string name="money_account_main_status_yield_mode_enabled">收益模式已啟用</string>
+  <string name="money_account_menu_item_terms">條款</string>
   <string name="money_account_onboarding_currency_card_caption">帳戶幣別</string>
   <string name="money_account_onboarding_description">像一般銀行帳戶一樣使用。但由加密資產驅動，並完全由您掌控。</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay 不是銀行。帳戶資訊由 SSB Bank 提供。資金以 USDC 形式持有，而非作為存款存放於 SSB Bank。USDC 不受 FDIC 保險保障。</string>
@@ -1642,7 +1643,7 @@
   <string name="money_account_onboarding_fees_notice">不支援 SWIFT 轉帳。如果您發起 SWIFT 轉帳，款項將被退回</string>
   <string name="money_account_onboarding_fees_provider">服務提供方</string>
   <string name="money_account_onboarding_fees_title">費用</string>
-  <string name="money_account_onboarding_secondary_button">條款與費用</string>
+  <string name="money_account_onboarding_secondary_button">條款</string>
   <string name="money_account_onboarding_success_title">正在開設您的美元帳戶</string>
   <string name="money_account_onboarding_terms_link">服務條款</string>
   <string name="money_account_onboarding_terms_notice">使用本服務即表示您同意服務提供方的%1$s</string>
@@ -1722,6 +1723,8 @@
   <string name="no_account_polkadot">目標帳戶未激活。發送 %s 或更多以激活帳戶</string>
   <string name="no_account_send_to_create">要創建帳戶，請將資金發送到此地址</string>
   <string name="no_trustline_xlm_asset">目標帳戶沒有用於發送資產的 trustline</string>
+  <string name="offramp_usd_account_activation_description">使用您專屬的美國帳戶資訊接收 ACH 轉帳。餘額獨立，您的卡片維持不變。</string>
+  <string name="offramp_usd_account_activation_title">啟用美元帳戶</string>
   <string name="onboarding_access_code_feature_1_description">設定單一存取碼以保護您的所有裝置。</string>
   <string name="onboarding_access_code_feature_1_title">保護</string>
   <string name="onboarding_access_code_feature_2_description">您可以稍後在每張卡上設置單獨的訪問密碼</string>
@@ -3061,6 +3064,7 @@
     <item quantity="other">%d 個帳戶</item>
   </plurals>
   <string name="tangempay_main_group_title">Pay</string>
+  <string name="tangempay_main_name">卡片</string>
   <string name="tangempay_main_select_plan">選擇方案</string>
   <string name="tangempay_maximum_cards_issued_description">註銷一張卡片即可新增卡片</string>
   <string name="tangempay_maximum_cards_issued_for_plan_description">升級方案以取得更多卡片</string>
@@ -3153,7 +3157,7 @@
   <string name="tangempay_other_networks_subtitle">然後以 1:1 匯率、零手續費兌換到支付帳戶</string>
   <string name="tangempay_other_networks_title">在任意鏈上將 USDT/USDC 傳送至您的 Tangem 錢包</string>
   <string name="tangempay_pay_support">客服</string>
-  <string name="tangempay_payment_account">付款帳戶</string>
+  <string name="tangempay_payment_account">卡片</string>
   <string name="tangempay_payment_account_sync_needed">工作階段已過期</string>
   <string name="tangempay_pin_validation_error_message">無效 PIN 碼：請避免使用連續或重複的號碼</string>
   <string name="tangempay_plan_menu_subtitle">目前方案：%s</string>

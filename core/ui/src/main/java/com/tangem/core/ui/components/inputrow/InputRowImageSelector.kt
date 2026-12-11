@@ -30,6 +30,7 @@ import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import java.math.BigDecimal
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Input row component with selector
@@ -94,7 +95,7 @@ private fun InputRowImageSelectorPreview(
             modifier = Modifier.background(TangemTheme.colors3.bg.secondary),
             subtitle = data.subtitle,
             caption = combinedReference(
-                resourceReference(R.string.staking_details_apr),
+                resourceReference(CoreResR.string.staking_details_apr),
                 annotatedReference(
                     buildAnnotatedString {
                         append(" ")

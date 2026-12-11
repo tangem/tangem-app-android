@@ -50,7 +50,11 @@ internal class DefaultFeedComponentFactory @Inject constructor(
         return if (lockedType != null) {
             earnTypeComponentFactory.create(
                 context = context,
-                params = EarnTypeComponent.Params(type = lockedType, source = entry.source),
+                params = EarnTypeComponent.Params(
+                    type = lockedType,
+                    source = entry.source,
+                    shouldContinueInFeed = entry.shouldContinueInFeed,
+                ),
             )
         } else {
             feedEntryComponentFactory.create(

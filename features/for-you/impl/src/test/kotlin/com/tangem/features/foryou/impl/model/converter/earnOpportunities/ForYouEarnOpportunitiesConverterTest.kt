@@ -1,8 +1,8 @@
 package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
 import com.tangem.core.navigation.Route
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -550,6 +550,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
         // StakingIntegrationID.StakeKit, hitting the same enum-retransformation limitation.
         val yieldModel: Yield = mockk {
             every { validators } returns validatorList.toList()
+            every { allValidators } returns validatorList.toList()
             every { apy } returns BigDecimal("0.10")
             every { token } returns mockk()
             every { isAvailable } returns true

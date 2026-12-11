@@ -52,6 +52,7 @@ import com.tangem.utils.transformer.update
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 
 @Stable
 @ModelScoped
@@ -186,7 +187,7 @@ internal class TokenSummaryModel @Inject constructor(
         if (!forYouFeatureToggles.isTokenSummaryButtonEnabled || params.token.rawCurrencyId == null) return null
 
         return TokenSummaryButtonUM(
-            text = resourceReference(R.string.token_summary_go_to_token_summary_button),
+            text = resourceReference(CoreResR.string.token_summary_go_to_token_summary_button),
             onClick = ::openMarketData,
         )
     }

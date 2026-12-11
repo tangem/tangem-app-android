@@ -46,7 +46,6 @@ import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.EURC_BASE
@@ -92,7 +91,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
@@ -1120,7 +1119,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
             // Assert
             assertThat(lastMessageTitle()).isEqualTo(
-                resourceReference(CoreUiR.string.tangempay_card_details_withdraw_in_progress_title),
+                resourceReference(CoreResR.string.tangempay_card_details_withdraw_in_progress_title),
             )
             verify(exactly = 0) { router.push(any()) }
             model.onDestroy()
@@ -1156,7 +1155,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
 
             // Assert
             assertThat(lastMessageTitle()).isEqualTo(
-                resourceReference(CoreUiR.string.tangempay_service_unavailable_title),
+                resourceReference(CoreResR.string.tangempay_service_unavailable_title),
             )
             model.onDestroy()
         }
@@ -1237,7 +1236,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         )
 
         private fun provideBankSubtitleModels(): List<BankSubtitleModel> {
-            val usRailsSubtitle = resourceReference(R.string.tangempay_withdraw_hub_bank_section_subtitle)
+            val usRailsSubtitle = resourceReference(CoreResR.string.tangempay_withdraw_hub_bank_section_subtitle)
             return listOf(
                 BankSubtitleModel(BankWithdrawSourceAccount.Payment(userWalletId), expectedSubtitle = usRailsSubtitle),
                 BankSubtitleModel(moneySourceAccount, expectedSubtitle = usRailsSubtitle),
@@ -1348,7 +1347,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             // Assert
             assertThat(opened).isEmpty()
             assertThat(lastMessageTitle()).isEqualTo(
-                resourceReference(CoreUiR.string.tangempay_service_unavailable_title),
+                resourceReference(CoreResR.string.tangempay_service_unavailable_title),
             )
             model.onDestroy()
         }
@@ -1382,7 +1381,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             // Assert
             assertThat(opened).isEmpty()
             assertThat(lastMessageTitle()).isEqualTo(
-                resourceReference(CoreUiR.string.tangempay_service_unavailable_title),
+                resourceReference(CoreResR.string.tangempay_service_unavailable_title),
             )
             model.onDestroy()
         }
@@ -1391,7 +1390,7 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
     private fun verifyGenericErrorShown() {
         verify(exactly = 1) {
             uiMessageSender.send(
-                match<DialogMessage> { it.title == resourceReference(CoreUiR.string.common_something_went_wrong) },
+                match<DialogMessage> { it.title == resourceReference(CoreResR.string.common_something_went_wrong) },
             )
         }
     }

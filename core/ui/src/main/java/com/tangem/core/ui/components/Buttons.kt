@@ -18,6 +18,7 @@ import com.tangem.core.ui.components.buttons.common.*
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.res.R as CoreResR
 
 // region TextButton
 /**
@@ -315,7 +316,7 @@ fun HoldToConfirmButton(
     text: String,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
-    hintText: String = stringResourceSafe(R.string.common_tap_and_hold_hint),
+    hintText: String = stringResourceSafe(CoreResR.string.common_tap_and_hold_hint),
     enabled: Boolean = true,
     isLoading: Boolean = false,
     colors: ButtonColors = TangemButtonsDefaults.primaryButtonColors,

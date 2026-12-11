@@ -2,6 +2,7 @@ package com.tangem.features.staking.impl.presentation.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.crypto
@@ -9,7 +10,6 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.features.staking.api.StakingComponent
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.staking.MockStaking

@@ -2,10 +2,12 @@ package com.tangem.features.hotwallet.accesscode
 
 import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
+import com.tangem.common.core.TangemSdkError
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.PinTextColor
 import com.tangem.core.ui.event.consumedEvent
 import com.tangem.core.ui.event.triggeredEvent
@@ -26,13 +28,15 @@ import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.hotwallet.accesscode.entity.AccessCodeUM
-import com.tangem.features.hotwallet.impl.R
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.HotWalletId
+import com.tangem.hot.sdk.model.UnlockHotWallet
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.coroutines.saveIn
+import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -215,16 +219,22 @@ internal class AccessCodeModel @Inject constructor(
             return@coroutineScope
         }
 
-        params.callbacks.onAccessCodeUpdateStarted(params.userWalletId)
-
         val userWallet = getUserWalletUseCase(userWalletId)
             .getOrElse { error("User wallet with id $userWalletId not found") }
             .requireHotWallet()
 
+        val unlockHotWallet = getOrCreateContextualUnlock(userWallet.hotWalletId)
+        if (unlockHotWallet == null) {
+            resetAccessCode()
+            return@coroutineScope
+        }
+
         tryToAskForBiometry()
 
+        params.callbacks.onAccessCodeUpdateStarted(params.userWalletId)
+
         val settingCodeJob = launch(dispatchers.main) {
-            setCodeOperation(userWallet, accessCode)
+            setCodeOperation(userWallet, unlockHotWallet, accessCode)
             params.callbacks.onAccessCodeUpdated(params.userWalletId, accessCode)
         }.saveIn(settingCodeJobHolder)
 
@@ -232,20 +242,45 @@ internal class AccessCodeModel @Inject constructor(
     }
 
     /**
+     * The unlock made before this screen may be stored under another auth type: unlocking a password wallet with
+     * biometry enabled switches it to biometry. It may also be gone, cleared by the app lock. Then the user is asked
+     * to unlock the wallet again.
+     */
+    private suspend fun getOrCreateContextualUnlock(hotWalletId: HotWalletId): UnlockHotWallet? {
+        val existingUnlock = hotWalletId.allAuthTypeVariants()
+            .sortedByDescending { it == hotWalletId }
+            .firstNotNullOfOrNull { getHotWalletContextualUnlockUseCase(it).getOrNull() }
+
+        return existingUnlock ?: runSuspendCatching { hotWalletAccessor.unlockContextual(hotWalletId) }
+            .onFailure { error ->
+                if (error is TangemSdkError.UserCancelled) {
+                    TangemLogger.i("Unlock to set an access code was cancelled by the user")
+                } else {
+                    TangemLogger.e("Unable to unlock the hot wallet to set an access code", error)
+                }
+            }
+            .getOrNull()
+    }
+
+    private fun resetAccessCode() {
+        uiState.update { currentState ->
+            currentState.copy(
+                accessCode = "",
+                accessCodeColor = PinTextColor.Primary,
+                onAccessCodeChange = ::onAccessCodeChange,
+            )
+        }
+    }
+
+    /**
      * Set access code for hot wallet
      * !!! Be aware that order of operations is important here !!!
      */
-    private suspend fun setCodeOperation(userWallet: UserWallet.Hot, accessCode: String) {
-        val unlockHotWallet = getHotWalletContextualUnlockUseCase(userWallet.hotWalletId)
-            .getOrNull()
-            ?: run {
-                require(userWallet.hotWalletId.authType == HotWalletId.AuthType.NoPassword) {
-                    "Something went wrong. Hot wallet is locked and cannot be unlocked with NoAuth"
-                }
-
-                hotWalletAccessor.unlockContextual(userWallet.hotWalletId)
-            }
-
+    private suspend fun setCodeOperation(
+        userWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+        accessCode: String,
+    ) {
         val newHotWalletIdWithPass = tangemHotSdk.changeAuth(
             unlockHotWallet = unlockHotWallet,
             auth = HotAuth.Password(accessCode.toCharArray()),
@@ -261,7 +296,7 @@ internal class AccessCodeModel @Inject constructor(
             lockMethod = UserWalletsListRepository.LockMethod.AccessCode(accessCode.toCharArray()),
         )
 
-        if (walletsRepository.requireAccessCode().not() && canUseBiometryUseCase.strict()) {
+        val resultHotWalletId = if (walletsRepository.requireAccessCode().not() && canUseBiometryUseCase.strict()) {
             val newHotWalletIdWithBiometry = tangemHotSdk.changeAuth(
                 unlockHotWallet = unlockHotWallet,
                 auth = HotAuth.Biometry,
@@ -271,6 +306,9 @@ internal class AccessCodeModel @Inject constructor(
                 userWallet.copy(hotWalletId = newHotWalletIdWithBiometry),
                 canOverride = true,
             )
+            newHotWalletIdWithBiometry
+        } else {
+            newHotWalletIdWithPass
         }
 
         if (walletsRepository.useBiometricAuthentication()) {
@@ -280,8 +318,15 @@ internal class AccessCodeModel @Inject constructor(
             )
         }
 
-        clearHotWalletContextualUnlockUseCase(unlockHotWallet.walletId)
+        // The resulting id is kept unless it was the one used: the restored wallet sync opens its own unlock under it
+        // right after this, and the SDK clears an unlock asynchronously
+        unlockHotWallet.walletId.allAuthTypeVariants()
+            .filter { it == unlockHotWallet.walletId || it != resultHotWalletId }
+            .forEach { clearHotWalletContextualUnlockUseCase(it) }
     }
+
+    private fun HotWalletId.allAuthTypeVariants(): List<HotWalletId> =
+        HotWalletId.AuthType.entries.map { authType -> copy(authType = authType) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun tryToAskForBiometry() {

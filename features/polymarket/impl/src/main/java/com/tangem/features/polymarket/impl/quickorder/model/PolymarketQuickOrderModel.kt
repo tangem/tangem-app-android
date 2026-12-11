@@ -208,6 +208,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
                 val result = orderSubmitter.place(
                     prepared = prepared,
                     confirmedWith = confirmedWith,
+                    sessionKeySigning = buttonStyle.sessionKeySigning,
                     onKeyLost = buttonStyle::onSessionKeyLost,
                 )
                 if (result == null) {

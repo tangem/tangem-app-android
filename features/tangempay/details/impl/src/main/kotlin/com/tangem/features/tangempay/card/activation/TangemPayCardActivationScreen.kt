@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
@@ -48,7 +49,6 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.security.excludeFromAutofill
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.domain.tangempay.model.CARD_ACTIVATION_LAST_DIGITS_LENGTH
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.core.ui.R as CoreUiR
 
 private const val TABULAR_FIGURES_FEATURE = "tnum"
@@ -268,9 +268,9 @@ private fun CardArtwork(cardImageUrl: String?, modifier: Modifier = Modifier) {
             .data(cardImageUrl)
             .crossfade(true)
             .build(),
-        placeholder = painterResource(R.drawable.img_tangem_pay_card_placeholder),
-        error = painterResource(R.drawable.img_tangem_pay_card_placeholder),
-        fallback = painterResource(R.drawable.img_tangem_pay_card_placeholder),
+        placeholder = painterResource(CoreUiR.drawable.img_tangem_pay_card_placeholder),
+        error = painterResource(CoreUiR.drawable.img_tangem_pay_card_placeholder),
+        fallback = painterResource(CoreUiR.drawable.img_tangem_pay_card_placeholder),
         contentScale = ContentScale.FillBounds,
         contentDescription = null,
     )
@@ -327,7 +327,7 @@ private fun ActivationFooter(state: TangemPayCardActivationUM, modifier: Modifie
                 .testTag(TangemPayTestTags.CARD_ACTIVATION_CONTINUE_BUTTON),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_continue),
+            text = resourceReference(R.string.common_continue),
             isEnabled = state.isContinueEnabled,
             isLoading = state.isLoading,
             onClick = state.onContinueClick,

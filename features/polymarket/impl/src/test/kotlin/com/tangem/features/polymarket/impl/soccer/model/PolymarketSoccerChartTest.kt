@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.soccer.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketHistoryToken
@@ -15,7 +16,6 @@ import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbabilityChart
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketEventChartController
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketSoccerChartContent

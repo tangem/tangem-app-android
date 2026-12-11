@@ -2,11 +2,12 @@ package com.tangem.features.staking.impl.presentation.state
 
 import androidx.annotation.StringRes
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.*
 import com.tangem.domain.staking.model.CooldownPeriod
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.presentation.state.utils.toTextReference
+import com.tangem.core.ui.R as CoreUiR
 
 internal object StakingNotification {
 
@@ -18,7 +19,7 @@ internal object StakingNotification {
     ) : NotificationUM.Error(
         title = title,
         subtitle = subtitle,
-        iconResId = R.drawable.ic_alert_24,
+        iconResId = CoreUiR.drawable.ic_alert_24,
         buttonState = buttonState,
         onCloseClick = onCloseClick,
     ) {
@@ -54,7 +55,7 @@ internal object StakingNotification {
     ) : NotificationUM.Warning(
         title = title,
         subtitle = subtitle,
-        iconResId = R.drawable.img_attention_20,
+        iconResId = CoreUiR.drawable.img_attention_20,
         buttonsState = buttonsState,
         onCloseClick = onCloseClick,
     ) {

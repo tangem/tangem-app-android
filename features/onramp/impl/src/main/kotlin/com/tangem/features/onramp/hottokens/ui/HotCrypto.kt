@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastForEachIndexed
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.tokenlist.TokenListItem
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
 import com.tangem.core.ui.ds2.accountrow.Section
@@ -14,7 +15,6 @@ import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.onramp.hottokens.entity.HotCryptoUM
-import com.tangem.features.onramp.impl.R
 import kotlinx.collections.immutable.ImmutableList
 
 /**

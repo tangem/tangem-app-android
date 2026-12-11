@@ -12,6 +12,7 @@ android {
 dependencies {
     /** Core */
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.analytics)
     api(projects.core.decompose)
 

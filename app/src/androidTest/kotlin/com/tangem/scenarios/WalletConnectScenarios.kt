@@ -7,7 +7,7 @@ import com.tangem.common.constants.TestConstants
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_SHORT
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.setClipboardText
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.screens.onScanQrScreen
 import com.tangem.screens.onWalletConnectBottomSheet
 import com.tangem.screens.onWalletConnectDetailsBottomSheet

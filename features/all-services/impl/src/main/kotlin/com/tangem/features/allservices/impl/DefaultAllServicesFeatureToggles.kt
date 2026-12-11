@@ -38,6 +38,9 @@ internal class DefaultAllServicesFeatureToggles(
     override val isAllServicesEnabled: Boolean
         get() = isToggleEnabled && isTreatment
 
+    override val isPhaseTwoEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED)
+
     override suspend fun fetchAllServicesVariant() {
         if (isToggleEnabled) variantFetch.await()
     }

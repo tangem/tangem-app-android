@@ -574,6 +574,7 @@ Every `FeatureEntry` type and the factory bound to it with `@ClassKey`. A sealed
 | `tangem://redirect_sell` | `SellRedirectDeepLinkHandler` | `features:send:impl` | `SendFeatureEntry.Send` |
 | `tangem://referral` | `ReferralDeepLinkHandler` | `features:referral:impl` | `ReferralFeatureEntry` |
 | `tangem://sell` | `SellDeepLinkHandler` | `features:onramp:impl` | `OnrampFeatureEntry.Sell` |
+| `tangem://services` | `AllServicesDeepLinkHandler` | `features:all-services:impl` | `AllServicesFeatureEntry` |
 | `tangem://staking` | `StakingDeepLinkHandler` | `features:staking:impl` | `StakingFeatureEntry` |
 | `tangem://support` | `SupportDeepLinkHandler` | `features:usedesk:impl` | `UsedeskFeatureEntry` |
 | `tangem://survey` | `SurveyDeepLinkHandler` | `features:survey:impl` | `SurveyFeatureEntry.Survey` |

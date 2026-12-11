@@ -1,12 +1,12 @@
 package com.tangem.features.feed.crypto.categories.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.markets.MarketCategory
 import com.tangem.features.feed.crypto.categories.MarketCategorySelection
 import com.tangem.features.feed.crypto.categories.ui.state.FeaturedCategoriesUM
 import com.tangem.features.feed.crypto.categories.ui.state.FeaturedCategoryUM
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList
 

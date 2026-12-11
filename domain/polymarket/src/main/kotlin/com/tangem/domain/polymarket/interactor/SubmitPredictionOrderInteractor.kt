@@ -7,20 +7,30 @@ import arrow.core.right
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
+import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderResult
+import com.tangem.domain.polymarket.model.PredictionSignedOrder
+import com.tangem.domain.polymarket.model.PreparedSessionKeySigning
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
+import com.tangem.domain.polymarket.usecase.ConfirmPreparedSessionKeySigningUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderSigningRouteUseCase
 import com.tangem.domain.polymarket.usecase.PlacePredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketSessionKeyRefusedUseCase
+import com.tangem.domain.polymarket.usecase.SyncPredictionSharesBalanceUseCase
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
+@Suppress("LongParameterList")
 class SubmitPredictionOrderInteractor(
     private val signOrder: SignPredictionOrderInteractor,
     private val placeOrder: PlacePredictionOrderUseCase,
+    private val syncShares: SyncPredictionSharesBalanceUseCase,
     private val getSigningRoute: GetPredictionOrderSigningRouteUseCase,
+    private val confirmPreparedSigning: ConfirmPreparedSessionKeySigningUseCase,
     private val reportSessionKeyRefused: ReportPolymarketSessionKeyRefusedUseCase,
     private val operationRunner: PolymarketSessionKeyOperationRunner,
     private val clock: PolymarketServerClock,
@@ -33,6 +43,7 @@ class SubmitPredictionOrderInteractor(
     suspend operator fun invoke(
         request: PredictionSignRequest,
         preference: PredictionOrderSigningPreference,
+        prepared: PreparedSessionKeySigning? = null,
         onStep: (PredictionOrderSubmitStep) -> Unit = {},
     ): Either<PredictionSubmitOrderError, PredictionSubmittedOrder> = when (preference) {
         PredictionOrderSigningPreference.OWNER_ONLY -> submit(
@@ -40,19 +51,24 @@ class SubmitPredictionOrderInteractor(
             route = PredictionOrderSigningRoute.Owner,
             onStep = onStep,
         )
-        PredictionOrderSigningPreference.SESSION_KEY_ONLY -> submitWithSessionKey(request = request, onStep = onStep)
+        PredictionOrderSigningPreference.SESSION_KEY_ONLY -> submitWithSessionKey(
+            request = request,
+            prepared = prepared,
+            onStep = onStep,
+        )
     }
 
     private suspend fun submitWithSessionKey(
         request: PredictionSignRequest,
+        prepared: PreparedSessionKeySigning?,
         onStep: (PredictionOrderSubmitStep) -> Unit,
     ): Either<PredictionSubmitOrderError, PredictionSubmittedOrder> {
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
-        val route = getSigningRoute(addresses = request.addresses) as? PredictionOrderSigningRoute.Session
+        val route = sessionKeyRoute(request = request, prepared = prepared)
             ?: return PredictionSubmitOrderError.SessionKeyUnavailable.left()
 
         onStep(PredictionOrderSubmitStep.SIGNING)
-        val signedOrder = signOrder(request = request.copy(route = route)).getOrElse { failure ->
+        val signedOrder = signSyncingShares(request = request.copy(route = route)).getOrElse { failure ->
             if (!failure.isLocalSigningFailure()) return PredictionSubmitOrderError.NotSigned(failure).left()
 
             reportSessionKeyRefused(
@@ -76,7 +92,6 @@ class SubmitPredictionOrderInteractor(
         val result = placeOrder(
             addresses = request.addresses,
             signedOrder = signedOrder,
-            version = request.quote.version,
             route = route,
             closesAtMillis = request.closesAtMillis,
         ).getOrElse { error ->
@@ -93,6 +108,15 @@ class SubmitPredictionOrderInteractor(
         return PredictionSubmittedOrder(result = result, route = route).right()
     }
 
+    private suspend fun sessionKeyRoute(
+        request: PredictionSignRequest,
+        prepared: PreparedSessionKeySigning?,
+    ): PredictionOrderSigningRoute.Session? = if (prepared == null) {
+        getSigningRoute(addresses = request.addresses) as? PredictionOrderSigningRoute.Session
+    } else {
+        confirmPreparedSigning(prepared = prepared, addresses = request.addresses)
+    }
+
     private suspend fun submit(
         request: PredictionSignRequest,
         route: PredictionOrderSigningRoute,
@@ -100,21 +124,41 @@ class SubmitPredictionOrderInteractor(
     ): Either<PredictionSubmitOrderError, PredictionSubmittedOrder> {
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
 
+        val routedRequest = request.copy(route = route)
         onStep(PredictionOrderSubmitStep.SIGNING)
-        val signedOrder = signOrder(request = request.copy(route = route))
+        val signedOrder = signOrder(request = routedRequest)
             .getOrElse { failure -> return PredictionSubmitOrderError.NotSigned(failure).left() }
         if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
+        syncSharesOfSell(request = routedRequest)
 
         onStep(PredictionOrderSubmitStep.POSTING)
         return placeOrder(
             addresses = request.addresses,
             signedOrder = signedOrder,
-            version = request.quote.version,
             route = route,
             closesAtMillis = request.closesAtMillis,
         )
             .mapLeft { error -> error.toSubmitError(route = route) }
             .map { result -> PredictionSubmittedOrder(result = result, route = route) }
+    }
+
+    private suspend fun signSyncingShares(
+        request: PredictionSignRequest,
+    ): Either<PredictionOrderFailure, PredictionSignedOrder> = coroutineScope {
+        val sharesSync = async { syncSharesOfSell(request = request) }
+        signOrder(request = request)
+            .onLeft { sharesSync.cancel() }
+            .onRight { sharesSync.await() }
+    }
+
+    private suspend fun syncSharesOfSell(request: PredictionSignRequest) {
+        if (request.quoteRequest.side != PredictionOrderSide.SELL) return
+        syncShares(
+            addresses = request.addresses,
+            route = request.route,
+            tokenId = request.quoteRequest.assetId,
+            version = request.quote.version,
+        )
     }
 
     /** Signing can take as long as the user holds a card to the phone, so the clock is read again after it. */

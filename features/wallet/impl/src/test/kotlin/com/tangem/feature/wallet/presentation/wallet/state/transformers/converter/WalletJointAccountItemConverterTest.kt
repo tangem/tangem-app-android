@@ -2,6 +2,7 @@ package com.tangem.feature.wallet.presentation.wallet.state.transformers.convert
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.account.toAvatarState
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
 import com.tangem.core.ui.ds2.actionmessage.TangemActionMessage
 import com.tangem.core.ui.ds2.util.TangemPriceChange
@@ -25,7 +26,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.JointAccountStatusValue
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.feature.wallet.impl.R
 import com.tangem.test.mock.MockAccounts
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test

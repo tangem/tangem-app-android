@@ -26,6 +26,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.utils.StringsSigns
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 fun SelectorRowItem(
@@ -148,7 +149,7 @@ private fun RowScope.SelectorValueContent(
 private fun SelectorRowItemPreview() {
     TangemThemePreview {
         SelectorRowItem(
-            title = resourceReference(R.string.common_fee_selector_option_slow),
+            title = resourceReference(CoreResR.string.common_fee_selector_option_slow),
             iconRes = R.drawable.ic_tortoise_24,
             preDot = TextReference.Str("1000 ETH"),
             postDot = TextReference.Str("1000 $"),

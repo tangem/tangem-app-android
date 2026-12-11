@@ -1,7 +1,7 @@
 package com.tangem.features.onboarding.v2.addresssync.navigation
 
 import androidx.annotation.StringRes
-import com.tangem.features.onboarding.v2.impl.R
+import com.tangem.core.res.R
 
 internal enum class AddressSyncStep(val pageNumber: Int, @StringRes val stringId: Int?) {
     LOADING(pageNumber = 0, stringId = null),

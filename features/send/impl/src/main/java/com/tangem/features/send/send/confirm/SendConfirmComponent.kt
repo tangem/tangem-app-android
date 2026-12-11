@@ -18,6 +18,7 @@ import com.tangem.common.ui.navigationButtons.NavigationPrimaryButton
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.AppBarWithBackButtonAndIcon
 import com.tangem.core.ui.decompose.ComposableModularContentComponent
 import com.tangem.core.ui.extensions.TextReference
@@ -39,7 +40,6 @@ import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockCo
 import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelectorParams
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsComponent
 import com.tangem.features.send.common.ui.state.ConfirmUM
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.send.confirm.model.SendConfirmModel
 import com.tangem.features.send.send.confirm.ui.SendConfirmContent
 import com.tangem.features.send.send.ui.state.SendUM
@@ -48,6 +48,7 @@ import com.tangem.features.send.subcomponents.destination.DefaultSendDestination
 import com.tangem.features.send.subcomponents.notifications.DefaultSendNotificationsComponent
 import com.tangem.utils.extensions.orZero
 import kotlinx.coroutines.flow.*
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SendConfirmComponent(
     appComponentContext: AppComponentContext,
@@ -173,7 +174,7 @@ internal class SendConfirmComponent(
                 model.onBackClick()
                 router.pop()
             },
-            backIconRes = R.drawable.ic_back_24,
+            backIconRes = CoreUiR.drawable.ic_back_24,
             backgroundColor = TangemTheme.colors3.bg.primary,
             modifier = Modifier.height(56.dp),
         )

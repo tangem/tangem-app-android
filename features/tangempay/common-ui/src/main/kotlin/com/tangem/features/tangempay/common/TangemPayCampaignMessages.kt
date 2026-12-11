@@ -1,9 +1,10 @@
 package com.tangem.features.tangempay.common
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.R as CoreUiR
 
 object TangemPayCampaignMessages {
 
@@ -19,7 +20,7 @@ object TangemPayCampaignMessages {
     fun retryableErrorSnackbar(): SnackbarMessage {
         return SnackbarMessage(
             message = resourceReference(R.string.common_unknown_error),
-            startIconId = R.drawable.ic_alert_circle_24,
+            startIconId = CoreUiR.drawable.ic_alert_circle_24,
         )
     }
 }

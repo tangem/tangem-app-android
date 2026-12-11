@@ -1,8 +1,7 @@
 package com.tangem.feature.swap.converters
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.CollectiblesAccountError
@@ -42,7 +41,7 @@ internal class CollectiblesTransferErrorConverterTest {
         dialog.onDismissRequest()
 
         // Assert
-        assertThat(dialog.firstAction.title).isEqualTo(resourceReference(CoreUiR.string.common_ok))
+        assertThat(dialog.firstAction.title).isEqualTo(resourceReference(CoreResR.string.common_ok))
         assertThat(dismissCount).isEqualTo(1)
     }
 
@@ -59,27 +58,27 @@ internal class CollectiblesTransferErrorConverterTest {
     private fun provideTestModels() = listOf(
         ErrorModel(
             error = CollectiblesAccountError.MaybeSent(txHash = null),
-            expectedMessage = resourceReference(R.string.collectibles_withdraw_transfer_error_maybe_sent),
+            expectedMessage = resourceReference(CoreResR.string.collectibles_withdraw_transfer_error_maybe_sent),
         ),
         ErrorModel(
             error = vault(GachaVaultError.SponsorUnavailable),
-            expectedMessage = resourceReference(R.string.gasless_solana_error_unavailable),
+            expectedMessage = resourceReference(CoreResR.string.gasless_solana_error_unavailable),
         ),
         ErrorModel(
             error = vault(GachaVaultError.SponsorRateLimited),
-            expectedMessage = resourceReference(R.string.collectibles_withdraw_transfer_error_rate_limited),
+            expectedMessage = resourceReference(CoreResR.string.collectibles_withdraw_transfer_error_rate_limited),
         ),
         ErrorModel(
             error = vault(GachaVaultError.TransactionExpired),
-            expectedMessage = resourceReference(R.string.collectibles_withdraw_transfer_error_expired),
+            expectedMessage = resourceReference(CoreResR.string.collectibles_withdraw_transfer_error_expired),
         ),
         ErrorModel(
             error = vault(GachaVaultError.SponsorRejected(reason = "SOLANA_SIMULATION_FAILED")),
-            expectedMessage = resourceReference(CoreUiR.string.common_unknown_error),
+            expectedMessage = resourceReference(CoreResR.string.common_unknown_error),
         ),
         ErrorModel(
             error = CollectiblesAccountError.SessionKeyNotProvisioned,
-            expectedMessage = resourceReference(CoreUiR.string.common_unknown_error),
+            expectedMessage = resourceReference(CoreResR.string.common_unknown_error),
         ),
     )
 

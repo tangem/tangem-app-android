@@ -5,7 +5,7 @@ import androidx.compose.ui.test.hasAnyDescendant as withAnyDescendant
 import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.TransactionSuccessScreenTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen

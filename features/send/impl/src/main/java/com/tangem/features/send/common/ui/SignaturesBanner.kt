@@ -6,12 +6,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.tangem.common.ui.cosign.CosignRequestBanner
 import com.tangem.common.ui.cosign.CosignRequestBannerUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.send.common.ui.state.SendSignaturesUM
-import com.tangem.features.send.impl.R
 
 @Composable
 internal fun SignaturesBanner(signaturesUM: SendSignaturesUM, modifier: Modifier = Modifier) {

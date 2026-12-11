@@ -34,6 +34,7 @@ import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 private const val DISABLED_ICON_ALPHA = 0.4f
 
@@ -284,7 +285,7 @@ private class ProviderChooseCryptoPreviewProvider : PreviewParameterProvider<Pro
                 isSelected = true,
                 labelUM = ProviderChooseUM.LabelUM.Info(
                     auditLabelUM = AuditLabelUM(
-                        text = resourceReference(R.string.express_provider_best_rate),
+                        text = resourceReference(CoreResR.string.express_provider_best_rate),
                         type = AuditLabelUM.Type.Info,
                     ),
                 ),
@@ -295,7 +296,7 @@ private class ProviderChooseCryptoPreviewProvider : PreviewParameterProvider<Pro
                 infoText = stringReference("1 799,12 POL"),
                 iconUrl = "",
                 extraUM = ProviderChooseUM.ExtraUM.Action(
-                    text = resourceReference(R.string.express_provider_permission_needed),
+                    text = resourceReference(CoreResR.string.express_provider_permission_needed),
                 ),
                 isSelected = false,
                 labelUM = ProviderChooseUM.LabelUM.Text(
@@ -308,7 +309,7 @@ private class ProviderChooseCryptoPreviewProvider : PreviewParameterProvider<Pro
                 infoText = stringReference("1 799,12 POL"),
                 iconUrl = "",
                 extraUM = ProviderChooseUM.ExtraUM.Error(
-                    text = resourceReference(R.string.express_provider_min_amount, wrappedList("1 POL")),
+                    text = resourceReference(CoreResR.string.express_provider_min_amount, wrappedList("1 POL")),
                 ),
                 isSelected = false,
                 labelUM = ProviderChooseUM.LabelUM.Text(

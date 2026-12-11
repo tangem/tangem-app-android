@@ -4,9 +4,9 @@ import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.account.Account
-import com.tangem.feature.swap.presentation.R
 
 internal fun accountCardTitle(account: Account?, isAccountsMode: Boolean, isFromCard: Boolean): AccountTitleUM {
     val (prefix, placeholder) = if (isFromCard) {

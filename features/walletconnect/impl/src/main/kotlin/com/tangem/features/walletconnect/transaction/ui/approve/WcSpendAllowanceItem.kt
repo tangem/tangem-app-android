@@ -12,15 +12,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import com.tangem.features.walletconnect.impl.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.walletconnect.transaction.entity.approve.WcSpendAllowanceUM
 import com.tangem.features.walletconnect.transaction.ui.common.WcSmallTitleItem
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WcSpendAllowanceItem(
@@ -84,7 +85,7 @@ internal fun WcSpendAllowanceItem(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_edit_new_12),
+                    painter = painterResource(id = CoreUiR.drawable.ic_edit_new_12),
                     contentDescription = null,
                     tint = TangemTheme.colors3.icon.secondary,
                 )

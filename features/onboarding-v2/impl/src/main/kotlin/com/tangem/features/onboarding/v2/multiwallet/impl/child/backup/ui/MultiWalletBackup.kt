@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.BasicDialog
 import com.tangem.core.ui.components.DialogButtonUM
 import com.tangem.core.ui.components.PrimaryButton
@@ -19,8 +20,8 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.backup.ui.state.MultiWalletBackupUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun MultiWalletBackup(state: MultiWalletBackupUM, modifier: Modifier = Modifier) {
@@ -86,7 +87,7 @@ private fun ColumnScope.Content(state: MultiWalletBackupUM) {
         modifier = Modifier
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
             .fillMaxWidth(),
-        iconResId = R.drawable.ic_tangem_24,
+        iconResId = CoreUiR.drawable.ic_tangem_24,
         enabled = state.isAddBackupButtonEnabled,
         showProgress = state.isAddBackupButtonLoading,
         text = stringResourceSafe(R.string.onboarding_button_add_backup_card),

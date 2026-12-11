@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.tangem.common.ui.account.PortfolioSelectRowV3
 import com.tangem.common.ui.account.PortfolioSelectUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.row.*
@@ -34,7 +35,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.*
-import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.model.*
 
 private val CardShape = RoundedCornerShape(24.dp)

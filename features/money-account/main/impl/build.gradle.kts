@@ -3,7 +3,7 @@ plugins {
     alias(deps.plugins.kotlin.android)
     alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.serialization)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -20,6 +20,7 @@ dependencies {
     api(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /** Domain */
@@ -30,6 +31,7 @@ dependencies {
     implementation(projects.domain.models)
     implementation(projects.domain.moneyAccount)
     implementation(projects.domain.moneyAccount.models)
+    implementation(projects.domain.tangempay.models)
     implementation(projects.domain.wallets)
     implementation(projects.domain.wallets.models)
 
@@ -57,7 +59,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.test.core)

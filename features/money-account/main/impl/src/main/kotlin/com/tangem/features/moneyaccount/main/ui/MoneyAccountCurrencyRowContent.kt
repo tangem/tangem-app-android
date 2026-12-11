@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.text.applyBladeBrush
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
@@ -34,7 +35,6 @@ import com.tangem.core.ui.res.generated.icons.ic_cloud_exclamation_20
 import com.tangem.core.ui.test.MoneyAccountTestTags
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
-import com.tangem.features.moneyaccount.main.impl.R
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountCurrencyAppearanceConverter
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
 import com.tangem.utils.StringsSigns.DASH_SIGN

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.common.ui.onboarding.OnboardingShowcase
@@ -16,9 +17,9 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_lock_20
 import com.tangem.core.ui.res.generated.icons.ic_scan_face_20
-import com.tangem.features.biometry.R
 import com.tangem.features.biometry.impl.ui.state.AskBiometryUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnboardingAskBiometry(state: AskBiometryUM, modifier: Modifier = Modifier) {
@@ -45,7 +46,7 @@ internal fun OnboardingAskBiometry(state: AskBiometryUM, modifier: Modifier = Mo
         modifier = modifier,
         hero = {
             OnboardingShowcaseHeroIcon(
-                iconRes = R.drawable.ic_fingerprint_24,
+                iconRes = CoreUiR.drawable.ic_fingerprint_24,
                 tint = TangemTheme.colors3.icon.secondary,
             )
         },

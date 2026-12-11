@@ -105,7 +105,7 @@ internal class DefaultResolveYieldModePromoUseCase @Inject constructor() : Resol
     }
 
     private fun EarnToken.toOffer(tokensCount: Int): YieldModePromoOffer? {
-        val apyPercent = apy.toBigDecimalOrNull()?.movePointRight(2)?.takeIf { it.signum() > 0 } ?: return null
+        val apyPercent = apy?.toBigDecimalOrNull()?.movePointRight(2)?.takeIf { it.signum() > 0 } ?: return null
 
         return YieldModePromoOffer(
             apy = apyPercent.toShownScale(),

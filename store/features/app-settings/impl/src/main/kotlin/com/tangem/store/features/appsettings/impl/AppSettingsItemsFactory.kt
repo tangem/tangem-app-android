@@ -1,11 +1,12 @@
 package com.tangem.store.features.appsettings.impl
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.apptheme.model.AppThemeMode
 import com.tangem.store.features.appsettings.impl.AppSettingsScreenState.Item
+import com.tangem.core.ui.R as CoreUiR
 
 internal class AppSettingsItemsFactory {
 
@@ -14,7 +15,7 @@ internal class AppSettingsItemsFactory {
             id = ID_ENROLL_BIOMETRICS_CARD,
             title = resourceReference(R.string.app_settings_enable_biometrics_title),
             description = resourceReference(R.string.app_settings_enable_biometrics_description),
-            iconResId = R.drawable.ic_alert_circle_24,
+            iconResId = CoreUiR.drawable.ic_alert_circle_24,
             onClick = onClick,
         )
     }

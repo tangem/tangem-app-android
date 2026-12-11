@@ -1,12 +1,13 @@
 package com.tangem.features.tangempay.common.session
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_warning_20_filled
+import com.tangem.core.ui.R as CoreUiR
 
 fun createRenewSessionBannerState(onRenewClick: () -> Unit, isColdWallet: Boolean): TangemMessageBanner.State =
     TangemMessageBanner.State(
@@ -17,7 +18,7 @@ fun createRenewSessionBannerState(onRenewClick: () -> Unit, isColdWallet: Boolea
             text = resourceReference(R.string.tangempay_sync_needed_button),
             onClick = onRenewClick,
             iconEnd = TangemIconUM.Icon(
-                iconRes = R.drawable.ic_tangem_24,
+                iconRes = CoreUiR.drawable.ic_tangem_24,
                 tintReference = { TangemTheme.colors3.icon.inverse },
             ).takeIf { isColdWallet },
         ),

@@ -42,7 +42,8 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
     data class SingleAsset(
         override val header: HeaderUM,
         override val isBalanceHidden: Boolean,
-        val amountBlock: AmountBlockUM,
+        /** `null` for an operation that moves no funds, such as switching Yield Mode of a joint account */
+        val amountBlock: AmountBlockUM?,
         val counterparty: CounterpartyUM?,
         val rows: ImmutableList<InfoRowUM>,
         /** Warning plaque under the amount block (currently: the unlimited-approval "High Risk" notice). */

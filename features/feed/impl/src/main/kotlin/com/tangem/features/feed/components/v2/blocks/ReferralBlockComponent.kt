@@ -15,6 +15,7 @@ import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -23,12 +24,12 @@ import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
 import com.tangem.features.feed.components.v2.blocks.model.ReferralBlockModel
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedPromoCard
 import com.tangem.features.feed.ui.v2.FeedPromoCardSkeleton
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Invitation into the referral programme, and the wallet chooser it opens when the programme is open to
@@ -120,7 +121,7 @@ private const val REFERRAL_AWARD = "$5"
 private fun ReferralIcon() {
     FeedBlockIconBadge(background = TangemTheme.colors3.bg.accent.red) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_gift_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_gift_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.staticDark,
             modifier = Modifier.size(size = 24.dp),
