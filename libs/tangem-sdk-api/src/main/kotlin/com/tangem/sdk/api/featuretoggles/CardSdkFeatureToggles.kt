@@ -8,4 +8,7 @@ package com.tangem.sdk.api.featuretoggles
 interface CardSdkFeatureToggles {
 
     val isNewUserCodeFlowsEnabled: Boolean
+
+    /** Once enabled, must never be disabled: access codes set with edge spaces could not be entered anymore. */
+    val isAccessCodeEdgeSpacesEnabled: Boolean
 }
