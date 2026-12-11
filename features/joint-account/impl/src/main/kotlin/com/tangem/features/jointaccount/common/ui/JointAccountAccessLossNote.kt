@@ -1,9 +1,9 @@
 package com.tangem.features.jointaccount.common.ui
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.jointaccount.impl.R
 
 internal fun jointAccountAccessLossNote(threshold: Int, total: Int): TextReference {
     val membersToLoseAccess = total - threshold + 1

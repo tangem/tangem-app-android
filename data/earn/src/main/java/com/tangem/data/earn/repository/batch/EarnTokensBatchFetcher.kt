@@ -13,12 +13,15 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.earn.model.EarnTokensListConfig
 import com.tangem.domain.earn.model.withVaultsIf
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
+import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.exception.EndOfPaginationException
 import com.tangem.pagination.fetcher.BatchFetcher
 import com.tangem.pagination.fetcher.DistinctPagesFilter
 import com.tangem.utils.coroutines.runSuspendCatching
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal class EarnTokensBatchFetcher(
@@ -27,11 +30,17 @@ internal class EarnTokensBatchFetcher(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val cryptoCurrencyFactory: CryptoCurrencyFactory,
     private val apyType: String,
+    private val vaultRowsLoader: EarnVaultRowsLoader,
 ) : BatchFetcher<EarnTokensListConfig, List<EarnTokenWithCurrency>> {
 
     private val state: MutableStateFlow<EarnTokensPaginationState?> = MutableStateFlow(null)
     private val distinctPages = DistinctPagesFilter { item: EarnTokenWithCurrency ->
-        Triple(item.earnToken.tokenId, item.earnToken.networkId, item.earnToken.type)
+        RowKey(
+            tokenId = item.earnToken.tokenId,
+            networkId = item.earnToken.networkId,
+            type = item.earnToken.type,
+            vaultId = item.earnToken.vault?.vaultId,
+        )
     }
 
     override suspend fun fetchFirst(
@@ -103,28 +112,45 @@ internal class EarnTokensBatchFetcher(
             }
         }
 
-        val response = tangemTechApi.getEarnTokens(
-            isForEarn = params.isForEarn,
-            page = page.toString(),
-            limit = limit,
-            type = params.type?.name?.lowercase(),
-            networks = params.networks,
-            apyType = apyType,
-        ).getOrThrow()
-
         val userWallet = userWalletsListRepository.selectedUserWallet.value
+        val isFirstPage = page == FIRST_PAGE
 
-        val items = if (userWallet == null) {
-            emptyList()
-        } else {
-            distinctPage.distinct(
-                response.items
-                    .mapNotNull { dto -> createEarnTokenWithCurrency(userWallet, dto) }
-                    .withVaultsIf(params.isVaultsIncluded),
-            )
+        val (response, firstPageVaultRows) = coroutineScope {
+            val vaultRows = if (isFirstPage && userWallet != null) {
+                async { vaultRowsLoader.load(params, userWallet) }
+            } else {
+                null
+            }
+            val response = tangemTechApi.getEarnTokens(
+                isForEarn = params.isForEarn,
+                page = page.toString(),
+                limit = limit,
+                type = params.type?.name?.lowercase(),
+                networks = params.networks,
+                apyType = apyType,
+            ).getOrThrow()
+            response to vaultRows?.await()
         }
 
         val isLast = response.meta.hasNext?.not() ?: (response.items.size < response.meta.limit)
+        val pendingVaultRows = when {
+            firstPageVaultRows != null -> firstPageVaultRows
+            isFirstPage -> emptyList()
+            else -> state.value?.pendingVaultRows.orEmpty()
+        }
+
+        val merged = if (userWallet == null) {
+            EarnVaultRows.Merged(items = emptyList(), pending = emptyList())
+        } else {
+            EarnVaultRows.merge(
+                items = response.items
+                    .mapNotNull { dto -> createEarnTokenWithCurrency(userWallet, dto) }
+                    .withVaultsIf(params.isVaultsIncluded),
+                pending = pendingVaultRows,
+                isLastPage = isLast,
+            )
+        }
+        val items = distinctPage.distinct(merged.items)
 
         val batchResult = BatchFetchResult.Success(
             data = items,
@@ -137,6 +163,7 @@ internal class EarnTokensBatchFetcher(
             state = EarnTokensPaginationState(
                 nextPage = response.meta.page + 1,
                 params = params,
+                pendingVaultRows = merged.pending,
             ),
         )
     }
@@ -149,5 +176,8 @@ internal class EarnTokensBatchFetcher(
     private data class EarnTokensPaginationState(
         val nextPage: Int,
         val params: EarnTokensListConfig,
+        val pendingVaultRows: List<EarnTokenWithCurrency>,
     )
+
+    private data class RowKey(val tokenId: String, val networkId: String, val type: EarnType, val vaultId: String?)
 }

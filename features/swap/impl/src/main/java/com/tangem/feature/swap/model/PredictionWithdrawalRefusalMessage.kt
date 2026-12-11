@@ -1,9 +1,9 @@
 package com.tangem.feature.swap.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
-import com.tangem.features.send.impl.R
 
 internal fun PredictionWithdrawError.toRefusalMessage(): TextReference = when (this) {
     is PredictionWithdrawError.NonceTaken -> resourceReference(R.string.prediction_withdraw_in_progress_message)

@@ -20,13 +20,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.components.inputrow.InputRowBestRate
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun ExpressProvider(
@@ -73,7 +74,7 @@ fun ExpressProvider(
                             .size(20.dp)
                             .padding(end = 4.dp)
                             .align(Alignment.CenterVertically),
-                        painter = painterResource(id = R.drawable.ic_copy_24),
+                        painter = painterResource(id = CoreUiR.drawable.ic_copy_24),
                         contentDescription = null,
                         tint = TangemTheme.colors3.text.secondary,
                     )

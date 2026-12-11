@@ -46,7 +46,6 @@ import com.tangem.domain.yield.supply.promo.usecase.IsYieldBoostPromoEnabledForT
 import com.tangem.domain.yield.supply.usecase.*
 import com.tangem.features.yield.supply.api.YieldSupplyComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.YieldBoostStoryPreloader
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
 import com.tangem.features.yield.supply.impl.common.portfolioCurrencyStatusResolver
@@ -341,7 +340,7 @@ internal class YieldSupplyModelTest {
             val legacy = model.uiStateLegacy.value as YieldSupplyUM.Content
             assertThat(legacy.rewardsApy).isEqualTo(
                 combinedReference(
-                    resourceReference(R.string.yield_module_token_details_earn_notification_apy),
+                    resourceReference(CoreResR.string.yield_module_token_details_earn_notification_apy),
                     stringReference(StringsSigns.WHITE_SPACE),
                     stringReference("9.11%"),
                 ),

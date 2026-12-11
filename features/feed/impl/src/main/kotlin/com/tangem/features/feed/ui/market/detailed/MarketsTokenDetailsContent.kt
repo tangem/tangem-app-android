@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.SpacerH4
@@ -44,7 +45,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.MarketsTestTags
 import com.tangem.domain.markets.PriceChangeInterval
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.market.detailed.components.*
 import com.tangem.features.feed.ui.market.detailed.preview.MarketsTokenDetailsPreview
 import com.tangem.features.feed.ui.market.detailed.state.ExchangesBottomSheetContent
@@ -55,6 +55,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.tangem.core.ui.R as CoreUiR
 
 private val FloatingBlockMinRoom = 8.dp
 
@@ -265,7 +266,7 @@ private fun Header(state: MarketsTokenDetailsUM) {
             url = state.iconUrl,
             alpha = 1f,
             colorFilter = null,
-            fallbackResId = R.drawable.ic_custom_token_44,
+            fallbackResId = CoreUiR.drawable.ic_custom_token_44,
         )
     }
 }

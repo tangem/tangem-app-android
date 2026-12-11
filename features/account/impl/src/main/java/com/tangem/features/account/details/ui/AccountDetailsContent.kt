@@ -25,9 +25,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import com.tangem.common.ui.R
 import com.tangem.common.ui.account.AccountIconPreviewData
 import com.tangem.common.ui.account.AccountRowLegacy
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.buttons.SecondarySmallButton
 import com.tangem.core.ui.components.buttons.SmallButtonConfig
@@ -44,6 +44,7 @@ import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.accounts.AccountDetailsScreenTestTags
 import com.tangem.features.account.details.entity.AccountDetailsUM
+import com.tangem.core.ui.R as CoreUiR
 
 private const val NETWORKS_INFO_LINK_TAG = "networks_info_more_info"
 
@@ -127,7 +128,7 @@ private fun ArchiveAccountRow(state: AccountDetailsUM.ArchiveMode.Available) {
         } else {
             Icon(
                 tint = TangemTheme.colors3.icon.accent.red,
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_archive_24),
+                imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_archive_24),
                 contentDescription = null,
             )
             Text(
@@ -171,7 +172,7 @@ private fun MembersRow(state: AccountDetailsUM.MembersRowUM) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(id = R.drawable.ic_user_24),
+            imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_user_24),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
         )
@@ -193,7 +194,7 @@ private fun MembersRow(state: AccountDetailsUM.MembersRowUM) {
             )
         }
         Icon(
-            imageVector = ImageVector.vectorResource(id = R.drawable.ic_chevron_right_24),
+            imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_chevron_right_24),
             tint = TangemTheme.colors3.icon.tertiary,
             contentDescription = null,
         )
@@ -212,7 +213,7 @@ private fun ManageTokensRow(state: AccountDetailsUM) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(id = R.drawable.ic_group_24),
+            imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_group_24),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
         )

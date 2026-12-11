@@ -35,6 +35,7 @@ import androidx.constraintlayout.compose.ConstraintLayoutScope
 import androidx.constraintlayout.compose.Visibility
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerW8
 import com.tangem.core.ui.components.SpacerWMax
@@ -46,8 +47,8 @@ import com.tangem.core.ui.test.SendConfirmScreenTestTags
 import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.express.models.ExpressRateType
-import com.tangem.features.swap.v2.impl.R
 import kotlinx.coroutines.delay
+import com.tangem.core.res.R as CoreResR
 
 @Suppress("LongParameterList")
 @Composable
@@ -85,7 +86,7 @@ fun SwapChooseProviderContent(
                 modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
             )
             Text(
-                text = stringResourceSafe(R.string.express_provider),
+                text = stringResourceSafe(CoreResR.string.express_provider),
                 style = TangemTheme.typography.body1,
                 color = TangemTheme.colors3.text.primary,
                 modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 12.dp),
@@ -122,7 +123,7 @@ private fun FcaProviderWarning(modifier: Modifier = Modifier) {
         )
         SpacerW8()
         Text(
-            text = stringResourceSafe(R.string.express_provider_in_fca_warning_list),
+            text = stringResourceSafe(CoreResR.string.express_provider_in_fca_warning_list),
             style = TangemTheme.typography.caption2,
             color = TangemTheme.colors3.text.secondary,
         )
@@ -330,7 +331,7 @@ private fun ConstraintLayoutScope.BestRateBadge(
             modifier = Modifier.padding(end = 6.dp),
         ) {
             Text(
-                text = stringResourceSafe(R.string.express_provider_best_rate),
+                text = stringResourceSafe(CoreResR.string.express_provider_best_rate),
                 style = TangemTheme.typography.caption1,
                 color = TangemTheme.colors3.text.staticDark.primary,
             )

@@ -4,11 +4,11 @@ import androidx.annotation.StringRes
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.addressbook.model.portfolioIcon
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.ResolvedOwner
 
 /** The "From …" label of the counterparty card when the transfer came in from this owner. */

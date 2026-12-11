@@ -1,7 +1,7 @@
 package com.tangem.store.features.appsettings.impl
 
 import androidx.compose.runtime.Composable
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.DialogButtonUM
 import com.tangem.core.ui.components.SelectorDialog
 import com.tangem.core.ui.extensions.stringResourceSafe

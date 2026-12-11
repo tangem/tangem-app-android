@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds.topbar.TangemTopBar
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -29,7 +30,6 @@ import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.features.tangempay.card.view.TangemPayCard
 import com.tangem.features.tangempay.card.view.TangemPayCardDetailsUM
-import com.tangem.features.tangempay.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 

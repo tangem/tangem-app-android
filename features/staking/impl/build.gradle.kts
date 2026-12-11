@@ -35,6 +35,7 @@ dependencies {
 
     /** Core modules */
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
     implementation(projects.core.navigation)
     implementation(projects.core.analytics)

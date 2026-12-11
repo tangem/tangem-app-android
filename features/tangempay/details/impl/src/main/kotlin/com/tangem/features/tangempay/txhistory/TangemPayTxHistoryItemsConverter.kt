@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.txhistory
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -13,12 +14,12 @@ import com.tangem.core.ui.res.generated.icons.ic_percent_backward_24
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.features.tangempay.common.TangemPayUrlValidator
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.isPositive
 import com.tangem.utils.extensions.isZero
 import org.joda.time.DateTimeZone
+import com.tangem.core.ui.R as CoreUiR
 
 internal class TangemPayTxHistoryItemsConverter(
     private val txHistoryUiActions: TangemPayTxHistoryUiActions,
@@ -69,11 +70,11 @@ internal class TangemPayTxHistoryItemsConverter(
             icon = if (merchantIconUrl != null) {
                 TangemIconUM.Url(
                     url = merchantIconUrl,
-                    fallbackRes = R.drawable.ic_category_24,
+                    fallbackRes = CoreUiR.drawable.ic_category_24,
                 )
             } else {
                 TangemIconUM.Icon(
-                    iconRes = R.drawable.ic_category_24,
+                    iconRes = CoreUiR.drawable.ic_category_24,
                     tintReference = { TangemTheme.colors3.icon.secondary },
                 )
             },
@@ -145,7 +146,7 @@ internal class TangemPayTxHistoryItemsConverter(
             subtitle = fee.description?.let(::stringReference) ?: resourceReference(R.string.tangem_pay_fee_subtitle),
             time = DateTimeFormatters.formatDate(fee.date, DateTimeFormatters.timeFormatter),
             icon = TangemIconUM.Icon(
-                iconRes = R.drawable.ic_percent_24,
+                iconRes = CoreUiR.drawable.ic_percent_24,
                 tintReference = { TangemTheme.colors3.icon.secondary },
             ),
 

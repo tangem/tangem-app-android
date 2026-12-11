@@ -32,6 +32,7 @@ import androidx.constraintlayout.compose.ConstraintLayoutScope
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.amountScreen.ui.AmountBlockV2
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -40,13 +41,13 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SwapAmountTestTags
 import com.tangem.domain.swap.models.SwapAmountType
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.amount.entity.PriceImpact
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountFieldUM
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
 import com.tangem.features.swap.v2.impl.amount.ui.preview.SwapAmountContentPreview
 import com.tangem.features.swap.v2.impl.chooseprovider.ui.SwapChooseProviderContent
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("DestructuringDeclarationWithTooManyEntries", "LongParameterList")
 @Composable
@@ -172,7 +173,7 @@ private fun SwapPriceImpact(priceImpact: PriceImpact?, onInfoClick: () -> Unit) 
     }
     Icon(
         painter = rememberVectorPainter(
-            ImageVector.vectorResource(R.drawable.ic_information_24),
+            ImageVector.vectorResource(CoreUiR.drawable.ic_information_24),
         ),
         tint = iconColor,
         contentDescription = null,

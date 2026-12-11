@@ -1,9 +1,9 @@
 package com.tangem.features.send.mcp
 
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.send.api.SendFeatureEntry
-import com.tangem.features.send.impl.R
 import android.os.SystemClock
 import arrow.core.Either
 import arrow.core.right

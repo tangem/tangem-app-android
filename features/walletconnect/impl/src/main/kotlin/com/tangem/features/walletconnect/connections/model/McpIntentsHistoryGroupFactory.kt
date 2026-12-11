@@ -1,5 +1,6 @@
 package com.tangem.features.walletconnect.connections.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -8,7 +9,6 @@ import com.tangem.domain.mcp.models.McpIntentHistoryItem
 import com.tangem.domain.mcp.models.McpIntentStatus
 import com.tangem.domain.mcp.models.McpRequest
 import com.tangem.features.walletconnect.connections.entity.McpIntentsHistoryUM
-import com.tangem.features.walletconnect.impl.R
 import kotlinx.collections.immutable.toImmutableList
 import org.joda.time.DateTime
 import org.joda.time.LocalDate

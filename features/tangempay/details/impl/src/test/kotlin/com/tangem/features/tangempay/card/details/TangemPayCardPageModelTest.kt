@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.card.details
 
 import arrow.core.left
+import com.tangem.core.res.R
 import com.tangem.domain.feedback.models.NoMailAppError
 import kotlinx.coroutines.CompletableDeferred
 import com.tangem.domain.tangempay.usecase.ChangeCardFrozenStateUseCase
@@ -65,7 +66,6 @@ import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineLoader
 import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletController
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletController.Entry as GoogleWalletEntry
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.bankCredentials
 import com.tangem.features.tangempay.tangemPayCard
 import com.tangem.features.tangempay.trackSlot

@@ -11,6 +11,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.popTo
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.isNullOrEmpty
 import com.tangem.core.ui.extensions.resourceReference
@@ -27,7 +28,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.features.details.impl.R
 import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry

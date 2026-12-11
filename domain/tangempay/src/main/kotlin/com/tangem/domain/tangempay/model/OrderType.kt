@@ -1,5 +1,6 @@
 package com.tangem.domain.tangempay.model
 
+@Deprecated("Replaced by the order framework: com.tangem.domain.tangempay.order")
 enum class OrderType(val wireValue: String) {
     CARD_ISSUE_ADDITIONAL("CARD_ISSUE_ADDITIONAL"),
     CARD_ISSUE_VIRTUAL_RAIN("CARD_ISSUE_VIRTUAL_RAIN"),

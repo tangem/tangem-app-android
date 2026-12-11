@@ -28,6 +28,7 @@ dependencies {
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /** Domain models */

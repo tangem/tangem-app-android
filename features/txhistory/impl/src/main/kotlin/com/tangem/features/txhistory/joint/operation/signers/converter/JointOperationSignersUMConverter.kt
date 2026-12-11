@@ -12,7 +12,7 @@ import com.tangem.features.jointaccount.main.JointAccountMembersUM
 import com.tangem.features.txhistory.joint.operation.signers.ui.state.JointOperationSignersUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class JointOperationSignersUMConverter :
     Converter<JointOperationSignersUMConverter.Input, JointOperationSignersUM> {
@@ -64,16 +64,16 @@ internal class JointOperationSignersUMConverter :
 
         return when {
             state.answer == Answer.WAITING && isVotingClosed -> {
-                resourceReference(CoreUiR.string.joint_operation_no_response)
+                resourceReference(CoreResR.string.joint_operation_no_response)
             }
-            state.answer == Answer.WAITING -> resourceReference(CoreUiR.string.joint_operation_waiting_to_sign)
-            state.answer == Answer.DECLINED && at == null -> resourceReference(CoreUiR.string.joint_operation_declined)
+            state.answer == Answer.WAITING -> resourceReference(CoreResR.string.joint_operation_waiting_to_sign)
+            state.answer == Answer.DECLINED && at == null -> resourceReference(CoreResR.string.joint_operation_declined)
             at == null -> TextReference.EMPTY
             else -> resourceReference(
                 id = when (state.answer) {
-                    Answer.CREATED -> CoreUiR.string.joint_operation_created_at
-                    Answer.DECLINED -> CoreUiR.string.joint_operation_declined_at
-                    else -> CoreUiR.string.joint_operation_signed_at
+                    Answer.CREATED -> CoreResR.string.joint_operation_created_at
+                    Answer.DECLINED -> CoreResR.string.joint_operation_declined_at
+                    else -> CoreResR.string.joint_operation_signed_at
                 },
                 formatArgs = wrappedList(mapFormattedDate(createdAt = at)),
             )

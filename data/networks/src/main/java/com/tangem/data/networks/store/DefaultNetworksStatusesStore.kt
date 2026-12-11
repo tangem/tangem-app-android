@@ -65,7 +65,10 @@ internal class DefaultNetworksStatusesStore(
 
     override fun get(userWalletId: UserWalletId): Flow<Set<SimpleNetworkStatus>> {
         return runtimeStore.get().mapNotNull { it[userWalletId.stringValue] }
-            .adaptiveThrottle()
+            // All wallets share one map, so an update of another wallet re-emits this unchanged set and restarts the
+            // throttle of this wallet
+            .distinctUntilChanged()
+            .adaptiveThrottle(isSettled = { statuses -> statuses.none { it.value.source == StatusSource.CACHE } })
             .conflate()
     }
 
@@ -201,8 +204,12 @@ internal class DefaultNetworksStatusesStore(
     }
 }
 
+/**
+ * Delays bursts of same-size updates; a set for which [isSettled] is true is emitted at once, so throttling only
+ * thins out intermediate updates and never holds back the one that ends the loading.
+ */
 @Suppress("MagicNumber")
-internal fun <T> Flow<Set<T>>.adaptiveThrottle(): Flow<Set<T>> = channelFlow {
+internal fun <T> Flow<Set<T>>.adaptiveThrottle(isSettled: (Set<T>) -> Boolean = { false }): Flow<Set<T>> = channelFlow {
     var accumulator: Set<T>? = null
     var lastEmitTime = 0L
 
@@ -229,6 +236,7 @@ internal fun <T> Flow<Set<T>>.adaptiveThrottle(): Flow<Set<T>> = channelFlow {
             previousSet == null -> resetThrottling()
             // changed size, just emit
             previousSet.size != newSet.size -> resetThrottling()
+            isSettled(newSet) -> resetThrottling()
 
             // apply adaptive throttling
             else -> {

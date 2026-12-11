@@ -2,6 +2,7 @@ package com.tangem.features.managetokens.component.preview
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
@@ -13,7 +14,6 @@ import com.tangem.features.managetokens.entity.customtoken.SelectedDerivationPat
 import com.tangem.features.managetokens.entity.customtoken.SelectedNetwork
 import com.tangem.features.managetokens.entity.item.CurrencyNetworkUM
 import com.tangem.features.managetokens.entity.item.DerivationPathUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.ui.CustomTokenSelectorContent
 import kotlinx.collections.immutable.toImmutableList
 

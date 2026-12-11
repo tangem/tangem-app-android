@@ -30,7 +30,7 @@ import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
 import com.tangem.common.ui.notifications.MessageBanner
 import com.tangem.common.ui.notifications.NotificationUM
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.SpacerW
@@ -57,6 +57,7 @@ import com.tangem.features.tokenreceive.ui.state.ReceiveAssetsUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TokenReceiveAssetsContent(assetsUM: ReceiveAssetsUM) {
@@ -122,7 +123,7 @@ private fun AddressBlock(assetsUM: ReceiveAssetsUM) {
                         coroutineScope.launch {
                             topSnackbarHostState.showSnackbar(
                                 SnackbarMessage(
-                                    startIconId = R.drawable.ic_check_24,
+                                    startIconId = CoreUiR.drawable.ic_check_24,
                                     message = resourceReference(R.string.wallet_notification_address_copied),
                                 ),
                             )
@@ -260,7 +261,7 @@ private fun AddressItem(
         ) {
             Icon(
                 modifier = Modifier.size(16.dp),
-                imageVector = ImageVector.vectorResource(R.drawable.ic_qrcode_new_24),
+                imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_qrcode_new_24),
                 tint = TangemTheme.colors3.icon.primary,
                 contentDescription = null,
             )
@@ -301,7 +302,7 @@ private fun ButtonsBlock(onCopyClick: () -> Unit, onShareClick: () -> Unit) {
                 coroutineScope.launch {
                     topSnackbarHostState.showSnackbar(
                         SnackbarMessage(
-                            startIconId = R.drawable.ic_check_24,
+                            startIconId = CoreUiR.drawable.ic_check_24,
                             message = resourceReference(R.string.wallet_notification_address_copied),
                         ),
                     )
@@ -342,7 +343,7 @@ private fun EnsItem(onCopyClick: () -> Unit, address: String, modifier: Modifier
         ) {
             Image(
                 modifier = Modifier.size(36.dp),
-                imageVector = ImageVector.vectorResource(R.drawable.ic_ens_36),
+                imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_ens_36),
                 contentDescription = null,
             )
             SpacerW(12.dp)
@@ -372,7 +373,7 @@ private fun DynamicAddressBadge(modifier: Modifier = Modifier) {
     TangemBadge(
         modifier = modifier,
         text = resourceReference(R.string.dynamic_addresses_receive_badge),
-        iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_dynamic_addresses_badge_16),
+        iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_dynamic_addresses_badge_16),
         status = TangemBadge.Status.Info,
     )
 }
@@ -433,7 +434,7 @@ private fun Info(
                                         .padding(1.dp)
                                         .size(15.dp)
                                         .align(Alignment.BottomEnd),
-                                    imageVector = ImageVector.vectorResource(R.drawable.img_aave_22),
+                                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.img_aave_22),
                                     contentDescription = null,
                                 )
                             }

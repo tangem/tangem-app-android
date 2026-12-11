@@ -1,5 +1,6 @@
 package com.tangem.domain.tangempay.model
 
+@Deprecated("Replaced by the order framework: com.tangem.domain.tangempay.order")
 data class TangemPayOrderInfo(
     val orderId: String,
     val orderStatus: OrderStatus,

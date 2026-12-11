@@ -94,6 +94,7 @@ internal class TangemPayApiErrorTest {
         Case(TangemPayApiError.Unspecified, isOutcomeUnknown = false),
         Case(TangemPayApiError.NotFound, isOutcomeUnknown = false),
         Case(TangemPayApiError.OrderNotFound, isOutcomeUnknown = false),
+        Case(TangemPayApiError.OrderCancelFailed, isOutcomeUnknown = false),
         Case(TangemPayApiError.CustomerIdUnavailable, isOutcomeUnknown = false),
         Case(TangemPayApiError.CustomerIsBlocked, isOutcomeUnknown = false),
         Case(TangemPayApiError.ProductInstanceNotFoundActivationRequired, isOutcomeUnknown = false),

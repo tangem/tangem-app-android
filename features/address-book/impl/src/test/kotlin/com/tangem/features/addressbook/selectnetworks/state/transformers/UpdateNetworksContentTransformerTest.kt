@@ -3,7 +3,7 @@ package com.tangem.features.addressbook.selectnetworks.state.transformers
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.search.TangemSearch

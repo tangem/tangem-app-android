@@ -44,4 +44,4 @@ private fun EarnTokenWithCurrency.rankFor(query: String): Int? {
     }
 }
 
-private fun EarnTokenWithCurrency.apyOrZero(): BigDecimal = earnToken.apy.parseBigDecimalOrNull() ?: BigDecimal.ZERO
+private fun EarnTokenWithCurrency.apyOrZero(): BigDecimal = earnToken.apy?.parseBigDecimalOrNull() ?: BigDecimal.ZERO

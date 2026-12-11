@@ -20,7 +20,7 @@ import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId
 import io.qameta.allure.kotlin.junit4.DisplayName
 import org.junit.Test
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @HiltAndroidTest
 class SwapRatingTest : BaseTestCase() {
@@ -51,7 +51,7 @@ class SwapRatingTest : BaseTestCase() {
     @DisplayName("Swap: rate the swap experience with stars and feedback, then the rating card hides")
     @Test
     fun checkRateSwapExperienceTest() {
-        val swapHistoryTitle = getResourceString(CoreUiR.string.common_swapped)
+        val swapHistoryTitle = getResourceString(CoreResR.string.common_swapped)
 
         setupHooks(
             additionalBeforeAppLaunchSection = { setWireMockScenarioState(storiesScenario, storiesErrorState) }

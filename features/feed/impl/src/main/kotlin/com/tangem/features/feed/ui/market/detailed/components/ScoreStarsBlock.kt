@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.feed.impl.R
 import kotlin.math.round
 
 private const val STARS_COUNT = 5

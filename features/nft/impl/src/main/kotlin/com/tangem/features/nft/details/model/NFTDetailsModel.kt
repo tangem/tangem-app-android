@@ -10,6 +10,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -30,7 +31,6 @@ import com.tangem.features.nft.details.entity.NFTDetailsUM
 import com.tangem.features.nft.details.entity.factory.NFTDetailsUMFactory
 import com.tangem.features.nft.details.entity.transformer.NFTPriceChangeTransformer
 import com.tangem.features.nft.details.entity.transformer.NFTPriceUpdatingTransformer
-import com.tangem.features.nft.impl.R
 import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger

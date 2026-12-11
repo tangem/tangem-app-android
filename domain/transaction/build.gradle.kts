@@ -26,6 +26,7 @@ dependencies {
     // region Core modules
     api(projects.core.utils)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     // endregion
 
     // region Libs

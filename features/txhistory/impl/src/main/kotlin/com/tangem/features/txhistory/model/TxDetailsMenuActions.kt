@@ -4,6 +4,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.ui.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
@@ -18,7 +19,6 @@ import com.tangem.features.txhistory.analytics.toAnalyticsType
 import com.tangem.features.txhistory.converter.buildDetailsMenu
 import com.tangem.features.txhistory.converter.copyIdLabels
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.collections.immutable.ImmutableList
 import javax.inject.Inject

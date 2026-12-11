@@ -6,13 +6,13 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableModularContentComponent
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.feature.swap.component.slippage.model.SwapSlippageModel
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
-import com.tangem.feature.swap.presentation.R
 import com.tangem.feature.swap.ui.SwapSlippageContent
 import com.tangem.feature.swap.ui.SwapSlippageFooter
 import java.math.BigDecimal

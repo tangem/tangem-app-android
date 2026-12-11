@@ -35,6 +35,7 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import java.util.UUID
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Transaction component
@@ -238,7 +239,7 @@ private fun Subtitle(state: TransactionState, modifier: Modifier = Modifier) {
         is TransactionState.Content -> {
             Text(
                 text = when (state.status) {
-                    is Status.Failed -> stringResourceSafe(id = R.string.common_transaction_failed)
+                    is Status.Failed -> stringResourceSafe(id = CoreResR.string.common_transaction_failed)
                     else -> state.subtitle.resolveReference()
                 },
                 modifier = modifier,
@@ -353,7 +354,7 @@ private class TransactionItemStateProvider : CollectionPreviewParameterProvider<
             status = Status.Confirmed,
             direction = Direction.OUTGOING,
             iconRes = R.drawable.ic_arrow_up_24,
-            title = resourceReference(R.string.common_transfer),
+            title = resourceReference(CoreResR.string.common_transfer),
             subtitle = TextReference.Str("33BddS...ga2B"),
             timestamp = 0L,
             onClick = {},
@@ -365,7 +366,7 @@ private class TransactionItemStateProvider : CollectionPreviewParameterProvider<
             status = Status.Unconfirmed,
             direction = Direction.INCOMING,
             iconRes = R.drawable.ic_arrow_down_24,
-            title = resourceReference(R.string.common_transfer),
+            title = resourceReference(CoreResR.string.common_transfer),
             subtitle = TextReference.Str("33BddS...ga2B"),
             timestamp = 0L,
             onClick = {},
@@ -377,7 +378,7 @@ private class TransactionItemStateProvider : CollectionPreviewParameterProvider<
             status = Status.Unconfirmed,
             direction = Direction.OUTGOING,
             iconRes = R.drawable.ic_doc_24,
-            title = resourceReference(R.string.common_approval),
+            title = resourceReference(CoreResR.string.common_approval),
             subtitle = TextReference.Str("33BddS...ga2B"),
             timestamp = 0L,
             onClick = {},
@@ -389,7 +390,7 @@ private class TransactionItemStateProvider : CollectionPreviewParameterProvider<
             status = Status.Failed,
             direction = Direction.OUTGOING,
             iconRes = R.drawable.ic_doc_24,
-            title = resourceReference(R.string.common_approval),
+            title = resourceReference(CoreResR.string.common_approval),
             subtitle = TextReference.Str("33BddS...ga2B"),
             timestamp = 0L,
             onClick = {},
@@ -401,7 +402,7 @@ private class TransactionItemStateProvider : CollectionPreviewParameterProvider<
             status = Status.Confirmed,
             direction = Direction.OUTGOING,
             iconRes = R.drawable.ic_doc_24,
-            title = resourceReference(R.string.common_approval),
+            title = resourceReference(CoreResR.string.common_approval),
             subtitle = TextReference.Str("33BddS...ga2B"),
             timestamp = 0L,
             onClick = {},
@@ -413,7 +414,7 @@ private class TransactionItemStateProvider : CollectionPreviewParameterProvider<
             status = Status.Unconfirmed,
             direction = Direction.INCOMING,
             iconRes = R.drawable.ic_arrow_down_24,
-            title = resourceReference(R.string.common_swap),
+            title = resourceReference(CoreResR.string.common_swap),
             subtitle = TextReference.Str("33BddS...ga2B"),
             timestamp = 0L,
             onClick = {},

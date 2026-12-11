@@ -1,12 +1,12 @@
 package com.tangem.features.txhistory.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
-import com.tangem.features.txhistory.impl.R
 
 /**
  * Single source of truth for an on-chain [TxInfo]'s human-readable title, dispatched on [TransactionType].

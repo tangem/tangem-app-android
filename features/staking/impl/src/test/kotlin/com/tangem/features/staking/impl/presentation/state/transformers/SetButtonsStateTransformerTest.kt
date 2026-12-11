@@ -7,7 +7,7 @@ import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.navigationButtons.NavigationButton
 import com.tangem.common.ui.navigationButtons.NavigationButtonsState
 import com.tangem.core.navigation.url.UrlOpener
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.staking.model.action.StakingActionType
@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SetButtonsStateTransformerTest {
 
@@ -88,10 +89,10 @@ internal class SetButtonsStateTransformerTest {
 
             // Assert
             assertThat(explore.textReference).isEqualTo(resourceReference(R.string.common_explore))
-            assertThat(explore.iconRes).isEqualTo(R.drawable.ic_web_24)
+            assertThat(explore.iconRes).isEqualTo(CoreUiR.drawable.ic_web_24)
             assertThat(explore.isSecondary).isTrue()
             assertThat(share.textReference).isEqualTo(resourceReference(R.string.common_share))
-            assertThat(share.iconRes).isEqualTo(R.drawable.ic_share_24)
+            assertThat(share.iconRes).isEqualTo(CoreUiR.drawable.ic_share_24)
             assertThat(share.isSecondary).isTrue()
             assertThat(actual.txUrl).isEqualTo("https://tx")
             verify(exactly = 1) {
@@ -211,7 +212,7 @@ internal class SetButtonsStateTransformerTest {
             val actual = primary(state(StakingStep.Amount).copy(isColdWalletInteractionIconVisible = true))
 
             // Assert
-            assertThat(actual.iconRes).isEqualTo(R.drawable.ic_tangem_24)
+            assertThat(actual.iconRes).isEqualTo(CoreUiR.drawable.ic_tangem_24)
         }
 
         @Test

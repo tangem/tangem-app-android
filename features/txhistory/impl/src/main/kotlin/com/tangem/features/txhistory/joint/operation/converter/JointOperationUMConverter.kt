@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.cosign.CosignRequestRowUM
 import com.tangem.common.ui.cosign.SignatureProgressUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TxIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -26,7 +27,6 @@ import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.txhistory.converter.toCounterpartyUM
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.joint.operation.model.JointOperationFiat
 import com.tangem.features.txhistory.joint.operation.model.JointOperationRecipient
 import com.tangem.features.txhistory.joint.operation.model.JointOperationState
@@ -93,8 +93,8 @@ internal class JointOperationUMConverter(
     ): TxHistoryDetailsUM.HeaderUM {
         // A switch of Yield Mode is named the same while it collects signatures and once it is sent, as in the list
         val switchTitle = when (state.yieldSwitch) {
-            YieldSwitch.ENABLE -> CoreUiR.string.transaction_history_enabling_yield_mode
-            YieldSwitch.DISABLE -> CoreUiR.string.transaction_history_disabling_yield_mode
+            YieldSwitch.ENABLE -> R.string.transaction_history_enabling_yield_mode
+            YieldSwitch.DISABLE -> R.string.transaction_history_disabling_yield_mode
             null -> null
         }
         val icon = TxIcon.Vector(if (switchTitle == null) Icons.ic_arrow_up_20 else Icons.ic_chart_line_vertical_20)
@@ -103,16 +103,16 @@ internal class JointOperationUMConverter(
             TxHistoryDetailsUM.HeaderUM(
                 icon = icon,
                 status = TransactionItemUM.Content.Status.Unconfirmed,
-                title = resourceReference(switchTitle ?: CoreUiR.string.common_sending),
-                subtitle = resourceReference(CoreUiR.string.joint_operation_sending_to_network),
+                title = resourceReference(switchTitle ?: R.string.common_sending),
+                subtitle = resourceReference(R.string.joint_operation_sending_to_network),
                 menu = menu,
             )
         } else {
             TxHistoryDetailsUM.HeaderUM(
                 icon = icon,
                 status = TransactionItemUM.Content.Status.Confirmed,
-                title = resourceReference(switchTitle ?: CoreUiR.string.transaction_history_pending_send),
-                subtitle = resourceReference(CoreUiR.string.transaction_history_awaiting_signatures),
+                title = resourceReference(switchTitle ?: R.string.transaction_history_pending_send),
+                subtitle = resourceReference(R.string.transaction_history_awaiting_signatures),
                 statusStyle = TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning,
                 menu = menu,
             )
@@ -121,7 +121,7 @@ internal class JointOperationUMConverter(
 
     private fun cosignRow(state: JointOperationState) = CosignRequestRowUM(
         title = resourceReference(
-            id = CoreUiR.string.joint_operation_signatures_progress,
+            id = R.string.joint_operation_signatures_progress,
             formatArgs = wrappedList(state.collected, state.threshold),
         ),
         progress = SignatureProgressUM(collected = state.collected, total = state.threshold),
@@ -133,7 +133,7 @@ internal class JointOperationUMConverter(
             add(
                 TxHistoryDetailsUM.MenuItemUM(
                     icon = Icons.ic_copy_24,
-                    title = resourceReference(CoreUiR.string.common_copy_address),
+                    title = resourceReference(R.string.common_copy_address),
                     action = TxHistoryDetailsUM.MenuItemUM.Action.Direct(onCopyRecipientClick),
                 ),
             )
@@ -142,7 +142,7 @@ internal class JointOperationUMConverter(
             add(
                 TxHistoryDetailsUM.MenuItemUM(
                     icon = Icons.ic_user_plus_24,
-                    title = resourceReference(CoreUiR.string.address_book_add_contact),
+                    title = resourceReference(R.string.address_book_add_contact),
                     action = TxHistoryDetailsUM.MenuItemUM.Action.Direct(onCreateContactClick),
                 ),
             )
@@ -153,7 +153,7 @@ internal class JointOperationUMConverter(
             TxHistoryDetailsUM.MenuItemUM(
                 icon = if (isInitiator) Icons.ic_trash_bin_24 else Icons.ic_cross_24,
                 title = resourceReference(
-                    if (isInitiator) CoreUiR.string.common_cancel else CoreUiR.string.common_decline,
+                    if (isInitiator) R.string.common_cancel else R.string.common_decline,
                 ),
                 isDestructive = true,
                 action = TxHistoryDetailsUM.MenuItemUM.Action.Direct(onRefuseClick),
@@ -175,9 +175,9 @@ internal class JointOperationUMConverter(
 
         val isDeclined = state.ownAnswer == Answer.DECLINED
         val buttonText = when {
-            isDeclined -> CoreUiR.string.joint_operation_declined
-            hasSigned -> CoreUiR.string.joint_operation_signed
-            else -> CoreUiR.string.common_sign
+            isDeclined -> R.string.joint_operation_declined
+            hasSigned -> R.string.joint_operation_signed
+            else -> R.string.common_sign
         }
         val caption = captionRes(state = state, isDeclined = isDeclined, hasSigned = hasSigned)
 
@@ -197,29 +197,29 @@ internal class JointOperationUMConverter(
 
     @StringRes
     private fun captionRes(state: JointOperationState, isDeclined: Boolean, hasSigned: Boolean): Int = when {
-        isDeclined -> CoreUiR.string.joint_operation_declined_footer
+        isDeclined -> R.string.joint_operation_declined_footer
         // Signed or not, a switch of Yield Mode takes effect by itself once enough members approve it
-        state.yieldSwitch == YieldSwitch.ENABLE -> CoreUiR.string.yield_module_joint_signatures_description
-        state.yieldSwitch == YieldSwitch.DISABLE -> CoreUiR.string.yield_module_joint_signatures_disable_description
-        hasSigned -> CoreUiR.string.joint_operation_signed_footer
-        else -> CoreUiR.string.joint_operation_auto_sends_footer
+        state.yieldSwitch == YieldSwitch.ENABLE -> R.string.yield_module_joint_signatures_description
+        state.yieldSwitch == YieldSwitch.DISABLE -> R.string.yield_module_joint_signatures_disable_description
+        hasSigned -> R.string.joint_operation_signed_footer
+        else -> R.string.joint_operation_auto_sends_footer
     }
 
     private fun amountBlock(state: JointOperationState, fiat: JointOperationFiat): TxHistoryDetailsUM.AmountBlockUM {
         val asset = TxHistoryDetailsUM.AmountIconUM.Item.Currency(iconStateConverter.convert(currency))
-        val provider = TxHistoryDetailsUM.AmountIconUM.Item.Resource(R.drawable.img_aave_22)
+        val provider = TxHistoryDetailsUM.AmountIconUM.Item.Resource(CoreUiR.drawable.img_aave_22)
         val amountWei = state.amountWei
 
         return when (state.yieldSwitch) {
             // As in the history: the provider leads what it takes in and follows what it gives back
             YieldSwitch.ENABLE -> switchAmountBlock(
                 icon = TxHistoryDetailsUM.AmountIconUM.OverlappingPair(leading = provider, trailing = asset),
-                labelRes = CoreUiR.string.yield_module_transaction_to_supply,
+                labelRes = R.string.yield_module_transaction_to_supply,
                 fiat = fiat,
             )
             YieldSwitch.DISABLE -> switchAmountBlock(
                 icon = TxHistoryDetailsUM.AmountIconUM.OverlappingPair(leading = asset, trailing = provider),
-                labelRes = CoreUiR.string.yield_module_transaction_to_return,
+                labelRes = R.string.yield_module_transaction_to_return,
                 fiat = fiat,
             )
             null -> {

@@ -19,6 +19,7 @@ dependencies {
     implementation(projects.core.configToggles)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
 
     /** Api */
     api(projects.features.jointAccount.api)

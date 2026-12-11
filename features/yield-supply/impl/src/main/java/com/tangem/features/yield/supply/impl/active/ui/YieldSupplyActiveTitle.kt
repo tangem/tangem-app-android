@@ -15,15 +15,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.yield.supply.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun YieldSupplyActiveTitle(onCloseClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_close_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_close_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.primary,
             modifier = Modifier

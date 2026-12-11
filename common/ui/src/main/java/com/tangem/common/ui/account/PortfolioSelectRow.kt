@@ -20,9 +20,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import com.tangem.common.ui.R
 import com.tangem.common.ui.userwallet.CardImage
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerW12
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.ds.row.TangemRowContainer
@@ -43,6 +43,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_down_16
 import com.tangem.core.ui.test.WalletConnectBottomSheetTestTags
 import com.tangem.domain.models.account.AccountName
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun PortfolioSelectRow(
@@ -90,7 +91,7 @@ fun PortfolioSelectRow(
             Icon(
                 modifier = Modifier
                     .size(width = 18.dp, height = 24.dp),
-                painter = painterResource(id = R.drawable.ic_select_18_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_select_18_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
             )
@@ -162,7 +163,7 @@ fun PortfolioSelectRowV2(
                 modifier = Modifier
                     .layoutId(TangemRowLayoutId.TAIL)
                     .size(20.dp),
-                painter = painterResource(id = R.drawable.ic_select_choice_20),
+                painter = painterResource(id = CoreUiR.drawable.ic_select_choice_20),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
             )
@@ -220,7 +221,7 @@ private fun PortfolioValueIcon(state: PortfolioSelectUM) {
         )
         else -> Icon(
             modifier = Modifier.size(20.dp),
-            imageVector = ImageVector.vectorResource(R.drawable.ic_key_card_20),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_key_card_20),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
         )

@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.main.component
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 internal class JointAccountActivationExit(
@@ -18,7 +19,7 @@ internal class JointAccountActivationExit(
 
         messageSender.send(
             SnackbarMessage(
-                message = resourceReference(CoreUiR.string.joint_account_activated_snackbar),
+                message = resourceReference(CoreResR.string.joint_account_activated_snackbar),
                 startIconId = CoreUiR.drawable.ic_success_20,
                 isIconTinted = false,
             ),

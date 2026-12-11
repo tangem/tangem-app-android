@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 
 @Stable
 @ModelScoped
@@ -40,8 +41,8 @@ internal class PredictionsBlockModel @Inject constructor(
     val isVideoBannerEnabled: Boolean = featureToggles.isPolymarketPhaseTwoEnabled
 
     val bannerParams = FeedVideoBannerComponent.Params(
-        caption = resourceReference(R.string.prediction_feed_banner_caption),
-        message = resourceReference(R.string.prediction_feed_banner_message),
+        caption = resourceReference(CoreResR.string.prediction_feed_banner_caption),
+        message = resourceReference(CoreResR.string.prediction_feed_banner_message),
         poster = R.drawable.ill_polymarket_feed_banner_poster,
         video = R.raw.polymarket_feed_banner,
         diagnosticsSubject = "Polymarket feed banner video",

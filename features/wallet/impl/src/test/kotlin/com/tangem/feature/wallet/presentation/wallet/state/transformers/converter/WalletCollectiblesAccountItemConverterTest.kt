@@ -1,6 +1,7 @@
 package com.tangem.feature.wallet.presentation.wallet.state.transformers.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.extensions.resourceReference
@@ -11,7 +12,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.account.CollectiblesVaultBalance
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.feature.wallet.impl.R
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.collectibles.MockCollectibles
 import io.mockk.clearMocks

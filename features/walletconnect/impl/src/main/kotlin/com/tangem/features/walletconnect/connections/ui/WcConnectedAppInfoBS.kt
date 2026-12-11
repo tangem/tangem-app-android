@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.tangem.common.ui.account.AccountTitle
 import com.tangem.common.ui.account.AccountTitleUM
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -36,10 +37,10 @@ import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.core.ui.utils.toDateFormatWithTodayYesterday
 import com.tangem.core.ui.utils.toTimeFormat
 import com.tangem.features.walletconnect.connections.entity.*
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.ui.sign.accountPortfolioName
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun WcConnectedAppInfoBS(state: WcConnectedAppInfoUM) {
@@ -52,10 +53,10 @@ internal fun WcConnectedAppInfoBS(state: WcConnectedAppInfoUM) {
         containerColor = TangemTheme.colors3.bg.primary,
         title = {
             TangemModalBottomSheetTitle(
-                title = resourceReference(R.string.wc_connected_app_title),
+                title = resourceReference(CoreResR.string.wc_connected_app_title),
                 subtitle = state.connectingTime?.let { timestamp ->
                     resourceReference(
-                        R.string.send_date_format,
+                        CoreResR.string.send_date_format,
                         wrappedList(
                             timestamp.toDateFormatWithTodayYesterday(DateTimeFormatters.dateFormatter),
                             timestamp.toTimeFormat(),
@@ -123,7 +124,7 @@ private fun WcConnectedAppInfoBSContent(state: WcConnectedAppInfoUM, modifier: M
                 .fillMaxWidth()
                 .padding(vertical = 16.dp)
                 .testTag(WalletConnectDetailsBottomSheetTestTags.DISCONNECT_BUTTON),
-            text = stringResourceSafe(R.string.common_disconnect),
+            text = stringResourceSafe(CoreResR.string.common_disconnect),
             enabled = state.disconnectButtonConfig.isEnabled,
             showProgress = state.disconnectButtonConfig.shouldShowProgress,
             onClick = state.disconnectButtonConfig.onClick,
@@ -164,8 +165,8 @@ private fun PortfolioName(portfolioName: AccountTitleUM, modifier: Modifier = Mo
             tint = TangemTheme.colors3.icon.accent.blue,
         )
         val leftText: String = when (portfolioName) {
-            is AccountTitleUM.Account -> stringResourceSafe(R.string.common_account)
-            is AccountTitleUM.Text -> stringResourceSafe(R.string.wc_common_wallet)
+            is AccountTitleUM.Account -> stringResourceSafe(CoreResR.string.common_account)
+            is AccountTitleUM.Text -> stringResourceSafe(CoreResR.string.wc_common_wallet)
         }
         Text(
             modifier = Modifier
@@ -196,7 +197,7 @@ private fun NetworksBlock(networks: ImmutableList<WcNetworkInfoItem.Required>, m
                 .padding(top = 12.dp, bottom = 4.dp)
                 .padding(horizontal = 12.dp)
                 .testTag(WalletConnectDetailsBottomSheetTestTags.NETWORKS_TITLE),
-            text = stringResourceSafe(R.string.wc_connected_networks),
+            text = stringResourceSafe(CoreResR.string.wc_connected_networks),
             style = TangemTheme.typography.subtitle2,
             color = TangemTheme.colors3.text.secondary,
         )

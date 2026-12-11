@@ -2,6 +2,7 @@ package com.tangem.features.send.feeselector.component.token.model
 
 import com.tangem.common.ui.tokens.TokenItemStateConverter
 import com.tangem.common.ui.tokens.TokenRowStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.resourceReference
@@ -11,7 +12,6 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.features.send.feeselector.component.token.entity.FeeTokenItemState
-import com.tangem.features.send.impl.R
 import com.tangem.utils.Provider
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.isZero

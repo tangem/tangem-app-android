@@ -25,8 +25,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import kotlinx.coroutines.delay
-import com.tangem.core.ui.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.SpacerH16
@@ -36,6 +36,7 @@ import com.tangem.core.ui.components.buttons.small.TangemIconButton
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.RatingTestTags
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 @Suppress("LongMethod")
@@ -59,7 +60,7 @@ internal fun RatingFeedbackBottomSheet(config: TangemBottomSheetConfig) {
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TangemIconButton(
-                        iconRes = R.drawable.ic_close_24,
+                        iconRes = CoreUiR.drawable.ic_close_24,
                         onClick = content.onDismiss,
                     )
                 }
@@ -71,7 +72,7 @@ internal fun RatingFeedbackBottomSheet(config: TangemBottomSheetConfig) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_rating_star_24),
+                        painter = painterResource(CoreUiR.drawable.ic_rating_star_24),
                         contentDescription = null,
                         tint = TangemTheme.colors3.icon.accent.yellow,
                         modifier = Modifier.size(32.dp),

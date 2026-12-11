@@ -8,6 +8,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -25,7 +26,6 @@ import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayO
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayRouteFeeUMConverter
 import com.tangem.features.tangempay.common.EURC_EXCHANGE_RATE
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.ImmutableList

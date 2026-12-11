@@ -19,6 +19,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.rows.ChainRow
 import com.tangem.core.ui.components.rows.model.ChainRowUM
@@ -27,10 +28,10 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.nft.impl.R
 import com.tangem.features.nft.receive.entity.NFTNetworkUM
 import com.tangem.features.nft.receive.entity.NFTReceiveUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun NFTReceiveNetworksContent(state: NFTReceiveUM.Networks.Content, modifier: Modifier = Modifier) {
@@ -51,7 +52,7 @@ internal fun NFTReceiveNetworksContent(state: NFTReceiveUM.Networks.Content, mod
             item(
                 key = "available_title",
             ) {
-                Title(resourceReference(R.string.nft_receive_available_section_title))
+                Title(resourceReference(CoreResR.string.nft_receive_available_section_title))
             }
             networks(state.availableItems)
         }
@@ -59,7 +60,7 @@ internal fun NFTReceiveNetworksContent(state: NFTReceiveUM.Networks.Content, mod
             item(
                 key = "not_available_title",
             ) {
-                Title(resourceReference(R.string.common_not_added))
+                Title(resourceReference(CoreResR.string.common_not_added))
             }
             networks(state.unavailableItems)
         }

@@ -2,7 +2,9 @@ package com.tangem.features.allservices.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.allservices.api.AllServicesFeatureEntry
+import com.tangem.features.allservices.api.AllServicesIntroFeatureEntry
 import com.tangem.features.allservices.impl.entry.DefaultAllServicesComponentFactory
+import com.tangem.features.allservices.impl.entry.DefaultAllServicesIntroComponentFactory
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -18,4 +20,9 @@ internal interface AllServicesEntryModule {
     @IntoMap
     @ClassKey(AllServicesFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultAllServicesComponentFactory): FeatureComponentFactory<*>
+
+    @Binds
+    @IntoMap
+    @ClassKey(AllServicesIntroFeatureEntry::class)
+    fun bindIntroEntryFactory(factory: DefaultAllServicesIntroComponentFactory): FeatureComponentFactory<*>
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.block.BlockCard
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -30,7 +31,6 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_share_android_20
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM.ExportHistory
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM.ExportHistory.State
-import com.tangem.feature.walletsettings.impl.R
 
 @Composable
 internal fun ExportHistoryBlock(model: ExportHistory, modifier: Modifier = Modifier) {

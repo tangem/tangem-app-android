@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.models
 
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
@@ -10,7 +11,6 @@ import com.tangem.core.ui.format.bigdecimal.anyDecimals
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.feature.swap.presentation.R
 import java.math.BigDecimal
 import java.math.RoundingMode
 

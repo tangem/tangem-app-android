@@ -12,13 +12,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.hotwallet.manualbackup.completed.entity.ManualBackupCompletedUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,7 +34,7 @@ internal fun ManualBackupCompletedContent(state: ManualBackupCompletedUM, modifi
     ) {
         Spacer(modifier = Modifier.weight(1f))
         Image(
-            painter = painterResource(R.drawable.ic_success_blue_76),
+            painter = painterResource(CoreUiR.drawable.ic_success_blue_76),
             contentDescription = null,
         )
         Text(

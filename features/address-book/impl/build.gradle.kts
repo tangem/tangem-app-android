@@ -31,6 +31,7 @@ dependencies {
     /** Core modules */
     api(projects.core.decompose)
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.utils)
     api(projects.core.analytics)
     api(projects.domain.common)

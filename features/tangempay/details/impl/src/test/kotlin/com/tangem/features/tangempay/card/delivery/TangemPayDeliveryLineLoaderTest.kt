@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.DateTimeFormatters
@@ -17,7 +18,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.usecase.GetPlasticCardDeliveryDatesUseCase
 import com.tangem.features.tangempay.TangemPayFeatureToggles
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tangemPayCard
 import io.mockk.clearMocks
 import io.mockk.coEvery

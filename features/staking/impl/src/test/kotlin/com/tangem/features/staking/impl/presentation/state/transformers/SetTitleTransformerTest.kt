@@ -1,13 +1,13 @@
 package com.tangem.features.staking.impl.presentation.state.transformers
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.staking.model.action.StakingActionType
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.presentation.state.StakingStates
 import com.tangem.features.staking.impl.presentation.state.StakingStep
 import com.tangem.features.staking.impl.presentation.state.confirmationData
@@ -16,7 +16,6 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.staking.MockStaking
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import com.tangem.core.ui.R as CoreR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SetTitleTransformerTest {
@@ -68,7 +67,7 @@ internal class SetTitleTransformerTest {
         TitleModel(
             step = StakingStep.Confirmation,
             actionType = StakingActionCommonType.Pending.Rewards,
-            expectedTitle = resourceReference(CoreR.string.common_claim_rewards),
+            expectedTitle = resourceReference(R.string.common_claim_rewards),
             confirmationState = confirmationData(
                 pendingAction = MockStaking.pendingAction(StakingActionType.CLAIM_REWARDS),
             ),

@@ -8,6 +8,7 @@ import com.domain.blockaid.models.transaction.simultation.ApproveInfo
 import com.domain.blockaid.models.transaction.simultation.SimulationData
 import com.domain.blockaid.models.transaction.simultation.TokenInfo
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -17,7 +18,6 @@ import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.tokens.model.Amount
 import com.tangem.domain.walletconnect.model.WcApprovedAmount
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.approve.WcSpendAllowanceUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangeUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangesUM
@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 internal class WcSendAndReceiveBlockAidUiConverterTest {
 
@@ -121,7 +122,7 @@ internal class WcSendAndReceiveBlockAidUiConverterTest {
                 items = persistentListOf(
                     approveRow(stringReference("USDC")),
                     WcEstimatedWalletChangeUM(
-                        iconRes = R.drawable.ic_send_new_24,
+                        iconRes = CoreUiR.drawable.ic_send_new_24,
                         title = resourceReference(R.string.common_send),
                         description = stringReference(
                             "${StringsSigns.MINUS} ${BigDecimal("5").format { crypto("", 18) }} ETH",
@@ -147,7 +148,7 @@ internal class WcSendAndReceiveBlockAidUiConverterTest {
             val expected = WcEstimatedWalletChangesUM(
                 items = persistentListOf(
                     WcEstimatedWalletChangeUM(
-                        iconRes = R.drawable.img_approvale_new_24,
+                        iconRes = CoreUiR.drawable.img_approvale_new_24,
                         title = TextReference.Res(R.string.common_approve),
                         description = stringReference("Punk"),
                         tokenIconUrl = "punk",
@@ -160,7 +161,7 @@ internal class WcSendAndReceiveBlockAidUiConverterTest {
 
         private fun approveRow(description: TextReference, tokenIconUrl: String? = usdc.logoUrl) =
             WcEstimatedWalletChangeUM(
-                iconRes = R.drawable.img_approvale_new_24,
+                iconRes = CoreUiR.drawable.img_approvale_new_24,
                 title = TextReference.Res(R.string.common_approve),
                 description = description,
                 tokenIconUrl = tokenIconUrl,

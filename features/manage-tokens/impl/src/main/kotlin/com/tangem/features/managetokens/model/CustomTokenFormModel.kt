@@ -1,6 +1,7 @@
 package com.tangem.features.managetokens.model
 
 import arrow.core.getOrElse
+import com.tangem.core.res.R
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -27,7 +28,6 @@ import com.tangem.features.managetokens.entity.customtoken.CustomTokenFormUM
 import com.tangem.features.managetokens.entity.customtoken.CustomTokenFormUM.TokenFormUM.Field
 import com.tangem.features.managetokens.entity.customtoken.CustomTokenFormValues
 import com.tangem.features.managetokens.entity.customtoken.TextInputFieldUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.CustomCurrencyFormBuilder
 import com.tangem.features.managetokens.utils.CustomCurrencyValidator
 import com.tangem.features.managetokens.utils.list.CustomTokenFormUseCasesFacade
@@ -39,6 +39,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 // TODO: Divide to sub-components: [REDACTED_JIRA]
 @Suppress("LongParameterList", "LargeClass")
@@ -197,7 +198,7 @@ internal class CustomTokenFormModel @Inject constructor(
                     clearNotifications = true,
                     clearFieldErrors = true,
                     disableSecondaryFields = !isCustom,
-                    walletInteractionIcon = R.drawable.ic_tangem_24.takeIf { isNeedColdWalletInteraction },
+                    walletInteractionIcon = CoreUiR.drawable.ic_tangem_24.takeIf { isNeedColdWalletInteraction },
                 )
 
             if (fillForm) {

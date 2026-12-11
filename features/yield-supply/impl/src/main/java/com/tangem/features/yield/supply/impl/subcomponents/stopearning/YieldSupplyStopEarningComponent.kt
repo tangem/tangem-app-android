@@ -1,6 +1,7 @@
 package com.tangem.features.yield.supply.impl.subcomponents.stopearning
 
 import androidx.compose.foundation.background
+import com.tangem.core.res.R
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorComponent
 import com.tangem.features.yield.supply.impl.common.YieldSupplyFeeCurrencySelector
@@ -39,12 +40,12 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.YieldSupplyTestTags
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.common.ui.YieldSupplyActionContent
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import com.tangem.features.yield.supply.impl.subcomponents.stopearning.model.YieldSupplyStopEarningModel
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("MagicNumber")
 internal class YieldSupplyStopEarningComponent(
@@ -107,7 +108,7 @@ internal class YieldSupplyStopEarningComponent(
             containerColor = TangemTheme.colors3.bg.primary,
             title = {
                 TangemModalBottomSheetTitle(
-                    endIconRes = R.drawable.ic_close_24,
+                    endIconRes = CoreUiR.drawable.ic_close_24,
                     onEndClick = params.callback::onDismissClick,
                 )
             },
@@ -126,7 +127,7 @@ internal class YieldSupplyStopEarningComponent(
                             .background(TangemTheme.colors3.bg.accent.yellow.copy(0.1f), CircleShape),
                     ) {
                         Icon(
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_alert_triangle_20),
+                            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_alert_triangle_20),
                             contentDescription = null,
                             tint = TangemTheme.colors3.icon.accent.yellow,
                             modifier = Modifier

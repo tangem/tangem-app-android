@@ -23,6 +23,7 @@ import com.tangem.operations.backup.BackupRepo
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.sdk.api.featuretoggles.CardSdkFeatureToggles
 import com.tangem.sdk.AndroidStringLocator
 import com.tangem.sdk.CardSdkFeatureToggles as SdkFeatureToggles
@@ -54,6 +55,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
     private val tangemSdkManager: Lazy<TangemSdkManager>,
     private val foregroundActivityProvider: ForegroundActivityProvider,
     private val cardSdkFeatureToggles: CardSdkFeatureToggles,
+    private val simpleRestoreExperiments: SimpleRestoreExperiments,
     private val cardSdkSupportChatRouter: CardSdkSupportChatRouter,
 ) : CardSdkProvider, CardSdkOwner, BackupServiceProvider {
 
@@ -153,6 +155,8 @@ internal class DefaultCardSdkProvider @Inject constructor(
             featureToggles = SdkFeatureToggles(
                 isNewUserCodeUiEnabled = cardSdkFeatureToggles.isNewUserCodeFlowsEnabled,
                 isAccessCodeEdgeSpacesEnabled = cardSdkFeatureToggles.isAccessCodeEdgeSpacesEnabled,
+                isAccessCodeScreensEnabled = { simpleRestoreExperiments.isAccessCodeScreensEnabled },
+                isForgotAccessCodeEnabled = { simpleRestoreExperiments.isForgotAccessCodeEnabled },
             ),
             onSupportRequested = cardSdkSupportChatRouter::request,
         )

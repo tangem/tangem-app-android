@@ -1,7 +1,7 @@
 package com.tangem.common.ui.alerts
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import io.mockk.mockk
 import io.mockk.verify

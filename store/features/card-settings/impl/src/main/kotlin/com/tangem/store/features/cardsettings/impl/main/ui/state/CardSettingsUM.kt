@@ -1,6 +1,6 @@
 package com.tangem.store.features.cardsettings.impl.main.ui.state
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.store.features.cardsettings.impl.common.utils.toTitleRes

@@ -10,7 +10,6 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_WALLET_CREATION
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.core.res.R as CommonR
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.domain.models.scan.ProductType
 import com.tangem.screens.*
 import com.tangem.tap.domain.sdk.mocks.MockContent
@@ -157,7 +156,7 @@ fun BaseTestCase.openMainScreenWithExistingHotWallet(
         step("Re-enter access code '$accessCode' (confirm)") {
             // Create+confirm screens share ACCESS_CODE_INPUT — gate on confirm-screen title.
             composeTestRule.waitUntilAtLeastOneExists(
-                hasText(getResourceString(CoreUiR.string.access_code_confirm_title)),
+                hasText(getResourceString(CommonR.string.access_code_confirm_title)),
                 timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG,
             )
             onHotWalletAccessCodeScreen {
@@ -169,7 +168,7 @@ fun BaseTestCase.openMainScreenWithExistingHotWallet(
             // The sheet is optional, so wait for it or for the Finish screen that replaces it — deciding
             // before either has rendered leaves the sheet up. Wallet creation runs in between and on a
             // cold launch outlasts the ordinary timeout.
-            val dontAllowText = hasText(getResourceString(CoreUiR.string.save_user_wallet_agreement_dont_allow))
+            val dontAllowText = hasText(getResourceString(CommonR.string.save_user_wallet_agreement_dont_allow))
             composeTestRule.waitUntilAtLeastOneExists(
                 matcher = dontAllowText or hasText(getResourceString(CommonR.string.common_finish)),
                 timeoutMillis = WAIT_UNTIL_TIMEOUT_WALLET_CREATION,

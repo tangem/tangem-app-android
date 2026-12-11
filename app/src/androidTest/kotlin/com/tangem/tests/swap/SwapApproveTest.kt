@@ -29,7 +29,7 @@ import io.qameta.allure.kotlin.AllureId
 import io.qameta.allure.kotlin.junit4.DisplayName
 import org.junit.Test
 import java.math.BigInteger
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @HiltAndroidTest
 class SwapApproveTest : BaseTestCase() {
@@ -43,8 +43,8 @@ class SwapApproveTest : BaseTestCase() {
     private val dexSpenderAddress = "0x1111111254eeb25477b68fb85ed929f73a960582"
     private val ethereumRpcPathPattern = "/ethereum/?"
     private val permissionArticleUrl = "https://tangem.com/embed/blog/post/give-revoke-permission"
-    private val limitedApproveTitle = getResourceString(CoreUiR.string.give_permission_current_transaction)
-    private val unlimitedApproveTitle = getResourceString(CoreUiR.string.give_permission_unlimited)
+    private val limitedApproveTitle = getResourceString(CoreResR.string.give_permission_current_transaction)
+    private val unlimitedApproveTitle = getResourceString(CoreResR.string.give_permission_unlimited)
     private val userTokensState = "HotWalletSvS"
     private val quotesState = "PolygonUSDC"
     private val assetsScenarioName = "express_api_assets"

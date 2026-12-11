@@ -1,5 +1,6 @@
 package com.tangem.features.earn.vault.impl.product
 
+import com.tangem.features.earn.product.api.product.toEarnRisk
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference

@@ -23,7 +23,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,6 +64,7 @@ import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesAc
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.NextPageUM
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesLoadMoreEffect
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesStatus
+import kotlinx.collections.immutable.ImmutableList
 
 @Composable
 internal fun CollectiblesActivityLogScreen(state: CollectiblesActivityLogUM, modifier: Modifier = Modifier) {
@@ -141,6 +147,7 @@ private fun ActivityLogList(
         onLoadMore = onLoadMore,
         threshold = LOAD_MORE_THRESHOLD,
     )
+    AutoScrollToNewDayEffect(listState = listState, items = content.items)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -270,6 +277,24 @@ private fun ActivityLogStatus(message: TextReference, onReloadClick: (() -> Unit
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun AutoScrollToNewDayEffect(listState: LazyListState, items: ImmutableList<ActivityItemUM>) {
+    val firstKey = items.firstOrNull()?.key
+    val wasAtTop = remember(firstKey) {
+        Snapshot.withoutReadObservation {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+    }
+    var shownFirstKey by remember { mutableStateOf(firstKey) }
+
+    LaunchedEffect(firstKey) {
+        val isNewTop = shownFirstKey != firstKey
+        shownFirstKey = firstKey
+        if (!isNewTop || !wasAtTop) return@LaunchedEffect
+        listState.animateScrollToItem(index = 0)
     }
 }
 

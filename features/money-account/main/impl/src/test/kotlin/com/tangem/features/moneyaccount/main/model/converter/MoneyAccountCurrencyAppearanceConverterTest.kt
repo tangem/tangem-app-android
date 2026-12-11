@@ -1,7 +1,7 @@
 package com.tangem.features.moneyaccount.main.model.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM

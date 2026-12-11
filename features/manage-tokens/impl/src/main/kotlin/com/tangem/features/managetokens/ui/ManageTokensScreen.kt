@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.BottomFade
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.TangemSwitch
@@ -65,8 +66,8 @@ import com.tangem.features.managetokens.component.preview.PreviewManageTokensCom
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM.Basic.NetworksUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensUM
-import com.tangem.features.managetokens.impl.R
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 private const val CHEVRON_ROTATION_EXPANDED = 180f
 private const val CHEVRON_ROTATION_COLLAPSED = 0f
@@ -134,7 +135,7 @@ private fun SaveChangesButton(
         TangemButton(
             text = stringResourceSafe(id = R.string.common_save),
             icon = if (showIcon) {
-                TangemButtonIconPosition.End(R.drawable.ic_tangem_24)
+                TangemButtonIconPosition.End(CoreUiR.drawable.ic_tangem_24)
             } else {
                 TangemButtonIconPosition.None
             },
@@ -339,7 +340,7 @@ private fun BasicCurrencyItem(item: CurrencyItemUM.Basic, isEditable: Boolean, m
                     modifier = Modifier
                         .rotate(rotation)
                         .size(24.dp),
-                    painter = painterResource(id = R.drawable.ic_chevron_24),
+                    painter = painterResource(id = CoreUiR.drawable.ic_chevron_24),
                     tint = TangemTheme.colors3.icon.tertiary,
                     contentDescription = null,
                 )

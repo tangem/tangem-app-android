@@ -1,11 +1,11 @@
 package com.tangem.features.walletconnect.transaction.converter
 
 import com.google.common.truth.Truth
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.walletconnect.model.WcPsbtOutput
-import com.tangem.features.walletconnect.impl.R
 import org.junit.jupiter.api.Test
 
 class WcSignPsbtRequestInfoConverterTest {

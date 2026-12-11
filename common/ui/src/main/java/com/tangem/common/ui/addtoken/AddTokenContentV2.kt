@@ -35,6 +35,7 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 fun AddTokenContentV2(state: AddTokenUM, modifier: Modifier = Modifier) {
@@ -138,7 +139,7 @@ private fun NetworkRow(state: AddTokenUM.Network, modifier: Modifier = Modifier)
         )
         Text(
             modifier = Modifier.layoutId(TangemRowLayoutId.START_TOP),
-            text = stringResourceSafe(R.string.wc_common_network),
+            text = stringResourceSafe(CoreResR.string.wc_common_network),
             style = TangemTheme.typography2.captionMedium12,
             color = TangemTheme.colors3.text.secondary,
         )
@@ -155,7 +156,7 @@ private fun NetworkRow(state: AddTokenUM.Network, modifier: Modifier = Modifier)
                 modifier = Modifier
                     .layoutId(TangemRowLayoutId.TAIL)
                     .size(20.dp),
-                painter = painterResource(id = com.tangem.common.ui.R.drawable.ic_select_choice_20),
+                painter = painterResource(id = com.tangem.core.ui.R.drawable.ic_select_choice_20),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
             )

@@ -1,11 +1,11 @@
 package com.tangem.features.onramp.selectcurrency.entity.transformer
 
 import arrow.core.Either
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.onramp.model.OnrampCurrencies
 import com.tangem.domain.onramp.model.OnrampCurrency
 import com.tangem.domain.onramp.model.error.OnrampError
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.selectcurrency.entity.CurrenciesListUM
 import com.tangem.features.onramp.selectcurrency.entity.CurrenciesSection
 import com.tangem.features.onramp.selectcurrency.entity.CurrencyItemState
@@ -21,7 +21,7 @@ internal class UpdateCurrencyItemsTransformer(
 
     override fun transform(prevState: CurrenciesListUM): CurrenciesListUM {
         return maybeCurrencies.fold(
-            ifLeft = { CurrenciesListUM.Error(searchBarUM = prevState.searchBarUM, onRetry = onRetry) },
+            ifLeft = { CurrenciesListUM.Error(search = prevState.search, onRetry = onRetry) },
             ifRight = { currencies ->
                 val populars = currencies.populars.filterByQuery()
                 val others = currencies.others.filterByQuery()
@@ -44,7 +44,7 @@ internal class UpdateCurrencyItemsTransformer(
                     }
                 }
                 CurrenciesListUM.Content(
-                    searchBarUM = prevState.searchBarUM,
+                    search = prevState.search,
                     sections = sections.toImmutableList(),
                 )
             },

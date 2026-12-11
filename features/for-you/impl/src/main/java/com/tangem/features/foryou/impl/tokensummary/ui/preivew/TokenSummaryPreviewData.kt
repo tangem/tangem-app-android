@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.tokensummary.ui.preivew
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -11,6 +11,7 @@ import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.features.foryou.impl.components.state.AiInsightUM
 import com.tangem.features.foryou.impl.tokensummary.entity.*
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 internal fun previewBottomButton(
     text: TextReference = resourceReference(R.string.token_summary_go_to_swap_button),
@@ -27,7 +28,7 @@ internal fun previewTokenSummary(
             CurrencyIconState.CustomTokenIcon(
                 tint = TangemColorPalette.Black,
                 background = TangemColorPalette.Meadow,
-                topBadgeIconResId = R.drawable.img_polygon_22,
+                topBadgeIconResId = CoreUiR.drawable.img_polygon_22,
                 isGrayscale = false,
             ),
         ),

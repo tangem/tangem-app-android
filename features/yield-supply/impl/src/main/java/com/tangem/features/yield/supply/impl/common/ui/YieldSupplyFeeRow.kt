@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.label.Label
@@ -20,7 +21,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.yield.supply.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun YieldSupplyFeeRow(
@@ -61,7 +62,7 @@ internal fun YieldSupplyFeeRow(
         }
         if (isSelectable) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_select_18_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_select_18_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
                 modifier = Modifier.size(width = 18.dp, height = 24.dp),

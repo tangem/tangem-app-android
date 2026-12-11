@@ -1,6 +1,7 @@
 package com.tangem.features.earn.impl.widgets.calculator.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -17,7 +18,6 @@ import com.tangem.core.ui.res.generated.icons.ic_info_16
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.widgets.calculator.ui.state.EarnCalculatorUM
 import com.tangem.features.earn.impl.widgets.calculator.ui.state.EarnProjectionBarUM
 import com.tangem.features.earn.product.api.product.DefaultEarnProjection

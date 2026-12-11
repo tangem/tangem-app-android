@@ -18,6 +18,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
+import com.tangem.core.res.R as CoreResR
 
 object TangemTokenRowPreviewData {
 
@@ -228,7 +229,7 @@ object TangemTokenRowPreviewData {
             ),
             bottomEndContentUM = TangemTokenRowUM.EndContentUM.Content(
                 text = styledResourceReference(
-                    id = R.string.common_unreachable,
+                    id = CoreResR.string.common_unreachable,
                     spanStyleReference = { SpanStyle(color = TangemTheme.colors3.text.accent.yellow) },
                 ),
             ),

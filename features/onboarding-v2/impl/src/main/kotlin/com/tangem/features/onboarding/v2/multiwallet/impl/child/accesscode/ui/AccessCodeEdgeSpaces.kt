@@ -16,7 +16,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_warning_16
-import com.tangem.features.onboarding.v2.impl.R
+import com.tangem.core.res.R
 
 @Composable
 internal fun AccessCodeEdgeSpacesWarning(modifier: Modifier = Modifier) {

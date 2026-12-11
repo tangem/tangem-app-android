@@ -16,10 +16,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun ShowMoreArticlesCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -34,7 +35,7 @@ fun ShowMoreArticlesCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
     ) {
         Image(
             modifier = Modifier.size(40.dp),
-            imageVector = ImageVector.vectorResource(R.drawable.ic_show_more_news_48),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_show_more_news_48),
             contentDescription = stringResourceSafe(R.string.common_show_more),
         )
 

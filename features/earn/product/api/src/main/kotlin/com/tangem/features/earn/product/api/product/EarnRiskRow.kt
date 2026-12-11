@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.models.earn.EarnVaultRisk
 
 fun EarnRisk.detailsRow(): EarnRow = EarnRow(
     label = resourceReference(R.string.earn_product_details_risk),
@@ -21,6 +22,13 @@ fun EarnRisk.detailsRow(): EarnRow = EarnRow(
 )
 
 fun EarnRisk.title(): TextReference = resourceReference(texts().title)
+
+fun EarnVaultRisk.toEarnRisk(): EarnRisk? = when (this) {
+    EarnVaultRisk.LOW -> EarnRisk.Low
+    EarnVaultRisk.MEDIUM -> EarnRisk.Medium
+    EarnVaultRisk.HIGH -> EarnRisk.High
+    EarnVaultRisk.UNKNOWN -> null
+}
 
 private class RiskTexts(@StringRes val level: Int, @StringRes val title: Int, @StringRes val description: Int)
 

@@ -1,12 +1,12 @@
 package com.tangem.features.polymarket.impl.details.model.chart
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketPriceInterval
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.midpoint
 import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbabilityChart.SeriesColor
 import com.tangem.features.polymarket.impl.soccer.model.displayName

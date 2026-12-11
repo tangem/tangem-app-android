@@ -45,6 +45,7 @@ dependencies {
     implementation(projects.core.pagination)
     implementation(projects.core.remote)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /* Project - Common */
@@ -79,6 +80,7 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.staking.models)
 }

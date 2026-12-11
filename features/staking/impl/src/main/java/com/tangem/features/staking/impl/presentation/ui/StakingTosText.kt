@@ -6,11 +6,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.appendColored
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.StakingDetailsScreenTestTags
-import com.tangem.features.staking.impl.R
 
 private const val TERMS_OF_USE_KEY = "termsOfUse"
 private const val PRIVACY_POLICY_KEY = "privacyPolicy"

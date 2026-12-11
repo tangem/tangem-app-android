@@ -1,7 +1,7 @@
 package com.tangem.features.tokenreceive.entity
 
 import com.tangem.common.ui.notifications.NotificationUM
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference

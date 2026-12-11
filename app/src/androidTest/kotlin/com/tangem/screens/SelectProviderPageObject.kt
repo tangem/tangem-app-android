@@ -10,15 +10,14 @@ import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.isEnabled as withEnabledState
 import androidx.compose.ui.test.isNotEnabled as withDisabledState
 import com.tangem.common.BaseTestCase
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.OnrampOffersBlockTestTags
-import com.tangem.features.onramp.impl.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
-import com.tangem.core.ui.R as CoreUiR
 
 private val providerSheetMatcher: SemanticsMatcher =
     withTestTag(BaseBottomSheetTestTags.CONTAINER) and withAnyDescendant(withTestTag(BaseBottomSheetTestTags.SUBTITLE))
@@ -109,14 +108,14 @@ class SelectProviderPageObject(private val provider: SemanticsNodeInteractionsPr
     }
 
     val restrictedOfferBadge: KNode = child {
-        hasText(getResourceString(CoreUiR.string.common_not_available))
+        hasText(getResourceString(R.string.common_not_available))
         hasAnyAncestor(providerSheetMatcher)
         useUnmergedTree = true
     }
 
     val enabledOfferBuyButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(CoreUiR.string.common_buy))
+        hasText(getResourceString(R.string.common_buy))
         hasAnyAncestor(providerSheetMatcher)
         hasAnyAncestor(withEnabledState() and withClickAction())
         useUnmergedTree = true
@@ -124,7 +123,7 @@ class SelectProviderPageObject(private val provider: SemanticsNodeInteractionsPr
 
     val disabledOfferBuyButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(CoreUiR.string.common_buy))
+        hasText(getResourceString(R.string.common_buy))
         hasAnyAncestor(providerSheetMatcher)
         hasAnyAncestor(withDisabledState())
         useUnmergedTree = true
@@ -137,7 +136,7 @@ class SelectProviderPageObject(private val provider: SemanticsNodeInteractionsPr
 
     val buyButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(CoreUiR.string.common_buy))
+        hasText(getResourceString(R.string.common_buy))
         useUnmergedTree = true
     }
 }

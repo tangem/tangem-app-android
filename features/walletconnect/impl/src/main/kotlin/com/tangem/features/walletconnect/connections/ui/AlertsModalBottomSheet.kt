@@ -19,7 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -29,6 +29,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.walletconnect.connections.components.AlertsComponent
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun AlertsModalBottomSheet(config: TangemBottomSheetConfig) {
@@ -36,7 +37,7 @@ internal fun AlertsModalBottomSheet(config: TangemBottomSheetConfig) {
         config = config,
         title = { alert ->
             TangemModalBottomSheetTitle(
-                endIconRes = R.drawable.ic_close_24,
+                endIconRes = CoreUiR.drawable.ic_close_24,
                 onEndClick = alert.onDismiss,
             )
         },
@@ -117,12 +118,12 @@ private fun AlertIcon(alert: AlertsComponent.AlertType, modifier: Modifier = Mod
     }
 
     @DrawableRes val drawableId = when (alert) {
-        is AlertsComponent.AlertType.WcDisconnected -> R.drawable.ic_wallet_connect_24
+        is AlertsComponent.AlertType.WcDisconnected -> CoreUiR.drawable.ic_wallet_connect_24
         is AlertsComponent.AlertType.UnsupportedMethod,
         is AlertsComponent.AlertType.RequiredAddNetwork,
         is AlertsComponent.AlertType.RequiredReconnectWithNetwork,
         is AlertsComponent.AlertType.TangemUnsupportedNetwork,
-        -> R.drawable.img_attention_20
+        -> CoreUiR.drawable.img_attention_20
     }
     val iconTint = when (alert) {
         is AlertsComponent.AlertType.WcDisconnected -> color

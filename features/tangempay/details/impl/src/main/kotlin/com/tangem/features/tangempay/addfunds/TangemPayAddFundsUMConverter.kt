@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.addfunds
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
@@ -10,7 +11,6 @@ import com.tangem.core.ui.res.generated.icons.ic_government_20
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_20
 import com.tangem.domain.models.account.VirtualAccountOnramp
 import com.tangem.domain.tangempay.model.TangemPayTopUpData
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toPersistentList

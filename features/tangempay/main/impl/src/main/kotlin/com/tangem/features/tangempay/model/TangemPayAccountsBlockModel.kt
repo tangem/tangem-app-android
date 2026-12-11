@@ -10,7 +10,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.ToastMessage
@@ -43,7 +43,7 @@ import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.tangempay.model.converter.TangemPayGroupConverter
 import com.tangem.features.tangempay.model.converter.TangemPayMainBlockConverter
 import com.tangem.features.tangempay.model.converter.TangemPayMainBlockIntents
-import com.tangem.features.tangempay.model.converter.isHiddenOnMain
+import com.tangem.features.tangempay.model.converter.toMainCurrencies
 import com.tangem.features.tangempay.ui.state.TangemPayAccountsBlockUM
 import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -103,9 +103,7 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
                         expandedAccounts = expandedAccounts,
                     ),
                     payment = payment,
-                    moneyAccountCurrencies = payAccounts.money
-                        .filterNot { it.value.isHiddenOnMain() }
-                        .map { it.account.currency },
+                    moneyAccountCurrencies = payAccounts.money.toMainCurrencies(),
                 )
             }
             .stateIn(

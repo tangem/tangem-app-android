@@ -17,12 +17,12 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.inner.InnerRouter
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.mcp.models.McpRequest
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
-import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.model.McpPairModel
 import com.tangem.features.mcp.impl.pair.model.McpPairRoutes
 import com.tangem.features.mcp.impl.pair.ui.McpPairBottomSheet

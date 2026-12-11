@@ -6,6 +6,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -15,7 +16,6 @@ import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics.CloseMethod
 import com.tangem.features.yield.supply.api.promobottomsheet.YieldModePromoBottomSheetComponent
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.formatter.formatApyValue
 import com.tangem.features.yield.supply.impl.promobottomsheet.entity.YieldModePromoBottomSheetUM
 import com.tangem.utils.coroutines.AppCoroutineScope

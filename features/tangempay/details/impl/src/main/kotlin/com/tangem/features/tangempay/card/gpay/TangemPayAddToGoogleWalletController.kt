@@ -6,6 +6,7 @@ import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.error.UniversalError
+import com.tangem.core.res.R
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.tangempay.TangemPayCardFrozenState
 import com.tangem.domain.models.tangempay.TangemPayCardState
@@ -15,7 +16,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner.AddResult
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner.CardStatus

@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -41,12 +42,12 @@ import com.tangem.core.ui.extensions.selectedBorder
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.chooseprovider.entity.SwapChooseProviderBottomSheetContent
 import com.tangem.features.swap.v2.impl.chooseprovider.ui.preview.SwapChooseProviderContentPreview
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import com.tangem.features.swap.v2.impl.notifications.entity.SwapNotificationUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 private const val DISABLED_COLORS_ALPHA = 0.5f
 
@@ -57,7 +58,7 @@ internal fun SwapChooseProviderBottomSheet(config: TangemBottomSheetConfig, cont
         title = {
             TangemModalBottomSheetTitle(
                 title = resourceReference(R.string.express_choose_provider),
-                endIconRes = R.drawable.ic_close_24,
+                endIconRes = CoreUiR.drawable.ic_close_24,
                 onEndClick = config.onDismissRequest,
             )
         },
@@ -126,7 +127,7 @@ internal fun SwapChooseProviderContent(
             )
         }
         Icon(
-            painter = painterResource(id = R.drawable.ic_lightning_16),
+            painter = painterResource(id = CoreUiR.drawable.ic_lightning_16),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
             modifier = Modifier.padding(

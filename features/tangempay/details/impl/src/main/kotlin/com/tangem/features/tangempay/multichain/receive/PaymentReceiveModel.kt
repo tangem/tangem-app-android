@@ -7,6 +7,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
@@ -14,7 +15,6 @@ import com.tangem.domain.models.account.PaymentNetworkStatus
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.features.tangempay.common.networksOrNull
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.multichain.receivableCurrencies
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 @Stable
@@ -103,7 +104,7 @@ internal class PaymentReceiveModel @Inject constructor(
         uiMessageSender.send(
             SnackbarMessage(
                 message = resourceReference(R.string.wallet_notification_address_copied),
-                startIconId = R.drawable.ic_check_24,
+                startIconId = CoreUiR.drawable.ic_check_24,
             ),
         )
     }

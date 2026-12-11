@@ -1,12 +1,12 @@
 package com.tangem.features.tangempay.withdraw.bank.success.state
 
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
 import com.tangem.features.tangempay.withdraw.bank.form.model.shownAccountNumber

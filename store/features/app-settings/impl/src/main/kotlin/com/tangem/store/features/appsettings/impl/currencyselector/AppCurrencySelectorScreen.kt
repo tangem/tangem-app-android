@@ -36,6 +36,7 @@ import com.tangem.core.ui.test.AppCurrencySelectorScreenTestTags
 import com.tangem.store.features.appsettings.impl.currencyselector.AppCurrencySelectorState.Currency
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.res.R as CoreResR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +118,7 @@ private fun TopBar(
                 is AppCurrencySelectorState.Loading,
                 is AppCurrencySelectorState.Default,
                 -> Text(
-                    text = stringResourceSafe(id = R.string.details_row_title_currency),
+                    text = stringResourceSafe(id = CoreResR.string.details_row_title_currency),
                     style = TangemTheme.typography.subtitle1,
                 )
             }
@@ -169,7 +170,7 @@ private fun SearchBar(onInputChange: (String) -> Unit, modifier: Modifier = Modi
         singleLine = true,
         textStyle = TangemTheme.typography.subtitle2,
         placeholder = {
-            Text(text = stringResourceSafe(id = R.string.common_search))
+            Text(text = stringResourceSafe(id = CoreResR.string.common_search))
         },
         colors = SearchBarColors,
     )

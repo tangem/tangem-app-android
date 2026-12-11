@@ -28,6 +28,7 @@ import com.tangem.utils.extensions.orZero
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Builds a single per-network child row of an asset for the For You portfolio review.
@@ -170,8 +171,8 @@ internal class ForYouPortfolioReviewTokenRowConverter(
             ),
             isFlickering = state.isFlickering,
         )
-        RowState.NoAddress -> attentionEndContent(R.string.common_no_address)
-        RowState.Unreachable -> attentionEndContent(R.string.common_unreachable)
+        RowState.NoAddress -> attentionEndContent(CoreResR.string.common_no_address)
+        RowState.Unreachable -> attentionEndContent(CoreResR.string.common_unreachable)
     }
 
     private fun attentionEndContent(textRes: Int): TangemTokenRowUM.EndContentUM =

@@ -1,9 +1,9 @@
 package com.tangem.features.foryou.impl.components.state
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.foryou.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 

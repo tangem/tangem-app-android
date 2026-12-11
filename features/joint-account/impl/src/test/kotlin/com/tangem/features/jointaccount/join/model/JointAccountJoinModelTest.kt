@@ -41,6 +41,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -97,7 +98,7 @@ internal class JointAccountJoinModelTest {
         val message = slot<SnackbarMessage>()
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
         assertThat(message.captured.message)
-            .isEqualTo(resourceReference(CoreUiR.string.joint_account_join_success_message))
+            .isEqualTo(resourceReference(CoreResR.string.joint_account_join_success_message))
         assertThat(message.captured.startIconId).isEqualTo(CoreUiR.drawable.ic_success_20)
         verify(exactly = 1) {
             analyticsEventHandler.send(JointAccountAnalyticsEvent.AccountJoined(membersCount = 3, threshold = 2))
@@ -143,7 +144,7 @@ internal class JointAccountJoinModelTest {
         coVerify(exactly = 0) { joinUseCase(any(), any(), any(), any(), any()) }
         val message = slot<DialogMessage>()
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
-        assertThat(message.captured.title).isEqualTo(resourceReference(CoreUiR.string.account_add_limit_dialog_title))
+        assertThat(message.captured.title).isEqualTo(resourceReference(CoreResR.string.account_add_limit_dialog_title))
         verify(exactly = 1) {
             analyticsEventHandler.send(JointAccountAnalyticsEvent.NoticeAccountsLimitReached(LimitSource.Join))
         }

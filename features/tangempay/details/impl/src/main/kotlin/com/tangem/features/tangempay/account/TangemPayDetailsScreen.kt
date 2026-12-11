@@ -29,6 +29,7 @@ import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionStateUM
 import com.tangem.common.ui.expressStatus.state.ExpressTransactionsBlockState
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.SpacerW
@@ -64,7 +65,6 @@ import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
 import com.tangem.features.tangempay.common.PayContextMenuButton
 import com.tangem.features.tangempay.common.PayMenuButton
 import com.tangem.features.tangempay.common.TangemPayActionButton
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.txhistory.PreviewTangemPayTxHistoryComponent
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryComponent
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryUM
@@ -246,7 +246,7 @@ private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBanner
                     slotStart = {
                         Icon(
                             modifier = Modifier.size(20.dp),
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
+                            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_clock_24),
                             contentDescription = null,
                             tint = TangemTheme.colors3.icon.primary,
                         )
@@ -265,7 +265,7 @@ private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBanner
                     slotStart = {
                         Icon(
                             modifier = Modifier.size(20.dp),
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
+                            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_clock_24),
                             contentDescription = null,
                             tint = TangemTheme.colors3.icon.primary,
                         )
@@ -291,7 +291,7 @@ private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBanner
                     slotStart = {
                         Icon(
                             modifier = Modifier.size(20.dp),
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
+                            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_clock_24),
                             contentDescription = null,
                             tint = TangemTheme.colors3.icon.primary,
                         )
@@ -312,7 +312,7 @@ private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBanner
                     slotStart = {
                         Icon(
                             modifier = Modifier.size(20.dp),
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
+                            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_clock_24),
                             contentDescription = null,
                             tint = TangemTheme.colors3.icon.primary,
                         )
@@ -333,7 +333,7 @@ private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBanner
                     slotStart = {
                         Icon(
                             modifier = Modifier.size(20.dp),
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
+                            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_clock_24),
                             contentDescription = null,
                             tint = TangemTheme.colors3.icon.primary,
                         )

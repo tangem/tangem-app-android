@@ -71,7 +71,7 @@ internal class PolymarketCryptoEventUMConverter(
             title = stringReference(event.title),
             iconUrl = event.iconUrl,
             categoryLabel = categoryLabel?.let(::stringReference),
-            isLive = phase == PolymarketCryptoWindowPhase.LIVE,
+            isLive = phase == PolymarketCryptoWindowPhase.LIVE && !state.isPriceStale,
             isEnded = phase == PolymarketCryptoWindowPhase.ENDED,
             countdown = convertCountdown(window, phase, state.nowMillis),
             priceToBeat = convertPriceToBeat(state, digits),
@@ -196,6 +196,12 @@ internal class PolymarketCryptoEventUMConverter(
         val priceToBeat = window.priceToBeat?.takeIf { it.signum() >= 0 }
         val points = chartPointsOf(state.points)
         val referencePrice = priceToBeat?.toDouble() ?: points.lastOrNull()?.price ?: 0.0
+        val windowEndMillis = window.end.toEpochMilli()
+        val freezeAtMillis = if (state.isPriceStale) {
+            points.lastOrNull()?.timestampMillis?.coerceAtMost(windowEndMillis) ?: windowEndMillis
+        } else {
+            windowEndMillis
+        }
         return PolymarketCryptoBodyUM.Chart(
             // The same feed goes on from one window to the next, so the chart starts over only with the feed.
             chartId = window.priceFeed?.run { "$channel:$symbol:$provider:$windowSeconds" } ?: state.windows.shown.id,
@@ -205,7 +211,7 @@ internal class PolymarketCryptoEventUMConverter(
                 val target = PolymarketCryptoPriceFormat.format(price, digits)
                 resourceReference(R.string.prediction_crypto_target, wrappedList(target))
             } ?: TextReference.EMPTY,
-            freezeAtMillis = window.end.toEpochMilli(),
+            freezeAtMillis = freezeAtMillis,
             minimumPriceSpan = referencePrice * MINIMUM_PRICE_SPAN_SHARE,
         )
     }

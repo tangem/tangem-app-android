@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -22,6 +22,7 @@ import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketHistoryUM.DateGroup
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Preview(name = "Light", widthDp = 390, heightDp = 800)
 @Preview(name = "Dark", widthDp = 390, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -54,7 +55,7 @@ internal class HistoryPreviewProvider : CollectionPreviewParameterProvider<Histo
 private fun previewHistoryContent(groupCount: Int): Content.Data {
     var query by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
-    val iconUrl = "android.resource://${LocalContext.current.packageName}/${R.drawable.img_eth_22}"
+    val iconUrl = "android.resource://${LocalContext.current.packageName}/${CoreUiR.drawable.img_eth_22}"
     val rows = ActivityRowPreviewProvider().values.take(6).map { it.state }.toList()
     return Content.Data(
         groups = List(groupCount) { group ->

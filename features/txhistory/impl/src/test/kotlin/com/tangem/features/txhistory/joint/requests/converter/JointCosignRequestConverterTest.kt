@@ -3,6 +3,7 @@ package com.tangem.features.txhistory.joint.requests.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.ContentSubtitle
 import com.tangem.domain.jointaccount.model.JointOperation
@@ -13,7 +14,6 @@ import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.features.txhistory.converter.toPortfolioAvatar
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.joint.requests.model.JointCosignRequest
 import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.test.core.ProvideTestModels
@@ -26,6 +26,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class JointCosignRequestConverterTest {
@@ -101,7 +102,7 @@ internal class JointCosignRequestConverterTest {
             ContentSubtitle.Provider(
                 direction = model.expectedDirection,
                 name = resourceReference(R.string.yield_module_provider),
-                iconResId = R.drawable.img_aave_22,
+                iconResId = CoreUiR.drawable.img_aave_22,
             ),
         ).inOrder()
         assertThat(openedOperations).containsExactly(request.operation.operationId)

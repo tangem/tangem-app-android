@@ -15,10 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun FeatureBlock(title: String, description: String, iconRes: Int, modifier: Modifier = Modifier) {
@@ -66,13 +67,13 @@ private fun PreviewFeatureBlock() {
             FeatureBlock(
                 title = stringResourceSafe(R.string.backup_info_save_title),
                 description = stringResourceSafe(R.string.backup_info_save_description, "12"),
-                iconRes = R.drawable.ic_lock_24,
+                iconRes = CoreUiR.drawable.ic_lock_24,
             )
             Spacer(modifier = Modifier.height(24.dp))
             FeatureBlock(
                 title = stringResourceSafe(R.string.backup_info_keep_title),
                 description = stringResourceSafe(R.string.backup_info_keep_description),
-                iconRes = R.drawable.ic_settings_24,
+                iconRes = CoreUiR.drawable.ic_settings_24,
             )
         }
     }

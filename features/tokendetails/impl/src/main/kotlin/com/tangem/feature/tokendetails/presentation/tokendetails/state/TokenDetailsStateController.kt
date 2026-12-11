@@ -1,6 +1,7 @@
 package com.tangem.feature.tokendetails.presentation.tokendetails.state
 
 import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
@@ -9,11 +10,11 @@ import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.tokendetails.impl.R
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.*
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @ModelScoped
 internal class TokenDetailsStateController @Inject constructor() {
@@ -46,21 +47,21 @@ internal class TokenDetailsStateController @Inject constructor() {
             balanceBlockUM = TokenDetailsBalanceBlockUM.Loading(
                 addFundsButton = TangemButtonUM(
                     text = resourceReference(R.string.actionbutton_addfunds_title),
-                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_down_24),
+                    iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_arrow_down_24),
                     onClick = { },
                     isEnabled = true,
                     variant = TangemButton.Variant.Material,
                 ),
                 swapButton = TangemButtonUM(
                     text = resourceReference(R.string.actionbutton_swap_title),
-                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_exchange_default_24),
+                    iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_exchange_default_24),
                     onClick = { },
                     isEnabled = false,
                     variant = TangemButton.Variant.Material,
                 ),
                 transferButton = TangemButtonUM(
                     text = resourceReference(R.string.actionbutton_transfer_title),
-                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_up_24),
+                    iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_arrow_up_24),
                     onClick = { },
                     isEnabled = true,
                     variant = TangemButton.Variant.Material,

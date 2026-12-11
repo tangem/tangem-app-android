@@ -6,11 +6,11 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.common.ui.amountScreen.converters.AmountAccountConverter
 import com.tangem.common.ui.amountScreen.models.AmountState
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.feedback.models.BlockchainErrorInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.features.staking.impl.fixtures.ethFee
 import com.tangem.features.staking.impl.fixtures.polygonToken

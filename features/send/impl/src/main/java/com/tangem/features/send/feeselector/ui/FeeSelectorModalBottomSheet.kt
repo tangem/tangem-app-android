@@ -12,6 +12,7 @@ import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.router.stack.ChildStack
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -25,7 +26,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelector
 import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelectorParams
 import com.tangem.features.send.feeselector.model.FeeSelectorIntents
 import com.tangem.features.send.feeselector.route.FeeSelectorRoute
-import com.tangem.features.send.impl.R
+import com.tangem.core.res.R as CoreResR
 
 @Suppress("LongParameterList")
 @Composable
@@ -65,7 +66,7 @@ internal fun FeeSelectorModalBottomSheet(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                         enabled = state.isPrimaryButtonEnabled,
-                        text = stringResourceSafe(R.string.common_apply),
+                        text = stringResourceSafe(CoreResR.string.common_apply),
                         onClick = feeSelectorIntents::onDoneClick,
                     )
                 }
@@ -78,7 +79,7 @@ internal fun FeeSelectorModalBottomSheet(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                         enabled = state.isPrimaryButtonEnabled,
-                        text = stringResourceSafe(R.string.common_done),
+                        text = stringResourceSafe(CoreResR.string.common_done),
                         onClick = feeSelectorIntents::onDoneClick,
                     )
                 }

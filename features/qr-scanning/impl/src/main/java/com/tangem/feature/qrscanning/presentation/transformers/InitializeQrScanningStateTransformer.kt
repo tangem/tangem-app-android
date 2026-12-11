@@ -1,15 +1,16 @@
 package com.tangem.feature.qrscanning.presentation.transformers
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.qrscanning.models.QrResultSource
 import com.tangem.domain.qrscanning.models.SourceType
-import com.tangem.feature.qrscanning.impl.R
 import com.tangem.feature.qrscanning.model.QrScanningClickIntents
 import com.tangem.feature.qrscanning.presentation.PasteAction
 import com.tangem.feature.qrscanning.presentation.QrScanningState
 import com.tangem.feature.qrscanning.presentation.TopBarConfig
+import com.tangem.core.ui.R as CoreUiR
 
 internal class InitializeQrScanningStateTransformer(
     private val clickIntents: QrScanningClickIntents,
@@ -40,19 +41,19 @@ internal class InitializeQrScanningStateTransformer(
         return when (source) {
             SourceType.SEND -> TopBarConfig(
                 title = resourceReference(R.string.common_send),
-                startIcon = R.drawable.ic_back_24,
+                startIcon = CoreUiR.drawable.ic_back_24,
             )
             SourceType.WALLET_CONNECT -> TopBarConfig(
                 title = resourceReference(R.string.wc_new_connection),
-                startIcon = R.drawable.ic_close_24,
+                startIcon = CoreUiR.drawable.ic_close_24,
             )
             SourceType.MAIN_SCREEN -> TopBarConfig(
                 title = null,
-                startIcon = R.drawable.ic_close_24,
+                startIcon = CoreUiR.drawable.ic_close_24,
             )
             SourceType.ADDRESS_BOOK -> TopBarConfig(
                 title = null,
-                startIcon = R.drawable.ic_back_24,
+                startIcon = CoreUiR.drawable.ic_back_24,
             )
         }
     }

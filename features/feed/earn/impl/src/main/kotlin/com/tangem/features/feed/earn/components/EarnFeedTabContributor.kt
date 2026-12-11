@@ -2,11 +2,11 @@ package com.tangem.features.feed.earn.components
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_coins_stack_arrow_up_20
-import com.tangem.features.feed.earn.impl.R
 import com.tangem.features.feed.nav.FeedTabComponent
 import com.tangem.features.feed.nav.FeedTabContributor
 import com.tangem.features.feed.nav.FeedTabId

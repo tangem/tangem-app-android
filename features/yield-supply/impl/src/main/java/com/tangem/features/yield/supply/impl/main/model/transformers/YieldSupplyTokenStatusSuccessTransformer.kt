@@ -4,12 +4,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.annotatedReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.yield.supply.models.YieldMarketToken
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.formatter.formatApy
 import com.tangem.features.yield.supply.impl.common.formatter.formatApyText
 import com.tangem.features.yield.supply.impl.main.entity.YieldSupplyUM

@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.account.cashback
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.tangempay.account.CashbackBlockUM

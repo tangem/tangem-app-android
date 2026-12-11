@@ -12,6 +12,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -19,31 +20,31 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.market.detailed.state.LinksUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun LinksBlock(state: LinksUM, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         SubBlock(
-            title = stringResourceSafe(id = R.string.markets_token_details_official_links),
+            title = stringResourceSafe(id = CoreResR.string.markets_token_details_official_links),
             links = state.officialLinks,
             onLinkClick = state.onLinkClick,
         )
         SubBlock(
-            title = stringResourceSafe(id = R.string.markets_token_details_social),
+            title = stringResourceSafe(id = CoreResR.string.markets_token_details_social),
             links = state.social,
             onLinkClick = state.onLinkClick,
         )
         SubBlock(
-            title = stringResourceSafe(id = R.string.markets_token_details_repository),
+            title = stringResourceSafe(id = CoreResR.string.markets_token_details_repository),
             links = state.repository,
             onLinkClick = state.onLinkClick,
         )
         SubBlock(
-            title = stringResourceSafe(id = R.string.markets_token_details_blockchain_site),
+            title = stringResourceSafe(id = CoreResR.string.markets_token_details_blockchain_site),
             links = state.blockchainSite,
             onLinkClick = state.onLinkClick,
         )

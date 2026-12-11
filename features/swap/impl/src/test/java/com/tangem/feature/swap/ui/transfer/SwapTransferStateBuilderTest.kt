@@ -16,6 +16,7 @@ import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToI
 import com.tangem.common.ui.navigationButtons.NavigationUM
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -40,7 +41,6 @@ import com.tangem.feature.swap.model.SwapProcessDataState
 import com.tangem.feature.swap.models.*
 import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.feature.swap.models.states.SwapNotificationUM
-import com.tangem.feature.swap.presentation.R
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -653,10 +653,10 @@ internal class SwapTransferStateBuilderTest {
             assertThat(refs).hasSize(3)
             assertThat(refs[0]).isInstanceOf(TextReference.Res::class.java)
             assertThat((refs[0] as TextReference.Res).id)
-                .isEqualTo(com.tangem.features.send.api.R.string.send_summary_transaction_description_prefix)
+                .isEqualTo(com.tangem.core.res.R.string.send_summary_transaction_description_prefix)
             assertThat(refs[2]).isInstanceOf(TextReference.Res::class.java)
             assertThat((refs[2] as TextReference.Res).id)
-                .isEqualTo(com.tangem.features.send.api.R.string.send_summary_transaction_description_suffix_fee_covered)
+                .isEqualTo(com.tangem.core.res.R.string.send_summary_transaction_description_suffix_fee_covered)
         }
 
     @Test
@@ -709,7 +709,7 @@ internal class SwapTransferStateBuilderTest {
 
             assertThat(result.transferFooter).isEqualTo(
                 resourceReference(
-                    id = com.tangem.features.send.impl.R.string.send_summary_transaction_description,
+                    id = com.tangem.core.res.R.string.send_summary_transaction_description,
                     formatArgs = wrappedList(expectedFiatSending, expectedFiatFee),
                 ),
             )
@@ -759,7 +759,7 @@ internal class SwapTransferStateBuilderTest {
             // Assert
             assertThat(result.transferFooter).isEqualTo(
                 resourceReference(
-                    id = com.tangem.features.send.impl.R.string.send_summary_transaction_description,
+                    id = com.tangem.core.res.R.string.send_summary_transaction_description,
                     formatArgs = wrappedList(expectedFiatSending, expectedFiatFee),
                 ),
             )
@@ -807,7 +807,7 @@ internal class SwapTransferStateBuilderTest {
             // Assert
             assertThat(result.transferFooter).isEqualTo(
                 resourceReference(
-                    id = com.tangem.features.send.impl.R.string.send_summary_transaction_description,
+                    id = com.tangem.core.res.R.string.send_summary_transaction_description,
                     formatArgs = wrappedList(expectedFiatSending, expectedFiatFee),
                 ),
             )
@@ -853,7 +853,7 @@ internal class SwapTransferStateBuilderTest {
 
             assertThat(result.transferFooter).isEqualTo(
                 resourceReference(
-                    id = com.tangem.features.send.impl.R.string.send_summary_transaction_description_no_fiat_fee,
+                    id = com.tangem.core.res.R.string.send_summary_transaction_description_no_fiat_fee,
                     formatArgs = wrappedList(expectedFiatSending, expectedFiatFee),
                 ),
             )

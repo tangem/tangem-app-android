@@ -40,6 +40,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.SpacerH24
@@ -60,9 +61,9 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_lightning_20
 import com.tangem.core.ui.res.generated.icons.ic_shield_checkmark_20
 import com.tangem.core.ui.test.YieldSupplyTestTags
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.promo.model.YieldSupplyPromoClickIntents
 import com.tangem.features.yield.supply.impl.promo.v2.entity.YieldSupplyPromoV2UM
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun YieldSupplyPromoV2Content(
@@ -113,7 +114,7 @@ private fun HeaderArt() {
             .height(148.dp),
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.img_yield_promo_graph_104),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.img_yield_promo_graph_104),
             contentDescription = null,
             tint = Color.Unspecified,
             modifier = Modifier
@@ -154,7 +155,7 @@ private fun RatePills(state: YieldSupplyPromoV2UM, clickIntents: YieldSupplyProm
             state = LabelUM(
                 text = state.rate,
                 style = LabelStyle.REGULAR,
-                icon = R.drawable.ic_information_24,
+                icon = CoreUiR.drawable.ic_information_24,
                 onClick = clickIntents::onVariableRateInfoClick,
                 onIconClick = clickIntents::onVariableRateInfoClick,
             ),
@@ -164,7 +165,7 @@ private fun RatePills(state: YieldSupplyPromoV2UM, clickIntents: YieldSupplyProm
                 state = LabelUM(
                     text = chip,
                     style = LabelStyle.ACCENT,
-                    icon = R.drawable.ic_information_24,
+                    icon = CoreUiR.drawable.ic_information_24,
                     onClick = clickIntents::onIncentiveRateInfoClick,
                     onIconClick = clickIntents::onIncentiveRateInfoClick,
                 ),
@@ -294,7 +295,7 @@ private fun TopBar(onBackClick: () -> Unit, onHowItWorksClick: () -> Unit) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_back_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_back_24),
             contentDescription = null,
             tint = TangemTheme.colors3.icon.primary,
             modifier = Modifier

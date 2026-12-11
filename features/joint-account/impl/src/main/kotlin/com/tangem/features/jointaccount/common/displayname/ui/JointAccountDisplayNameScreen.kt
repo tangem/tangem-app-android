@@ -23,7 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.fields.SimpleTextField
 import com.tangem.core.ui.ds2.button.Back
@@ -39,6 +39,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.accounts.JointAccountCreationTestTags
 import com.tangem.features.jointaccount.common.displayname.ui.state.JointAccountDisplayNameUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun JointAccountDisplayNameScreen(
@@ -214,7 +215,7 @@ private fun createPreviewState(
     return JointAccountDisplayNameUM(
         name = name,
         buttonText = resourceReference(R.string.common_create_account),
-        buttonIcon = TangemIconUM.Icon(iconRes = R.drawable.ic_tangem_24),
+        buttonIcon = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_tangem_24),
         isButtonEnabled = isButtonEnabled,
         isButtonLoading = isButtonLoading,
         onNameChange = {},

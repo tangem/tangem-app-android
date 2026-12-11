@@ -1,5 +1,6 @@
 package com.tangem.features.staking.impl.presentation.state.converters
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.fiat
@@ -13,7 +14,6 @@ import com.tangem.domain.staking.model.action.StakingActionType
 import com.tangem.domain.staking.model.Period
 import com.tangem.domain.staking.model.StakingIntegration
 import com.tangem.domain.staking.model.stakingBalanceData
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.presentation.state.BalanceState
 import com.tangem.features.staking.impl.presentation.state.utils.toTextReference
 import com.tangem.lib.crypto.BlockchainUtils

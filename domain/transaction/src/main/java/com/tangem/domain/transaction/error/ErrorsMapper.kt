@@ -3,8 +3,8 @@ package com.tangem.domain.transaction.error
 import com.tangem.blockchain.common.BlockchainSdkError
 import com.tangem.blockchain.extensions.Result
 import com.tangem.common.core.TangemSdkError
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.domain.transaction.R
 import com.tangem.domain.transaction.error.SendTransactionError.Companion.USER_CANCELLED_ERROR_CODE
 import com.tangem.sdk.extensions.localizedDescriptionRes
 

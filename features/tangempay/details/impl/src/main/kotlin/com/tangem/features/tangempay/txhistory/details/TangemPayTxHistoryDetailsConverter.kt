@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.txhistory.details
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -13,11 +14,11 @@ import com.tangem.core.ui.res.generated.icons.*
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.features.tangempay.common.TangemPayUrlValidator
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.isPositive
 import com.tangem.utils.extensions.isZero
+import com.tangem.core.ui.R as CoreUiR
 
 internal object TangemPayTxHistoryDetailsConverter :
     Converter<TangemPayTxHistoryDetailsConverter.Input, TangemPayTxHistoryDetailsUM> {
@@ -75,7 +76,7 @@ internal object TangemPayTxHistoryDetailsConverter :
             )
             is TangemPayTxHistoryItem.Fee -> {
                 TangemIconUM.Icon(
-                    iconRes = R.drawable.ic_percent_24,
+                    iconRes = CoreUiR.drawable.ic_percent_24,
                     tintReference = {
                         TangemTheme.colors3.icon.secondary
                     },
@@ -90,10 +91,10 @@ internal object TangemPayTxHistoryDetailsConverter :
             is TangemPayTxHistoryItem.Spend -> {
                 val merchantIcon = this.enrichedMerchantIconUrl?.takeIf(TangemPayUrlValidator::isImageUrlSecure)
                 if (merchantIcon != null) {
-                    TangemIconUM.Url(merchantIcon, R.drawable.ic_category_24)
+                    TangemIconUM.Url(merchantIcon, CoreUiR.drawable.ic_category_24)
                 } else {
                     TangemIconUM.Icon(
-                        iconRes = R.drawable.ic_category_24,
+                        iconRes = CoreUiR.drawable.ic_category_24,
                         tintReference = {
                             TangemTheme.colors3.icon.secondary
                         },
@@ -253,7 +254,7 @@ internal object TangemPayTxHistoryDetailsConverter :
                 TangemPayTxHistoryItem.Status.DECLINED -> TransactionLabelUM(
                     transactionStateType = TransactionStateType.Rejected,
                     icon = TangemIconUM.Icon(
-                        iconRes = R.drawable.ic_warning_20,
+                        iconRes = CoreUiR.drawable.ic_warning_20,
                         tintReference = { TangemTheme.colors3.icon.status.error },
                     ),
                     title = resourceReference(R.string.tangem_pay_status_declined),

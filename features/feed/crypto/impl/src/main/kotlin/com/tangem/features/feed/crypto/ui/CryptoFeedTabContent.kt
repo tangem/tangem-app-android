@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.UnableToLoadData
 import com.tangem.core.ui.components.list.InfiniteListHandler
@@ -21,7 +22,6 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.haptic.TangemHapticEffect
 import com.tangem.core.ui.res.LocalHapticManager
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.features.feed.crypto.ui.state.CryptoFeedTabUM
 import com.tangem.features.feed.crypto.ui.state.MarketPulseIntervalUM
 import com.tangem.features.feed.crypto.ui.state.MarketPulseListUM

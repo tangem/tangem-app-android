@@ -10,14 +10,14 @@ import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
-import com.tangem.features.walletconnect.impl.R as WalletConnectImplR
+import com.tangem.core.res.R as CoreResR
 
 class WalletConnectDetailsBottomSheetPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<WalletConnectDetailsBottomSheetPageObject>(semanticsProvider = semanticsProvider) {
 
     val title: KNode = child {
         hasTestTag(BaseBottomSheetTestTags.TITLE)
-        hasText(getResourceString(WalletConnectImplR.string.wc_connected_app_title))
+        hasText(getResourceString(CoreResR.string.wc_connected_app_title))
         useUnmergedTree = true
     }
 
@@ -32,7 +32,7 @@ class WalletConnectDetailsBottomSheetPageObject(semanticsProvider: SemanticsNode
     }
 
     val networksBlockTitle: KNode = child {
-        hasText(getResourceString(WalletConnectImplR.string.wc_connected_networks))
+        hasText(getResourceString(CoreResR.string.wc_connected_networks))
         useUnmergedTree = true
     }
 
@@ -97,7 +97,7 @@ class WalletConnectDetailsBottomSheetPageObject(semanticsProvider: SemanticsNode
     }
 
     val disconnectButton: KNode = child {
-        hasText(getResourceString(WalletConnectImplR.string.common_disconnect))
+        hasText(getResourceString(CoreResR.string.common_disconnect))
         hasTestTag(BaseButtonTestTags.TEXT)
         useUnmergedTree = true
     }

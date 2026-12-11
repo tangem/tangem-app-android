@@ -9,8 +9,11 @@ import com.tangem.domain.staking.model.ethpool.P2PEthPoolUnsignedTx
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
+import com.tangem.features.staking.impl.presentation.state.FeeState
 import com.tangem.features.staking.impl.presentation.state.StakingStateController
 import com.tangem.features.staking.impl.presentation.state.StakingStates
+import com.tangem.features.staking.impl.presentation.state.utils.checkAndCalculateSubtractedAmount
+import com.tangem.utils.extensions.orZero
 import java.math.BigDecimal
 import javax.inject.Inject
 
@@ -22,8 +25,9 @@ internal class P2PEthPoolTransactionCreator @Inject constructor(
 
     suspend fun createTransaction(
         cryptoCurrencyStatus: CryptoCurrencyStatus,
+        isAmountSubtractAvailable: Boolean,
     ): Either<StakingError, P2PEthPoolUnsignedTx> {
-        val params = extractParams(cryptoCurrencyStatus)
+        val params = extractParams(cryptoCurrencyStatus, isAmountSubtractAvailable)
             ?: return Either.Left(StakingError.DomainError("Invalid state for transaction creation"))
 
         return createTransaction(
@@ -34,7 +38,10 @@ internal class P2PEthPoolTransactionCreator @Inject constructor(
         )
     }
 
-    fun extractParams(cryptoCurrencyStatus: CryptoCurrencyStatus): TransactionParams? {
+    fun extractParams(
+        cryptoCurrencyStatus: CryptoCurrencyStatus,
+        isAmountSubtractAvailable: Boolean,
+    ): TransactionParams? {
         val state = stateController.value
         val confirmationState = state.confirmationState as? StakingStates.ConfirmationState.Data
             ?: return null
@@ -48,10 +55,21 @@ internal class P2PEthPoolTransactionCreator @Inject constructor(
 
         val amount = (state.amountState as? AmountState.Data)?.amountTextField?.cryptoAmount?.value
             ?: return null
+        val fee = (confirmationState.feeState as? FeeState.Content)?.fee?.amount?.value
 
         return TransactionParams(
             actionType = state.actionType,
-            amount = amount,
+            amount = if (state.actionType is StakingActionCommonType.Enter && fee != null) {
+                checkAndCalculateSubtractedAmount(
+                    isAmountSubtractAvailable = isAmountSubtractAvailable,
+                    cryptoCurrencyStatus = cryptoCurrencyStatus,
+                    amountValue = amount,
+                    feeValue = fee,
+                    reduceAmountBy = confirmationState.reduceAmountBy.orZero(),
+                )
+            } else {
+                amount
+            },
             vaultAddress = vaultAddress,
             sourceAddress = sourceAddress,
         )

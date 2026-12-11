@@ -16,6 +16,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -23,7 +24,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.SwapSelectTokenScreenTestTags
 import com.tangem.core.ui.R as CoreUiR
-import com.tangem.features.commonfeatures.impl.R
 
 /** Empty-state card shown when the balance filter hides every token in the FROM token selector. */
 @Suppress("MagicNumber")

@@ -13,6 +13,7 @@ import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -79,7 +80,6 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
-import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
@@ -819,8 +819,8 @@ internal class MoneyAccountDetailsModelTest {
 
             // Assert
             assertThat(titles).containsExactly(
-                resourceReference(R.string.common_terms_of_use),
-                resourceReference(R.string.common_privacy_policy),
+                resourceReference(R.string.money_account_menu_item_terms_of_use),
+                resourceReference(R.string.money_account_menu_item_privacy_policy),
                 resourceReference(R.string.tangempay_pay_support),
             ).inOrder()
             model.onDestroy()
@@ -847,11 +847,11 @@ internal class MoneyAccountDetailsModelTest {
 
         private fun provideTestModels() = listOf(
             EurDocumentModel(
-                title = R.string.common_terms_of_use,
+                title = R.string.money_account_menu_item_terms_of_use,
                 expectedUrl = "https://www.moonpay.com/en-gb/legal/terms",
             ),
             EurDocumentModel(
-                title = R.string.common_privacy_policy,
+                title = R.string.money_account_menu_item_privacy_policy,
                 expectedUrl = "https://www.moonpay.com/legal/privacy_policy",
             ),
         )

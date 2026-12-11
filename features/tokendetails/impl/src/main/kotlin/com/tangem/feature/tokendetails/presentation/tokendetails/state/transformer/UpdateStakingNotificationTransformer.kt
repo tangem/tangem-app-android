@@ -17,10 +17,10 @@ import com.tangem.domain.staking.model.StakingOption
 import com.tangem.domain.staking.model.common.RewardInfo
 import com.tangem.domain.staking.model.common.RewardType
 import com.tangem.domain.staking.model.optionOrNull
+import com.tangem.domain.staking.model.stakedValidatorRewardInfo
 import com.tangem.domain.staking.model.stakingBalanceData
 import com.tangem.feature.tokendetails.presentation.tokendetails.model.TokenDetailsClickIntents
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsUM
-import com.tangem.features.tokendetails.impl.R
 import com.tangem.lib.crypto.BlockchainUtils.isStakingRewardUnavailable
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.isNullOrZero
@@ -274,17 +274,19 @@ internal class UpdateStakingNotificationTransformer(
         }
 
         val text = when (rewardBlockType) {
-            RewardBlockType.NoRewards -> resourceReference(R.string.staking_details_no_rewards_to_claim)
-            RewardBlockType.CardanoNoRewards -> resourceReference(R.string.staking_cardano_details_rewards_info_text)
+            RewardBlockType.NoRewards -> resourceReference(CoreResR.string.staking_details_no_rewards_to_claim)
+            RewardBlockType.CardanoNoRewards -> resourceReference(
+                CoreResR.string.staking_cardano_details_rewards_info_text,
+            )
             RewardBlockType.RewardUnavailable.DefaultRewardUnavailable,
             RewardBlockType.RewardUnavailable.SolanaRewardUnavailable,
             -> rewardRateReference() ?: return null
             RewardBlockType.EthereumEarnedRewards -> {
                 val cryptoRewardAmount = (stakingBalance as? StakingBalance.Data.P2PEthPool)?.totalRewards
                 return EarnBlockUM.SubtitleUM.AccentedText(
-                    text = resourceReference(R.string.staking_details_autocompound_rewards_compounded),
+                    text = resourceReference(CoreResR.string.staking_details_autocompound_rewards_compounded),
                     accent = resourceReference(
-                        R.string.staking_details_autocompound_funds_earned,
+                        CoreResR.string.staking_details_autocompound_funds_earned,
                         wrappedList(
                             cryptoRewardAmount.format {
                                 crypto(
@@ -311,7 +313,7 @@ internal class UpdateStakingNotificationTransformer(
                     )
                 } else {
                     resourceReference(
-                        R.string.staking_details_rewards_to_claim,
+                        CoreResR.string.staking_details_rewards_to_claim,
                         wrappedList(rewardAmount),
                     )
                 }
@@ -364,14 +366,6 @@ private fun StakingBalance.Data?.getRewardAmount(): BigDecimal = when (this) {
     is StakingBalance.Data.StakeKit -> getRewardStakingBalance()
     is StakingBalance.Data.P2PEthPool -> totalRewards
     null -> BigDecimal.ZERO
-}
-
-private fun StakingOption.StakeKit.stakedValidatorRewardInfo(balance: StakingBalance.Data.StakeKit?): RewardInfo? {
-    val validatorsByAddress = yield.validators.associateBy { it.address }
-    return balance?.balance
-        ?.items
-        ?.mapNotNull { it.validatorAddress }
-        ?.firstNotNullOfOrNull { address -> validatorsByAddress[address]?.rewardInfo }
 }
 
 private val StakingOption.displayRewardInfo: RewardInfo?

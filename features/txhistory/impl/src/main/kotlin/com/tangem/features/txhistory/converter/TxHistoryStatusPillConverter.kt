@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.PillKind
 import com.tangem.core.ui.extensions.TextReference
@@ -15,8 +16,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.domain.txhistory.model.JointOperationTx
-import com.tangem.features.txhistory.impl.R
 import com.tangem.utils.converter.Converter
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Builds the compact status pill of a staking / yield / approve row. The row's click is the caller's — the pill is
@@ -188,7 +189,7 @@ internal val YieldSupplySpec = PillSpec(
     provider = PillProvider(
         direction = TransactionItemUM.ContentSubtitle.Direction.TO,
         name = R.string.yield_module_provider,
-        iconResId = R.drawable.img_aave_22,
+        iconResId = CoreUiR.drawable.img_aave_22,
     ),
 )
 internal val YieldWithdrawSpec = PillSpec(
@@ -202,7 +203,7 @@ internal val YieldWithdrawSpec = PillSpec(
     provider = PillProvider(
         direction = TransactionItemUM.ContentSubtitle.Direction.FROM,
         name = R.string.yield_module_provider,
-        iconResId = R.drawable.img_aave_22,
+        iconResId = CoreUiR.drawable.img_aave_22,
     ),
 )
 internal val YieldEnterSpec = PillSpec(
@@ -247,7 +248,11 @@ internal val IncentiveClaimSpec = PillSpec(
  * The chip of a finished joint Yield Mode operation, built from the operation's own status: a cancelled one never
  * reached the chain, so there is no transaction to read. `null` for a send through the module, which is a transfer row.
  */
-internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySymbol: String): TransactionItemUM.Pill? {
+internal fun JointOperationTx.Yield.toYieldPillOrNull(
+    txHash: String,
+    currencySymbol: String,
+    onClick: () -> Unit,
+): TransactionItemUM.Pill? {
     val status = operation.status.toUiStatus()
     val isFailed = status is TransactionItemUM.Content.Status.Failed
 
@@ -255,13 +260,15 @@ internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySy
         is JointYieldIntent.Enable -> YieldEnterSpec.toPill(
             txHash = txHash,
             status = status,
+            onClick = onClick,
             failedLabel = resourceReference(R.string.transaction_history_yield_mode_not_enabled),
         )
-        is JointYieldIntent.Disable -> YieldExitSpec.toPill(txHash = txHash, status = status)
+        is JointYieldIntent.Disable -> YieldExitSpec.toPill(txHash = txHash, status = status, onClick = onClick)
         // The approval restored is always the unlimited one, granted to the account's module
         is JointYieldIntent.Approve -> ApproveSpec.toPill(
             txHash = txHash,
             status = status,
+            onClick = onClick,
             amount = resourceReference(R.string.transaction_history_unlimited),
             currencySymbol = currencySymbol,
             subtitle = TransactionItemUM.PillSubtitle.Address(
@@ -277,6 +284,7 @@ internal fun JointOperationTx.Yield.toYieldPillOrNull(txHash: String, currencySy
 private fun PillSpec.toPill(
     txHash: String,
     status: TransactionItemUM.Content.Status,
+    onClick: () -> Unit,
     failedLabel: TextReference? = null,
     amount: TextReference? = null,
     currencySymbol: String? = null,
@@ -294,7 +302,7 @@ private fun PillSpec.toPill(
         amount = split?.let { resourceReference(it.value) } ?: amount,
         currencySymbol = currencySymbol,
         subtitle = subtitle,
-        onClick = NoClick,
+        onClick = onClick,
         isSuccess = isSuccessWhenSettled && status.isSettled(),
     )
 }

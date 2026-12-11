@@ -8,6 +8,7 @@ import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.swap.SwapRateFormatter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TxIcon
@@ -36,7 +37,6 @@ import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM.StatusBannerUM.Style
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.features.txhistory.model.resolveExpressLegOwner
@@ -48,6 +48,7 @@ import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.time.Duration.Companion.minutes
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Converts an [ExpressTx] (swap / onramp) to the [TxHistoryDetailsUM.TwoAssets] details card. The `from`/`to` legs come
@@ -176,7 +177,7 @@ internal class ExpressTxToDetailsUMConverter(
                 // The fiat side was paid from a card, not a portfolio address — no owner to resolve.
                 label = resourceReference(R.string.tx_history_you_paid),
                 currencyIcon = onramp.tx.fiatCurrency?.image?.let { imageUrl ->
-                    CurrencyIconState.FiatIcon(url = imageUrl, fallbackResId = R.drawable.ic_currency_24)
+                    CurrencyIconState.FiatIcon(url = imageUrl, fallbackResId = CoreUiR.drawable.ic_currency_24)
                 },
             ),
             to = onramp.tx.toAsset.toAssetUM(
@@ -514,7 +515,7 @@ private fun ExpressProvider.providerRow(onClick: (() -> Unit)?, showType: Boolea
         label = resourceReference(R.string.express_provider),
         value = stringReference(if (showType) "$name ${StringsSigns.DOT} ${type.typeName}" else name),
         // The arrow link affordance is shown only when the row opens the provider page.
-        trailingIconRes = onClick?.let { R.drawable.ic_arrow_top_right_24 },
+        trailingIconRes = onClick?.let { CoreUiR.drawable.ic_arrow_top_right_24 },
         onClick = onClick,
     )
 

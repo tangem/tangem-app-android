@@ -8,7 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeeplinkLauncher
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.resourceReference
@@ -48,7 +48,7 @@ internal class TesterDeepLinksViewModel @Inject constructor(
         field = MutableStateFlow(
             TesterDeepLinksUM(
                 searchBar = TangemSearch.State(
-                    placeholderText = resourceReference(CoreUiR.string.common_search),
+                    placeholderText = resourceReference(CoreResR.string.common_search),
                     query = "",
                     onQueryChange = ::onQueryChange,
                     isActive = false,

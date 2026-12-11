@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
 import com.tangem.core.ui.components.appbar.TopAppBarButton
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
@@ -35,10 +36,10 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.QrCodeScreenTestTags
-import com.tangem.feature.qrscanning.impl.R
 import com.tangem.feature.qrscanning.inner.MLKitBarcodeAnalyzer
 import java.util.concurrent.ExecutorService
 import kotlin.math.roundToInt
+import com.tangem.core.res.R as CoreResR
 
 private const val QR_CODE_SIZE = 0.8f
 
@@ -195,7 +196,7 @@ private fun Overlay(
                         },
                     )
                     .width(squareSizeInDp),
-                text = stringResourceSafe(id = R.string.wallet_connect_paste_from_clipboard),
+                text = stringResourceSafe(id = CoreResR.string.wallet_connect_paste_from_clipboard),
                 colors = TangemButtonsDefaults.defaultTextButtonColors.copy(contentColor = whiteColor),
                 onClick = pasteAction.action,
                 textStyle = TangemTheme.typography.subtitle1,

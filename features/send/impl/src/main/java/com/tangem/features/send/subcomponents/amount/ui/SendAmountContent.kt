@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.amountScreen.AmountScreenContent
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.amountScreen.preview.AmountStatePreviewData
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -27,7 +28,6 @@ import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SendScreenTestTags
 import com.tangem.features.send.subcomponents.amount.model.SendAmountClickIntents
 import com.tangem.features.send.subcomponents.amount.ui.preview.SendAmountClickIntentsStub
-import com.tangem.features.send.impl.R
 
 @Composable
 fun SendAmountContent(
@@ -82,7 +82,7 @@ private fun SendConvertTokenButton(onConvertToAnother: () -> Unit) {
                     .padding(2.dp),
             )
             Text(
-                text = stringResourceSafe(com.tangem.common.ui.R.string.send_amount_convert_to_another_token),
+                text = stringResourceSafe(com.tangem.core.res.R.string.send_amount_convert_to_another_token),
                 style = TangemTheme.typography.subtitle2,
                 color = TangemTheme.colors3.text.secondary,
             )

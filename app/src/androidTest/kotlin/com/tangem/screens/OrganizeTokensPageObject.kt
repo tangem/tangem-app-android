@@ -8,10 +8,10 @@ import androidx.compose.ui.test.performTouchInput
 import com.tangem.common.BaseTestCase
 import com.tangem.common.extensions.displayedTextsInVisualOrder
 import com.tangem.common.utils.LazyListItemNode
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.OrganizeTokensScreenTestTags
 import com.tangem.core.ui.test.TokenElementsTestTags
 import com.tangem.core.ui.utils.LazyListItemPositionSemantics
-import com.tangem.feature.wallet.impl.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode

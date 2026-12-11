@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.tangem.core.ui.R
 import com.tangem.core.ui.ds.topbar.TangemTopBarActionUM
 import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingAppBarBehavior
 import com.tangem.core.ui.ds.topbar.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
@@ -33,9 +34,9 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_plus_24
 import com.tangem.core.ui.test.MainScreenTestTags
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTopBarConfig
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 private const val VISIBILITY_THRESHOLD = 0.5f
 
@@ -121,7 +122,7 @@ private fun WalletTopBarStartButton(onAllServicesClick: (() -> Unit)?, isMateria
         variant = if (isMaterial) TangemButton.Variant.Material else TangemButton.Variant.Ghost,
         size = TangemButton.Size.X11,
         iconStart = TangemIconUM.Icon(imageVector = Icons.ic_sign_plus_24),
-        contentDescription = stringResourceSafe(R.string.all_services_title),
+        contentDescription = stringResourceSafe(CoreResR.string.all_services_title),
         onClick = {
             hapticManager.perform(TangemHapticEffect.View.ContextClick)
             onAllServicesClick()

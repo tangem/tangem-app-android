@@ -1,9 +1,9 @@
 package com.tangem.features.walletconnect.transaction.converter
 
 import com.google.common.truth.Truth
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.walletconnect.model.WcBitcoinMethod
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.common.WcTransactionRequestBlockUM
 import com.tangem.features.walletconnect.transaction.entity.common.WcTransactionRequestInfoItemUM
 import kotlinx.collections.immutable.toImmutableList

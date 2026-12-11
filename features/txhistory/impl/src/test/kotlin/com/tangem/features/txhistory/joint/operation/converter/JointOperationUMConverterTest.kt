@@ -24,7 +24,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.joint.operation.model.JointOperationFiat
 import com.tangem.features.txhistory.joint.operation.model.JointOperationRecipient
 import com.tangem.features.txhistory.joint.operation.model.JointOperationState
@@ -37,7 +36,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.math.BigDecimal
 import java.math.BigInteger
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class JointOperationUMConverterTest {
@@ -60,10 +59,10 @@ internal class JointOperationUMConverterTest {
         assertThat(actual.header.status).isEqualTo(TransactionItemUM.Content.Status.Confirmed)
         assertThat(actual.header.statusStyle).isEqualTo(TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning)
         assertThat(actual.header.title)
-            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_pending_send))
+            .isEqualTo(resourceReference(CoreResR.string.transaction_history_pending_send))
         assertThat(actual.header.subtitle)
-            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_awaiting_signatures))
-        assertThat(actual.header.menu.map { it.title }).contains(resourceReference(CoreUiR.string.common_decline))
+            .isEqualTo(resourceReference(CoreResR.string.transaction_history_awaiting_signatures))
+        assertThat(actual.header.menu.map { it.title }).contains(resourceReference(CoreResR.string.common_decline))
         assertThat(actual.cosign).isNotNull()
         assertThat(actual.cosignAction?.isEnabled).isTrue()
     }
@@ -75,8 +74,8 @@ internal class JointOperationUMConverterTest {
 
         // Assert
         val titles = actual.header.menu.map { it.title }
-        assertThat(titles).contains(resourceReference(CoreUiR.string.common_cancel))
-        assertThat(titles).doesNotContain(resourceReference(CoreUiR.string.common_decline))
+        assertThat(titles).contains(resourceReference(CoreResR.string.common_cancel))
+        assertThat(titles).doesNotContain(resourceReference(CoreResR.string.common_decline))
     }
 
     @Test
@@ -86,10 +85,10 @@ internal class JointOperationUMConverterTest {
 
         // Assert
         assertThat(actual.header.status).isEqualTo(TransactionItemUM.Content.Status.Unconfirmed)
-        assertThat(actual.header.title).isEqualTo(resourceReference(CoreUiR.string.common_sending))
+        assertThat(actual.header.title).isEqualTo(resourceReference(CoreResR.string.common_sending))
         assertThat(actual.header.menu.map { it.title }).containsExactly(
-            resourceReference(CoreUiR.string.common_copy_address),
-            resourceReference(CoreUiR.string.address_book_add_contact),
+            resourceReference(CoreResR.string.common_copy_address),
+            resourceReference(CoreResR.string.address_book_add_contact),
         )
         assertThat(actual.cosign).isNull()
         assertThat(actual.cosignAction).isNull()
@@ -112,12 +111,12 @@ internal class JointOperationUMConverterTest {
 
         // Assert
         assertThat(actual.header.subtitle)
-            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_awaiting_signatures))
-        assertThat(actual.header.menu.map { it.title }).doesNotContain(resourceReference(CoreUiR.string.common_decline))
+            .isEqualTo(resourceReference(CoreResR.string.transaction_history_awaiting_signatures))
+        assertThat(actual.header.menu.map { it.title }).doesNotContain(resourceReference(CoreResR.string.common_decline))
         assertThat(actual.cosignAction).isEqualTo(
             TxHistoryDetailsUM.CosignActionUM(
-                buttonText = resourceReference(CoreUiR.string.joint_operation_declined),
-                caption = resourceReference(CoreUiR.string.joint_operation_declined_footer, wrappedList(2, 3)),
+                buttonText = resourceReference(CoreResR.string.joint_operation_declined),
+                caption = resourceReference(CoreResR.string.joint_operation_declined_footer, wrappedList(2, 3)),
                 isEnabled = false,
                 onClick = actual.cosignAction!!.onClick,
             ),
@@ -163,7 +162,7 @@ internal class JointOperationUMConverterTest {
         // Assert
         val row = actual.cosign!!
         assertThat(row.title).isEqualTo(
-            resourceReference(CoreUiR.string.joint_operation_signatures_progress, wrappedList(1, 2)),
+            resourceReference(CoreResR.string.joint_operation_signatures_progress, wrappedList(1, 2)),
         )
         assertThat(row.progress).isEqualTo(SignatureProgressUM(collected = 1, total = 2))
     }
@@ -194,7 +193,7 @@ internal class JointOperationUMConverterTest {
         val actual = converter.convert(input(state(isSending = false), fiatRate = BigDecimal("2000")))
 
         // Assert
-        assertThat(actual.amountBlock.fiatAmount).isEqualTo(
+        assertThat(actual.amountBlock!!.fiatAmount).isEqualTo(
             stringReference(BigDecimal("2000").format { fiat(fiatCurrencyCode = "USD", fiatCurrencySymbol = "$") }),
         )
         assertThat(actual.rows.single().value).isEqualTo(
@@ -233,7 +232,7 @@ internal class JointOperationUMConverterTest {
         val actual = converter.convert(input(state(isSending = false), fiatRate = BigDecimal.ZERO))
 
         // Assert
-        assertThat(actual.amountBlock.fiatAmount).isNull()
+        assertThat(actual.amountBlock!!.fiatAmount).isNull()
     }
 
     @Test
@@ -242,7 +241,7 @@ internal class JointOperationUMConverterTest {
         val actual = converter.convert(input(state(isSending = false), fiatRate = null))
 
         // Assert
-        assertThat(actual.amountBlock.fiatAmount).isNull()
+        assertThat(actual.amountBlock!!.fiatAmount).isNull()
     }
 
     @Test
@@ -273,7 +272,7 @@ internal class JointOperationUMConverterTest {
         val name = account.accountName.toUM().value
         assertThat(actual.counterparty).isEqualTo(
             TxHistoryDetailsUM.CounterpartyUM(
-                label = resourceReference(R.string.send_recipient),
+                label = resourceReference(CoreResR.string.send_recipient),
                 title = TxHistoryDetailsUM.CounterpartyTitle.Name(name),
                 avatar = TxHistoryDetailsUM.CounterpartyAvatar.Account(
                     name = name,
@@ -321,17 +320,17 @@ internal class JointOperationUMConverterTest {
         )
 
         // Assert
-        val amountIcon = actual.amountBlock.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
+        val amountIcon = actual.amountBlock!!.icon as TxHistoryDetailsUM.AmountIconUM.OverlappingPair
         assertThat(actual.header.title).isEqualTo(resourceReference(model.expectedTitle))
         assertThat(actual.header.subtitle)
-            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_awaiting_signatures))
-        assertThat(actual.amountBlock.label).isEqualTo(resourceReference(model.expectedLabel))
-        assertThat(actual.amountBlock.amount).isEqualTo(stringReference("12.50\u00A0ETH"))
-        assertThat(actual.amountBlock.fiatAmount).isEqualTo(stringReference("$25.00"))
+            .isEqualTo(resourceReference(CoreResR.string.transaction_history_awaiting_signatures))
+        assertThat(actual.amountBlock!!.label).isEqualTo(resourceReference(model.expectedLabel))
+        assertThat(actual.amountBlock!!.amount).isEqualTo(stringReference("12.50\u00A0ETH"))
+        assertThat(actual.amountBlock!!.fiatAmount).isEqualTo(stringReference("$25.00"))
         assertThat(amountIcon.leading is TxHistoryDetailsUM.AmountIconUM.Item.Resource)
             .isEqualTo(model.isProviderLeading)
         assertThat(actual.counterparty).isNull()
-        assertThat(actual.header.menu.map { it.title }).containsExactly(resourceReference(CoreUiR.string.common_decline))
+        assertThat(actual.header.menu.map { it.title }).containsExactly(resourceReference(CoreResR.string.common_decline))
         assertThat(actual.cosignAction?.caption)
             .isEqualTo(resourceReference(model.expectedCaption, wrappedList(2, 3)))
         assertThat(actual.cosignAction?.isEnabled).isTrue()
@@ -351,11 +350,11 @@ internal class JointOperationUMConverterTest {
         )
 
         // Assert
-        assertThat(actual.cosignAction?.buttonText).isEqualTo(resourceReference(CoreUiR.string.joint_operation_signed))
+        assertThat(actual.cosignAction?.buttonText).isEqualTo(resourceReference(CoreResR.string.joint_operation_signed))
         assertThat(actual.cosignAction?.caption).isEqualTo(
-            resourceReference(CoreUiR.string.yield_module_joint_signatures_disable_description, wrappedList(2, 3)),
+            resourceReference(CoreResR.string.yield_module_joint_signatures_disable_description, wrappedList(2, 3)),
         )
-        assertThat(actual.amountBlock.amount).isEqualTo(stringReference(StringsSigns.DASH_SIGN))
+        assertThat(actual.amountBlock!!.amount).isEqualTo(stringReference(StringsSigns.DASH_SIGN))
     }
 
     data class YieldSwitchModel(
@@ -434,16 +433,16 @@ internal class JointOperationUMConverterTest {
                     maxNetworkFee = BigInteger.ONE,
                     activation = JointYieldIntent.Activation.Init,
                 ),
-                expectedTitle = CoreUiR.string.transaction_history_enabling_yield_mode,
-                expectedLabel = CoreUiR.string.yield_module_transaction_to_supply,
-                expectedCaption = CoreUiR.string.yield_module_joint_signatures_description,
+                expectedTitle = CoreResR.string.transaction_history_enabling_yield_mode,
+                expectedLabel = CoreResR.string.yield_module_transaction_to_supply,
+                expectedCaption = CoreResR.string.yield_module_joint_signatures_description,
                 isProviderLeading = true,
             ),
             YieldSwitchModel(
                 intent = YIELD_DISABLE,
-                expectedTitle = CoreUiR.string.transaction_history_disabling_yield_mode,
-                expectedLabel = CoreUiR.string.yield_module_transaction_to_return,
-                expectedCaption = CoreUiR.string.yield_module_joint_signatures_disable_description,
+                expectedTitle = CoreResR.string.transaction_history_disabling_yield_mode,
+                expectedLabel = CoreResR.string.yield_module_transaction_to_return,
+                expectedCaption = CoreResR.string.yield_module_joint_signatures_disable_description,
                 isProviderLeading = false,
             ),
         )

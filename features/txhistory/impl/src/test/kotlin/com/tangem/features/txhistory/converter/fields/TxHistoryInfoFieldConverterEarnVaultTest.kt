@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter.fields
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.ContentSubtitle
@@ -13,11 +14,11 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.core.ui.R as CoreUiR
 import com.tangem.domain.txhistory.model.EarnVaultOperation.Status as OpStatus
 import com.tangem.domain.txhistory.model.EarnVaultOperation.Type as OpType
 import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.earn.MockEarnVault
@@ -68,7 +69,7 @@ internal class TxHistoryInfoFieldConverterEarnVaultTest {
             ContentSubtitle.Provider(
                 direction = model.expectedDirection,
                 name = resourceReference(R.string.transaction_history_vault_provider_name),
-                iconResId = R.drawable.img_gauntlet_22,
+                iconResId = CoreUiR.drawable.img_gauntlet_22,
             ),
         )
     }

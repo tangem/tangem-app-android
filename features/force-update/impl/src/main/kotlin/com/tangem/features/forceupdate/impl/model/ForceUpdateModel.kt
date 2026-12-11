@@ -8,6 +8,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.url.AppStoreOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.appupdate.model.AppUpdateState
 import com.tangem.domain.appupdate.usecase.GetAppUpdateStateUseCase
@@ -15,7 +16,6 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.features.forceupdate.ForceUpdateComponent
 import com.tangem.features.forceupdate.ForceUpdateContinuation
-import com.tangem.features.forceupdate.impl.R
 import com.tangem.features.forceupdate.impl.analytics.ForceUpdateAnalyticsEvent
 import com.tangem.features.forceupdate.impl.analytics.ForceUpdateAnalyticsEvent.ButtonUpdateApp
 import com.tangem.features.forceupdate.impl.analytics.ForceUpdateAnalyticsEvent.UpdateSource

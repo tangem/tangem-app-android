@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.cosign.SignatureProgressUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -11,7 +12,7 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -32,6 +33,7 @@ import com.tangem.domain.jointaccount.model.JointOperationSignerState
 import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointTransferIntent
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeTx
@@ -444,6 +446,34 @@ internal class JointOperationModelTest {
     }
 
     @Test
+    fun `GIVEN a finished operation that switched Yield Mode WHEN shown THEN no amount and no recipient awaited`() =
+        runTest {
+            // Arrange
+            val enabled = JointOperationSnapshot.Finished(
+                tx = JointOperationTx.Yield(
+                    operation = finishedSnapshot.tx.operation,
+                    yield = JointOperationYield(
+                        currency = MockCryptoCurrencyFactory().createToken(blockchain = Blockchain.Ethereum),
+                        intent = JointYieldIntent.Disable(tokenContract = "0xtoken", moduleAddress = "0xmodule"),
+                    ),
+                    txInfo = null,
+                ),
+                signatures = finishedSnapshot.signatures,
+            )
+            every { delegate.observe(userWalletId = any(), currency = any(), operationId = any()) } returns
+                flowOf(enabled)
+
+            // Act
+            val model = createModel()
+
+            // Assert
+            val operation = (model.uiState.value as JointOperationUM.Content).operation
+            assertThat(listOf(operation.amountBlock, operation.counterparty)).containsExactly(null, null)
+            assertThat(operation.cosign?.progress).isEqualTo(SignatureProgressUM(collected = 2, total = 2))
+            verify(exactly = 0) { delegate.recipient(userWalletId = any(), recipient = any(), network = any()) }
+        }
+
+    @Test
     fun `GIVEN an operation that switches Yield Mode WHEN the sheet opens THEN it shows without a recipient`() =
         runTest {
             // Arrange
@@ -621,7 +651,7 @@ internal class JointOperationModelTest {
 
             // Assert
             val cosign = (model.uiState.value as JointOperationUM.Content).operation.cosign
-            assertThat(cosign?.title).isEqualTo(resourceReference(CoreUiR.string.joint_operation_canceled_by_members))
+            assertThat(cosign?.title).isEqualTo(resourceReference(CoreResR.string.joint_operation_canceled_by_members))
             assertThat(cosign?.progress).isNull()
             assertThat(cosign?.onClick).isNotNull()
         }
@@ -998,7 +1028,7 @@ internal class JointOperationModelTest {
 
             // Assert
             assertThat(model.blockaidSheet.value?.title)
-                .isEqualTo(resourceReference(CoreUiR.string.joint_blockaid_risky_title))
+                .isEqualTo(resourceReference(CoreResR.string.joint_blockaid_risky_title))
             assertThat(sentEvents()).containsExactly(
                 blockaidCheck(result = BlockaidResult.Warning),
                 JointAccountAnalyticsEvent.NoticeRiskyAddress(source = BlockaidSource.Sign, blockchain = blockchain),
@@ -1018,7 +1048,7 @@ internal class JointOperationModelTest {
 
             // Assert
             val sheet = model.blockaidSheet.value
-            assertThat(sheet?.title).isEqualTo(resourceReference(CoreUiR.string.joint_blockaid_malicious_title))
+            assertThat(sheet?.title).isEqualTo(resourceReference(CoreResR.string.joint_blockaid_malicious_title))
             assertThat(sheet?.secondaryButton).isNull()
             assertThat(sentEvents()).containsExactly(
                 blockaidCheck(result = BlockaidResult.Malicious),
@@ -1162,7 +1192,7 @@ internal class JointOperationModelTest {
 
             // Assert
             assertThat(model.blockaidSheet.value?.title)
-                .isEqualTo(resourceReference(CoreUiR.string.joint_blockaid_malicious_title))
+                .isEqualTo(resourceReference(CoreResR.string.joint_blockaid_malicious_title))
             verify(exactly = 0) { uiMessageSender.send(any()) }
             verify(exactly = 1) {
                 analyticsEventHandler.send(
@@ -1379,7 +1409,7 @@ internal class JointOperationModelTest {
 
     private val cancelledSnapshot: JointOperationSnapshot.Finished
         get() = finishedSnapshot.copy(
-            tx = finishedSnapshot.tx.copy(
+            tx = (finishedSnapshot.tx as JointOperationTx.Transfer).copy(
                 operation = finishedSnapshot.tx.operation.copy(
                     status = FinishedJointOperation.Status.CANCELLED,
                     txHash = null,

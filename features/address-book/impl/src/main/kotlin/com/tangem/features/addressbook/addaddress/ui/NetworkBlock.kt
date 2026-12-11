@@ -33,6 +33,7 @@ import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.res.R as CoreResR
 
 private const val MAX_VISIBLE_NETWORKS = 3
 
@@ -54,7 +55,7 @@ internal fun NetworkBlock(
         modifier = modifier,
         titleSlot = {
             Text(
-                text = stringResourceSafe(R.string.common_network),
+                text = stringResourceSafe(CoreResR.string.common_network),
                 style = TangemTheme.typography3.body.medium,
                 color = TangemTheme.colors3.text.primary,
             )
@@ -74,7 +75,7 @@ internal fun NetworkBlock(
 private fun SelectNetworkTextBlock() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = stringResourceSafe(R.string.address_book_select_network),
+            text = stringResourceSafe(CoreResR.string.address_book_select_network),
             style = TangemTheme.typography3.body.medium,
             color = TangemTheme.colors3.text.secondary,
         )

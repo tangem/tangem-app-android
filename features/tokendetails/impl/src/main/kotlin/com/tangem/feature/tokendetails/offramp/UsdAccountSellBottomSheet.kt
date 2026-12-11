@@ -55,6 +55,7 @@ import com.tangem.core.ui.res.generated.icons.ic_wallet_12
 import com.tangem.core.ui.res.generated.icons.ic_banknote_wave_16
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.tokendetails.impl.R
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun UsdAccountSellBottomSheet(
@@ -74,7 +75,10 @@ internal fun UsdAccountSellBottomSheet(
         title = {
             if (titleTokenName != null) {
                 TangemModal.TopNavigation(
-                    title = resourceReference(R.string.offramp_usd_account_sell_title, wrappedList(titleTokenName)),
+                    title = resourceReference(
+                        CoreResR.string.offramp_usd_account_sell_title,
+                        wrappedList(titleTokenName),
+                    ),
                     onBack = onBack,
                     onClose = onClose,
                 )
@@ -102,31 +106,31 @@ internal enum class UsdAccountSellBadge {
 @Composable
 internal fun UsdAccountSellOptions(badge: UsdAccountSellBadge?, onBankTransfer: () -> Unit, onMoonpay: () -> Unit) {
     SellOption(
-        title = R.string.offramp_usd_account_bank_transfer_title,
-        description = R.string.offramp_usd_account_bank_transfer_description,
+        title = CoreResR.string.offramp_usd_account_bank_transfer_title,
+        description = CoreResR.string.offramp_usd_account_bank_transfer_description,
         onClick = onBankTransfer,
         icon = { MoneyAvatar(TangemAvatar.Size.X40) },
         badges = {
             when (badge) {
                 UsdAccountSellBadge.Active -> TangemBadge(
-                    text = resourceReference(R.string.offramp_usd_account_active_status),
+                    text = resourceReference(CoreResR.string.offramp_usd_account_active_status),
                     status = TangemBadge.Status.Success,
                     size = TangemBadge.Size.X4,
                 )
                 UsdAccountSellBadge.VerificationInProgress -> TangemBadge(
-                    text = resourceReference(R.string.tangempay_kyc_in_progress),
+                    text = resourceReference(CoreResR.string.tangempay_kyc_in_progress),
                     status = TangemBadge.Status.Info,
                     size = TangemBadge.Size.X4,
                 )
                 null -> Unit
             }
             TangemBadge(
-                text = resourceReference(R.string.offramp_usd_account_daily_limit),
+                text = resourceReference(CoreResR.string.offramp_usd_account_daily_limit),
                 size = TangemBadge.Size.X4,
                 iconStart = TangemIconUM.Icon(imageVector = Icons.ic_banknote_wave_16),
             )
             TangemBadge(
-                text = resourceReference(R.string.offramp_usd_account_zero_fees),
+                text = resourceReference(CoreResR.string.offramp_usd_account_zero_fees),
                 size = TangemBadge.Size.X4,
                 iconStart = TangemIconUM.Icon(imageVector = Icons.ic_banknote_wave_16),
             )
@@ -134,8 +138,8 @@ internal fun UsdAccountSellOptions(badge: UsdAccountSellBadge?, onBankTransfer: 
     )
     HorizontalDivider()
     SellOption(
-        title = R.string.offramp_usd_account_moonpay_title,
-        description = R.string.offramp_usd_account_moonpay_description,
+        title = CoreResR.string.offramp_usd_account_moonpay_title,
+        description = CoreResR.string.offramp_usd_account_moonpay_description,
         onClick = onMoonpay,
         icon = {
             Image(
@@ -146,7 +150,7 @@ internal fun UsdAccountSellOptions(badge: UsdAccountSellBadge?, onBankTransfer: 
         },
         badges = {
             TangemBadge(
-                text = resourceReference(R.string.offramp_usd_account_moonpay_id_check),
+                text = resourceReference(CoreResR.string.offramp_usd_account_moonpay_id_check),
                 size = TangemBadge.Size.X4,
                 iconStart = TangemIconUM.Icon(imageVector = Icons.ic_user_12),
             )
@@ -196,13 +200,16 @@ internal fun UsdAccountSellActivation(isColdWallet: Boolean, onActivate: () -> U
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         MoneyAvatar(TangemAvatar.Size.X72)
-        SellHeading(R.string.offramp_usd_account_activation_title, R.string.offramp_usd_account_activation_description)
+        SellHeading(
+            CoreResR.string.offramp_usd_account_activation_title,
+            CoreResR.string.offramp_usd_account_activation_description,
+        )
         TermsNotice(onTerms)
         TangemButton(
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(R.string.common_activate),
+            text = resourceReference(CoreResR.string.common_activate),
             iconEnd = if (isColdWallet) TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24) else null,
             onClick = onActivate,
         )
@@ -230,24 +237,24 @@ internal fun UsdAccountSellTransfer(
         TransferAssets(source = source, destination = state.destination)
         SellHeading(
             title = if (state.isSend) {
-                R.string.offramp_usd_account_send_title
+                CoreResR.string.offramp_usd_account_send_title
             } else {
-                R.string.offramp_usd_account_swap_title
+                CoreResR.string.offramp_usd_account_swap_title
             },
-            description = R.string.offramp_usd_account_transfer_description,
+            description = CoreResR.string.offramp_usd_account_transfer_description,
         )
         TangemButton(
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X12,
-            text = resourceReference(R.string.offramp_usd_account_open_account),
+            text = resourceReference(CoreResR.string.offramp_usd_account_open_account),
             onClick = onAccount,
         )
         TangemButton(
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(if (state.isSend) R.string.common_send else R.string.common_swap),
+            text = resourceReference(if (state.isSend) CoreResR.string.common_send else CoreResR.string.common_swap),
             isEnabled = state.isTransferEnabled,
             onClick = onTransfer,
         )
@@ -264,13 +271,13 @@ private fun TransferAssets(source: CryptoCurrency, destination: CryptoCurrency) 
         Column(
             modifier = Modifier.describeTransferAsset(
                 source,
-                stringResourceSafe(R.string.offramp_usd_account_portfolio),
+                stringResourceSafe(CoreResR.string.offramp_usd_account_portfolio),
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             TangemCurrencyIcon(state = icons.convert(source), modifier = Modifier.size(56.dp))
-            AssetCaption(R.string.offramp_usd_account_portfolio) {
+            AssetCaption(CoreResR.string.offramp_usd_account_portfolio) {
                 TangemAvatar(
                     state = TangemAvatar.UiState.Account(
                         color = TangemAvatar.FillColor.AzureBlue,
@@ -284,13 +291,13 @@ private fun TransferAssets(source: CryptoCurrency, destination: CryptoCurrency) 
         Column(
             modifier = Modifier.describeTransferAsset(
                 destination,
-                stringResourceSafe(R.string.money_account_main_name),
+                stringResourceSafe(CoreResR.string.money_account_main_name),
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             TangemCurrencyIcon(state = icons.convert(destination), modifier = Modifier.size(56.dp))
-            AssetCaption(R.string.money_account_main_name) { MoneyAvatar(TangemAvatar.Size.X16) }
+            AssetCaption(CoreResR.string.money_account_main_name) { MoneyAvatar(TangemAvatar.Size.X16) }
         }
     }
 }
@@ -335,8 +342,8 @@ private fun SellHeading(@StringRes title: Int, @StringRes description: Int) {
 
 @Composable
 private fun TermsNotice(onTerms: () -> Unit) {
-    val termsTemplate = stringResourceSafe(R.string.money_account_main_status_dialog_not_started_terms_notice)
-    val termsLink = stringResourceSafe(R.string.money_account_main_status_dialog_not_started_terms_link)
+    val termsTemplate = stringResourceSafe(CoreResR.string.money_account_main_status_dialog_not_started_terms_notice)
+    val termsLink = stringResourceSafe(CoreResR.string.money_account_main_status_dialog_not_started_terms_link)
     val linkColor = TangemTheme.colors3.text.primary
     val text = buildAnnotatedString {
         appendWithStyledPlaceholder(template = termsTemplate) {

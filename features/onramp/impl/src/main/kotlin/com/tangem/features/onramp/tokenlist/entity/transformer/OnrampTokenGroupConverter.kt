@@ -8,6 +8,7 @@ import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToI
 import com.tangem.common.ui.tokens.TokenItemStateConverter
 import com.tangem.common.ui.tokens.TokenRowStateConverter
 import com.tangem.common.ui.tokens.toTokenIconState
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.ds.row.header.TangemHeaderRowUM
@@ -25,7 +26,6 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.tokenlist.entity.AccountAvailabilityUM
 import com.tangem.features.onramp.tokenlist.entity.AccountCurrencyUM
 import com.tangem.features.onramp.tokenlist.entity.OnrampTokenGroupUM

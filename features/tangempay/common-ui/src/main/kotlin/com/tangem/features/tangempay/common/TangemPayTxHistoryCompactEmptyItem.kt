@@ -17,7 +17,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.EmptyTransactionBlockTestTags
 import com.tangem.features.tangempay.commonui.R
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 private const val COMPACT_EMPTY_ITEM_KEY = "compactEmptyHistory"
 
@@ -45,7 +45,7 @@ private fun TangemPayCompactTransactionEmptyBlock(modifier: Modifier = Modifier)
         )
         Text(
             modifier = Modifier.testTag(EmptyTransactionBlockTestTags.TEXT),
-            text = stringResourceSafe(CoreUiR.string.tangempay_transaction_history_empty),
+            text = stringResourceSafe(CoreResR.string.tangempay_transaction_history_empty),
             style = TangemTheme.typography3.subheading.medium,
             color = TangemTheme.colors3.text.primary,
             textAlign = TextAlign.Center,

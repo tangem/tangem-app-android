@@ -38,6 +38,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.tangempay.campaign.TangemPayCampaignIssueCardUM
 import com.tangem.features.tangempay.common.TangemPayCardArtwork
 import com.tangem.features.tangempay.details.impl.R
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun TangemPayCampaignIssueCardScreen(state: TangemPayCampaignIssueCardUM, modifier: Modifier = Modifier) {
@@ -59,7 +60,7 @@ internal fun TangemPayCampaignIssueCardScreen(state: TangemPayCampaignIssueCardU
         }
         Column(modifier = Modifier.fillMaxSize()) {
             TangemTopNavigation(
-                title = resourceReference(R.string.tangempay_campaign_issue_card_title),
+                title = resourceReference(CoreResR.string.tangempay_campaign_issue_card_title),
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
                 blurBackground = false,
                 onClose = state.onCloseClick,
@@ -92,7 +93,7 @@ private fun ColumnScope.IssueCardDetails(state: TangemPayCampaignIssueCardUM) {
             modifier = Modifier.padding(horizontal = 16.dp),
             state = TangemTabItemUM.Content(
                 id = VIRTUAL_TAB_ID,
-                label = resourceReference(R.string.tangempay_order_type_segment_virtual),
+                label = resourceReference(CoreResR.string.tangempay_order_type_segment_virtual),
                 isSelected = true,
                 onClick = {},
             ),
@@ -100,13 +101,13 @@ private fun ColumnScope.IssueCardDetails(state: TangemPayCampaignIssueCardUM) {
         SpacerH(16.dp)
         Column(modifier = Modifier.padding(horizontal = 8.dp)) {
             InfoRow(
-                title = resourceReference(R.string.tangempay_order_type_issue_fee),
+                title = resourceReference(CoreResR.string.tangempay_order_type_issue_fee),
                 value = stringReference(state.issueFee),
                 divider = true,
             )
             InfoRow(
-                title = resourceReference(R.string.tangempay_campaign_issue_time),
-                value = resourceReference(R.string.tangempay_order_type_delivery_time_instant),
+                title = resourceReference(CoreResR.string.tangempay_campaign_issue_time),
+                value = resourceReference(CoreResR.string.tangempay_order_type_delivery_time_instant),
             )
         }
         SpacerH(64.dp)
@@ -116,7 +117,7 @@ private fun ColumnScope.IssueCardDetails(state: TangemPayCampaignIssueCardUM) {
                 .padding(horizontal = 16.dp),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(R.string.tangempay_campaign_issue_button),
+            text = resourceReference(CoreResR.string.tangempay_campaign_issue_button),
             isLoading = state.isIssuing,
             onClick = state.onIssueClick,
         )

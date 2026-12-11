@@ -11,14 +11,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.atoms.text.TextEllipsis
 import com.tangem.core.ui.components.bottomFade
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.nft.details.entity.NFTAssetUM
-import com.tangem.features.nft.impl.R
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun NFTDetailsAsset(
@@ -89,7 +90,7 @@ internal fun NFTDetailsAsset(
                     NFTBlocksGroupAction(
                         text = resourceReference(R.string.common_explore),
                         startIcon = {
-                            NFTBlocksGroupActionIcon(iconRes = R.drawable.ic_compass_24)
+                            NFTBlocksGroupActionIcon(iconRes = CoreUiR.drawable.ic_compass_24)
                         },
                         onClick = onExploreClick,
                     )

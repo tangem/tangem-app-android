@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.tangem.common.ui.onboarding.OnboardingShowcase
 import com.tangem.common.ui.onboarding.OnboardingShowcaseItem
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
@@ -20,7 +21,6 @@ import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_20
 import com.tangem.core.ui.res.generated.icons.ic_success_20
 import com.tangem.core.ui.res.generated.icons.ic_wallet_checkmark_20
 import com.tangem.features.onboarding.v2.addresssync.model.AddressSyncState
-import com.tangem.features.onboarding.v2.impl.R
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable

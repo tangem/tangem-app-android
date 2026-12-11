@@ -20,6 +20,7 @@ import com.tangem.core.media.VideoSurfaceState
 import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
@@ -37,7 +38,6 @@ import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.api.ui.EarnRowInfoUM
 import com.tangem.features.earn.flow.api.EarnDepositCapacity
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.VAULT_OFFER_ANALYTICS
 import com.tangem.features.earn.impl.analytics.EarnAddFundsSource
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent

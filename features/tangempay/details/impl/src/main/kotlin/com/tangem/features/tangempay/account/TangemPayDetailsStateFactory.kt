@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.account
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
@@ -33,7 +34,6 @@ import com.tangem.features.tangempay.common.TangemPayDropDownItemUM
 import com.tangem.features.tangempay.common.canAddFunds
 import com.tangem.features.tangempay.common.hasWithdrawableAmount
 import com.tangem.features.tangempay.common.isFresh
-import com.tangem.features.tangempay.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -356,7 +356,7 @@ internal class TangemPayDetailsStateFactory(
                     title = resourceReference(R.string.tangempay_pay_support),
                     onClick = intents::onContactSupportClicked,
                     icon = TangemIconUM.Icon(
-                        iconRes = R.drawable.ic_mail_20,
+                        iconRes = CoreUiR.drawable.ic_mail_20,
                         tintReference = { TangemTheme.colors3.icon.primary },
                     ),
                 ),
@@ -406,7 +406,7 @@ internal class TangemPayDetailsStateFactory(
                     title = resourceReference(R.string.tangempay_pay_support),
                     onClick = intents::onContactSupportClicked,
                     icon = TangemIconUM.Icon(
-                        iconRes = R.drawable.ic_mail_20,
+                        iconRes = CoreUiR.drawable.ic_mail_20,
                         tintReference = { TangemTheme.colors3.icon.primary },
                     ),
                 ),

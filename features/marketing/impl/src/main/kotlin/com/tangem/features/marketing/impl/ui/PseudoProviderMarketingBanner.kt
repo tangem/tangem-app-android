@@ -37,6 +37,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.marketing.impl.ui.state.MarketingBannerUM
+import com.tangem.core.res.R as CoreResR
 
 private val CORNER_RADIUS = 14.dp
 
@@ -127,7 +128,7 @@ private fun PseudoProviderHeader(banner: MarketingBannerUM, onClick: () -> Unit,
             SpacerW(8.dp)
             TangemMessageBanner.CloseButton(
                 onClick = onDismiss,
-                contentDescription = stringResourceSafe(R.string.common_close),
+                contentDescription = stringResourceSafe(CoreResR.string.common_close),
             )
         }
     }

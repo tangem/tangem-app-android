@@ -4,13 +4,13 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.alerts.TransactionErrorDialogFactory
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.transaction.error.SendTransactionError
-import com.tangem.features.staking.impl.R
 import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.every

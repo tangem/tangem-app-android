@@ -2,6 +2,7 @@ package com.tangem.features.onramp.selecttoken.model
 
 import arrow.core.getOrElse
 import com.tangem.common.ui.alerts.DemoModeGuard
+import com.tangem.core.res.R
 import com.tangem.features.onramp.OfframpLauncher
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -17,7 +18,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.selecttoken.OnrampOperationAnalyticsEvent
 import com.tangem.features.onramp.selecttoken.OnrampOperationComponent.Params
 import com.tangem.features.onramp.selecttoken.entity.OnrampOperationUM

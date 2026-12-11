@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 /**
  * The screen reads its title/activation entirely from [JointAccount.status] and whether this wallet is the creator:
@@ -90,7 +90,7 @@ internal class JointAccountToMembersUMConverterTest {
 
             // Assert
             assertThat(state.header?.title).isEqualTo(
-                resourceReference(CoreUiR.string.joint_account_invite_members_title),
+                resourceReference(CoreResR.string.joint_account_invite_members_title),
             )
             assertThat(state.topBar).isInstanceOf(JointAccountMembersUM.TopBarUM.Dismissible::class.java)
         }
@@ -105,7 +105,7 @@ internal class JointAccountToMembersUMConverterTest {
 
             // Assert
             assertThat(state.header?.title).isEqualTo(
-                resourceReference(CoreUiR.string.joint_account_invite_members_waiting_title),
+                resourceReference(CoreResR.string.joint_account_invite_members_waiting_title),
             )
             assertThat(state.topBar).isInstanceOf(JointAccountMembersUM.TopBarUM.Dismissible::class.java)
         }
@@ -341,7 +341,7 @@ internal class JointAccountToMembersUMConverterTest {
             // Assert
             assertThat(state.header).isNull()
             val topBar = state.topBar as JointAccountMembersUM.TopBarUM.Titled
-            assertThat(topBar.title).isEqualTo(resourceReference(CoreUiR.string.joint_account_members_title))
+            assertThat(topBar.title).isEqualTo(resourceReference(CoreResR.string.joint_account_members_title))
         }
 
         @Test
@@ -467,7 +467,7 @@ internal class JointAccountToMembersUMConverterTest {
             assertThat(state.joined.map { it.status }.distinct())
                 .containsExactly(JointAccountMembersUM.MemberStatusUM.Joined)
             assertThat(state.header?.title).isEqualTo(
-                resourceReference(CoreUiR.string.joint_account_invite_members_title),
+                resourceReference(CoreResR.string.joint_account_invite_members_title),
             )
             assertThat(state.freeSlots.single().action).isInstanceOf(SlotActionUM.Invite::class.java)
             assertThat(state.topBar).isInstanceOf(JointAccountMembersUM.TopBarUM.Dismissible::class.java)
@@ -486,7 +486,7 @@ internal class JointAccountToMembersUMConverterTest {
 
             // Assert
             assertThat(state.header?.title).isEqualTo(
-                resourceReference(CoreUiR.string.joint_account_invite_members_waiting_title),
+                resourceReference(CoreResR.string.joint_account_invite_members_waiting_title),
             )
             assertThat(state.freeSlots.map { it.action }.distinct()).containsExactly(null)
         }
@@ -501,7 +501,7 @@ internal class JointAccountToMembersUMConverterTest {
 
             // Assert
             assertThat(state.header?.title).isEqualTo(
-                resourceReference(CoreUiR.string.joint_account_invite_members_title),
+                resourceReference(CoreResR.string.joint_account_invite_members_title),
             )
             assertThat(state.joined.map { it.isYou }).containsExactly(false, false)
             assertThat(state.freeSlots.single().action).isInstanceOf(SlotActionUM.Invite::class.java)
@@ -527,8 +527,8 @@ internal class JointAccountToMembersUMConverterTest {
             // Assert
             assertThat(header).isEqualTo(
                 JointAccountMembersUM.HeaderUM(
-                    title = resourceReference(CoreUiR.string.joint_account_confirm_account_title),
-                    subtitle = resourceReference(CoreUiR.string.joint_account_confirm_account_subtitle),
+                    title = resourceReference(CoreResR.string.joint_account_confirm_account_title),
+                    subtitle = resourceReference(CoreResR.string.joint_account_confirm_account_subtitle),
                 ),
             )
         }
@@ -623,7 +623,7 @@ internal class JointAccountToMembersUMConverterTest {
             assertThat(slot.status).isEqualTo(
                 SlotStatusUM.Invited(
                     label = resourceReference(
-                        id = CoreUiR.string.joint_account_invite_members_until_today,
+                        id = CoreResR.string.joint_account_invite_members_until_today,
                         formatArgs = wrappedList(DateTimeFormatters.timeFormatter.print(expiresAt)),
                     ),
                 ),
@@ -642,7 +642,7 @@ internal class JointAccountToMembersUMConverterTest {
             assertThat(slot.status).isEqualTo(
                 SlotStatusUM.Invited(
                     label = resourceReference(
-                        id = CoreUiR.string.joint_account_invite_members_until_tomorrow,
+                        id = CoreResR.string.joint_account_invite_members_until_tomorrow,
                         formatArgs = wrappedList(DateTimeFormatters.timeFormatter.print(expiresAt)),
                     ),
                 ),
@@ -661,7 +661,7 @@ internal class JointAccountToMembersUMConverterTest {
             assertThat(slot.status).isEqualTo(
                 SlotStatusUM.Invited(
                     label = resourceReference(
-                        id = CoreUiR.string.joint_account_invite_members_until,
+                        id = CoreResR.string.joint_account_invite_members_until,
                         formatArgs = wrappedList(FreeSlotUMFactory.dateTimeFormatter().print(expiresAt)),
                     ),
                 ),
@@ -743,7 +743,7 @@ internal class JointAccountToMembersUMConverterTest {
             // Assert
             assertThat(slots.map { it.id to it.title }).containsExactlyElementsIn(
                 model.expectedNumbers.map { number ->
-                    "slot_$number" to resourceReference(CoreUiR.string.joint_account_invite_members_member)
+                    "slot_$number" to resourceReference(CoreResR.string.joint_account_invite_members_member)
                 },
             ).inOrder()
         }
@@ -791,7 +791,7 @@ internal class JointAccountToMembersUMConverterTest {
             val state = converter.convert(input)
 
             // Assert
-            assertThat(state.membersLabel).isEqualTo(resourceReference(CoreUiR.string.joint_account_members_title))
+            assertThat(state.membersLabel).isEqualTo(resourceReference(CoreResR.string.joint_account_members_title))
             assertThat(state.freeSlots).hasSize(2)
         }
     }
@@ -815,12 +815,12 @@ internal class JointAccountToMembersUMConverterTest {
                 icon = AccountIconUM.CryptoPortfolio(value = ACCOUNT_ICON.value, color = ACCOUNT_ICON.color),
                 name = stringReference(ACCOUNT_NAME.value),
                 membersCount = pluralReference(
-                    id = CoreUiR.plurals.joint_account_members_count,
+                    id = CoreResR.plurals.joint_account_members_count,
                     count = THREE_SLOTS,
                     formatArgs = wrappedList(THREE_SLOTS),
                 ),
                 approvals = resourceReference(
-                    id = CoreUiR.string.joint_account_invite_members_approvals_value,
+                    id = CoreResR.string.joint_account_invite_members_approvals_value,
                     formatArgs = wrappedList(2, THREE_SLOTS),
                 ),
                 onApprovalsInfoClick = NO_OP,
@@ -907,33 +907,33 @@ internal class JointAccountToMembersUMConverterTest {
         val NOW: DateTime = DateTime(2026, 10, 20, 12, 0)
 
         val INVITE_TWO = pluralReference(
-            id = CoreUiR.plurals.joint_account_invite_members_invite_count,
+            id = CoreResR.plurals.joint_account_invite_members_invite_count,
             count = 2,
             formatArgs = wrappedList(2),
         )
         val INVITE_MORE_ONE = pluralReference(
-            id = CoreUiR.plurals.joint_account_invite_members_invite_more,
+            id = CoreResR.plurals.joint_account_invite_members_invite_more,
             count = 1,
             formatArgs = wrappedList(1),
         )
         val INVITE_MORE_TWO = pluralReference(
-            id = CoreUiR.plurals.joint_account_invite_members_invite_more,
+            id = CoreResR.plurals.joint_account_invite_members_invite_more,
             count = 2,
             formatArgs = wrappedList(2),
         )
         val AWAITING_TWO = pluralReference(
-            id = CoreUiR.plurals.joint_account_invite_members_awaiting_to_join,
+            id = CoreResR.plurals.joint_account_invite_members_awaiting_to_join,
             count = 2,
             formatArgs = wrappedList(2),
         )
-        val EVERYONE_JOINED = resourceReference(CoreUiR.string.joint_account_invite_members_everyone_joined)
+        val EVERYONE_JOINED = resourceReference(CoreResR.string.joint_account_invite_members_everyone_joined)
         val STILL_NEED_TO_CONFIRM_TWO = pluralReference(
-            id = CoreUiR.plurals.joint_account_members_still_need_to_confirm,
+            id = CoreResR.plurals.joint_account_members_still_need_to_confirm,
             count = 2,
             formatArgs = wrappedList(2),
         )
         val STILL_NEED_TO_CONFIRM_ONE = pluralReference(
-            id = CoreUiR.plurals.joint_account_members_still_need_to_confirm,
+            id = CoreResR.plurals.joint_account_members_still_need_to_confirm,
             count = 1,
             formatArgs = wrappedList(1),
         )

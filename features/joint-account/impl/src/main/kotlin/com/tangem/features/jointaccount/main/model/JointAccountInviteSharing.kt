@@ -7,7 +7,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.jointaccount.deeplink.JointAccountInviteLinkBuilder
 import javax.inject.Inject
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @ModelScoped
 internal class JointAccountInviteSharing @Inject constructor(
@@ -15,7 +15,7 @@ internal class JointAccountInviteSharing @Inject constructor(
 ) {
 
     fun message(inviteId: String, accountName: TextReference): TextReference = resourceReference(
-        id = CoreUiR.string.joint_account_invite_member_message,
+        id = CoreResR.string.joint_account_invite_member_message,
         formatArgs = wrappedList(accountName, JointAccountInviteLinkBuilder.build(inviteId = inviteId)),
     )
 

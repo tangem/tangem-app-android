@@ -22,6 +22,7 @@ dependencies {
     implementation(projects.core.decompose.ui)
     api(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /* Project - Domain */
@@ -39,6 +40,9 @@ dependencies {
     implementation(projects.features.onboardingV2.api)
     implementation(projects.features.wallet.api)
     implementation(tangemDeps.card.core)
+    implementation(tangemDeps.card.android) {
+        exclude(module = "joda-time")
+    }
 
     /* AndroidX */
     implementation(deps.androidx.activity.compose)

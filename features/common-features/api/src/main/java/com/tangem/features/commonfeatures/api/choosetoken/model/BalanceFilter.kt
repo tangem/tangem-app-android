@@ -1,8 +1,8 @@
 package com.tangem.features.commonfeatures.api.choosetoken.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.commonfeatures.api.R
 
 /** Balance filter applied to the FROM token selector in Swap. Non-persisted; default depends on the feature. */
 enum class BalanceFilter(val label: TextReference) {

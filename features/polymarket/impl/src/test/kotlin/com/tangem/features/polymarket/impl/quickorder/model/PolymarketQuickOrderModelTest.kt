@@ -5,13 +5,14 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.TangemToastMessage
+import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
@@ -45,6 +46,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionModelTestBase
 import com.tangem.features.polymarket.impl.placeprediction.model.QUOTE_POLL_INTERVAL_MILLIS
+import com.tangem.features.polymarket.impl.placeprediction.ui.isMaxPresetEnabled
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -94,7 +96,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         clockJumpMillis = 0L
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns true
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns windowEvent().right()
-        coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns createPlaceResult().right()
+        coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns createPlaceResult().right()
     }
 
     @AfterEach
@@ -267,7 +269,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
 
             // Assert
             coVerify(exactly = 1) { signOrderInteractor(request = any()) }
-            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), any()) }
             assertThat(model.uiState.value.isExpired to dismissals).isEqualTo(true to 0)
         }
 
@@ -359,7 +361,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             assertThat(state.isExpired to state.order.submit).isEqualTo(true to SubmitUM.Idle)
             assertThat(dismissals).isEqualTo(0)
             coVerify(exactly = 1) { signOrderInteractor(request = any()) }
-            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), any()) }
             verify(exactly = 0) { messageSender.send(any()) }
         }
 
@@ -439,7 +441,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN a sale that fills WHEN it is placed THEN a toast names the proceeds AND the sheet closes`() = runSheetTest {
         // Arrange
         coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns createSellQuote(shares = HELD).right()
-        coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+        coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
             createPlaceResult(makingAmount = HELD, takingAmount = BigDecimal("11.01")).right()
         val model = openSheet(order = SELL_ORDER)
 
@@ -475,7 +477,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             // Arrange
             coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
                 createSellQuote(shares = HELD).right()
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 createPlaceResult(makingAmount = HELD, takingAmount = BigDecimal("11.01")).right()
             val model = openSheet(order = SELL_ORDER)
 
@@ -497,7 +499,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             // Arrange
             coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
                 createSellQuote(shares = HELD).right()
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 createPlaceResult(makingAmount = BigDecimal("20"), takingAmount = BigDecimal("5")).right()
             val model = openSheet(order = SELL_ORDER)
 
@@ -519,7 +521,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             // Arrange
             coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
                 createSellQuote(shares = HELD).right()
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
             coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH, route = any()) } returns
                 DelayedPredictionOrderOutcome.Unconfirmed
@@ -537,7 +539,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN no answer from the exchange WHEN it is placed THEN an order of unknown fill is reported`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
             coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH, route = any()) } returns
                 DelayedPredictionOrderOutcome.Unconfirmed
@@ -571,7 +573,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN an order the exchange finds no match for WHEN it is placed THEN nothing is reported`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 PredictionPlaceOrderError.NoLiquidity(detail = "no orders found to match with FAK order").left()
             val model = openSheet()
 
@@ -587,7 +589,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN an order the exchange finds no match for WHEN it is placed THEN a toast says so AND the sheet can place again`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 PredictionPlaceOrderError.NoLiquidity(detail = "no orders found to match with FAK order").left()
             val model = openSheet()
 
@@ -620,7 +622,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                 PolymarketBalanceAllowance(balance = balance, allowances = mapOf("0xspender" to BigDecimal("1000")))
                     .right()
             }
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } answers {
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } answers {
                 balance = BigDecimal("5")
                 PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance").left()
             }
@@ -656,7 +658,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN an order the book does not settle in time WHEN it is placed THEN the sheet says so itself AND asks for no more prices`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 createPlaceResult(status = "delayed").right()
             coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID) } returns
                 DelayedPredictionOrderOutcome.Unconfirmed
@@ -683,7 +685,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN an order sent without an answer WHEN the book does not show it in time THEN the sheet says it is still processing`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
             coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH, route = any()) } returns
                 DelayedPredictionOrderOutcome.Unconfirmed
@@ -697,14 +699,14 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             assertThat(model.uiState.value.isStillProcessing).isTrue()
             assertThat(dismissals).isEqualTo(0)
             verify(exactly = 0) { messageSender.send(any()) }
-            coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any(), any()) }
         }
 
     @Test
     fun `GIVEN an order sent without an answer WHEN the book shows it filled THEN a toast names the stake AND the sheet closes`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
             coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH, route = any()) } returns
                 DelayedPredictionOrderOutcome.Matched(
@@ -733,7 +735,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN an order accepted with no word of its fill WHEN it is placed THEN the sheet says it is still processing`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 createPlaceResult(status = "live").right()
             val model = openSheet()
 
@@ -751,7 +753,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN no answer from the exchange WHEN it is placed THEN the sheet says it is still processing`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
             coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH, route = any()) } returns
                 DelayedPredictionOrderOutcome.Unconfirmed
@@ -799,7 +801,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN support asked after a broken fill WHEN another order is being signed by then THEN the sheet stays`() =
         runSheetTest {
             // Arrange
-            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+            coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
                 createPlaceResult(takingAmount = BigDecimal.ZERO).right()
             val dialog = slot<DialogMessage>()
             every { messageSender.send(capture(dialog)) } returns Unit
@@ -832,7 +834,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     @Test
     fun `GIVEN a broken fill WHEN close is tapped on its dialog THEN the sheet closes`() = runSheetTest {
         // Arrange
-        coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+        coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
             createPlaceResult(takingAmount = BigDecimal.ZERO).right()
         val dialog = slot<DialogMessage>()
         every { messageSender.send(capture(dialog)) } returns Unit
@@ -851,7 +853,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     @Test
     fun `GIVEN an order still processing WHEN close is tapped THEN the sheet closes`() = runSheetTest {
         // Arrange
-        coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+        coEvery { placeOrderUseCase(any(), any(), any(), any()) } returns
             createPlaceResult(status = "delayed").right()
         coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID) } returns
             DelayedPredictionOrderOutcome.Unconfirmed
@@ -931,9 +933,47 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         runCurrent()
 
         // Assert
-        assertThat(preset.label).isEqualTo("$100")
-        assertThat(model.uiState.value.order.amountValue).isEqualTo("100")
+        assertThat(model.uiState.value.presets.map { it.label })
+            .containsExactly("$20", "$100", "$500", "$1,000")
+            .inOrder()
+        assertThat(preset.label).isEqualTo("$20")
+        assertThat(model.uiState.value.order.amountValue).isEqualTo("20")
     }
+
+    @Test
+    fun `GIVEN a zero balance WHEN max availability is read and clicked in sheet THEN max is disabled and ignored`() =
+        runSheetTest {
+            // Arrange
+            statusFlow.value = activeStatus(balance = BigDecimal.ZERO)
+            val model = openSheet(order = BUY_ORDER.copy(amount = null))
+
+            // Act
+            val isEnabled = model.uiState.value.order.isMaxPresetEnabled()
+            model.onMaxClick()
+            runCurrent()
+
+            // Assert
+            assertThat(isEnabled).isFalse()
+            assertThat(model.uiState.value.order.amountValue).isEmpty()
+        }
+
+    @Test
+    fun `GIVEN a one-cent balance WHEN max is clicked in sheet THEN enters zero and clears quote`() =
+        runSheetTest {
+            // Arrange
+            statusFlow.value = activeStatus(balance = BigDecimal("0.01"))
+            val model = openSheet()
+
+            // Act
+            val isEnabled = model.uiState.value.order.isMaxPresetEnabled()
+            model.onMaxClick()
+            runCurrent()
+
+            // Assert
+            assertThat(isEnabled).isTrue()
+            assertThat(model.uiState.value.order.amountValue).isEqualTo("0")
+            assertThat(model.uiState.value.order.quote).isEqualTo(QuoteUM.Empty)
+        }
 
     @Test
     fun `GIVEN a sale WHEN the sheet opens THEN it has no presets of a purchase`() = runSheetTest {
@@ -963,6 +1003,52 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         assertThat(model.uiState.value.order.isBalanceHidden).isTrue()
     }
 
+    @Test
+    fun `GIVEN a prepared session key signing WHEN the plain button is tapped THEN the prepared signing is confirmed`() =
+        runSheetTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            sessionKeyWindow.value = SIGNING_WINDOW
+            coEvery {
+                confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+            } returns SESSION_ROUTE
+            val model = openSheet()
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.order.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            coVerify(exactly = 1) {
+                confirmPreparedSigning(prepared = PREPARED_SIGNING, addresses = ADDRESSES)
+            }
+            coVerify(exactly = 0) { getSigningRoute(addresses = any()) }
+        }
+
+    @Test
+    fun `GIVEN the signing window closed WHEN the plain button is tapped THEN no prepared signing is passed`() =
+        runSheetTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            sessionKeyWindow.value = SIGNING_WINDOW
+            coEvery { getSigningRoute(addresses = ADDRESSES) } returns SESSION_ROUTE
+            val model = openSheet()
+            sessionKeyWindow.value = null
+            runCurrent()
+
+            // Act
+            model.onPlaceClick(
+                confirmedWith = PlaceButtonStyleUM.PLAIN,
+                displayedQuote = model.uiState.value.order.quote,
+            )
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 0) { confirmPreparedSigning(prepared = any(), addresses = any()) }
+            coVerify(exactly = 1) { getSigningRoute(addresses = ADDRESSES) }
+        }
+
     private fun TestScope.openSheet(
         order: PlacePredictionComponent.Params = BUY_ORDER,
         windowEndMillis: Long? = WINDOW_END_MILLIS,
@@ -989,7 +1075,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             clock = { serverNowMillis() },
             quoteEngineFactory = createQuoteEngineFactory(dispatchers = dispatchers),
             orderSubmitterFactory = createOrderSubmitterFactory(testScope = this, dispatchers = dispatchers),
-            buttonStyleFactory = createButtonStyleFactory(dispatchers = dispatchers),
+            signingFactory = createSigningFactory(dispatchers = dispatchers),
             liveBuyPricing = PolymarketQuickBuyPricing(
                 liveQuotes = liveQuotes,
                 getLiveBuyTerms = GetPredictionLiveBuyTermsUseCase(repository = marketData, getQuote = getQuoteUseCase),

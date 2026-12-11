@@ -2,7 +2,7 @@ package com.tangem.common.ui.tokens
 
 import com.tangem.common.getTotalCryptoAmount
 import com.tangem.common.getTotalFiatAmount
-import com.tangem.common.ui.R
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.components.icons.IconTint
@@ -28,6 +28,7 @@ import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Token item state converter from [CryptoCurrencyStatus] to [TokenItemState]
@@ -287,7 +288,7 @@ class TokenItemStateConverter(
 
             return TokenItemState.PromoBannerState.Content(
                 title = resourceReference(
-                    R.string.yield_module_main_screen_promo_banner_message,
+                    CoreResR.string.yield_module_main_screen_promo_banner_message,
                     wrappedList(yieldSupplyApy),
                 ),
                 onPromoBannerClick = {

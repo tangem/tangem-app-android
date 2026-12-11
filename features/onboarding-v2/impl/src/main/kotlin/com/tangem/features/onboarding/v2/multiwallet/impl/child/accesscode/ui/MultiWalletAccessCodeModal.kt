@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.OutlineTextField
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -50,10 +51,10 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_24
 import com.tangem.core.ui.res.generated.icons.ic_grid_24
 import com.tangem.core.ui.res.generated.icons.ic_lock_24
 import com.tangem.core.ui.security.SensitiveContentEffect
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM.Step
 import kotlinx.coroutines.delay
+import com.tangem.core.ui.R as CoreUiR
 
 /** [Figma](https://www.figma.com/design/Qqm0dNTOnqtxLYEcmgc32C/Store?node-id=35807-97432) */
 @Composable
@@ -136,7 +137,7 @@ private fun IntroContent() {
             )
             Icon(
                 modifier = Modifier.size(80.dp),
-                imageVector = ImageVector.vectorResource(R.drawable.ic_access_code_119),
+                imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_access_code_119),
                 tint = TangemTheme.colors3.icon.secondary,
                 contentDescription = null,
             )

@@ -119,7 +119,7 @@ internal class EarnBlockModel @Inject constructor(
      * fraction already (`0.0384` is 3.84%), so it reaches the percent format untouched.
      */
     private fun List<EarnTokenWithCurrency>.bestApy(): BigDecimal? = mapNotNull {
-        it.earnToken.apy.toBigDecimalOrNull()
+        it.earnToken.apy?.toBigDecimalOrNull()
     }
         .maxOrNull()
 }

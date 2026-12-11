@@ -28,6 +28,7 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
+    implementation(projects.core.res)
     api(projects.core.utils)
     implementation(projects.core.configToggles)
 

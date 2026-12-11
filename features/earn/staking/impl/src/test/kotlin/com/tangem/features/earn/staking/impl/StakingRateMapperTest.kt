@@ -95,6 +95,31 @@ internal class StakingRateMapperTest {
         assertThat(actual).isEqualTo(expected)
     }
 
+    @Test
+    fun `GIVEN position at a jailed validator WHEN entry THEN rate of the jailed validator and active`() {
+        // Arrange
+        val jailed = MockStaking.validator(
+            address = "jailed",
+            status = Yield.Validator.ValidatorStatus.JAILED,
+            preferred = false,
+            rewardInfo = RewardInfo(BigDecimal("0.03"), RewardType.APR),
+        )
+        val active = validator("v1", "0.08")
+        val option = option(active, allValidators = listOf(active, jailed))
+
+        // Act
+        val actual = mapper.entry(userWalletId, stakedAt(solana, "jailed"), StakingAvailability.Available(option))
+
+        // Assert
+        val expected = EarnRateEntry(
+            rate = EarnProductRate(BigDecimal("0.03"), EarnRateType.APR),
+            isActive = true,
+            source = StatusSource.ACTUAL,
+            route = solanaRoute,
+        )
+        assertThat(actual).isEqualTo(expected)
+    }
+
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class RewardTypes {
@@ -282,9 +307,12 @@ internal class StakingRateMapperTest {
         }
     }
 
-    private fun option(vararg validators: Yield.Validator): StakingOption.StakeKit = StakingOption.StakeKit(
+    private fun option(
+        vararg validators: Yield.Validator,
+        allValidators: List<Yield.Validator> = validators.toList(),
+    ): StakingOption.StakeKit = StakingOption.StakeKit(
         integrationId = StakingIntegrationID.StakeKit.Coin.Solana,
-        yield = MockStaking.yield(validators = validators.toList()),
+        yield = MockStaking.yield(validators = validators.toList(), allValidators = allValidators),
     )
 
     private fun validator(

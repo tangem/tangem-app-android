@@ -70,7 +70,7 @@ private fun OnrampAmountButtons(state: OnrampAmountButtonUMState) {
                             items = state.amountButtons,
                             key = OnrampAmountButtonUM::value,
                         ) { button ->
-                            OnrampAmountButtonDs(button = button)
+                            OnrampAmountButton(button = button)
                         }
                     }
                 }

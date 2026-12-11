@@ -1,9 +1,9 @@
 package com.tangem.features.mcp.impl.pair.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.features.mcp.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test

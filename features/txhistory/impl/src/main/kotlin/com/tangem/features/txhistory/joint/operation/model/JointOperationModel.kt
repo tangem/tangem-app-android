@@ -29,6 +29,7 @@ import com.tangem.features.jointaccount.blockaid.JointBlockaidSheetKind
 import com.tangem.common.ui.blockaid.BlockaidSheetUM
 import com.tangem.features.txhistory.converter.FiatConversion
 import com.tangem.features.txhistory.converter.JointOperationTxToDetailsUMConverter
+import com.tangem.features.txhistory.converter.recipientOrNull
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
 import com.tangem.features.txhistory.joint.operation.JointOperationComponent
 import com.tangem.features.txhistory.joint.operation.converter.JointOperationUMConverter
@@ -37,6 +38,7 @@ import com.tangem.features.txhistory.joint.operation.signers.converter.JointOper
 import com.tangem.features.txhistory.joint.operation.signers.withCosign
 import com.tangem.features.txhistory.joint.operation.ui.state.JointOperationUM
 import com.tangem.features.txhistory.joint.operation.model.JointOperationState.Role
+import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.features.txhistory.model.TxDetailsMenuActions
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
@@ -170,7 +173,8 @@ internal class JointOperationModel @Inject constructor(
             JointOperationSnapshot.NotSynced -> return@combine JointOperationUM.Loading
             JointOperationSnapshot.Unreadable -> return@combine JointOperationUM.Gone
             is JointOperationSnapshot.Finished -> {
-                if (recipient == null) return@combine JointOperationUM.Loading
+                // An operation that switches Yield Mode has no recipient to wait for
+                if (recipient == null && snapshot.tx.recipientOrNull() != null) return@combine JointOperationUM.Loading
                 return@combine snapshot.toContent(
                     currency = params.currency,
                     recipient = recipient,
@@ -349,10 +353,12 @@ internal class JointOperationModel @Inject constructor(
         clipboardManager.setText(text = address, isSensitive = false)
     }
 
-    private fun finishedMenu(tx: JointOperationTx.Transfer, recipient: JointOperationRecipient) = menuActions.menu(
+    private fun finishedMenu(tx: JointOperationTx, recipient: JointOperationRecipient?) = menuActions.menu(
         txInfo = tx,
         currency = params.currency,
-        onAddContact = { createContact(tx.transfer.intent.recipient) }.takeIf { recipient.canCreateContact },
+        onAddContact = tx.recipientOrNull()
+            ?.takeIf { recipient?.canCreateContact == true }
+            ?.let { address -> { createContact(address) } },
     )
 
     /** The use case tolerates a failed refresh, so a deletion (or an operation already gone) is recorded locally too */
@@ -463,7 +469,7 @@ private sealed interface Outcome {
 @Suppress("LongParameterList")
 private fun JointOperationSnapshot.Finished.toContent(
     currency: CryptoCurrency,
-    recipient: JointOperationRecipient,
+    recipient: JointOperationRecipient?,
     menu: ImmutableList<TxHistoryDetailsUM.MenuItemUM>,
     isBalanceHidden: Boolean,
     fiat: JointOperationFiat,
@@ -475,7 +481,7 @@ private fun JointOperationSnapshot.Finished.toContent(
         onCopyAddress = onCopyAddress,
         menu = menu,
         isBalanceHidden = isBalanceHidden,
-        resolveRecipient = { recipient.owner },
+        resolveRecipient = { address -> recipient?.owner ?: ResolvedOwner.External(address = address) },
         fiatConversion = FiatConversion(rate = fiat.rate, appCurrency = fiat.appCurrency),
     )
         .convert(tx)
@@ -536,14 +542,14 @@ private fun blockaidSheetUM(
     onClose: () -> Unit,
 ): BlockaidSheetUM {
     val decline = BlockaidSheetUM.ButtonUM(
-        text = resourceReference(CoreUiR.string.joint_blockaid_decline_transaction),
+        text = resourceReference(CoreResR.string.joint_blockaid_decline_transaction),
         onClick = onDecline,
     )
 
     return when (kind) {
         JointBlockaidSheetKind.RISKY -> BlockaidSheetUM.risky(
             primaryButton = BlockaidSheetUM.ButtonUM(
-                text = resourceReference(CoreUiR.string.joint_blockaid_sign_anyway),
+                text = resourceReference(CoreResR.string.joint_blockaid_sign_anyway),
                 hasTangemIcon = isColdWallet,
                 onClick = onSignAnyway,
             ),
@@ -559,7 +565,7 @@ private fun JointOperationSnapshot.isSignable(): Boolean =
 
 private fun JointOperationSnapshot.recipientAddress(): String? = when (this) {
     is JointOperationSnapshot.InFlight -> state.recipient
-    is JointOperationSnapshot.Finished -> tx.transfer.intent.recipient
+    is JointOperationSnapshot.Finished -> tx.recipientOrNull()
     JointOperationSnapshot.NotSynced, JointOperationSnapshot.Unreadable -> null
 }
 
@@ -595,7 +601,7 @@ private fun JointOperationState.toContent(
 )
 
 private val canceledSnackbar = SnackbarMessage(
-    message = resourceReference(CoreUiR.string.joint_operation_cancelled_snackbar),
+    message = resourceReference(CoreResR.string.joint_operation_cancelled_snackbar),
     startIconId = CoreUiR.drawable.ic_trash_24,
 )
 

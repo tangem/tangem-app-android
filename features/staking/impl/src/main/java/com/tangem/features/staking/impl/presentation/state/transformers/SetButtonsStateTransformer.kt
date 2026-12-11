@@ -4,7 +4,7 @@ import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.navigationButtons.NavigationButton
 import com.tangem.common.ui.navigationButtons.NavigationButtonsState
 import com.tangem.core.navigation.url.UrlOpener
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
@@ -14,6 +14,7 @@ import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.extensions.orZero
 import com.tangem.utils.transformer.Transformer
 import kotlin.text.isNullOrEmpty
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SetButtonsStateTransformer(
     private val urlOpener: UrlOpener,
@@ -53,7 +54,7 @@ internal class SetButtonsStateTransformer(
         val isPrimaryButtonDisabled = prevState.isPrimaryButtonDisabled()
         return NavigationButton(
             textReference = prevState.getButtonText(),
-            iconRes = R.drawable.ic_tangem_24.takeIf { prevState.isColdWalletInteractionIconVisible },
+            iconRes = CoreUiR.drawable.ic_tangem_24.takeIf { prevState.isColdWalletInteractionIconVisible },
             isDimmed = isPrimaryButtonDisabled,
             isIconVisible = isIconVisible && !isValidationInProgress,
             shouldShowProgress = isInProgress || isValidationInProgress,
@@ -72,7 +73,7 @@ internal class SetButtonsStateTransformer(
     private fun getExtraButtons(prevState: StakingUiState): Pair<NavigationButton, NavigationButton> {
         return NavigationButton(
             textReference = resourceReference(R.string.common_explore),
-            iconRes = R.drawable.ic_web_24,
+            iconRes = CoreUiR.drawable.ic_web_24,
             isSecondary = true,
             isIconVisible = true,
             shouldShowProgress = false,
@@ -80,7 +81,7 @@ internal class SetButtonsStateTransformer(
             onClick = prevState.clickIntents::onExploreClick,
         ) to NavigationButton(
             textReference = resourceReference(R.string.common_share),
-            iconRes = R.drawable.ic_share_24,
+            iconRes = CoreUiR.drawable.ic_share_24,
             isSecondary = true,
             isIconVisible = true,
             shouldShowProgress = false,

@@ -28,7 +28,7 @@ class ManageTokensPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
 
     val topAppBarTitle: KNode = child {
         hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(com.tangem.core.ui.R.string.add_tokens_title))
+        hasText(getResourceString(com.tangem.core.res.R.string.add_tokens_title))
         useUnmergedTree = true
     }
 

@@ -1,11 +1,11 @@
 package com.tangem.features.onboarding.v2.design
 
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.biometry.OnboardingAskBiometryComponent
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperComponent
 import com.tangem.features.onboarding.v2.stepper.impl.ui.state.OnboardingStepperUM
 import com.tangem.features.pushnotifications.api.OnboardingPushNotificationsComponent

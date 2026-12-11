@@ -4,13 +4,13 @@ import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.ETHEREUM_RECIPIENT_ADDRESS
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
+import com.tangem.core.res.R
 import com.tangem.scenarios.checkSendWarning
 import com.tangem.scenarios.openMainScreen
 import com.tangem.scenarios.openSendConfirmScreen
 import com.tangem.scenarios.synchronizeAddresses
 import com.tangem.screens.onSendConfirmScreen
 import com.tangem.screens.onSendSelectNetworkFeeBottomSheet
-import com.tangem.wallet.R
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId

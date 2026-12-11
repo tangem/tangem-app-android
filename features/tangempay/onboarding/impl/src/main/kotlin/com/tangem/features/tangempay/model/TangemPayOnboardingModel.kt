@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.model
 
+import com.tangem.core.res.R
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter.BackStack
 import androidx.compose.runtime.Stable
@@ -17,7 +18,6 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.navigation.url.UrlOpener
-import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.common.wallets.UserWalletsListRepository

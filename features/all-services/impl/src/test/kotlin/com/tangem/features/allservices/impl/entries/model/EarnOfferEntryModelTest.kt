@@ -3,6 +3,7 @@ package com.tangem.features.allservices.impl.entries.model
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
@@ -16,7 +17,6 @@ import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.allservices.impl.R
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer

@@ -3,9 +3,13 @@ package com.tangem.features.allservices.impl.ui
 import android.content.res.Configuration
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
@@ -27,6 +31,7 @@ internal fun AllServicesEntryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSubtitleLoading: Boolean = false,
+    badge: TextReference? = null,
     icon: @Composable () -> Unit,
 ) {
     TangemRow(
@@ -34,7 +39,19 @@ internal fun AllServicesEntryRow(
         contentLead = TangemRowContentLead.Start,
         verticalAlignment = TangemRowVerticalAlignment.Center,
         startSlot = { icon() },
-        titleSlot = { TangemRowText(text = title, role = TangemRowTextRole.Title) },
+        titleSlot = {
+            TangemRowText(text = title, role = TangemRowTextRole.Title)
+            badge?.let { text ->
+                TangemBadge(
+                    text = text,
+                    status = TangemBadge.Status.Info,
+                    size = TangemBadge.Size.X4,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .align(Alignment.CenterVertically),
+                )
+            }
+        },
         subtitleSlot = when {
             isSubtitleLoading -> {
                 { TangemShimmer(style = TangemTheme.typography3.caption.medium) }
@@ -76,6 +93,7 @@ private fun AllServicesEntryRow_Preview() {
             },
             title = stringReference("Add wallet"),
             subtitle = stringReference("Separate funds by purpose"),
+            badge = stringReference("New"),
             onClick = {},
         )
     }

@@ -1,6 +1,7 @@
 package com.tangem.features.walletconnect.utils
 
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -8,7 +9,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.walletconnect.usecase.method.WcTransactionTargetCheck
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.api.subcomponents.feeSelector.utils.FeeCalculationUtils
-import com.tangem.features.walletconnect.impl.R
 import javax.inject.Inject
 
 internal class WcNotificationsFactory @Inject constructor() {

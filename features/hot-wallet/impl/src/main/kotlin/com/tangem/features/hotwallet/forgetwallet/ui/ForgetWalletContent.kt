@@ -16,7 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
@@ -27,6 +27,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.hotwallet.forgetwallet.entity.ForgetWalletUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,7 +53,7 @@ internal fun ForgetWalletContent(state: ForgetWalletUM, modifier: Modifier = Mod
         ) {
             Spacer(modifier = Modifier.height(16.dp))
             Icon(
-                painter = painterResource(R.drawable.ic_attention_72),
+                painter = painterResource(CoreUiR.drawable.ic_attention_72),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.accent.red,
             )
@@ -116,9 +117,9 @@ private fun CheckboxItem(checked: Boolean, onCheckedChange: () -> Unit, text: St
                 Icon(
                     painter = painterResource(
                         if (isChecked) {
-                            R.drawable.ic_accepted_20
+                            CoreUiR.drawable.ic_accepted_20
                         } else {
-                            R.drawable.ic_unticked_20
+                            CoreUiR.drawable.ic_unticked_20
                         },
                     ),
                     contentDescription = null,

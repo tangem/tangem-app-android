@@ -11,7 +11,7 @@ import com.tangem.domain.moneyaccount.model.AccountIssueWalletSignResult
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.domain.tangempay.repository.CustomerOrderRepository
+import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test
 
 internal class SignAccountIssueWalletMessageUseCaseTest {
 
-    private val repository: CustomerOrderRepository = mockk()
+    private val repository: TangemPayOrderRepository = mockk()
     private val authDataSource: TangemPayAuthDataSource = mockk()
     private val userWallet: UserWallet = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()

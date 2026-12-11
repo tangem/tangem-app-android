@@ -10,6 +10,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.error.UniversalError
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -24,7 +25,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletController.Entry
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tangemPayCard
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner
 import com.tangem.spend.pushProvisioning.GoogleWalletProvisioner.AddResult
@@ -57,7 +57,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
-import com.tangem.core.ui.R as CoreUiR
 
 internal class TangemPayAddToGoogleWalletControllerTest {
 
@@ -1040,22 +1039,22 @@ internal class TangemPayAddToGoogleWalletControllerTest {
             cardSecret = CARD_SECRET,
         )
 
-        val ERROR_TITLE = resourceReference(CoreUiR.string.tangempay_card_details_add_to_wallet_error_title)
+        val ERROR_TITLE = resourceReference(R.string.tangempay_card_details_add_to_wallet_error_title)
         val NETWORK_ERROR_DIALOG = ErrorDialog(
             title = ERROR_TITLE,
-            message = resourceReference(CoreUiR.string.hw_cloud_backup_error_network),
+            message = resourceReference(R.string.hw_cloud_backup_error_network),
         )
         val GENERIC_ERROR_DIALOG = ErrorDialog(
             title = ERROR_TITLE,
-            message = resourceReference(CoreUiR.string.tangempay_card_details_add_to_wallet_error_description),
+            message = resourceReference(R.string.tangempay_card_details_add_to_wallet_error_description),
         )
         val RATE_LIMIT_DIALOG = ErrorDialog(
             title = ERROR_TITLE,
-            message = resourceReference(CoreUiR.string.tangempay_card_details_add_to_wallet_error_rate_limit),
+            message = resourceReference(R.string.tangempay_card_details_add_to_wallet_error_rate_limit),
         )
         val WALLET_UNAVAILABLE_DIALOG = ErrorDialog(
             title = ERROR_TITLE,
-            message = resourceReference(CoreUiR.string.tangempay_card_details_add_to_wallet_error_wallet_unavailable),
+            message = resourceReference(R.string.tangempay_card_details_add_to_wallet_error_wallet_unavailable),
         )
 
         fun addableCard(

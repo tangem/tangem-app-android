@@ -19,6 +19,7 @@ import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.AppBarWithBackButtonAndIcon
 import com.tangem.core.ui.decompose.ComposableModularContentComponent
 import com.tangem.core.ui.extensions.*
@@ -36,7 +37,6 @@ import com.tangem.features.send.api.subcomponents.destination.entity.Destination
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockComponent
 import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelectorParams.*
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsComponent
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.amount.SwapAmountBlockComponent
 import com.tangem.features.swap.v2.impl.amount.SwapAmountComponentParams
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
@@ -52,6 +52,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.*
+import com.tangem.core.ui.R as CoreUiR
 
 internal class SendWithSwapConfirmComponent @AssistedInject constructor(
     @Assisted private val appComponentContext: AppComponentContext,
@@ -199,7 +200,7 @@ internal class SendWithSwapConfirmComponent @AssistedInject constructor(
         AppBarWithBackButtonAndIcon(
             text = stringResourceSafe(R.string.send_with_swap_confirm_title),
             onBackClick = router::pop,
-            backIconRes = R.drawable.ic_back_24,
+            backIconRes = CoreUiR.drawable.ic_back_24,
             backgroundColor = TangemTheme.colors3.bg.primary,
             modifier = Modifier.height(56.dp),
         )

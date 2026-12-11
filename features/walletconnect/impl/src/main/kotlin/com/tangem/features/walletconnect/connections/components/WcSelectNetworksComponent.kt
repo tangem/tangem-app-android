@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.TangemSwitch
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -45,9 +46,9 @@ import com.tangem.domain.models.network.Network
 import com.tangem.features.walletconnect.connections.entity.WcNetworkInfoItem
 import com.tangem.features.walletconnect.connections.entity.WcSelectNetworksUM
 import com.tangem.features.walletconnect.connections.model.WcSelectNetworksModel
-import com.tangem.features.walletconnect.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 internal class WcSelectNetworksComponent(
     appComponentContext: AppComponentContext,
@@ -98,7 +99,7 @@ private fun WcSelectNetworksBS(
         containerColor = TangemTheme.colors3.bg.primary,
         title = {
             TangemModalBottomSheetTitle(
-                title = resourceReference(R.string.common_choose_network),
+                title = resourceReference(CoreResR.string.common_choose_network),
                 startIconRes = R.drawable.ic_back_24,
                 onStartClick = onBack,
             )
@@ -114,7 +115,7 @@ private fun WcSelectNetworksBS(
                 modifier = Modifier
                     .padding(16.dp)
                     .fillMaxWidth(),
-                text = stringResourceSafe(R.string.common_done),
+                text = stringResourceSafe(CoreResR.string.common_done),
                 onClick = state.onDone,
                 enabled = state.isDoneButtonEnabled,
             )
@@ -146,9 +147,9 @@ private fun MissingRequiredBlock(missingNetworks: ImmutableList<WcNetworkInfoIte
     val missingNetworksName = missingNetworks.joinToString { it.name }
     val notificationUM = remember(missingNetworks) {
         NotificationUM.Info(
-            title = resourceReference(R.string.wc_missing_required_network_title),
+            title = resourceReference(CoreResR.string.wc_missing_required_network_title),
             subtitle = resourceReference(
-                R.string.wc_missing_required_network_description,
+                CoreResR.string.wc_missing_required_network_description,
                 wrappedList(missingNetworksName),
             ),
         )
@@ -181,7 +182,7 @@ private fun AvailableNetworksBlock(
     Column(modifier = modifier) {
         Text(
             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 12.dp, end = 12.dp),
-            text = stringResourceSafe(R.string.common_available_networks),
+            text = stringResourceSafe(CoreResR.string.common_available_networks),
             style = TangemTheme.typography.subtitle2,
             color = TangemTheme.colors3.text.secondary,
         )
@@ -203,7 +204,7 @@ private fun NotAddedBlock(notAdded: ImmutableList<WcNetworkInfoItem>, modifier: 
     Column(modifier = modifier) {
         Text(
             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 12.dp, end = 12.dp),
-            text = stringResourceSafe(R.string.common_not_added),
+            text = stringResourceSafe(CoreResR.string.common_not_added),
             style = TangemTheme.typography.subtitle2,
             color = TangemTheme.colors3.text.secondary,
         )
@@ -255,7 +256,7 @@ private fun NetworkItems(networkItem: WcNetworkInfoItem, modifier: Modifier = Mo
                 }
             }
             is WcNetworkInfoItem.Required -> Text(
-                text = stringResourceSafe(R.string.common_required),
+                text = stringResourceSafe(CoreResR.string.common_required),
                 style = TangemTheme.typography.body2,
                 color = TangemTheme.colors3.text.secondary,
             )

@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
@@ -29,10 +30,10 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.security.excludeFromAutofill
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.seedphrase.ui.state.MultiWalletSeedPhraseUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.seedphrase.ui.utils.InvalidWordsColorTransformation
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @Composable
@@ -87,7 +88,7 @@ internal fun MultiWalletSeedPhraseImport(state: MultiWalletSeedPhraseUM.Import, 
                         .fillMaxWidth(),
                     value = state.passPhrase,
                     onValueChange = state.passPhraseChange,
-                    iconResId = R.drawable.ic_information_24,
+                    iconResId = CoreUiR.drawable.ic_information_24,
                     iconColor = TangemTheme.colors3.icon.secondary,
                     label = stringResourceSafe(id = R.string.common_passphrase),
                     placeholder = stringResourceSafe(id = R.string.send_optional_field),
@@ -104,7 +105,7 @@ internal fun MultiWalletSeedPhraseImport(state: MultiWalletSeedPhraseUM.Import, 
                     .padding(16.dp)
                     .fillMaxWidth(),
                 text = stringResourceSafe(id = R.string.common_import),
-                iconResId = R.drawable.ic_tangem_24,
+                iconResId = CoreUiR.drawable.ic_tangem_24,
                 enabled = state.isCreateWalletEnabled,
                 showProgress = state.isCreateWalletInProgress,
                 onClick = state.createWalletClick,

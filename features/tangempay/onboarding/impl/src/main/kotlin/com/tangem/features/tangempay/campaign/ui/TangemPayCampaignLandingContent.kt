@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -21,6 +21,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.tangempay.campaign.TangemPayCampaignUM
 import com.tangem.features.tangempay.common.TangemPayCampaignCardArt
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TangemPayCampaignLandingContent(state: TangemPayCampaignUM.Landing, modifier: Modifier = Modifier) {
@@ -81,7 +82,7 @@ private fun TangemPayCampaignBullet(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_information_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_information_24),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
             tint = TangemTheme.colors3.icon.primary,
@@ -114,7 +115,7 @@ private fun TangemPayCampaignFooter(state: TangemPayCampaignUM.Landing, modifier
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
             text = resourceReference(R.string.tangempay_onboarding_get_card_button_text),
-            iconEnd = TangemIconUM.Icon(iconRes = R.drawable.ic_tangem_24).takeIf { state.isCtaIconShown },
+            iconEnd = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_tangem_24).takeIf { state.isCtaIconShown },
             isLoading = state.isCtaLoading,
             onClick = state.onGetCardClick,
         )

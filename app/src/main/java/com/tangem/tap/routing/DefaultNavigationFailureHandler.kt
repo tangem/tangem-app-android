@@ -5,10 +5,10 @@ import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.navigation.impl.router.NavigationFailureHandler
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.utils.logging.TangemLogger
-import com.tangem.wallet.R
 import javax.inject.Inject
 
 internal class DefaultNavigationFailureHandler @Inject constructor(

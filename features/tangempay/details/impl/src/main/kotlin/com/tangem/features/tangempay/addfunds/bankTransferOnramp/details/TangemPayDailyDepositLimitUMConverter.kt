@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -7,7 +8,6 @@ import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.DailyDepositLimitUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.BANK_CREDENTIALS_CURRENCY_CODE
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.formatFiatAmount
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.converter.Converter
 
 internal class TangemPayDailyDepositLimitUMConverter : Converter<BankCredentials, DailyDepositLimitUM?> {

@@ -16,6 +16,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheet
@@ -27,7 +28,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.walletconnect.connections.entity.VerifiedDAppState
 import com.tangem.features.walletconnect.connections.ui.WcAppInfoItem
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.chain.WcAddEthereumChainItemUM
 import com.tangem.features.walletconnect.transaction.entity.common.WcTransactionAppInfoContentUM
 import com.tangem.features.walletconnect.transaction.ui.common.WcSimpleConfirmButtons
@@ -36,6 +36,7 @@ import com.tangem.features.walletconnect.transaction.ui.common.WcTransactionRequ
 import com.tangem.features.walletconnect.transaction.ui.common.WcPortfolioItem
 import com.tangem.features.walletconnect.transaction.ui.sign.accountPortfolioName
 import com.tangem.features.walletconnect.transaction.ui.sign.walletPortfolioName
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun WcAddEthereumChainModalBottomSheetContent(
@@ -55,7 +56,7 @@ internal fun WcAddEthereumChainModalBottomSheetContent(
         title = {
             TangemModalBottomSheetTitle(
                 title = resourceReference(R.string.wc_transaction_flow_title),
-                endIconRes = R.drawable.ic_close_24,
+                endIconRes = CoreUiR.drawable.ic_close_24,
                 onEndClick = onDismiss,
             )
         },
@@ -80,7 +81,7 @@ internal fun WcAddEthereumChainModalBottomSheetContent(
                     )
                     DividerWithPadding(start = 0.dp, end = 0.dp)
                     WcTransactionRequestItem(
-                        iconRes = R.drawable.ic_doc_new_24,
+                        iconRes = CoreUiR.drawable.ic_doc_new_24,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onClickTransactionRequest() }
@@ -143,7 +144,7 @@ private fun WcAddEthereumChainBottomSheetPreview(
             title = {
                 TangemModalBottomSheetTitle(
                     title = resourceReference(R.string.wallet_connect_title),
-                    endIconRes = R.drawable.ic_close_24,
+                    endIconRes = CoreUiR.drawable.ic_close_24,
                     onEndClick = {},
                     startIconRes = null,
                     onStartClick = {},

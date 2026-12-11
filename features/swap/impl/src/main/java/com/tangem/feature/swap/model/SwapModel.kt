@@ -17,6 +17,7 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableAnalyticsEvent
+import com.tangem.core.res.R
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents
 import com.tangem.features.jointaccount.analytics.ExternalJointAccountAnalyticsEvents.FakedoorAction
@@ -176,7 +177,6 @@ import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorReloadT
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.api.subcomponents.feeSelector.params.SponsoredFeeAvailability
-import com.tangem.features.send.impl.R
 import com.tangem.features.swap.SwapComponent
 import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.tangempay.components.PaySupportAddressComponent

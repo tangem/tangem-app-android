@@ -14,7 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -30,6 +30,7 @@ import com.tangem.domain.notifications.models.NotificationsEligibleNetwork
 import com.tangem.feature.walletsettings.ui.state.NetworksAvailableForNotificationsUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun NetworksAvailableForNotificationsListBS(
@@ -47,7 +48,7 @@ internal fun NetworksAvailableForNotificationsListBS(
         onBack = onBack,
         title = {
             TangemModalBottomSheetTitle(
-                endIconRes = R.drawable.ic_close_24,
+                endIconRes = CoreUiR.drawable.ic_close_24,
                 onEndClick = onDismiss,
             )
         },
@@ -86,7 +87,7 @@ private fun NetworksAvailableForNotificationsListBottomSheetContent(
 @Composable
 private fun ColumnScope.Header() {
     Icon(
-        painter = painterResource(id = R.drawable.ic_notification_48),
+        painter = painterResource(id = CoreUiR.drawable.ic_notification_48),
         contentDescription = null,
         tint = TangemTheme.colors3.icon.accent.blue,
         modifier = Modifier

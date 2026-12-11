@@ -8,7 +8,7 @@ internal class UpdateCurrencyItemsErrorTransformer(
 ) : Transformer<CurrenciesListUM> {
     override fun transform(prevState: CurrenciesListUM): CurrenciesListUM {
         return CurrenciesListUM.Error(
-            searchBarUM = prevState.searchBarUM,
+            search = prevState.search,
             onRetry = onRetry,
         )
     }

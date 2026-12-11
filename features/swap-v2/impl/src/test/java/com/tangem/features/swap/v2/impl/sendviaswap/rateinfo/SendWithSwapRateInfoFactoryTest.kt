@@ -1,14 +1,15 @@
 package com.tangem.features.swap.v2.impl.sendviaswap.rateinfo
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.express.models.ExpressRateType
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SendWithSwapRateInfoFactoryTest {
@@ -61,7 +62,7 @@ internal class SendWithSwapRateInfoFactoryTest {
         RateTypeModel(
             rateType = ExpressRateType.Fixed,
             expectedInfoBlock = MessageBottomSheetUM.InfoBlock(
-                iconImage = MessageBottomSheetUM.IconImage(R.drawable.ic_fixed_32),
+                iconImage = MessageBottomSheetUM.IconImage(CoreUiR.drawable.ic_fixed_32),
                 title = resourceReference(R.string.send_rate_fixed_info_title),
                 body = resourceReference(R.string.send_rate_fixed_info_description),
             ),
@@ -69,7 +70,7 @@ internal class SendWithSwapRateInfoFactoryTest {
         RateTypeModel(
             rateType = ExpressRateType.Float,
             expectedInfoBlock = MessageBottomSheetUM.InfoBlock(
-                iconImage = MessageBottomSheetUM.IconImage(R.drawable.ic_floating_32),
+                iconImage = MessageBottomSheetUM.IconImage(CoreUiR.drawable.ic_floating_32),
                 title = resourceReference(R.string.send_rate_floating_info_title),
                 body = resourceReference(R.string.send_rate_floating_info_description),
             ),

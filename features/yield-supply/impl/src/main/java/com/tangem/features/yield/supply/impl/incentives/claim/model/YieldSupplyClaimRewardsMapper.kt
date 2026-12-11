@@ -2,6 +2,7 @@ package com.tangem.features.yield.supply.impl.incentives.claim.model
 
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.common.ui.extensions.iconResId
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
@@ -15,7 +16,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.yield.supply.models.incentives.YieldReward
 import com.tangem.domain.yield.supply.models.incentives.YieldRewardDestination
 import com.tangem.domain.yield.supply.models.incentives.YieldRewardsSummary
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.formatter.formatAmount
 import com.tangem.features.yield.supply.impl.common.formatter.formatUsd
 import com.tangem.features.yield.supply.impl.incentives.claim.entity.YieldSupplyClaimUM

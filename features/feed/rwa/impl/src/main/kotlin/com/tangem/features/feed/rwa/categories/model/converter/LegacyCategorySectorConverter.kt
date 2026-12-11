@@ -1,6 +1,6 @@
 package com.tangem.features.feed.rwa.categories.model.converter
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.markets.CoinCategory
 import com.tangem.features.feed.rwa.categories.CategorySelection

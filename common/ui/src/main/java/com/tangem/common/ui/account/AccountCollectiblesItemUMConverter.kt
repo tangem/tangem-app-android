@@ -1,8 +1,8 @@
 package com.tangem.common.ui.account
 
-import com.tangem.common.ui.R
 import com.tangem.common.ui.userwallet.ext.toUserWalletItemBalance
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.TotalFiatBalance

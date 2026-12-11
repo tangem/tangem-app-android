@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import com.tangem.common.ui.footers.SendingText
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.*
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonsRow
 import com.tangem.core.ui.components.notifications.Notification
@@ -51,11 +52,11 @@ import com.tangem.feature.swap.domain.models.domain.SwapUIMode
 import com.tangem.feature.swap.models.*
 import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.feature.swap.models.states.SwapNotificationUM
-import com.tangem.feature.swap.presentation.R
 import com.tangem.feature.swap.ui.preview.SwapTransactionCardPreview.receiveCard
 import com.tangem.feature.swap.ui.preview.SwapTransactionCardPreview.sendCard
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import com.tangem.core.ui.R as CoreUiR
 
 private const val KEYBOARD_AUTOHIDE_DELAY_MS = 5_000L
 
@@ -366,7 +367,7 @@ private fun SwapButton(state: SwapStateHolder, modifier: Modifier = Modifier) {
             }
             ChangeCardsButtonState.ENABLED -> {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_exchange_vertical_24),
+                    painter = painterResource(id = CoreUiR.drawable.ic_exchange_vertical_24),
                     contentDescription = null,
                     tint = TangemTheme.colors3.text.primary,
                     modifier = Modifier.padding(12.dp),
@@ -374,7 +375,7 @@ private fun SwapButton(state: SwapStateHolder, modifier: Modifier = Modifier) {
             }
             ChangeCardsButtonState.DISABLED -> {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_exchange_vertical_24),
+                    painter = painterResource(id = CoreUiR.drawable.ic_exchange_vertical_24),
                     contentDescription = null,
                     tint = TangemTheme.colors3.text.tertiary,
                     modifier = Modifier.padding(12.dp),

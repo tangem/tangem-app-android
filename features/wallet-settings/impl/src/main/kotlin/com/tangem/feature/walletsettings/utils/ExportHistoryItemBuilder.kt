@@ -1,6 +1,7 @@
 package com.tangem.feature.walletsettings.utils
 
 import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.DateTimeFormatters
@@ -8,7 +9,6 @@ import com.tangem.core.ui.utils.formatAsDateTime
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM
-import com.tangem.feature.walletsettings.impl.R
 import java.io.File
 import javax.inject.Inject
 

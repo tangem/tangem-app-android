@@ -1,9 +1,9 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 
 internal data class BankWithdrawFromUM(

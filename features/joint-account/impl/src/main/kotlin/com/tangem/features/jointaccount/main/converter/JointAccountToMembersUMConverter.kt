@@ -2,7 +2,7 @@ package com.tangem.features.jointaccount.main.converter
 
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -73,7 +73,7 @@ internal class JointAccountToMembersUMConverter(
             joined = joined.toImmutableList(),
             freeSlots = freeSlots.toImmutableList(),
             membersLabel = if (joined.isNotEmpty()) {
-                resourceReference(CoreUiR.string.joint_account_members_title)
+                resourceReference(CoreResR.string.joint_account_members_title)
             } else {
                 null
             },
@@ -84,7 +84,7 @@ internal class JointAccountToMembersUMConverter(
     private fun topBar(phase: MembersScreenPhase): JointAccountMembersUM.TopBarUM =
         if (phase.stage == MembersScreenPhase.Stage.Completed) {
             JointAccountMembersUM.TopBarUM.Titled(
-                title = resourceReference(CoreUiR.string.joint_account_members_title),
+                title = resourceReference(CoreResR.string.joint_account_members_title),
                 onBackClick = callbacks.onCloseClick,
             )
         } else {
@@ -94,14 +94,14 @@ internal class JointAccountToMembersUMConverter(
     private fun header(phase: MembersScreenPhase): JointAccountMembersUM.HeaderUM? = when (phase.stage) {
         MembersScreenPhase.Stage.Completed -> null
         MembersScreenPhase.Stage.Confirming -> JointAccountMembersUM.HeaderUM(
-            title = resourceReference(CoreUiR.string.joint_account_confirm_account_title),
-            subtitle = resourceReference(CoreUiR.string.joint_account_confirm_account_subtitle),
+            title = resourceReference(CoreResR.string.joint_account_confirm_account_title),
+            subtitle = resourceReference(CoreResR.string.joint_account_confirm_account_subtitle),
         )
         MembersScreenPhase.Stage.Collecting -> JointAccountMembersUM.HeaderUM(
             title = if (phase.isThisDeviceCreator) {
-                resourceReference(CoreUiR.string.joint_account_invite_members_title)
+                resourceReference(CoreResR.string.joint_account_invite_members_title)
             } else {
-                resourceReference(CoreUiR.string.joint_account_invite_members_waiting_title)
+                resourceReference(CoreResR.string.joint_account_invite_members_waiting_title)
             },
         )
     }
@@ -115,12 +115,12 @@ internal class JointAccountToMembersUMConverter(
             icon = CryptoPortfolioIconConverter.convert(icon),
             name = name.toUM().value,
             membersCount = pluralReference(
-                id = CoreUiR.plurals.joint_account_members_count,
+                id = CoreResR.plurals.joint_account_members_count,
                 count = account.membersCount,
                 formatArgs = wrappedList(account.membersCount),
             ),
             approvals = resourceReference(
-                id = CoreUiR.string.joint_account_invite_members_approvals_value,
+                id = CoreResR.string.joint_account_invite_members_approvals_value,
                 formatArgs = wrappedList(account.threshold, account.membersCount),
             ),
             onApprovalsInfoClick = { callbacks.onApprovalsInfoClick(account.threshold, account.membersCount) },
@@ -152,7 +152,7 @@ internal class JointAccountToMembersUMConverter(
                 val notConfirmed = account.members.count { member -> !member.isVerified }
                 JointAccountMembersUM.FooterUM.AwaitingOthers(
                     text = pluralReference(
-                        id = CoreUiR.plurals.joint_account_members_still_need_to_confirm,
+                        id = CoreResR.plurals.joint_account_members_still_need_to_confirm,
                         count = notConfirmed,
                         formatArgs = wrappedList(notConfirmed),
                     ),
@@ -172,23 +172,23 @@ internal class JointAccountToMembersUMConverter(
         freeSlots: List<MemberUM.FreeSlot>,
         isAnyInviteIssued: Boolean,
     ): TextReference {
-        if (freeSlots.isEmpty()) return resourceReference(CoreUiR.string.joint_account_invite_members_everyone_joined)
+        if (freeSlots.isEmpty()) return resourceReference(CoreResR.string.joint_account_invite_members_everyone_joined)
 
         val notInvited = freeSlots.count { slot ->
             slot.status is SlotStatusUM.NotInvited || slot.status is SlotStatusUM.Expired
         }
         if (!phase.isThisDeviceCreator || notInvited == 0) {
             return pluralReference(
-                id = CoreUiR.plurals.joint_account_invite_members_awaiting_to_join,
+                id = CoreResR.plurals.joint_account_invite_members_awaiting_to_join,
                 count = freeSlots.size,
                 formatArgs = wrappedList(freeSlots.size),
             )
         }
 
         val id = if (!isAnyInviteIssued) {
-            CoreUiR.plurals.joint_account_invite_members_invite_count
+            CoreResR.plurals.joint_account_invite_members_invite_count
         } else {
-            CoreUiR.plurals.joint_account_invite_members_invite_more
+            CoreResR.plurals.joint_account_invite_members_invite_more
         }
         return pluralReference(id = id, count = notInvited, formatArgs = wrappedList(notInvited))
     }

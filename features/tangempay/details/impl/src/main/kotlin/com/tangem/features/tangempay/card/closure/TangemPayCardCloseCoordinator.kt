@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -21,7 +22,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardResult.Result
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.usecase.CloseTangemPayCardUseCase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.coroutines.AppCoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow

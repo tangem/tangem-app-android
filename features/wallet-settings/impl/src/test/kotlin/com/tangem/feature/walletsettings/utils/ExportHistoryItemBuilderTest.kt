@@ -1,12 +1,12 @@
 package com.tangem.feature.walletsettings.utils
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM.ExportHistory.State
-import com.tangem.feature.walletsettings.impl.R
 import org.junit.jupiter.api.Test
 import java.io.File
 

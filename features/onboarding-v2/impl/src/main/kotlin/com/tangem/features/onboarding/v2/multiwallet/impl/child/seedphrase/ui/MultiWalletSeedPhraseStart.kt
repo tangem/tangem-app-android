@@ -15,14 +15,15 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.SpacerH32
 import com.tangem.core.ui.components.SpacerW8
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.seedphrase.ui.state.MultiWalletSeedPhraseUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun MultiWalletSeedPhraseStart(state: MultiWalletSeedPhraseUM.Start, modifier: Modifier = Modifier) {
@@ -38,7 +39,7 @@ internal fun MultiWalletSeedPhraseStart(state: MultiWalletSeedPhraseUM.Start, mo
         ) {
             Icon(
                 modifier = Modifier.size(56.dp),
-                imageVector = ImageVector.vectorResource(R.drawable.ic_onboarding_text_edit_56),
+                imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_onboarding_text_edit_56),
                 contentDescription = null,
                 tint = TangemTheme.colors3.text.secondary,
             )
@@ -112,7 +113,7 @@ private fun ReadMoreBlock(state: MultiWalletSeedPhraseUM.Start, modifier: Modifi
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_arrow_top_right_24),
+                imageVector = ImageVector.vectorResource(id = CoreUiR.drawable.ic_arrow_top_right_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.primary,
             )

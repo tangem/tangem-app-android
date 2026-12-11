@@ -11,6 +11,6 @@ internal class UpdateCurrencyItemsLoadingTransformer(
 ) : Transformer<CurrenciesListUM> {
 
     override fun transform(prevState: CurrenciesListUM): CurrenciesListUM {
-        return CurrenciesListUM.Loading(searchBarUM = prevState.searchBarUM, sections = loadingSections)
+        return CurrenciesListUM.Loading(search = prevState.search, sections = loadingSections)
     }
 }

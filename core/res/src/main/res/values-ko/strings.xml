@@ -146,6 +146,7 @@
   <string name="money_account_main_status_dialog_view_status">상태 보기</string>
   <string name="money_account_main_status_failed">실패</string>
   <string name="money_account_main_status_verification">인증 진행 중…</string>
+  <string name="money_account_menu_item_terms">약관</string>
   <string name="money_account_onboarding_currency_card_caption">계좌 통화</string>
   <string name="money_account_onboarding_description">일반 은행 계좌처럼 작동합니다. 다만 암호화폐 기반이며 완전히 고객님의 통제 아래 있습니다.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay는 은행이 아닙니다. 계좌 정보는 SSB Bank가 제공합니다. 자금은 USDC로 보유되며, SSB Bank의 예금으로 보유되지 않습니다. USDC는 FDIC의 보험 적용을 받지 않습니다.</string>
@@ -154,7 +155,7 @@
   <string name="money_account_onboarding_fees_notice">SWIFT 송금은 지원되지 않습니다. 송금하시면 반환됩니다</string>
   <string name="money_account_onboarding_fees_provider">제공업체</string>
   <string name="money_account_onboarding_fees_title">수수료</string>
-  <string name="money_account_onboarding_secondary_button">약관 및 수수료</string>
+  <string name="money_account_onboarding_secondary_button">약관</string>
   <string name="money_account_onboarding_terms_link">서비스 약관</string>
   <string name="money_account_onboarding_terms_notice">서비스를 이용하면 제공업체의 %1$s에 동의하는 것으로 간주됩니다</string>
   <string name="money_account_onboarding_title">USD 계좌 개설하기</string>
@@ -438,7 +439,9 @@
   <string name="tangempay_cashback_accruals_pay_description">거래가 캐시백 프로그램 규정을 준수하는지 확인한 후, 다음 달 11일까지 지급됩니다</string>
   <string name="tangempay_close_card_sheet_title_only_card">하나뿐인 카드를 해지할까요?</string>
   <string name="tangempay_kyc_rejected_button_text">상태 숨기기</string>
+  <string name="tangempay_main_name">카드</string>
   <string name="tangempay_pay_support">고객 지원</string>
+  <string name="tangempay_payment_account">카드</string>
   <string name="tangempay_payment_account_sync_needed">세션 만료됨</string>
   <string name="tangempay_residency_search_empty">검색 결과가 없습니다. 검색어를 변경해 주세요</string>
   <string name="tangempay_sync_needed_body">갱신하여 카드와 계좌를 확인해 주세요</string>

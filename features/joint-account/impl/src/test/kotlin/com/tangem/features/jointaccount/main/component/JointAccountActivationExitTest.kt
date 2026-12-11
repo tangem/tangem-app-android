@@ -10,7 +10,7 @@ import io.mockk.slot
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class JointAccountActivationExitTest {
 
@@ -34,7 +34,7 @@ internal class JointAccountActivationExitTest {
         val message = slot<SnackbarMessage>()
         verify(exactly = 1) { messageSender.send(capture(message)) }
         assertThat(message.captured.message).isEqualTo(
-            resourceReference(CoreUiR.string.joint_account_activated_snackbar),
+            resourceReference(CoreResR.string.joint_account_activated_snackbar),
         )
         verify(exactly = 1) { closeFlow() }
     }

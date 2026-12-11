@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.mcp.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -12,7 +13,6 @@ import com.tangem.feature.swap.mcp.createCoin
 import com.tangem.feature.swap.mcp.createExchangeIntent
 import com.tangem.feature.swap.mcp.createNetwork
 import com.tangem.feature.swap.mcp.createToken
-import com.tangem.feature.swap.presentation.R
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach

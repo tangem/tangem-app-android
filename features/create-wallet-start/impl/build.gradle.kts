@@ -34,6 +34,7 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
 
     /** Common */
     runtimeOnly(projects.common.ui)

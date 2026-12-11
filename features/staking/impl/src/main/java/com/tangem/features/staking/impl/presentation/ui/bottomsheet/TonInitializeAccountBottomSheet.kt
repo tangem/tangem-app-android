@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.AmountType
 import com.tangem.blockchain.common.transaction.Fee
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.sheet.TangemBottomSheet
@@ -35,6 +35,7 @@ import com.tangem.features.staking.impl.presentation.state.FeeState
 import com.tangem.features.staking.impl.presentation.state.bottomsheet.TonInitializeAccountBottomSheetConfig
 import com.tangem.features.staking.impl.presentation.ui.block.StakingFeeBlock
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TonInitializeAccountBottomSheet(config: TangemBottomSheetConfig) {
@@ -54,7 +55,7 @@ internal fun TonInitializeAccountBottomSheet(config: TangemBottomSheetConfig) {
         ) {
             SpacerH(height = 16.dp)
             Image(
-                painter = painterResource(id = R.drawable.img_ton_22),
+                painter = painterResource(id = CoreUiR.drawable.img_ton_22),
                 modifier = Modifier.size(56.dp),
                 contentDescription = null,
             )
@@ -113,7 +114,7 @@ private fun ActivateButton(content: TonInitializeAccountBottomSheetConfig, modif
     TangemButton(
         text = stringResourceSafe(R.string.common_activate),
         icon = if (content.isColdWalletInteractionIconVisible) {
-            TangemButtonIconPosition.End(iconResId = R.drawable.ic_tangem_24)
+            TangemButtonIconPosition.End(iconResId = CoreUiR.drawable.ic_tangem_24)
         } else {
             TangemButtonIconPosition.None
         },

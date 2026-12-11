@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH16
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
@@ -49,8 +50,8 @@ import com.tangem.features.details.component.preview.PreviewDetailsComponent
 import com.tangem.features.details.entity.DetailsFooterUM
 import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.entity.DetailsUM
-import com.tangem.features.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 private const val DISABLED_ROW_ALPHA = 0.4f
 
@@ -254,7 +255,7 @@ private fun AddressBookActionRow(onClick: () -> Unit, modifier: Modifier = Modif
         startSlot = {
             TangemIcon(
                 tangemIconUM = TangemIconUM.Icon(
-                    iconRes = R.drawable.ic_address_book_24,
+                    iconRes = CoreUiR.drawable.ic_address_book_24,
                     tintReference = { TangemTheme.colors3.icon.brand },
                 ),
                 modifier = Modifier

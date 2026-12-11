@@ -5,9 +5,11 @@ import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
+import com.tangem.sdk.passwordmanager.AccessCodeSaveResult
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -22,7 +24,7 @@ import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver as CardSdkAccessCo
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultAccessCodePasswordSaverTest {
 
-    private val cardSdkSaver: CardSdkAccessCodePasswordSaver = mockk(relaxUnitFun = true)
+    private val cardSdkSaver: CardSdkAccessCodePasswordSaver = mockk()
     private val sdkConfig = Config()
     private val cardSdkProvider: DefaultCardSdkProvider = mockk {
         every { accessCodePasswordSaver } returns cardSdkSaver
@@ -34,6 +36,7 @@ internal class DefaultAccessCodePasswordSaverTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(cardSdkSaver, foregroundActivityProvider)
+        coEvery { cardSdkSaver.offerToSave(any(), any(), any(), any(), any()) } returns AccessCodeSaveResult.Saved
         sdkConfig.cardIdDisplayFormat = CardIdDisplayFormat.Full
     }
 

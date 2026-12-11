@@ -4,5 +4,8 @@ import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableContentComponent
 
 interface AllServicesComponent : ComposableContentComponent {
-    interface Factory : ComponentFactory<Unit, AllServicesComponent>
+
+    data class Params(val scrollTo: AllServicesCategory?)
+
+    interface Factory : ComponentFactory<Params, AllServicesComponent>
 }

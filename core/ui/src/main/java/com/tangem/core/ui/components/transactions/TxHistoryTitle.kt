@@ -13,11 +13,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.TransactionHistoryBlockTestTags
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Transactions block title
@@ -53,7 +54,7 @@ fun TxHistoryTitle(onExploreClick: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Icon(
                 modifier = Modifier.size(size = 20.dp),
-                painter = painterResource(id = R.drawable.ic_compass_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_compass_24),
                 tint = TangemTheme.colors3.icon.secondary,
                 contentDescription = null,
             )

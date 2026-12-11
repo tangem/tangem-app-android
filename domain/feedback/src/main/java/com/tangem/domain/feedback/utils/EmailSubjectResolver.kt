@@ -1,8 +1,8 @@
 package com.tangem.domain.feedback.utils
 
 import android.content.res.Resources
+import com.tangem.core.res.R
 import com.tangem.core.res.getStringSafe
-import com.tangem.domain.feedback.R
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.models.account.fiatCurrencyCode
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem

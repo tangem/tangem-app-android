@@ -34,6 +34,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Entry into the collectibles on a tap — the wallet and the screen are settled by [GetCollectiblesEntryUseCase].
@@ -58,8 +59,8 @@ internal class CollectiblesBlockModel @Inject constructor(
 ) : Model() {
 
     val bannerParams = FeedVideoBannerComponent.Params(
-        caption = resourceReference(R.string.collectibles_entrance_card_title),
-        message = resourceReference(R.string.collectibles_entrance_card_subtitle),
+        caption = resourceReference(CoreResR.string.collectibles_entrance_card_title),
+        message = resourceReference(CoreResR.string.collectibles_entrance_card_subtitle),
         poster = R.drawable.ill_collectibles_feed_banner_poster,
         video = R.raw.collectibles_feed_banner,
         diagnosticsSubject = "Collectibles feed banner video",

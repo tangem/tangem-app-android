@@ -1,7 +1,7 @@
 package com.tangem.features.yield.supply.impl.chart.entity
 
 import androidx.annotation.StringRes
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 
 /**
  * Periods the incentivised chart offers. The backend caps `days` at 90, so a six-month option is impossible

@@ -9,6 +9,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.TangemToastMessage
@@ -28,7 +29,6 @@ import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.details.entity.*
-import com.tangem.features.details.impl.R
 import com.tangem.features.details.utils.ItemsBuilder
 import com.tangem.features.details.utils.SocialsBuilder
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry

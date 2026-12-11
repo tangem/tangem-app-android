@@ -3,6 +3,7 @@ package com.tangem.features.welcome.impl.unlock
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -13,7 +14,6 @@ import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.common.wallets.error.UnlockWalletError
 import com.tangem.domain.common.wallets.error.UnlockWalletError.UnableToUnlock
 import com.tangem.domain.common.wallets.error.UnlockWalletError.UnableToUnlock.Reason
-import com.tangem.features.welcome.impl.R
 import com.tangem.features.welcome.impl.analytics.SignInAnalyticsEvent
 import com.tangem.features.welcome.unlock.handle
 import com.tangem.test.core.ProvideTestModels

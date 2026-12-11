@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheet
@@ -33,13 +34,13 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.ChooseNetworkBottomSheetTestTags
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseNetworkUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkContentUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun SwapChooseTokenNetworkBottomSheet(config: TangemBottomSheetConfig) {
@@ -51,7 +52,7 @@ internal fun SwapChooseTokenNetworkBottomSheet(config: TangemBottomSheetConfig) 
                 targetState = config.content is SwapChooseTokenNetworkContentUM.Content,
             ) { isContent ->
                 TangemModalBottomSheetTitle(
-                    title = resourceReference(R.string.common_choose_network).takeIf { isContent },
+                    title = resourceReference(CoreResR.string.common_choose_network).takeIf { isContent },
                     endIconRes = R.drawable.ic_close_24,
                     onEndClick = config.onDismissRequest,
                 )
@@ -178,7 +179,7 @@ private class PreviewProvider : PreviewParameterProvider<SwapChooseTokenNetworkC
                         body = stringReference("This token is not supported. Please choose a different token to swap.")
                     }
                     secondaryButton {
-                        text = resourceReference(R.string.warning_button_ok)
+                        text = resourceReference(CoreResR.string.warning_button_ok)
                         onClick { closeBs() }
                     }
                 },
@@ -194,7 +195,7 @@ private class PreviewProvider : PreviewParameterProvider<SwapChooseTokenNetworkC
                         body = stringReference("This token is not supported. Please choose a different token to swap.")
                     }
                     secondaryButton {
-                        text = resourceReference(R.string.warning_button_ok)
+                        text = resourceReference(CoreResR.string.warning_button_ok)
                         onClick { closeBs() }
                     }
                 },
@@ -211,7 +212,7 @@ private class PreviewProvider : PreviewParameterProvider<SwapChooseTokenNetworkC
                         body = stringReference("This token is not supported. Please choose a different token to swap.")
                     }
                     secondaryButton {
-                        text = resourceReference(R.string.warning_button_ok)
+                        text = resourceReference(CoreResR.string.warning_button_ok)
                         onClick { closeBs() }
                     }
                 },
@@ -237,7 +238,7 @@ private class PreviewProvider : PreviewParameterProvider<SwapChooseTokenNetworkC
                         body = stringReference("This token is not supported. Please choose a different token to swap.")
                     }
                     secondaryButton {
-                        text = resourceReference(R.string.warning_button_ok)
+                        text = resourceReference(CoreResR.string.warning_button_ok)
                         onClick { closeBs() }
                     }
                 },
@@ -287,7 +288,7 @@ private class PreviewProvider : PreviewParameterProvider<SwapChooseTokenNetworkC
                         body = stringReference("This token is not supported. Please choose a different token to swap.")
                     }
                     secondaryButton {
-                        text = resourceReference(R.string.warning_button_ok)
+                        text = resourceReference(CoreResR.string.warning_button_ok)
                         onClick { closeBs() }
                     }
                 },

@@ -13,6 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.BottomFade
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.PrimaryButtonIconEnd
@@ -27,7 +28,7 @@ import com.tangem.core.ui.utils.rememberHideKeyboardNestedScrollConnection
 import com.tangem.features.managetokens.component.OnboardingManageTokensComponent
 import com.tangem.features.managetokens.component.preview.PreviewOnboardingManageTokensComponent
 import com.tangem.features.managetokens.entity.managetokens.OnboardingManageTokensUM
-import com.tangem.features.managetokens.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun OnboardingManageTokensContent(state: OnboardingManageTokensUM, modifier: Modifier = Modifier) {
@@ -109,7 +110,7 @@ private fun ContinueButton(
         PrimaryButtonIconEnd(
             modifier = modifier,
             text = stringResourceSafe(id = R.string.common_continue),
-            iconResId = R.drawable.ic_tangem_24,
+            iconResId = CoreUiR.drawable.ic_tangem_24,
             showProgress = config.shouldShowProgress,
             onClick = config.onClick,
         )

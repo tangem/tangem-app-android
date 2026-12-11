@@ -4,7 +4,7 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.feedback.models.FeedbackEmailType
@@ -14,7 +14,6 @@ import com.tangem.domain.polymarket.interactor.PredictionSignRequest
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
-import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
@@ -58,9 +57,7 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -169,7 +166,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             coVerify(exactly = 1) { signOrderInteractor(request = any()) }
-            coVerify(exactly = 1) { placeOrderUseCase(any(), any(), PolymarketMarketVersion.V1) }
+            coVerify(exactly = 1) { placeOrderUseCase(any(), any()) }
 
             model.onDestroy()
         }
@@ -1156,7 +1153,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                     signOrderInteractor(request = match { it.route == PredictionOrderSigningRoute.Owner })
                 }
                 coVerify(exactly = 1) {
-                    placeOrderUseCase(any(), any(), PolymarketMarketVersion.V1, PredictionOrderSigningRoute.Owner)
+                    placeOrderUseCase(any(), any(), PredictionOrderSigningRoute.Owner)
                 }
 
                 model.onDestroy()
@@ -1168,7 +1165,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 // Arrange
                 every { featureToggles.isPolymarketFastOrdersEnabled } returns true
                 coEvery { getSigningRoute(ADDRESSES) } returns SESSION_ROUTE
-                coEvery { placeOrderUseCase(any(), any(), any(), SESSION_ROUTE) } returns
+                coEvery { placeOrderUseCase(any(), any(), SESSION_ROUTE) } returns
                     createPlaceResult(status = "delayed").right()
                 coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID, route = SESSION_ROUTE) } returns
                     DelayedPredictionOrderOutcome.Unconfirmed
@@ -1183,7 +1180,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 coVerify(exactly = 1) {
                     awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_ID, route = SESSION_ROUTE)
                 }
-                coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), PredictionOrderSigningRoute.Owner) }
+                coVerify(exactly = 0) { placeOrderUseCase(any(), any(), PredictionOrderSigningRoute.Owner) }
 
                 model.onDestroy()
             }
@@ -1316,42 +1313,23 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         }
 
         @Test
-        fun `GIVEN a plain summary button WHEN the signing window elapses THEN the card is asked`() = runTest {
+        fun `GIVEN a plain summary button WHEN the signing window closes THEN the card is asked`() = runTest {
             // Arrange
             every { featureToggles.isPolymarketFastOrdersEnabled } returns true
             sessionKeyWindow.value = SIGNING_WINDOW
             val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
             model.onResume()
             runCurrent()
+            val styleBeforeClosing = model.uiState.value.placeButtonStyle
 
             // Act
-            advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() - 1)
-            val styleBeforeWindow = model.uiState.value.placeButtonStyle
-            advanceTimeBy(delayTimeMillis = 2)
+            sessionKeyWindow.value = null
+            runCurrent()
 
             // Assert
-            assertThat(styleBeforeWindow).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            assertThat(styleBeforeClosing).isEqualTo(PlaceButtonStyleUM.PLAIN)
             assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
         }
-
-        @Test
-        fun `GIVEN a plain summary button WHEN a resume lookup outlasts the signing window THEN the card is asked`() =
-            runTest {
-                // Arrange
-                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
-                sessionKeyWindow.value = SIGNING_WINDOW
-                val model = createSummaryModel(testScope = this, amountModel = quotedAmountModel())
-                model.onResume()
-                runCurrent()
-                every { observeSessionKeyWindowUseCase(userWalletId = USER_WALLET_ID) } returns flow { awaitCancellation() }
-
-                // Act
-                model.onResume()
-                advanceTimeBy(delayTimeMillis = SIGNING_WINDOW.toMillis() + 1)
-
-                // Assert
-                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
-            }
 
         @Test
         fun `GIVEN a usable session key WHEN the card button is tapped on the summary THEN only the owner signs`() =

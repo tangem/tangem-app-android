@@ -38,6 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.ds2.button.Back
 import com.tangem.core.ui.ds2.button.Close
@@ -56,7 +57,7 @@ import com.tangem.domain.cloudbackup.password.PasswordStrengthEvaluator
 import com.tangem.domain.cloudbackup.password.PasswordStrengthHint
 import com.tangem.features.hotwallet.common.ui.CloudBackupPasswordField
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
-import com.tangem.features.hotwallet.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 private const val ACCOUNT_NAME = "Google Account"
 
@@ -298,7 +299,7 @@ private fun CompletedScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_success_blue_76),
+                painter = painterResource(CoreUiR.drawable.ic_success_blue_76),
                 contentDescription = null,
             )
             Text(

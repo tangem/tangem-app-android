@@ -21,6 +21,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -41,9 +42,9 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.test.ChooseNetworkBottomSheetTestTags
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.features.tangempay.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun PaymentChooseNetworkContent(state: PaymentChooseNetworkUM) {
@@ -58,7 +59,7 @@ internal fun PaymentChooseNetworkContent(state: PaymentChooseNetworkUM) {
         containerColor = TangemTheme.colors3.bg.secondary,
         title = {
             TangemTopBar(
-                title = resourceReference(R.string.common_choose_network),
+                title = resourceReference(CoreResR.string.common_choose_network),
                 type = TangemTopBarType.BottomSheet,
                 endContent = {
                     TangemButton(
@@ -77,12 +78,12 @@ internal fun PaymentChooseNetworkContent(state: PaymentChooseNetworkUM) {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 PaymentNetworkSection(
-                    title = resourceReference(R.string.tangempay_choose_network_fast_way),
+                    title = resourceReference(CoreResR.string.tangempay_choose_network_fast_way),
                     items = state.fastWay,
                     modifier = Modifier.testTag(TangemPayTestTags.CHOOSE_NETWORK_FAST_SECTION),
                 )
                 PaymentNetworkSection(
-                    title = resourceReference(R.string.tangempay_choose_network_other_ways),
+                    title = resourceReference(CoreResR.string.tangempay_choose_network_other_ways),
                     items = state.otherWays,
                     modifier = Modifier
                         .testTag(TangemPayTestTags.CHOOSE_NETWORK_OTHER_SECTION)
@@ -127,10 +128,10 @@ private fun PaymentNetworkRow(item: PaymentNetworkItemUM, modifier: Modifier = M
     val subtitle = when (item.state) {
         PaymentNetworkItemUM.State.Idle -> item.tokensLabel
         PaymentNetworkItemUM.State.Loading -> resourceReference(
-            R.string.tangempay_choose_network_row_loading,
+            CoreResR.string.tangempay_choose_network_row_loading,
         ).resolveReference()
         PaymentNetworkItemUM.State.Error -> resourceReference(
-            R.string.tangempay_choose_network_row_error,
+            CoreResR.string.tangempay_choose_network_row_error,
         ).resolveReference()
     }
     Row(
@@ -182,7 +183,7 @@ private fun PaymentNetworkRow(item: PaymentNetworkItemUM, modifier: Modifier = M
                 val onRetry = item.onRetry
                 Icon(
                     imageVector = Icons.ic_arrow_refresh_20,
-                    contentDescription = resourceReference(R.string.common_retry).resolveReference(),
+                    contentDescription = resourceReference(CoreResR.string.common_retry).resolveReference(),
                     tint = TangemTheme.colors3.icon.status.error,
                     modifier = Modifier
                         .size(20.dp)

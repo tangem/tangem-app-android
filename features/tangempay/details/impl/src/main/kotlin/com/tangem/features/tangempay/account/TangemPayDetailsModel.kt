@@ -5,6 +5,7 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.res.R
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
@@ -63,7 +64,6 @@ import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineLoader
 import com.tangem.features.tangempay.common.*
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.multichain.choosenetwork.ChooseNetworkListener
 import com.tangem.features.tangempay.multichain.shouldUseChooseNetwork
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryUiActions

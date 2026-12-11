@@ -34,7 +34,6 @@ import com.tangem.domain.sociallogin.usecase.DeleteSocialBackupAfterUpgradeUseCa
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import io.mockk.verify
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent.Backup.AccessCodeSource
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
@@ -48,6 +47,7 @@ import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.AccessCodePasswordSaver
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.CoroutineStart
@@ -90,7 +90,7 @@ internal class MultiWalletFinalizeModelTest {
     private val deleteSocialBackupAfterUpgradeUseCase: DeleteSocialBackupAfterUpgradeUseCase = mockk(relaxed = true)
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase = mockk()
     private val accessCodePasswordSaver: AccessCodePasswordSaver = mockk(relaxUnitFun = true)
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk()
+    private val simpleRestoreExperiments: SimpleRestoreExperiments = mockk()
     private val paramsContainer: ParamsContainer = mockk()
 
     private val coldUserWallet: UserWallet.Cold = mockk(relaxed = true) {
@@ -158,7 +158,7 @@ internal class MultiWalletFinalizeModelTest {
         every { backupService.currentState } returns BackupService.State.FinalizingPrimaryCard
         coEvery { onboardingRepository.saveUnfinishedFinalizeOnboarding(any()) } just Runs
         every { backupValidator.isValidBackupStatus(any()) } returns true
-        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns false
+        every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns false
         multiWalletStateFlow.value = multiWalletStateFlow.value.copy(accessCode = null)
     }
 
@@ -624,7 +624,7 @@ internal class MultiWalletFinalizeModelTest {
         verify { tangemSdkManager.changeProductType(true) }
         verify {
             backupService.proceedBackup(
-                iconScanRes = com.tangem.features.onboarding.v2.impl.R.drawable.img_hand_scan_ring,
+                iconScanRes = com.tangem.sdk.R.drawable.img_hand_scan_ring,
                 callback = any(),
             )
         }
@@ -852,12 +852,12 @@ internal class MultiWalletFinalizeModelTest {
         }
 
     @Test
-    fun `GIVEN new user code flows on AND access code set WHEN backup finishes THEN saving the code is offered`() =
+    fun `GIVEN access code screens experiment on AND access code set WHEN backup finishes THEN saving the code is offered`() =
         runTest {
             // Arrange
             arrangeHotWalletUpgrade()
             coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
-            every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+            every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
             multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
                 accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
             )
@@ -881,7 +881,7 @@ internal class MultiWalletFinalizeModelTest {
         // Arrange
         arrangeHotWalletUpgrade()
         coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
-        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+        every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
         every { primaryCardDto.batchId } returns RING_BATCH_ID_AC17
         multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
             accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
@@ -901,7 +901,7 @@ internal class MultiWalletFinalizeModelTest {
     }
 
     @Test
-    fun `GIVEN new user code flows off WHEN backup finishes THEN saving the code is not offered`() = runTest {
+    fun `GIVEN access code screens experiment off WHEN backup finishes THEN saving the code is not offered`() = runTest {
         // Arrange
         arrangeHotWalletUpgrade()
         coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
@@ -921,7 +921,7 @@ internal class MultiWalletFinalizeModelTest {
         // Arrange
         arrangeHotWalletUpgrade()
         coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
-        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+        every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
 
         // Act
         finishBackupAsUpgrade()
@@ -1083,7 +1083,7 @@ internal class MultiWalletFinalizeModelTest {
             deleteSocialBackupAfterUpgradeUseCase = deleteSocialBackupAfterUpgradeUseCase,
             isSocialBackupCompletedUseCase = isSocialBackupCompletedUseCase,
             accessCodePasswordSaver = accessCodePasswordSaver,
-            onboardingV2FeatureToggles = onboardingV2FeatureToggles,
+            simpleRestoreExperiments = simpleRestoreExperiments,
         )
     }
 

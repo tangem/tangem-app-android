@@ -22,8 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import com.tangem.common.ui.R
 import com.tangem.common.ui.account.PortfolioSelectRowV2
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -42,6 +42,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
 import com.tangem.utils.annotations.RemoveWithToggle
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Design-system v3 variant of [AddTokenContentV2]: the confirm step of adding a token — the token,
@@ -133,7 +134,7 @@ private fun NetworkRow(state: AddTokenUM.Network, backgroundColor: Color) {
             if (state.isEditable) {
                 Icon(
                     modifier = Modifier.size(20.dp),
-                    painter = painterResource(id = R.drawable.ic_select_choice_20),
+                    painter = painterResource(id = CoreUiR.drawable.ic_select_choice_20),
                     contentDescription = null,
                     tint = TangemTheme.colors3.icon.secondary,
                 )

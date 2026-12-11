@@ -27,6 +27,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.state.FeedVideoBannerUM
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun FeedVideoBanner(state: FeedVideoBannerUM, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -92,8 +93,8 @@ private fun FeedVideoBanner_Preview() {
     TangemThemePreviewRedesign {
         FeedVideoBanner(
             state = FeedVideoBannerUM(
-                caption = resourceReference(R.string.prediction_feed_banner_caption),
-                message = resourceReference(R.string.prediction_feed_banner_message),
+                caption = resourceReference(CoreResR.string.prediction_feed_banner_caption),
+                message = resourceReference(CoreResR.string.prediction_feed_banner_message),
                 poster = R.drawable.ill_polymarket_feed_banner_poster,
                 video = null,
             ),

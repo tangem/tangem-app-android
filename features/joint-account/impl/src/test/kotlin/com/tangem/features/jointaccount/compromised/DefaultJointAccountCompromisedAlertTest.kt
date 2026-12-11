@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal class DefaultJointAccountCompromisedAlertTest {
 
@@ -60,9 +60,9 @@ internal class DefaultJointAccountCompromisedAlertTest {
 
         // Assert
         assertThat(message.captured.title)
-            .isEqualTo(resourceReference(CoreUiR.string.joint_account_compromised_title))
+            .isEqualTo(resourceReference(CoreResR.string.joint_account_compromised_title))
         assertThat(message.captured.message)
-            .isEqualTo(resourceReference(CoreUiR.string.joint_account_compromised_message))
+            .isEqualTo(resourceReference(CoreResR.string.joint_account_compromised_message))
     }
 
     @Test
