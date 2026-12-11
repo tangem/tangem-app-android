@@ -25,6 +25,7 @@ import com.tangem.feature.swap.domain.fee.TransactionFeeResult
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
+import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.ui.FeeBucket
 import com.tangem.feature.swap.domain.models.ui.SwapFee
 import com.tangem.feature.swap.domain.models.ui.SwapTransactionState
@@ -491,6 +492,51 @@ internal class SwapInteractorImplOnSwapCexSendTest : SwapInteractorImplTestBase(
         } returns builtTxData.right()
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SentDealId {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN CEX-like swap WHEN onSwap THEN TxSent carries the deal created at confirm`(model: SentDealIdModel) =
+            runTest {
+                // Arrange
+                stubExchangeData(buildCexSwapData(txTo = CEX_DEPOSIT_ADDRESS, txId = CONFIRMED_DEAL_ID))
+                val ethStatus = buildSwapCurrencyStatus(contractAddress = "0xUsdt", isCoin = false, decimals = 6)
+                val fromStatus = SwapCurrencyStatus(
+                    userWallet = mockk<UserWallet.Hot>(relaxed = true),
+                    status = ethStatus.status,
+                    account = ethStatus.account,
+                )
+
+                // Act
+                val result = sut.onSwap(
+                    fromSwapCurrencyStatus = fromStatus,
+                    toSwapCurrencyStatus = buildSwapCurrencyStatus(),
+                    swapProvider = buildSwapProvider(model.providerType),
+                    swapData = model.quotedSwapData,
+                    amountToSwap = "10",
+                    balanceStatus = SwapBalanceStatus.Sufficient,
+                    fee = nativeSwapFee(),
+                    expressOperationType = ExpressOperationType.SWAP,
+                    isTangemPayWithdrawal = false,
+                )
+
+                // Assert
+                assertThat((result as SwapTransactionState.TxSent).txId).isEqualTo(CONFIRMED_DEAL_ID)
+            }
+
+        private fun provideTestModels() = listOf(
+            SentDealIdModel(providerType = ExchangeProviderType.CEX, quotedSwapData = null),
+            SentDealIdModel(
+                providerType = ExchangeProviderType.DEX,
+                quotedSwapData = buildCexSwapData(txTo = CEX_DEPOSIT_ADDRESS, txId = "quoted-deal-id"),
+            ),
+        )
+    }
+
+    data class SentDealIdModel(val providerType: ExchangeProviderType, val quotedSwapData: SwapDataModel?)
+
     private fun stubReestimatedFee(value: String) {
         coEvery {
             getFeeUseCase(
@@ -564,5 +610,6 @@ internal class SwapInteractorImplOnSwapCexSendTest : SwapInteractorImplTestBase(
         const val NATIVE_TX_HASH = "native-hash"
         const val QUOTED_FEE = "6.4"
         const val REESTIMATED_FEE = "13"
+        const val CONFIRMED_DEAL_ID = "confirmed-deal-id"
     }
 }

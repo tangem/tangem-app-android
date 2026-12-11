@@ -194,10 +194,15 @@ fun BaseTestCase.assertPolymarketApprovalsRequestMatchesWallet(approvalsRequests
 
 fun BaseTestCase.assertPolymarketRelayerNonceRequested(nonceRequestsBefore: Int) {
     val urls = findWireMockRequestUrls("GET", POLYMARKET_RELAYER_NONCE_PATH).drop(nonceRequestsBefore)
-    Assert.assertEquals("Expected one nonce request", 1, urls.size)
-    val url = Uri.parse(urls.single())
-    Assert.assertEquals(POLYMARKET_OWNER_ADDRESS.lowercase(), url.getQueryParameter("address").orEmpty().lowercase())
-    Assert.assertEquals("WALLET", url.getQueryParameter("type"))
+    Assert.assertTrue("Expected nonce requests for the approvals and the session key, got ${urls.size}", urls.size >= 2)
+    urls.forEach { requestUrl ->
+        val url = Uri.parse(requestUrl)
+        Assert.assertEquals(
+            POLYMARKET_OWNER_ADDRESS.lowercase(),
+            url.getQueryParameter("address").orEmpty().lowercase(),
+        )
+        Assert.assertEquals("WALLET", url.getQueryParameter("type"))
+    }
 }
 
 fun BaseTestCase.assertPolymarketApprovalsNonce(approvalsRequestsBefore: Int) {

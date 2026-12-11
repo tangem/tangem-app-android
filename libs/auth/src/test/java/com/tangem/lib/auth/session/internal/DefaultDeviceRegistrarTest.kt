@@ -9,6 +9,8 @@ import arrow.core.Some
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.lib.auth.api.models.request.NonceApiRequest
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.coVerifyOrder
@@ -38,7 +40,9 @@ import dagger.Lazy
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
@@ -63,6 +67,7 @@ class DefaultDeviceRegistrarTest {
     private val attestationProvider: AttestationProvider = mockk()
     private val sessionTokenRefresher: SessionTokenRefresher = mockk()
     private val walletRegistrar: WalletRegistrar = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val errorConverter = AuthErrorConverter()
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
@@ -79,7 +84,7 @@ class DefaultDeviceRegistrarTest {
     fun setup() {
         clearMocks(
             authApi, store, deviceKeyManager, nonceDecryptor, attestationProvider, sessionTokenRefresher,
-            walletRegistrar,
+            walletRegistrar, analyticsEventHandler, appInfoProvider,
         )
         // the store answers with the set that ends up in effect
         coEvery { store.save(any()) } answers { firstArg() }
@@ -104,6 +109,7 @@ class DefaultDeviceRegistrarTest {
             nonceRequestTracker = { _, request -> request() },
             sessionTokenRefresher = Lazy { sessionTokenRefresher },
             walletRegistrar = walletRegistrar,
+            analyticsEventHandler = analyticsEventHandler,
             dispatchers = dispatchers,
         )
     }
@@ -418,6 +424,7 @@ class DefaultDeviceRegistrarTest {
         @BeforeEach
         fun setup() {
             preferencesDataStore.edit { it[AuthPreferenceKeys.IS_DEVICE_REGISTERED_KEY] = true }
+            every { appInfoProvider.device } returns DEVICE_MODEL
             coEvery { deviceKeyManager.isMigrationRequired() } returns true
             coEvery { deviceKeyManager.getMigrationPublicKeyEncoded() } returns Some(MIGRATION_KEY)
             coEvery { authApi.requestDeviceNonce(any()) } returns ApiResponse.Success(
@@ -433,6 +440,7 @@ class DefaultDeviceRegistrarTest {
             // Arrange
             val request = slot<RegisterApiRequest>()
             coEvery { authApi.migrateDevice(capture(request)) } returns migratedResponse()
+            val events = captureSentEvents()
 
             // Act
             val result = registrar.migrateDeviceKey()
@@ -447,6 +455,7 @@ class DefaultDeviceRegistrarTest {
                 store.save(match { it.accessToken == "migrated-access" })
                 deviceKeyManager.completeMigration()
             }
+            assertThat(events.map { it.id to it.params }).containsExactly(startedEvent(), succeededEvent()).inOrder()
         }
 
         @ParameterizedTest
@@ -463,6 +472,7 @@ class DefaultDeviceRegistrarTest {
                 // Assert
                 assertThat(result).isEqualTo(Unit.right())
                 coVerify(exactly = 0) { authApi.migrateDevice(any()) }
+                coVerify(exactly = 0) { analyticsEventHandler.send(any()) }
             }
 
         @Test
@@ -470,6 +480,7 @@ class DefaultDeviceRegistrarTest {
             // Arrange
             coEvery { authApi.migrateDevice(any()) } returns migratedResponse()
             coEvery { store.save(any()) } throws IllegalStateException("DataStore I/O")
+            val events = captureSentEvents()
 
             // Act
             val result = registrar.migrateDeviceKey()
@@ -477,6 +488,9 @@ class DefaultDeviceRegistrarTest {
             // Assert
             assertThat(result.leftOrNull()).isInstanceOf(DeviceRegistrationError.PersistenceFailed::class.java)
             coVerify(exactly = 0) { deviceKeyManager.completeMigration() }
+            assertThat(events.map { it.id to it.params })
+                .containsExactly(startedEvent(), failedEvent(errorCode = "Persistence Failed"))
+                .inOrder()
         }
 
         @ParameterizedTest
@@ -485,6 +499,7 @@ class DefaultDeviceRegistrarTest {
             runTest {
                 // Arrange
                 coEvery { authApi.migrateDevice(any()) } returns errorResponse(model.code, model.errorBody)
+                val events = captureSentEvents()
 
                 // Act
                 val result = registrar.migrateDeviceKey()
@@ -495,6 +510,9 @@ class DefaultDeviceRegistrarTest {
                 coVerify(exactly = 0) { store.save(any()) }
                 coVerify(exactly = 0) { deviceKeyManager.completeMigration() }
                 coVerify(exactly = 0) { sessionTokenRefresher.refresh() }
+                assertThat(events.map { it.id to it.params })
+                    .containsExactly(startedEvent(), failedEvent(errorCode = model.expectedErrorCode))
+                    .inOrder()
             }
 
         @ParameterizedTest
@@ -528,18 +546,21 @@ class DefaultDeviceRegistrarTest {
                 code = ApiResponseError.HttpException.Code.FORBIDDEN,
                 errorBody = """{"detail":"Device is blocked","status":403,"title":"Forbidden"}""",
                 expectedCause = AuthError.Forbidden::class.java,
+                expectedErrorCode = "403",
             ),
             RefusalModel(
                 name = "nonce not found",
                 code = ApiResponseError.HttpException.Code.NOT_FOUND,
                 errorBody = """{"detail":"Nonce not found","status":404,"title":"Not Found"}""",
                 expectedCause = AuthError.NotFound::class.java,
+                expectedErrorCode = "404",
             ),
             RefusalModel(
                 name = "rate limited",
                 code = ApiResponseError.HttpException.Code.TOO_MANY_REQUESTS,
                 errorBody = null,
                 expectedCause = AuthError.RateLimited::class.java,
+                expectedErrorCode = "429",
             ),
         )
 
@@ -562,6 +583,23 @@ class DefaultDeviceRegistrarTest {
                 errorBody = """{"detail":"Device already registered","status":409,"title":"Conflict"}""",
                 isPendingAfterRefresh = true,
             ),
+        )
+
+        private fun captureSentEvents(): List<AnalyticsEvent> {
+            val events = mutableListOf<AnalyticsEvent>()
+            every { analyticsEventHandler.send(capture(events)) } just Runs
+            return events
+        }
+
+        private fun startedEvent() =
+            "[Backend Auth] Device Key Migration Started" to mapOf("Device Model" to DEVICE_MODEL)
+
+        private fun succeededEvent() =
+            "[Backend Auth] Device Key Migration Succeeded" to mapOf("Device Model" to DEVICE_MODEL)
+
+        private fun failedEvent(errorCode: String) = "[Backend Auth] Device Key Migration Failed" to mapOf(
+            "Device Model" to DEVICE_MODEL,
+            "Error Code" to errorCode,
         )
 
         private fun migratedResponse(): ApiResponse<TokenApiResponse> = ApiResponse.Success(
@@ -594,6 +632,7 @@ class DefaultDeviceRegistrarTest {
         val code: ApiResponseError.HttpException.Code,
         val errorBody: String?,
         val expectedCause: Class<out AuthError>,
+        val expectedErrorCode: String,
     ) {
         override fun toString(): String = name
     }
@@ -627,6 +666,7 @@ class DefaultDeviceRegistrarTest {
 
     private companion object {
         val MIGRATION_KEY = ByteArray(91) { 3 }
+        const val DEVICE_MODEL = "Pixel 8"
     }
 
     /** Minimal in-memory [DataStore] implementation — only the surface area used by tests. */

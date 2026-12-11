@@ -217,6 +217,7 @@ internal class McpIntentsHistoryModelTest {
             id = "first",
             source = source,
             walletId = WALLET_ID,
+            isFromHistory = true,
         )
         verify(exactly = 1) { mcpRequestService.request(expected) }
         model.onDestroy()

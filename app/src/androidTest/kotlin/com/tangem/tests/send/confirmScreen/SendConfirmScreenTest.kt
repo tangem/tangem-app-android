@@ -326,6 +326,8 @@ class SendConfirmScreenTest : BaseTestCase() {
     fun sendSecondTransactionWhileFirstActiveTest() {
         val tokenName = "Ethereum"
         val inputAmount = "0.001"
+        val pendingSendMessagePrefix =
+            getResourceString(R.string.token_button_unavailability_reason_pending_transaction_send).substringBefore("%")
 
         setupHooks().run {
             step("Open the send flow for '$tokenName' on an existing hot wallet") {
@@ -345,15 +347,20 @@ class SendConfirmScreenTest : BaseTestCase() {
             step("Assert 'Token details' screen is displayed") {
                 onTokenDetailsScreen { screenContainer.assertIsDisplayed() }
             }
-            step("Open the send flow again from token details") {
-                openSendFromTokenDetails()
+            // Since the pending-transaction lock a second send waits for the first one to complete
+            step("Open the transfer bottom sheet") {
+                onTokenDetailsScreen { transferButton.clickWithAssertion() }
             }
-            step("Enter amount '$inputAmount' and open the 'Send confirm' screen") {
-                enterAmountAndOpenSendConfirm(amount = inputAmount, recipientAddress = ETHEREUM_RECIPIENT_ADDRESS)
+            step("Click on 'Send' button") {
+                flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
+                    onTransferBottomSheet { sendButton.performClick() }
+                }
             }
-            waitUntilNetworkFeeIsStable { readNetworkFeeAmount() }
-            step("Sign, send and open the 'Transaction sent' screen") {
-                openSendSuccessScreenViaLongClickOnSendButton()
+            step("Assert pending-transaction notification dialog is displayed") {
+                onDialog { containerWithText(pendingSendMessagePrefix).assertIsDisplayed() }
+            }
+            step("Assert 'Send' screen is not opened") {
+                onSendScreen { amountInputTextField.assertDoesNotExist() }
             }
         }
     }

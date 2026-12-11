@@ -105,6 +105,65 @@ internal class OnrampSelectCurrencyModelTest : OnrampModelTestBase() {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN loaded currencies WHEN currency clicked THEN fiat currency chosen sent with its code`() = runTest {
+        // Arrange
+        every { getCurrencies() } returns flowOf(OnrampCurrencies(listOf(usd), emptyList()).right())
+        coEvery { fetchCurrencies(wallet) } returns Unit.right()
+        coEvery { saveCurrency(usd) } returns Unit.right()
+        val model = createModel()
+        advanceUntilIdle()
+        val item = (model.state.value as CurrenciesListUM.Content).sections.single().items.single()
+
+        // Act
+        item.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.FiatCurrencyChosen(currency = "USD")) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN currencies fail to load WHEN model created THEN errors event sent`() = runTest {
+        // Arrange
+        every { cryptoCurrency.symbol } returns "BTC"
+        every { getCurrencies() } returns flowOf(OnrampError.DataError(code = "500", description = "boom").left())
+        coEvery { fetchCurrencies(wallet) } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                OnrampAnalyticsEvent.Errors(
+                    tokenSymbol = "BTC",
+                    errorCode = "500",
+                    providerName = null,
+                    paymentMethod = null,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN currencies loaded WHEN model created THEN no error event sent`() = runTest {
+        // Arrange
+        every { getCurrencies() } returns flowOf(OnrampCurrencies(listOf(usd), emptyList()).right())
+        coEvery { fetchCurrencies(wallet) } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
     private fun TestScope.createModel() = OnrampSelectCurrencyModel(
         dispatchers = testDispatchers(),
         analyticsEventHandler = analyticsEventHandler,

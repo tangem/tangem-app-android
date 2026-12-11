@@ -36,7 +36,7 @@ internal class RegionUnavailableComponent(
                 context = childByContext(componentContext),
                 params = TangemPayWaitlistComponent.Params(
                     userWalletId = params.userWalletId,
-                    products = TangemPayProduct.entries,
+                    products = listOf(TangemPayProduct.PAYMENT_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT),
                     countryCode = params.countryCode,
                     regionCode = params.regionCode,
                     onJoined = params.onWaitlistJoined,

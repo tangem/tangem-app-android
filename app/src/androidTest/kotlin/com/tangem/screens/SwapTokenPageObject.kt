@@ -286,6 +286,13 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
         useUnmergedTree = true
     }
 
+    fun youSwapAccount(accountName: String): KNode = child {
+        hasTestTag(SwapTokenScreenTestTags.SWAP_BLOCK_HEADER)
+        hasAnyDescendant(withText(getResourceString(R.string.swapping_from_account_title)))
+        hasAnyDescendant(withText(accountName))
+        useUnmergedTree = true
+    }
+
     val youReceiveBlock: KNode = child {
         hasTestTag(SwapTokenScreenTestTags.SWAP_BLOCK_HEADER)
         hasAnyDescendant(withText(getResourceString(CoreResR.string.swapping_to_title)))
@@ -317,6 +324,7 @@ class SwapTokenPageObject(private val semanticsProvider: SemanticsNodeInteractio
 
     val receiveFiatAmount: KNode = child {
         hasTestTag(SwapTokenScreenTestTags.RECEIVE_FIAT_AMOUNT)
+        useUnmergedTree = true
     }
 
     val slippageRow: KNode = child {

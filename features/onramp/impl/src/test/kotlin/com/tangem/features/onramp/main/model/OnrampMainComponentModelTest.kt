@@ -1433,6 +1433,251 @@ internal class OnrampMainComponentModelTest {
         model.onDestroy()
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Analytics {
+
+        @Test
+        fun `GIVEN token details source WHEN model created THEN screen opened sent`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+
+            // Act
+            val model = createModel(scheduler = scheduler, quotesFlow = emptyFlow())
+            scheduler.runCurrent()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    OnrampAnalyticsEvent.ScreenOpened(
+                        source = OnrampSource.TOKEN_DETAILS,
+                        tokenSymbol = cryptoCurrency.symbol,
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN loaded screen WHEN currencies list opened THEN currency screen opened sent`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+            val model = createModel(scheduler = scheduler, quotesFlow = emptyFlow())
+            scheduler.runCurrent()
+
+            // Act
+            model.openCurrenciesList()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.SelectCurrencyScreenOpened()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN loaded screen WHEN close clicked THEN close onramp sent`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+            val model = createModel(scheduler = scheduler, quotesFlow = emptyFlow())
+            scheduler.runCurrent()
+
+            // Act
+            model.state.value.topBarConfig.startButtonUM.onClicked()
+
+            // Assert
+            verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.CloseOnramp()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN purchasable offer WHEN buy clicked THEN buy click sent with provider currency and token`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+            val model = createLoadedModel(scheduler)
+
+            // Act
+            model.onBuyClick(
+                quote = createProviderQuote(),
+                onrampOfferAdvantagesUM = OnrampOfferAdvantagesUM.Default,
+                categoryUM = OnrampOfferCategoryUM.Recommended,
+            )
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    OnrampAnalyticsEvent.OnBuyClick(
+                        providerName = "Mercuryo",
+                        currency = "USD",
+                        tokenSymbol = cryptoCurrency.symbol,
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN restricted offer WHEN buy clicked THEN no buy analytics sent`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+            val model = createLoadedModel(scheduler)
+
+            // Act
+            model.onBuyClick(
+                quote = createProviderQuote(),
+                onrampOfferAdvantagesUM = OnrampOfferAdvantagesUM.Restricted,
+                categoryUM = OnrampOfferCategoryUM.Recommended,
+            )
+
+            // Assert
+            assertThat(sentEvents.filterIsInstance<OnrampAnalyticsEvent.OnBuyClick>()).isEmpty()
+            assertThat(offerClickEvents()).isEmpty()
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN offer category and badge WHEN buy clicked THEN matching offer click event sent`(
+            model: OfferClickModel,
+        ) {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+            val onrampModel = createLoadedModel(scheduler)
+
+            // Act
+            onrampModel.onBuyClick(
+                quote = createProviderQuote(),
+                onrampOfferAdvantagesUM = model.advantages,
+                categoryUM = model.category,
+            )
+
+            // Assert
+            assertThat(offerClickEvents()).containsExactlyElementsIn(listOfNotNull(model.expected))
+            onrampModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN error quote WHEN quotes arrive THEN errors event sent with provider and payment method`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+
+            // Act
+            val model = createModel(scheduler = scheduler, quotes = listOf(createErrorQuote()))
+            scheduler.runCurrent()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    OnrampAnalyticsEvent.Errors(
+                        tokenSymbol = cryptoCurrency.symbol,
+                        errorCode = "500",
+                        providerName = "Provider",
+                        paymentMethod = "Card",
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN amount error quote WHEN quotes arrive THEN no error event sent`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+
+            // Act
+            val model = createModel(scheduler = scheduler, quotes = listOf(createAmountErrorQuote()))
+            scheduler.runCurrent()
+
+            // Assert
+            assertThat(errorEvents()).isEmpty()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN failed IP lookup WHEN error quotes arrive THEN no error event sent`() {
+            // Arrange
+            val scheduler = TestCoroutineScheduler()
+            coEvery { getOnrampCountryByIpUseCase.invoke(any()) } returns OnrampError.PairsNotFound.left()
+            val quotes = quotesFlow()
+            val model = createModel(scheduler = scheduler, quotesFlow = quotes)
+            scheduler.runCurrent()
+
+            // Act
+            quotes.tryEmit(listOf(createErrorQuote()).right())
+            scheduler.runCurrent()
+
+            // Assert
+            assertThat(errorEvents()).isEmpty()
+            model.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            OfferClickModel(
+                advantages = OnrampOfferAdvantagesUM.Default,
+                category = OnrampOfferCategoryUM.RecentlyUsed,
+                expected = OnrampAnalyticsEvent.RecentlyBuyClicked(
+                    tokenSymbol = cryptoCurrency.symbol,
+                    providerName = "Mercuryo",
+                    paymentMethod = "Card",
+                ),
+            ),
+            OfferClickModel(
+                advantages = OnrampOfferAdvantagesUM.GreatRate,
+                category = OnrampOfferCategoryUM.Recommended,
+                expected = OnrampAnalyticsEvent.BestRateClicked(
+                    tokenSymbol = cryptoCurrency.symbol,
+                    providerName = "Mercuryo",
+                    paymentMethod = "Card",
+                ),
+            ),
+            OfferClickModel(
+                advantages = OnrampOfferAdvantagesUM.Fastest,
+                category = OnrampOfferCategoryUM.Recommended,
+                expected = OnrampAnalyticsEvent.FastestBuyMethodClicked(
+                    tokenSymbol = cryptoCurrency.symbol,
+                    providerName = "Mercuryo",
+                    paymentMethod = "Card",
+                ),
+            ),
+            OfferClickModel(
+                advantages = OnrampOfferAdvantagesUM.BestRate,
+                category = OnrampOfferCategoryUM.Recommended,
+                expected = null,
+            ),
+            OfferClickModel(
+                advantages = OnrampOfferAdvantagesUM.Default,
+                category = OnrampOfferCategoryUM.Recommended,
+                expected = null,
+            ),
+        )
+
+        private fun createLoadedModel(scheduler: TestCoroutineScheduler): OnrampMainComponentModel {
+            every { getOnrampCountryUseCase.invoke() } returns flowOf(onrampCountry("USD").right())
+            val model = createModel(scheduler = scheduler, quotesFlow = emptyFlow())
+            scheduler.runCurrent()
+            return model
+        }
+
+        private fun createProviderQuote() = mockk<OnrampProviderWithQuote.Data> {
+            every { provider.info.name } returns "Mercuryo"
+            every { paymentMethod.name } returns "Card"
+        }
+
+        private fun offerClickEvents() = sentEvents.filter { event ->
+            event is OnrampAnalyticsEvent.RecentlyBuyClicked ||
+                event is OnrampAnalyticsEvent.BestRateClicked ||
+                event is OnrampAnalyticsEvent.FastestBuyMethodClicked
+        }
+
+        private fun errorEvents() = sentEvents.filter { event ->
+            event is OnrampAnalyticsEvent.Errors || event is OnrampAnalyticsEvent.AppErrors
+        }
+    }
+
+    internal data class OfferClickModel(
+        val advantages: OnrampOfferAdvantagesUM,
+        val category: OnrampOfferCategoryUM,
+        val expected: OnrampAnalyticsEvent?,
+    )
+
     private class FakeBottomSheetSlot(var config: OnrampMainBottomSheetConfig?)
 
     private fun OnrampMainComponentModel.attachBottomSheetSlot(
@@ -1734,6 +1979,8 @@ internal class OnrampMainComponentModelTest {
      */
     private fun createErrorQuote() = mockk<OnrampQuote.Error>(relaxed = true) {
         every { error } returns OnrampError.DataError(code = "500", description = "boom")
+        every { provider.info.name } returns "Provider"
+        every { paymentMethod.name } returns "Card"
     }
 
     private fun createAmountErrorQuote(

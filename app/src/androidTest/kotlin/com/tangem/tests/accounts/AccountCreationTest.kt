@@ -16,6 +16,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId
 import io.qameta.allure.kotlin.junit4.DisplayName
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -383,11 +384,14 @@ class AccountCreationTest : BaseTestCase() {
                 onDetailsScreen { topAppBarBackButton.clickWithAssertion() }
             }
 
-            step("Scroll to account '$createdAccountName' once the main screen has loaded") {
-                scrollToAccountOnLoadedMainScreen(createdAccountName)
-            }
-            step("Assert accounts mode is on main: account '$createdAccountName' section is visible") {
-                onMainScreen { findAccountSectionByName(createdAccountName).assertIsDisplayed() }
+            // The new account holds tokens that are not derived on the mock card yet, so its row stays under
+            // shimmer and carries no title — count the rows instead of looking the row up by name.
+            step("Assert accounts mode is on main: two account sections are shown") {
+                awaitSuccess {
+                    var accountsCount = 0
+                    onMainScreen { accountsCount = accountSectionsCount() }
+                    assertEquals(2, accountsCount)
+                }
             }
 
             step("Assert per-account token derivation paths from the domain account model") {

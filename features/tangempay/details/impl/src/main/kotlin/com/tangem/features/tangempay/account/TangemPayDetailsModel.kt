@@ -163,6 +163,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     private var isCardIssueFailedBannerDismissed = false
 
     private val isInitialRouteHandled = MutableStateFlow(false)
+    private val hasScreenStarted = MutableStateFlow(false)
 
     private val kycAdditionalInfoNotice = KycAdditionalInfoNotice(
         account = KycAdditionalInfoAccount(userWalletId = userWalletId, accountType = AccountType.PAYMENT),
@@ -246,7 +247,10 @@ internal class TangemPayDetailsModel @Inject constructor(
 
         when (params.initialRoute) {
             TangemPayDetailsInitialRoute.ACCOUNT_DETAILS -> Unit
-            TangemPayDetailsInitialRoute.ADD_FUNDS -> openAddFunds()
+            TangemPayDetailsInitialRoute.ADD_FUNDS -> modelScope.launch {
+                hasScreenStarted.first { it }
+                openAddFunds()
+            }
             TangemPayDetailsInitialRoute.VA_ONRAMP,
             TangemPayDetailsInitialRoute.VA_ONRAMP_DETAILS,
             -> openBankTransferOnramp()
@@ -258,6 +262,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     fun onStart() {
+        hasScreenStarted.value = true
         onRefreshSwipe(refreshState = ShowRefreshState(false))
     }
 

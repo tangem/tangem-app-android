@@ -118,7 +118,12 @@ internal class McpIntentsHistoryModel @Inject constructor(
     private fun onIntentClick(item: McpIntentHistoryItem) {
         analytics.send(McpIntentHistoryAnalyticsEvent.IntentSelected(source = item.source, status = item.status))
         mcpRequestService.request(
-            McpRequest.Intent(id = item.intentId, source = item.source, walletId = params.walletId),
+            McpRequest.Intent(
+                id = item.intentId,
+                source = item.source,
+                walletId = params.walletId,
+                isFromHistory = true,
+            ),
         )
     }
 

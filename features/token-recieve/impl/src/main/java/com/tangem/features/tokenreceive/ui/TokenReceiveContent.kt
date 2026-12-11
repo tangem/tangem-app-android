@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
@@ -26,6 +27,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_left_24
 import com.tangem.core.ui.res.generated.icons.ic_cross_24
+import com.tangem.core.ui.test.TokenReceiveQrCodeBottomSheetTestTags
 import com.tangem.features.tokenreceive.route.TokenReceiveRoutes
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -83,6 +85,7 @@ private fun Title(route: TokenReceiveRoutes, onBackClick: () -> Unit, onCloseCli
                         onClick = onBackClick,
                         size = TangemButton.Size.X11,
                         variant = TangemButton.Variant.Material,
+                        modifier = Modifier.testTag(TokenReceiveQrCodeBottomSheetTestTags.BACK_BUTTON),
                     )
                 },
             )

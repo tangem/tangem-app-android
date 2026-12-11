@@ -13,6 +13,7 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.onramp.GetOnrampTransactionUseCase
 import com.tangem.domain.onramp.model.error.OnrampError
+import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.features.onramp.OnrampModelTestBase
 import com.tangem.features.onramp.component.OnrampSuccessComponent
 import com.tangem.features.onramp.success.entity.OnrampSuccessComponentUM
@@ -96,6 +97,35 @@ internal class OnrampSuccessComponentModelTest : OnrampModelTestBase() {
                 ),
             )
         }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN success screen WHEN go to provider clicked THEN go to provider sent`() = runTest {
+        // Arrange
+        val getTransaction = mockk<GetOnrampTransactionUseCase>()
+        coEvery { getTransaction("tx") } returns OnrampError.AlreadyHandledTransaction.left()
+        val model = OnrampSuccessComponentModel(
+            dispatchers = testDispatchers(),
+            urlOpener = mockk(relaxed = true),
+            getOnrampTransactionUseCase = getTransaction,
+            getOnrampStatusUseCase = mockk(),
+            singleAccountListSupplier = mockk(),
+            onrampRemoveTransactionUseCase = mockk(),
+            getUserWalletUseCase = mockk(),
+            analyticsEventHandler = analyticsEventHandler,
+            messageSender = mockk(relaxed = true),
+            clipboardManager = mockk(),
+            router = router,
+            paramsContainer = MutableParamsContainer(OnrampSuccessComponent.Params("tx")),
+        )
+        advanceUntilIdle()
+
+        // Act
+        model.goToProviderClick("https://provider.example")
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(TokenOnrampAnalyticsEvent.GoToProvider()) }
         model.onDestroy()
     }
 }

@@ -9,7 +9,10 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.onramp.GetOnrampAllOffersUseCase
 import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
+import com.tangem.domain.onramp.model.OnrampPaymentMethod
 import com.tangem.domain.onramp.model.OnrampPaymentMethodGroup
+import com.tangem.domain.onramp.model.PaymentMethodType
+import com.tangem.domain.onramp.model.PaymentMethodStatus
 import com.tangem.domain.onramp.model.OnrampProviderWithQuote
 import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.features.onramp.OnrampModelTestBase
@@ -150,6 +153,94 @@ internal class AllOffersModelTest : OnrampModelTestBase() {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN all offers sheet WHEN model created THEN payment methods screen and all offers click sent`() = runTest {
+        // Act
+        val model = createBuyModel(createBuyParams(MutableStateFlow(true)))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.PaymentMethodsScreenOpened()) }
+        verify(exactly = 1) { analyticsEventHandler.send(OnrampAnalyticsEvent.AllOffersClicked()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN loaded payment methods WHEN method clicked THEN method chosen and providers screen sent`() = runTest {
+        // Arrange
+        val model = createBuyModel(createBuyParams(MutableStateFlow(true)), groups = listOf(createGroup()))
+        advanceUntilIdle()
+        clearMocks(analyticsEventHandler, answers = false)
+
+        // Act
+        model.onPaymentMethodClicked(CARD_METHOD.id)
+
+        // Assert
+        verifyOrder {
+            analyticsEventHandler.send(OnrampAnalyticsEvent.OnPaymentMethodChosen(paymentMethod = "Card"))
+            analyticsEventHandler.send(OnrampAnalyticsEvent.ProvidersScreenOpened())
+        }
+        verify(exactly = 2) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN loaded payment methods WHEN unknown method clicked THEN no analytics sent`() = runTest {
+        // Arrange
+        val model = createBuyModel(createBuyParams(MutableStateFlow(true)), groups = listOf(createGroup()))
+        advanceUntilIdle()
+        clearMocks(analyticsEventHandler, answers = false)
+
+        // Act
+        model.onPaymentMethodClicked("unknown")
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fastest offer WHEN buy clicked THEN fastest buy method click sent`() = runTest {
+        // Arrange
+        val model = createBuyModel(createBuyParams(MutableStateFlow(true)))
+        advanceUntilIdle()
+
+        // Act
+        model.onBuyClick(createQuote(), OnrampOfferAdvantagesUM.Fastest)
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                OnrampAnalyticsEvent.FastestBuyMethodClicked(
+                    tokenSymbol = "BTC",
+                    providerName = "Mercuryo",
+                    paymentMethod = "Card",
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN offer without badge WHEN buy clicked THEN only buy click sent`() = runTest {
+        // Arrange
+        val model = createBuyModel(createBuyParams(MutableStateFlow(true)))
+        advanceUntilIdle()
+        clearMocks(analyticsEventHandler, answers = false)
+
+        // Act
+        model.onBuyClick(createQuote(), OnrampOfferAdvantagesUM.Default)
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                OnrampAnalyticsEvent.OnBuyClick(providerName = "Mercuryo", currency = "USD", tokenSymbol = "BTC"),
+            )
+        }
+        verify(exactly = 1) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
     private fun createBuyParams(isBuyEnabled: StateFlow<Boolean>): AllOffersComponent.Params {
         val params = mockk<AllOffersComponent.Params>(relaxed = true)
         every { params.isBuyEnabled } returns isBuyEnabled
@@ -159,9 +250,12 @@ internal class AllOffersModelTest : OnrampModelTestBase() {
         return params
     }
 
-    private fun TestScope.createBuyModel(params: AllOffersComponent.Params): AllOffersModel {
+    private fun TestScope.createBuyModel(
+        params: AllOffersComponent.Params,
+        groups: List<OnrampPaymentMethodGroup> = emptyList(),
+    ): AllOffersModel {
         val offers = mockk<GetOnrampAllOffersUseCase>()
-        every { offers(any(), any()) } returns flowOf(emptyList<OnrampPaymentMethodGroup>().right())
+        every { offers(any(), any()) } returns flowOf(groups.right())
         return AllOffersModel(
             testDispatchers(), analyticsEventHandler, offers, createNonDemoGuard(),
             MutableParamsContainer(params),
@@ -178,5 +272,18 @@ internal class AllOffersModelTest : OnrampModelTestBase() {
         every { quote.provider.info.name } returns "Mercuryo"
         every { quote.paymentMethod.name } returns "Card"
         return quote
+    }
+
+    private fun createGroup() = OnrampPaymentMethodGroup(
+        paymentMethod = CARD_METHOD,
+        offers = emptyList(),
+        bestRateOffer = null,
+        providerCount = 0,
+        isBestPaymentMethod = false,
+        methodStatus = PaymentMethodStatus.Available,
+    )
+
+    private companion object {
+        val CARD_METHOD = OnrampPaymentMethod(id = "card", name = "Card", imageUrl = "", type = PaymentMethodType.CARD)
     }
 }

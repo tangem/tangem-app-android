@@ -66,6 +66,34 @@ internal class McpIntentHistoryAnalyticsEventTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ButtonToTransactions {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN intent type WHEN to transactions button built THEN only the type is sent`(
+            model: ButtonToTransactionsModel,
+        ) {
+            // Act
+            val event = McpIntentHistoryAnalyticsEvent.ButtonToTransactions(type = model.type)
+
+            // Assert
+            assertThat(event.id).isEqualTo("[MCP Intent History] Button - To Transactions")
+            assertThat(event.params).isEqualTo(mapOf("Intent Type" to model.expectedType))
+        }
+
+        private fun provideTestModels() = listOf(
+            ButtonToTransactionsModel(McpIntentAnalyticsEvent.IntentType.Exchange, "exchange"),
+            ButtonToTransactionsModel(McpIntentAnalyticsEvent.IntentType.Send, "send"),
+        )
+    }
+
+    data class ButtonToTransactionsModel(
+        val type: McpIntentAnalyticsEvent.IntentType,
+        val expectedType: String,
+    )
+
     data class IntentSelectedModel(
         val source: McpRequest.Intent.Source,
         val status: McpIntentStatus,

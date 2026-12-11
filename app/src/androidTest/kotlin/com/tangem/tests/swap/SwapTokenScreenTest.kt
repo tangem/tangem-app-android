@@ -224,6 +224,8 @@ class SwapTokenScreenTest : BaseTestCase() {
         val changedInputAmount = "200"
         val tokenTitle = "Polygon"
         val receiveTokenName = "Ethereum"
+        val feeDelayScenarioName = "polygon_fee_delay"
+        val feeDelayedState = "Delayed"
 
         setupHooks().run {
 
@@ -266,6 +268,9 @@ class SwapTokenScreenTest : BaseTestCase() {
                     flakySafely(WAIT_UNTIL_TIMEOUT) { replaceTokensButton.assertIsEnabled() }
                 }
             }
+            step("Delay network fee estimation to keep the loader visible") {
+                setWireMockScenarioState(scenarioName = feeDelayScenarioName, state = feeDelayedState)
+            }
             step("Input swap amount = '$inputAmount'") {
                 waitForIdle()
                 onSwapTokenScreen {
@@ -275,6 +280,11 @@ class SwapTokenScreenTest : BaseTestCase() {
             }
             step("Assert input amount = '$inputAmount'") {
                 onSwapTokenScreen { textInput.assertTextEquals(inputAmount) }
+            }
+            step("Assert network fee loader is displayed while the fee is calculated") {
+                onSwapTokenScreen {
+                    flakySafely(WAIT_UNTIL_TIMEOUT) { feeLoader.assertIsDisplayed() }
+                }
             }
             step("Assert receive amount is displayed") {
                 onSwapTokenScreen {
@@ -334,11 +344,6 @@ class SwapTokenScreenTest : BaseTestCase() {
             }
             step("Change swap amount to '$changedInputAmount'") {
                 onSwapTokenScreen { textInput.performTextReplacement(changedInputAmount) }
-            }
-            step("Assert network fee loader is displayed while the fee is recalculated") {
-                onSwapTokenScreen {
-                    flakySafely(WAIT_UNTIL_TIMEOUT) { feeLoader.assertIsDisplayed() }
-                }
             }
             step("Assert recalculated network fee amount is displayed") {
                 onSwapTokenScreen {

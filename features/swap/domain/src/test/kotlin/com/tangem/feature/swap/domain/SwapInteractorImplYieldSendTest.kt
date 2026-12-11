@@ -9,6 +9,7 @@ import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.TransactionExtras
+import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplySendCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyUpgradeToAndCallCallData
@@ -17,6 +18,9 @@ import com.tangem.domain.express.models.ExpressOperationType
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
+import com.tangem.domain.transaction.error.SendTransactionError
+import com.tangem.domain.transaction.models.GaslessProtocolData
+import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.feature.swap.domain.fee.CexFeeResult
 import com.tangem.feature.swap.domain.fee.DexFeeResult
 import com.tangem.feature.swap.domain.fee.TransactionFeeResult
@@ -47,7 +51,7 @@ import java.math.BigInteger
  *  - fee   ([SwapInteractorImpl.loadSwapFee])  — `CexSwapFeeCalculator` instead of `DexSwapFeeCalculator`,
  *    plus the gate that refuses a payload whose destination and call data disagree
  *  - send  (`onSwapDex`)                       — `CreateTransferTransactionUseCase` instead of the
- *    `buildYieldSwapCallData` wrapper, and `payInAddress` decoded from the module's send call data
+ *    `buildYieldSwapCallData` wrapper, and `payInAddress` kept as Express's `txTo`, as on every DEX path
  *
  * A real yield swap and a non-yield swap are kept as regression guards: neither may be re-routed.
  */
@@ -213,8 +217,8 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
     }
 
     @Test
-    fun `GIVEN transfer sent by the module WHEN onSwap THEN payInAddress is the recipient not the token`() = runTest {
-        // Arrange — the SDK re-targets the transaction to the module and keeps the recipient in the call data
+    fun `GIVEN transfer sent by the module WHEN onSwap THEN payInAddress is the txTo Express registered`() = runTest {
+        // Arrange — Express answers exchange-sent with 2530 for any payin address other than its `txTo`
         coEvery {
             createTransferTransactionUseCase(
                 amount = any(), fee = any(), memo = any(),
@@ -234,7 +238,7 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
                 txId = any(),
                 fromNetwork = any(),
                 fromAddress = any(),
-                payInAddress = RECIPIENT,
+                payInAddress = TOKEN_CONTRACT,
                 txHash = TX_HASH,
                 payInExtraId = any(),
             )
@@ -242,7 +246,88 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
     }
 
     @Test
-    fun `GIVEN transfer sent by the module wrapped in an upgrade WHEN onSwap THEN payInAddress is the recipient`() =
+    fun `GIVEN transfer sent by the module AND gasless fee WHEN onSwap THEN relayed through the gasless send`() =
+        runTest {
+            // Arrange
+            val fromStatus = yieldTokenStatus()
+            val txData = moduleSendTxData()
+            val gaslessFee = evmGaslessFeeExtended(fromStatus)
+            coEvery {
+                createTransferTransactionUseCase(
+                    amount = any(), fee = any(), memo = any(),
+                    destination = any(), userWalletId = any(), network = any(),
+                )
+            } returns txData.right()
+            coEvery {
+                createAndSendGaslessTransactionUseCase(userWallet = any(), transactionData = any(), fee = any())
+            } returns TX_HASH.right()
+
+            // Act
+            val result = onSwap(
+                fromStatus = fromStatus,
+                swapData = transferSwapData(),
+                fee = evmGaslessSwapFee(gaslessFee, fromStatus),
+            )
+
+            // Assert
+            assertThat(result).isInstanceOf(SwapTransactionState.TxSent::class.java)
+            coVerify(exactly = 1) {
+                createAndSendGaslessTransactionUseCase(
+                    userWallet = fromStatus.userWallet,
+                    transactionData = txData,
+                    fee = gaslessFee,
+                )
+            }
+            coVerify(exactly = 0) { sendTransactionUseCase(txData = any(), userWallet = any(), network = any()) }
+            coVerify(exactly = 1) {
+                repository.exchangeSent(
+                    userWallet = any(),
+                    txId = any(),
+                    fromNetwork = any(),
+                    fromAddress = any(),
+                    payInAddress = TOKEN_CONTRACT,
+                    txHash = TX_HASH,
+                    payInExtraId = any(),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN transfer sent by the module AND gasless send fails WHEN onSwap THEN TransactionError and nothing stored`() =
+        runTest {
+            // Arrange
+            val fromStatus = yieldTokenStatus()
+            val sendError = SendTransactionError.UnknownError(Exception("relayer"))
+            coEvery {
+                createTransferTransactionUseCase(
+                    amount = any(), fee = any(), memo = any(),
+                    destination = any(), userWalletId = any(), network = any(),
+                )
+            } returns moduleSendTxData().right()
+            coEvery {
+                createAndSendGaslessTransactionUseCase(userWallet = any(), transactionData = any(), fee = any())
+            } returns sendError.left()
+
+            // Act
+            val result = onSwap(
+                fromStatus = fromStatus,
+                swapData = transferSwapData(),
+                fee = evmGaslessSwapFee(evmGaslessFeeExtended(fromStatus), fromStatus),
+            )
+
+            // Assert
+            assertThat(result).isEqualTo(SwapTransactionState.Error.TransactionError(sendError))
+            coVerify(exactly = 0) { sendTransactionUseCase(txData = any(), userWallet = any(), network = any()) }
+            coVerify(exactly = 0) {
+                repository.exchangeSent(
+                    userWallet = any(), txId = any(), fromNetwork = any(), fromAddress = any(),
+                    payInAddress = any(), txHash = any(), payInExtraId = any(),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN transfer sent by the module wrapped in an upgrade WHEN onSwap THEN payInAddress is the txTo`() =
         runTest {
             // Arrange
             coEvery {
@@ -266,7 +351,7 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
                     txId = any(),
                     fromNetwork = any(),
                     fromAddress = any(),
-                    payInAddress = RECIPIENT,
+                    payInAddress = TOKEN_CONTRACT,
                     txHash = TX_HASH,
                     payInExtraId = any(),
                 )
@@ -344,14 +429,18 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
         txType = ExpressTxType.SWAP,
     )
 
-    private suspend fun onSwap(fromStatus: SwapCurrencyStatus, swapData: SwapDataModel) = sut.onSwap(
+    private suspend fun onSwap(
+        fromStatus: SwapCurrencyStatus,
+        swapData: SwapDataModel,
+        fee: SwapFee = buildSwapFee(),
+    ) = sut.onSwap(
         fromSwapCurrencyStatus = fromStatus,
         toSwapCurrencyStatus = fromStatus,
         swapProvider = buildSwapProvider(ExchangeProviderType.DEX),
         swapData = swapData,
         amountToSwap = "1.0",
         balanceStatus = SwapBalanceStatus.Sufficient,
-        fee = buildSwapFee(),
+        fee = fee,
         expressOperationType = ExpressOperationType.SWAP,
         isTangemPayWithdrawal = false,
     )
@@ -441,6 +530,20 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
             txType = ExpressTxType.SWAP,
         )
 
+    private fun evmGaslessFeeExtended(feeTokenStatus: SwapCurrencyStatus) = TransactionFeeExtended(
+        transactionFee = TransactionFee.Single(normal = TOKEN_FEE),
+        feeTokenId = feeTokenStatus.currency.id,
+        gaslessProtocolData = GaslessProtocolData.Evm,
+    )
+
+    private fun evmGaslessSwapFee(feeExtended: TransactionFeeExtended, feeTokenStatus: SwapCurrencyStatus) = SwapFee(
+        fee = TOKEN_FEE,
+        transactionFeeResult = TransactionFeeResult.LoadedExtended(feeExtended),
+        selectedFeeToken = feeTokenStatus.status,
+        otherNativeFee = BigDecimal.ZERO,
+        feeBucket = FeeBucket.MARKET,
+    )
+
     private fun loadedFee() = TransactionFeeResult.Loaded(mockk<TransactionFee.Single>(relaxed = true))
 
     private fun dexFeeResult() = DexFeeResult(
@@ -464,6 +567,10 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
         const val WORD_HEX_LENGTH = 64
 
         val TRANSFER_SELECTOR: String = TransferERC20TokenCallData.METHOD_ID.removePrefix("0x")
+
+        val TOKEN_FEE: Fee = Fee.Common(
+            amount = Amount(currencySymbol = "USDC", value = BigDecimal("0.17"), decimals = DECIMALS),
+        )
 
         /** `RECIPIENT` left-padded to a 32-byte ABI word. */
         val RECIPIENT_WORD: String = RECIPIENT.removePrefix("0x").padStart(WORD_HEX_LENGTH, '0')

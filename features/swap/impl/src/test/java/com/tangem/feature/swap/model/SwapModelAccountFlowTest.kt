@@ -2500,7 +2500,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         coEvery { swapInteractor.getUnfulfilledReceiveRequirement(any()) } returns null
         coEvery {
             swapInteractor.onSwap(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } returns SwapTransactionState.TxSent(txHash = TRANSFER_TX_HASH, timestamp = 0L)
+        } returns SwapTransactionState.TxSent(txHash = TRANSFER_TX_HASH, txId = "tx-id", timestamp = 0L)
         every { getExplorerTransactionUrlUseCase(txHash = any(), currency = any()) } returns EXPLORER_URL.right()
 
         val model = createModel(accountFlow = accountFlow, dispatchers = deferredDispatchers())

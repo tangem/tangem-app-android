@@ -30,6 +30,8 @@ fun getTangemPayCountriesRequestCount(): Int = getWireMockRequestCount("GET", GE
 fun getTangemPayRegionsRequestCount(countryCode: String): Int =
     getWireMockRequestCount("GET", "$GEO_COUNTRIES_PATH/$countryCode/regions")
 
+fun getTangemPayEligibilityCheckRequestCount(): Int = getWireMockRequestCount("GET", ELIGIBILITY_CHECK_PATH)
+
 fun getTangemPayEligibilityCheckRequestCount(regionCode: String): Int = getWireMockRequestCountByQueryParam(
     method = "GET",
     urlPath = ELIGIBILITY_CHECK_PATH,

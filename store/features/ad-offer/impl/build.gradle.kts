@@ -19,7 +19,6 @@ dependencies {
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.remote)
-    implementation(projects.core.ui)
     implementation(projects.core.utils)
 
     /* Project - Domain */
@@ -32,6 +31,7 @@ dependencies {
     implementation(deps.androidx.datastore.core)
     implementation(deps.coil)
     implementation(deps.kotlin.coroutines)
+    implementation(deps.okio)
 
     /* DI */
     implementation(deps.hilt.android)

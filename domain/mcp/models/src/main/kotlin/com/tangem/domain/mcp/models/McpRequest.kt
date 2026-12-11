@@ -15,9 +15,17 @@ sealed interface McpRequest {
     @Serializable
     data class Pair(val userCode: String) : McpRequest
 
-    /** A request to act on the intent [id] raised by [source]; a missing [walletId] uses the selected wallet. */
+    /**
+     * A request to act on the intent [id] raised by [source]; a missing [walletId] uses the selected wallet.
+     * [isFromHistory] tells an intent picked from an agent's history from one that arrived by a link or a push.
+     */
     @Serializable
-    data class Intent(val id: String, val source: Source, val walletId: UserWalletId? = null) : McpRequest {
+    data class Intent(
+        val id: String,
+        val source: Source,
+        val walletId: UserWalletId? = null,
+        val isFromHistory: Boolean = false,
+    ) : McpRequest {
 
         /** The service that raised the intent, together with the operation it asks for. */
         @Serializable

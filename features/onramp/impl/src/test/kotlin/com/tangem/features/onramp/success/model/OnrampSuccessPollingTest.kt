@@ -149,6 +149,44 @@ internal class OnrampSuccessPollingTest : OnrampModelTestBase() {
         verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.Errors>()) }
     }
 
+    @Test
+    fun `GIVEN terminal status WHEN transaction removal fails THEN errors event sent`() = runTest {
+        // Arrange
+        coEvery { getStatus(wallet, "tx") } returns createStatus(OnrampStatus.Status.Finished).right()
+        coEvery { removeTransaction("tx") } returns OnrampError.DataError(code = "409", description = "conflict").left()
+        val model = createModel()
+
+        // Act
+        runCurrent()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                OnrampAnalyticsEvent.Errors(
+                    tokenSymbol = "ETH", providerName = "Provider", paymentMethod = "card", errorCode = "409",
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN terminal status WHEN transaction removal succeeds THEN no error event sent`() = runTest {
+        // Arrange
+        coEvery { getStatus(wallet, "tx") } returns createStatus(OnrampStatus.Status.Finished).right()
+        coEvery { removeTransaction("tx") } returns Unit.right()
+        val model = createModel()
+
+        // Act
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { removeTransaction("tx") }
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.Errors>()) }
+        verify(exactly = 0) { analyticsEventHandler.send(ofType<OnrampAnalyticsEvent.AppErrors>()) }
+        model.onDestroy()
+    }
+
     private fun TestScope.createModel(): OnrampSuccessComponentModel {
         every { cryptoCurrency.id } returns currencyId
         every { cryptoCurrency.name } returns "Ethereum"

@@ -1518,6 +1518,45 @@ internal class DexSwapFeeCalculatorTest {
         }
     }
 
+    @ParameterizedTest
+    @MethodSource("provideEstimationErrorModels")
+    fun `GIVEN yield swap estimation fails WHEN calculateYield THEN fallback only for errors other than revert`(
+        model: EstimationErrorModel,
+    ) = runTest {
+        // Arrange
+        val fromStatus = buildSwapCurrencyStatus(networkRawId = ethNetwork, isCoin = false, yieldSupplyActive = true)
+        val gas = BigInteger.valueOf(448_000L)
+        val transaction = buildDex(txData = "0xa9059cbb", gas = gas, allowanceContract = "0xSpender")
+        val sdkError = if (model.isWrapped) BlockchainSdkError.WrappedThrowable(model.sdkError) else model.sdkError
+        val estimationError = GetFeeError.DataError(sdkError)
+        every {
+            createTransactionExtrasUseCase.invoke(callData = any(), network = any(), gasLimit = any(), nonce = any())
+        } returns mockk<TransactionExtras>(relaxed = true).right()
+        coEvery {
+            getFeeUseCase.invoke(userWallet = any(), network = any(), transactionData = any())
+        } returns estimationError.left()
+        coEvery {
+            getEthSpecificFeeUseCase.invoke(userWallet = any(), cryptoCurrency = any(), gasLimit = any(), gasPrice = any())
+        } returns TransactionFee.Choosable(
+            minimum = ethLegacyFee(),
+            normal = ethLegacyFee(),
+            priority = ethLegacyFee(),
+        ).right()
+
+        // Act
+        val result = sut.calculateYield(fromStatus, transaction, yieldModuleAddress = "0xYieldModule")
+
+        // Assert
+        if (model.isFallbackExpected) {
+            assertThat(result.getOrNull()?.transactionFee).isInstanceOf(TransactionFeeResult.Loaded::class.java)
+        } else {
+            assertThat(result.leftOrNull()).isEqualTo(estimationError)
+        }
+        coVerify(exactly = if (model.isFallbackExpected) 1 else 0) {
+            getEthSpecificFeeUseCase.invoke(userWallet = any(), cryptoCurrency = any(), gasLimit = gas, gasPrice = any())
+        }
+    }
+
     data class EstimationErrorModel(
         val sdkError: BlockchainSdkError,
         val isFallbackExpected: Boolean,

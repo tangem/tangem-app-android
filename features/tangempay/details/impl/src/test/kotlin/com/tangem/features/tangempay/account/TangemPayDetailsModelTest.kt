@@ -1781,6 +1781,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             val openedSheets = model.bottomSheetNavigation.trackSlot()
 
             // Act
+            model.onStart()
             advanceUntilIdle()
 
             // Assert
@@ -1790,6 +1791,41 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             verify(exactly = 0) { analytics.send(ofType<TangemPayAnalyticsEvents.AddFundsClicked>()) }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN add funds route and status loaded before sheet slot subscribed WHEN screen started THEN add funds opened`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this, initialRoute = TangemPayDetailsInitialRoute.ADD_FUNDS)
+                advanceUntilIdle()
+                val openedSheets = model.bottomSheetNavigation.trackSlot()
+
+                // Act
+                model.onStart()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(openedSheets.filterIsInstance<TangemPayDetailsNavigation.AddFunds>()).hasSize(1)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN add funds opened by initial route WHEN screen started again THEN add funds not reopened`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this, initialRoute = TangemPayDetailsInitialRoute.ADD_FUNDS)
+                val openedSheets = model.bottomSheetNavigation.trackSlot()
+                model.onStart()
+                advanceUntilIdle()
+
+                // Act
+                model.onStart()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(openedSheets.filterIsInstance<TangemPayDetailsNavigation.AddFunds>()).hasSize(1)
+                model.onDestroy()
+            }
 
         @ParameterizedTest
         @ProvideTestModels

@@ -2059,9 +2059,10 @@ internal class SwapModel @Inject constructor(
                         )
                         sendSwapInProgressEvent()
                         openPredictionFundingWindow()
-                        lastLoadedQuotesState.swapDataModel?.transaction?.txId?.let { txId ->
-                            notifySwapExecuted(userWalletId = fromSwapCurrencyStatus.userWalletId, txId = txId)
-                        }
+                        notifySwapExecuted(
+                            userWalletId = fromSwapCurrencyStatus.userWalletId,
+                            txId = swapTransactionState.txId,
+                        )
 
                         router.replaceAll(SwapRoute.Success)
                     }
@@ -3830,7 +3831,7 @@ internal class SwapModel @Inject constructor(
     }
 
     private fun sendGivePermissionClickedEvent() {
-        val sendTokenSymbol = dataState.toSwapCurrencyStatus?.currency?.symbol ?: return
+        val sendTokenSymbol = dataState.fromSwapCurrencyStatus?.currency?.symbol ?: return
         val receiveTokenSymbol = dataState.toSwapCurrencyStatus?.currency?.symbol ?: return
         val provider = dataState.selectedProvider ?: return
         analyticsEventHandler.send(

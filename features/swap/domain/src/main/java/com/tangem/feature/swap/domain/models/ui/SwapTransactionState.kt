@@ -18,6 +18,7 @@ sealed class SwapTransactionState {
         val toAmount: String? = null,
         val toAmountValue: BigDecimal? = null,
         val txHash: String,
+        val txId: String,
         val txExternalUrl: String? = null,
         val timestamp: Long,
     ) : SwapTransactionState()

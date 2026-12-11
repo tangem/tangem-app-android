@@ -93,7 +93,7 @@ internal class SwapModelSponsoredFeeAnalyticsTest : SwapModelTestBase() {
                 customSlippage = any(),
                 intentId = any(),
             )
-        } returns SwapTransactionState.TxSent(txHash = "tx-hash", timestamp = 0L)
+        } returns SwapTransactionState.TxSent(txHash = "tx-hash", txId = "tx-id", timestamp = 0L)
 
         val model = createModel(createParams(), dispatchers = deferredDispatchers())
         advanceUntilIdle()

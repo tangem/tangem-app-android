@@ -383,7 +383,7 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 openMainScreen(mockContent = cardType, isTwinsCard = true)
             }
             step("Assert 'Add funds' button is displayed") {
-                onMainScreen { addFundsButton.assertIsDisplayed() }
+                onMainScreen { expandHeader(); addFundsButton.assertIsDisplayed() }
             }
             step("Click on 'Add funds' button") {
                 onMainScreen { addFundsButton.performClick() }
@@ -429,7 +429,7 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 onMainScreen { addFundsButton.performClick() }
             }
             step("Assert 'Choose token' screen title is displayed") {
-                onChooseTokenBottomSheet { title.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onChooseTokenBottomSheet { title.assertIsDisplayed() } }
             }
             step("Assert token with title: '$tokenTitle' is displayed") {
                 onChooseTokenBottomSheet { tokenWithTitle(tokenTitle).assertIsDisplayed() }
@@ -449,8 +449,8 @@ class MainScreenActionButtonsTest : BaseTestCase() {
             step("Assert 'Swap' token screen title is displayed") {
                 onSwapTokenScreen { title.assertIsDisplayed() }
             }
-            step("Press 'Back' button") {
-                device.uiDevice.pressBack()
+            step("Click on close button on 'Swap' token screen") {
+                onSwapTokenScreen { closeButton.performClick() }
             }
             step("Assert 'Transfer' button is displayed") {
                 onMainScreen { transferButton.assertIsDisplayed() }
@@ -459,7 +459,7 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 onMainScreen { transferButton.performClick() }
             }
             step("Assert 'Choose token' title is displayed") {
-                onChooseTokenBottomSheet { title.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onChooseTokenBottomSheet { title.assertIsDisplayed() } }
             }
         }
     }
@@ -479,13 +479,18 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 openMainScreen()
             }
             step("Assert 'Add funds' button is displayed") {
-                onMainScreen { addFundsButton.assertIsDisplayed() }
+                onMainScreen { expandHeader(); addFundsButton.assertIsDisplayed() }
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.performClick() }
+                onMainScreen {
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Assert 'Choose token' screen opens (Add funds is always available)") {
-                onChooseTokenBottomSheet { title.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onChooseTokenBottomSheet { title.assertIsDisplayed() } }
             }
             step("Press 'Back' to return to main screen") {
                 device.uiDevice.pressBack()
@@ -515,7 +520,7 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 onMainScreen { transferButton.performClick() }
             }
             step("Assert 'Choose token' title is displayed") {
-                onChooseTokenBottomSheet { title.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onChooseTokenBottomSheet { title.assertIsDisplayed() } }
             }
         }
     }
@@ -535,13 +540,18 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 openMainScreen()
             }
             step("Assert 'Add funds' button is displayed") {
-                onMainScreen { addFundsButton.assertIsDisplayed() }
+                onMainScreen { expandHeader(); addFundsButton.assertIsDisplayed() }
             }
             step("Click on 'Add funds' button") {
-                onMainScreen { addFundsButton.performClick() }
+                onMainScreen {
+                    addFundsButton.clickAndWaitFor(
+                        rule = composeTestRule,
+                        expectedCondition = { onChooseTokenBottomSheet { title.assertIsDisplayed() } },
+                    )
+                }
             }
             step("Assert 'Choose token' screen opens (Add funds is always available)") {
-                onChooseTokenBottomSheet { title.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onChooseTokenBottomSheet { title.assertIsDisplayed() } }
             }
             step("Press 'Back' to return to main screen") {
                 device.uiDevice.pressBack()
@@ -566,7 +576,7 @@ class MainScreenActionButtonsTest : BaseTestCase() {
                 onMainScreen { transferButton.performClick() }
             }
             step("Assert 'Choose token' title is displayed") {
-                onChooseTokenBottomSheet { title.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onChooseTokenBottomSheet { title.assertIsDisplayed() } }
             }
         }
     }

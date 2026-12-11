@@ -29,14 +29,22 @@ internal class DefaultMcpComponentFactory @Inject constructor(
                 McpRequest.Intent.Source.Express.Type.EXCHANGE -> exchangeIntentComponentFactory
                     .create(
                         context = context,
-                        params = ExchangeIntentComponent.Params(intentId = request.id, walletId = request.walletId),
+                        params = ExchangeIntentComponent.Params(
+                            intentId = request.id,
+                            walletId = request.walletId,
+                            isFromHistory = request.isFromHistory,
+                        ),
                     )
             }
             is McpRequest.Intent.Source.Transaction -> when (source.type) {
                 McpRequest.Intent.Source.Transaction.Type.SEND -> sendIntentComponentFactory
                     .create(
                         context = context,
-                        params = SendIntentComponent.Params(intentId = request.id, walletId = request.walletId),
+                        params = SendIntentComponent.Params(
+                            intentId = request.id,
+                            walletId = request.walletId,
+                            isFromHistory = request.isFromHistory,
+                        ),
                     )
             }
         }

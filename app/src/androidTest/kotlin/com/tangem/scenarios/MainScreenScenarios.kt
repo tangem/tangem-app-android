@@ -8,6 +8,7 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.SwipeDirection
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.extensions.extractText
+import com.tangem.common.extensions.parseNumericBalance
 import com.tangem.common.extensions.swipeVertical
 import com.tangem.core.ui.test.MainScreenTestTags
 import com.tangem.screens.MainScreenPageObject
@@ -58,6 +59,29 @@ fun BaseTestCase.waitUntilMainScreenTokenBalanceLoaded(tokenTitle: String) {
         var balance = ""
         onMainScreen { balance = tokenFiatAmountText(tokenTitle).extractText() }
         require(balance.any(Char::isDigit)) { "Balance for '$tokenTitle' is not loaded yet: '$balance'" }
+    }
+}
+
+fun BaseTestCase.awaitLoadedTokenFiatBalance(tokenTitle: String): BigDecimal {
+    var fiatBalance = BigDecimal.ZERO
+    awaitSuccess {
+        var balanceText = ""
+        onMainScreen { balanceText = tokenFiatAmountInAnyAccount(tokenTitle).extractText() }
+        if (balanceText.none(Char::isDigit)) {
+            throw AssertionError("Fiat balance of '$tokenTitle' is not loaded yet: '$balanceText'")
+        }
+        fiatBalance = balanceText.parseNumericBalance()
+    }
+    return fiatBalance
+}
+
+fun BaseTestCase.awaitTokenCryptoAmountInAccount(accountName: String, tokenName: String, expectedAmount: String) {
+    awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
+        var amount: String? = null
+        onMainScreen { amount = tokenCryptoAmountInAccount(accountName, tokenName) }
+        if (amount?.contains(expectedAmount) != true) {
+            throw AssertionError("'$tokenName' in '$accountName' shows '$amount' instead of '$expectedAmount'")
+        }
     }
 }
 

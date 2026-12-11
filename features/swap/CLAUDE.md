@@ -153,7 +153,7 @@ amount. The cut depends on `QuotesLoadedState.quoteFlow`, the flow `loadSwapFee`
   cut to balance − fee − fee/5. The headroom is there because DEX gas moves on every reload. On rent networks (Solana)
   there is no headroom: Max drains to zero, and a quote is kept only if its change is zero or at least the exemption.
 
-With the toggle off, CEX gets `FeeAdjustedAmount` but is quoted for the entered amount, and DEX is not covered.
+With the toggle off, CEX gets `FeeAdjustedAmount` but is quoted for the entered amount, and DEX is not covered. A yield-module send is then judged as DEX too (`balanceFlow` in `SwapInteractorImpl`): its call data is fixed at quote time, and only the re-quote can cut it.
 
 | Piece | Where | Rule |
 |---|---|---|

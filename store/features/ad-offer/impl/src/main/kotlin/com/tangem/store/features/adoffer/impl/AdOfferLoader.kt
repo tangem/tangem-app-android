@@ -1,14 +1,11 @@
 package com.tangem.store.features.adoffer.impl
 
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import coil.request.SuccessResult
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
-import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.datasource.api.tangemTech.models.adoffer.AdOfferErrorResponse
 import com.tangem.datasource.api.tangemTech.models.adoffer.AdOfferResponse
@@ -24,7 +21,7 @@ internal sealed interface AdOfferLoadResult {
 
 internal class AdOfferLoader @Inject constructor(
     private val tangemTechApi: TangemTechApi,
-    private val imagePreloader: ImagePreloader,
+    private val imageLoader: AdOfferImageLoader,
     private val errorBodyDecoder: NetworkJsonCodec,
 ) {
 
@@ -59,9 +56,7 @@ internal class AdOfferLoader @Inject constructor(
     }
 
     private suspend fun loadImage(key: AdOfferKey, url: String): Bitmap? {
-        val result = imagePreloader.preload(url).job.await()
-
-        val bitmap = ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
+        val bitmap = imageLoader.load(url)
         if (bitmap == null) {
             TangemLogger.e("Ad offer ${key.value} image failed to load")
         }
