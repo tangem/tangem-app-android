@@ -14,6 +14,10 @@ import com.tangem.blockchain.extensions.SimpleResult
 import com.tangem.blockchain.nft.models.NFTAsset
 import com.tangem.blockchain.nft.models.NFTCollection
 import com.tangem.blockchain.tokenbalance.models.TokenBalance
+import com.tangem.blockchain.transactionhistory.blockchains.blockbook.BlockBookAddressHistoryProvider
+import com.tangem.blockchain.transactionhistory.blockchains.etherscan.EtherscanAddressHistoryProvider
+import com.tangem.blockchain.transactionhistory.blockchains.solana.SolanaAddressHistoryProvider
+import com.tangem.blockchain.transactionhistory.blockchains.xrp.XrpAddressHistoryProvider
 import com.tangem.blockchainsdk.models.UpdateWalletManagerResult
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
@@ -144,6 +148,49 @@ interface WalletManagersFacade {
      * @param network required to create wallet manager
      */
     suspend fun getAddresses(userWalletId: UserWalletId, network: Network): Set<Address>
+
+    /**
+     * Returns the history provider of the network if it is one of the Etherscan family, otherwise `null`; also `null`
+     * when the wallet manager is not available, for example when the wallet is locked
+     *
+     * @param userWalletId selected wallet id
+     * @param network network of currency
+     */
+    suspend fun getEtherscanHistoryProvider(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): EtherscanAddressHistoryProvider?
+
+    /**
+     * Returns the history provider of the network if it is one of the BlockBook family (Bitcoin and the coins like it,
+     * Ethereum-like networks, Tron), otherwise `null`; also `null` when the wallet manager is not available, for
+     * example when the wallet is locked
+     *
+     * @param userWalletId selected wallet id
+     * @param network network of currency
+     */
+    suspend fun getBlockBookHistoryProvider(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): BlockBookAddressHistoryProvider?
+
+    /**
+     * Returns the history provider of the network if it is Solana's, otherwise `null`; also `null` when the wallet
+     * manager is not available, for example when the wallet is locked
+     *
+     * @param userWalletId selected wallet id
+     * @param network network of currency
+     */
+    suspend fun getSolanaHistoryProvider(userWalletId: UserWalletId, network: Network): SolanaAddressHistoryProvider?
+
+    /**
+     * Returns the history provider of the network if it is the XRP Ledger's, otherwise `null`; also `null` when the
+     * wallet manager is not available, for example when the wallet is locked
+     *
+     * @param userWalletId selected wallet id
+     * @param network network of currency
+     */
+    suspend fun getXrpHistoryProvider(userWalletId: UserWalletId, network: Network): XrpAddressHistoryProvider?
 
     /**
      * Returns info about rent if wallet manager implemented [RentProvider], otherwise null

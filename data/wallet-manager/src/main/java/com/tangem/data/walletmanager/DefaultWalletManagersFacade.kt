@@ -23,6 +23,10 @@ import com.tangem.blockchain.nft.models.NFTAsset
 import com.tangem.blockchain.nft.models.NFTCollection
 import com.tangem.blockchain.tokenbalance.models.TokenBalance
 import com.tangem.blockchain.transactionhistory.TransactionHistoryProvider
+import com.tangem.blockchain.transactionhistory.blockchains.blockbook.BlockBookAddressHistoryProvider
+import com.tangem.blockchain.transactionhistory.blockchains.etherscan.EtherscanAddressHistoryProvider
+import com.tangem.blockchain.transactionhistory.blockchains.solana.SolanaAddressHistoryProvider
+import com.tangem.blockchain.transactionhistory.blockchains.xrp.XrpAddressHistoryProvider
 import com.tangem.blockchain.transactionhistory.models.TransactionHistoryRequest
 import com.tangem.blockchain.yieldsupply.YieldSupplyContractCallDataProviderFactory
 import com.tangem.blockchain.yieldsupply.wrapWithYieldModuleUpgradeIfAvailable
@@ -714,6 +718,38 @@ internal class DefaultWalletManagersFacade @Inject constructor(
         )
 
         return manager?.wallet?.addresses.orEmpty()
+    }
+
+    override suspend fun getEtherscanHistoryProvider(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): EtherscanAddressHistoryProvider? {
+        return getOrCreateWalletManager(userWalletId = userWalletId, network = network)
+            ?.historyProvider as? EtherscanAddressHistoryProvider
+    }
+
+    override suspend fun getBlockBookHistoryProvider(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): BlockBookAddressHistoryProvider? {
+        return getOrCreateWalletManager(userWalletId = userWalletId, network = network)
+            ?.historyProvider as? BlockBookAddressHistoryProvider
+    }
+
+    override suspend fun getSolanaHistoryProvider(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): SolanaAddressHistoryProvider? {
+        return getOrCreateWalletManager(userWalletId = userWalletId, network = network)
+            ?.historyProvider as? SolanaAddressHistoryProvider
+    }
+
+    override suspend fun getXrpHistoryProvider(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): XrpAddressHistoryProvider? {
+        return getOrCreateWalletManager(userWalletId = userWalletId, network = network)
+            ?.historyProvider as? XrpAddressHistoryProvider
     }
 
     override suspend fun getRentInfo(userWalletId: UserWalletId, network: Network): RentData? {
