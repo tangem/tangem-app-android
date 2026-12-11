@@ -50,9 +50,10 @@ import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefres
 import com.tangem.core.ui.components.containers.pullToRefresh.getPullToRefreshIndicatorOffset
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.components.rememberIsKeyboardVisible
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingAppBarBehavior
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingTopBar
-import com.tangem.core.ui.ds.topbar.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
+import com.tangem.core.ui.ds2.topnavigation.collapsing.TangemCollapsingAppBarBehavior
+import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.ds2.topnavigation.collapsing.Collapsing
+import com.tangem.core.ui.ds2.topnavigation.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.ds2.shtorka.TangemShtorka
 import com.tangem.core.ui.ds2.shtorka.TangemShtorkaState
@@ -373,7 +374,7 @@ private fun WalletContent(
                                 behavior.state.partialHeightLimit.toDp()
                             },
                         ) {
-                            TangemCollapsingTopBar(
+                            TangemTopNavigation.Collapsing(
                                 state = behavior.state,
                                 collapsingPart = {
                                     val balanceBlockHeight = with(LocalDensity.current) {

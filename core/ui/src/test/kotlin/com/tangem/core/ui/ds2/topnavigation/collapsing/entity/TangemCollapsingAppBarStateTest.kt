@@ -1,4 +1,4 @@
-package com.tangem.core.ui.ds.topbar.collapsing.entity
+package com.tangem.core.ui.ds2.topnavigation.collapsing.entity
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test

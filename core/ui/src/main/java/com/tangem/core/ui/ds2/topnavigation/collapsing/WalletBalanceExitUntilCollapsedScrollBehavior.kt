@@ -1,4 +1,4 @@
-package com.tangem.core.ui.ds.topbar.collapsing
+package com.tangem.core.ui.ds2.topnavigation.collapsing
 
 import androidx.compose.animation.core.*
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -18,9 +18,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.ds.topbar.collapsing.entity.TangemCollapsingAppBarState
-import com.tangem.core.ui.ds.topbar.collapsing.entity.TopBarScrollDirection
-import com.tangem.core.ui.ds.topbar.collapsing.entity.rememberTangemCollapsingAppBarState
+import com.tangem.core.ui.ds2.topnavigation.collapsing.entity.TangemCollapsingAppBarState
+import com.tangem.core.ui.ds2.topnavigation.collapsing.entity.TopBarScrollDirection
+import com.tangem.core.ui.ds2.topnavigation.collapsing.entity.rememberTangemCollapsingAppBarState
 import com.tangem.core.ui.haptic.TangemHapticEffect
 import com.tangem.core.ui.res.LocalHapticManager
 import com.tangem.core.ui.utils.toPx

@@ -1,4 +1,4 @@
-package com.tangem.core.ui.ds.topbar.collapsing.entity
+package com.tangem.core.ui.ds2.topnavigation.collapsing.entity
 
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
@@ -12,7 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.tangem.core.ui.ds.topbar.collapsing.entity.TangemCollapsingAppBarState.Companion.Saver
+import com.tangem.core.ui.ds2.topnavigation.collapsing.entity.TangemCollapsingAppBarState.Companion.Saver
 import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min

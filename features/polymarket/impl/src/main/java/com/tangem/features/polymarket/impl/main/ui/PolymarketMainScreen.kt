@@ -54,10 +54,10 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
 import com.tangem.core.ui.components.haze.ProvideHaze
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingAppBarBehavior
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingTopBar
-import com.tangem.core.ui.ds.topbar.collapsing.entity.TangemCollapsingAppBarState
-import com.tangem.core.ui.ds.topbar.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
+import com.tangem.core.ui.ds2.topnavigation.collapsing.TangemCollapsingAppBarBehavior
+import com.tangem.core.ui.ds2.topnavigation.collapsing.Collapsing
+import com.tangem.core.ui.ds2.topnavigation.collapsing.entity.TangemCollapsingAppBarState
+import com.tangem.core.ui.ds2.topnavigation.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
@@ -300,7 +300,7 @@ private fun CollapsingFeed(
     val hasSubcategories = state.subcategories.isNotEmpty()
     val tabHeight = if (hasTabs) TabBandHeight + if (hasSubcategories) SubcategoryTabBandHeight else 0.dp else 0.dp
     Box(Modifier.fillMaxSize().nestedScroll(headerBehavior.nestedScrollConnection)) {
-        TangemCollapsingTopBar(
+        TangemTopNavigation.Collapsing(
             state = headerState,
             collapsingPart = {
                 PolymarketMainHeader(

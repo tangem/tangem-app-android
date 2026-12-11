@@ -116,7 +116,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     /**
      * Collapses the collapsing header via a touch-based swipe so that items near the bottom
      * of the lazy list fall within screen bounds before programmatic childWith scroll.
-     * Required because TangemCollapsingTopBar places the body at y=collapsingHeight, which
+     * Required because TangemTopNavigation.Collapsing places the body at y=collapsingHeight, which
      * pushes lower list items off-screen when the header is expanded.
      */
     fun collapseHeader() {
