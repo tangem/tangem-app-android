@@ -58,8 +58,10 @@ dependencies {
     ksp(deps.hilt.compiler)
 
     /** Other */
+    implementation(deps.androidx.annotation)
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.immutable.collections)
 
     /** Tests */
     testImplementation(projects.test.core)

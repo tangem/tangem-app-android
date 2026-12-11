@@ -27,4 +27,5 @@ dependencies {
     implementation(deps.okHttp)
     implementation(deps.retrofit)
     implementation(deps.jodatime)
+    testImplementation(deps.okio)
 }

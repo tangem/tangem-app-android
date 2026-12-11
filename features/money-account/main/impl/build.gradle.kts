@@ -49,6 +49,7 @@ dependencies {
     implementation(deps.compose.ui.tooling)
 
     /** Other */
+    implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
     implementation(deps.decompose)
     implementation(deps.decompose.ext.compose)

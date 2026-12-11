@@ -83,6 +83,7 @@ dependencies {
     implementation(deps.kotlin.immutable.collections)
     implementation(deps.kotlin.serialization.core)
     implementation(deps.haze)
+    implementation(deps.jodatime)
 
     /** Tangem libraries */
     implementation(tangemDeps.hot.core)

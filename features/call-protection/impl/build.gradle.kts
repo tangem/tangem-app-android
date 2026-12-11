@@ -37,6 +37,7 @@ dependencies {
     implementation(deps.kotlin.coroutines)
     implementation(deps.lifecycle.compose)
 
+    implementation(deps.androidx.annotation)
     implementation(deps.arrow.core)
     implementation(deps.hilt.android)
     ksp(deps.hilt.compiler)
