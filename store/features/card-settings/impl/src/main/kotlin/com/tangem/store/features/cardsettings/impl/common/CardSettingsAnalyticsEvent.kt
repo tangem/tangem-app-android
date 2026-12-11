@@ -40,7 +40,6 @@ internal sealed class CardSettingsAnalyticsEvent(
     )
 
     class UserCodeChanged : CardSettingsAnalyticsEvent("User Code Changed")
-    class NewAccessCodeScreenOpened : CardSettingsAnalyticsEvent("New Access Code Screen Opened")
     class ButtonChangeSecurityMode : CardSettingsAnalyticsEvent("Button - Change Security Mode")
 
     class ButtonChangeUserCode(type: UserCode) : CardSettingsAnalyticsEvent(
