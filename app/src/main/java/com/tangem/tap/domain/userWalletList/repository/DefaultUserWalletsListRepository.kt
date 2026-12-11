@@ -109,6 +109,8 @@ internal class DefaultUserWalletsListRepository(
                         .map { wallets.updateWith(it) }
                 }
                 .doOnSuccess { loadedWallets ->
+                    // Before publishing: a save racing the backfill must not take the first-wallet slot
+                    loadedWallets.firstOrNull { it is UserWallet.Hot }?.let { rememberFirstMobileWallet(it.walletId) }
                     val selectedUserWalletId = selectedUserWalletRepository.get()
                     val initialSelection = loadedWallets.firstOrNull { it.walletId == selectedUserWalletId }
                         ?: loadedWallets.firstOrNull()?.also {
@@ -116,8 +118,6 @@ internal class DefaultUserWalletsListRepository(
                         }
                     setSelectedUserWallet(initialSelection)
                     userWallets.value = loadedWallets
-                    // Mobile wallets saved before the first one was tracked
-                    loadedWallets.firstOrNull { it is UserWallet.Hot }?.let { rememberFirstMobileWallet(it.walletId) }
                 }
         }
     }
