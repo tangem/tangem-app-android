@@ -123,7 +123,7 @@ internal fun MarketsTooltip(
 
 @Composable
 internal fun MarketsTooltipContent(onCloseClick: () -> Unit, modifier: Modifier = Modifier) {
-    val backgroundColor = TangemTheme.colors3.bg.tertiary
+    val backgroundColor = TangemTheme.colors3.bg.secondary
     val tipDpSize = DpSize(width = 20.dp, height = 8.dp)
     val tooltipShape = remember(tipDpSize) { TooltipShape(cornerRadius = 16.dp, tipSize = tipDpSize) }
 
