@@ -28,12 +28,14 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.vault.impl.supplier.FakeEarnVaultRepository.PositionsUpdate
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory.createPosition
+import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
 import com.tangem.test.core.TestFlowProducerTools
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -49,6 +51,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -71,11 +74,13 @@ internal class DefaultVaultProducerTest {
     private val ethStatus = MutableStateFlow(verified(eth.network, ADDRESS, StatusSource.ACTUAL))
     private val polStatus = MutableStateFlow(verified(pol.network, OTHER_ADDRESS, StatusSource.ACTUAL))
     private var repository = FakeEarnVaultRepository()
+    private var depositLocks = VaultDepositLocks()
 
     @BeforeEach
     fun setUp() {
         clearMocks(accountListSupplier, networkStatusSupplier, quoteStatusSupplier, getUserWallet, toggles)
         repository = FakeEarnVaultRepository().apply { markets.value = listOf(ethMarket) }
+        depositLocks = VaultDepositLocks()
         accountCurrencies.value = listOf(eth)
         ethStatus.value = verified(eth.network, ADDRESS, StatusSource.ACTUAL)
         polStatus.value = verified(pol.network, OTHER_ADDRESS, StatusSource.ACTUAL)
@@ -183,6 +188,40 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Unknown(last = null), StatusSource.ONLY_CACHE))
+    }
+
+    @Test
+    fun `GIVEN deposit sent from the app WHEN produce THEN its lock reaches the market of the address`() = runTest {
+        // Arrange
+        val position = createPosition()
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+        val sentAt = Instant.parse("2026-12-11T11:00:00Z")
+        lockDeposit(owner = ADDRESS, sentAt = sentAt)
+        val lockedUntil = sentAt + 1.hours
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ACTUAL }
+
+        // Assert
+        val expected = ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ACTUAL)
+        val key = VaultMarketKey(eth.id, ethMarket.id.vaultId)
+        assertThat(actual).isEqualTo(
+            expected.copy(markets = mapOf(key to expected.markets.getValue(key).copy(depositLockedUntil = lockedUntil))),
+        )
+    }
+
+    @Test
+    fun `GIVEN deposit lock of another address WHEN produce THEN the market carries no deposit lock`() = runTest {
+        // Arrange
+        val position = createPosition()
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+        lockDeposit(owner = OTHER_ADDRESS, sentAt = Instant.parse("2026-12-11T11:00:00Z"))
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ACTUAL }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Loaded(position), StatusSource.ACTUAL))
     }
 
     @Test
@@ -645,6 +684,7 @@ internal class DefaultVaultProducerTest {
         quoteStatusSupplier = quoteStatusSupplier,
         repository = repository,
         matcher = VaultMarketMatcher(),
+        depositLocks = depositLocks,
         dispatchers = createTestingCoroutineDispatcherProvider(),
     )
 
@@ -673,6 +713,14 @@ internal class DefaultVaultProducerTest {
         rawCurrencyId = rawCurrencyId,
         value = mockk<QuoteStatus.Data> { every { fiatRate } returns FIAT_RATE },
     )
+
+    private fun lockDeposit(owner: String, sentAt: Instant) {
+        depositLocks.lockDeposit(
+            batch = VaultBatchTestFactory.createVerifiedDeposit(owner = owner, market = ethMarket.copy(unitLock = 1.hours)),
+            sentAt = sentAt,
+            txHash = "0xdeposit",
+        )
+    }
 
     private companion object {
         const val ADDRESS = "0xAbCd000000000000000000000000000000000001"

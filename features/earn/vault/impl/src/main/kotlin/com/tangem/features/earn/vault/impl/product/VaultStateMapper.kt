@@ -23,6 +23,7 @@ import com.tangem.features.earn.vault.impl.rate.projection
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
 import com.tangem.features.earn.vault.impl.supplier.lastKnown
+import com.tangem.features.earn.vault.impl.supplier.unitsLockedUntil
 import com.tangem.utils.time.CurrentTimeProvider
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
@@ -131,7 +132,7 @@ internal fun depositBlockOf(state: VaultMarketState): EarnBlock? = when {
 }
 
 internal fun withdrawBlockOf(state: VaultMarketState, now: Instant): EarnBlock? {
-    val lockedUntil = state.position.lastKnown()?.unitsLockedUntil?.takeIf { it > now }
+    val lockedUntil = state.unitsLockedUntil?.takeIf { it > now }
     return when {
         state.hasPendingTx -> PENDING_BLOCK
         !state.market.isWithdrawalsEnabled -> WITHDRAWALS_PAUSED_BLOCK

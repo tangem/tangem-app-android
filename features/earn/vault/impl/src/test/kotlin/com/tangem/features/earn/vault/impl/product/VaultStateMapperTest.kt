@@ -282,6 +282,33 @@ internal class VaultStateMapperTest {
         }
 
         @Test
+        fun `GIVEN deposit lock not counted by the backend yet WHEN map THEN withdraw is blocked until it ends`() {
+            // Arrange
+            val market = baseMarket()
+            val lockedUntil = NOW + 2.hours
+            val position = basePosition(unitsLockedUntil = NOW - 3.hours)
+            val state = loadedState(market, position).copy(depositLockedUntil = lockedUntil)
+
+            // Act
+            val actual = mapper.map(state = state)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                expectedReady(
+                    primary = addFunds(),
+                    secondary = listOf(
+                        EarnActionItem(
+                            action = Withdraw(isGaslessAllowed = true),
+                            block = EarnBlock(reason = UNITS_LOCKED, until = lockedUntil),
+                        ),
+                    ),
+                    position = expectedPosition(position),
+                    footerNotice = timeLeft("2h"),
+                ),
+            )
+        }
+
+        @Test
         fun `GIVEN units lock in the past WHEN map THEN withdraw is available`() {
             // Arrange
             val market = baseMarket()

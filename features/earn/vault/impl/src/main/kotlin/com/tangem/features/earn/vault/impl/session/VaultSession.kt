@@ -58,6 +58,7 @@ import com.tangem.features.earn.vault.impl.product.vaultHowItWorks
 import com.tangem.features.earn.vault.impl.product.vaultMarketKey
 import com.tangem.features.earn.vault.impl.product.vaultName
 import com.tangem.features.earn.vault.impl.product.withdrawBlockOf
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLocks
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
@@ -100,6 +101,7 @@ internal class VaultSession @AssistedInject constructor(
     private val sentResults: VaultSentResults,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val usdValuation: EarnUsdValuation,
+    private val depositLocks: VaultDepositLocks,
     timeProvider: CurrentTimeProvider,
 ) : EarnSession {
 
@@ -171,6 +173,8 @@ internal class VaultSession @AssistedInject constructor(
         ensure(toggles.isGauntletVaultEnabled) { EarnSessionError.Failed() }
         refreshBeforeWithdrawal(action)
         val state = ensureNotNull(currentState()) { EarnSessionError.Failed() }
+        // The product may have offered Withdraw before the refresh brought the lock: without this the fee never loads
+        if (action is Withdraw) withdrawBlockOf(state, preparations.now())?.let { raise(it.toRejection()) }
         val max = when (action) {
             is Deposit -> state.balance
             is Withdraw -> state.position.lastKnown()?.balance
@@ -384,6 +388,8 @@ internal class VaultSession @AssistedInject constructor(
             return
         }
 
+        val batch = plan.batch
+        if (batch is VerifiedVaultBatch.Deposit) depositLocks.lockDeposit(batch, preparations.now(), hash)
         val ref = refOf(hash, tx)
         if (isFinalResult) finalResultHashes += hash
         plan.withdrawal?.let { sentWithdrawals[hash] = it }

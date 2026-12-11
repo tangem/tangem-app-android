@@ -14,6 +14,10 @@ import com.tangem.domain.earn.vault.models.EarnVaultTransactionType
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.vault.impl.supplier.FakeEarnVaultRepository
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLock
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLocks
+import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -27,7 +31,8 @@ import kotlin.time.Duration.Companion.seconds
 internal class VaultTxTrackingTest {
 
     private val repository = FakeEarnVaultRepository()
-    private val tracking = VaultTxTracking(repository)
+    private val depositLocks = VaultDepositLocks()
+    private val tracking = VaultTxTracking(repository, depositLocks)
     private val currency = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum)
 
     private val target = VaultTrackTarget(
@@ -141,6 +146,52 @@ internal class VaultTxTrackingTest {
             advanceTimeBy(30.minutes + 1.seconds)
             awaitComplete()
         }
+    }
+
+    @Test
+    fun `GIVEN locked deposit WHEN tracking reaches FAILED THEN the lock is released`() = runTest {
+        // Arrange
+        lockDeposit()
+        val failed = transaction(EarnVaultTransactionStatus.FAILED)
+        repository.transactions = listOf(failed)
+
+        // Act
+        tracking.track(target).test {
+            assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
+            assertThat(awaitItem()).isEqualTo(failed.toTxStatus(currency, target.context))
+            awaitComplete()
+        }
+
+        // Assert
+        assertThat(depositLocks.locks.value).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN locked deposit WHEN tracking reaches COMPLETED THEN the lock stays`() = runTest {
+        // Arrange
+        lockDeposit()
+        val locked = depositLocks.locks.value
+        val completed = transaction(EarnVaultTransactionStatus.COMPLETED)
+        repository.transactions = listOf(completed)
+
+        // Act
+        tracking.track(target).test {
+            assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
+            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency, target.context))
+            awaitComplete()
+        }
+
+        // Assert
+        assertThat(depositLocks.locks.value).isEqualTo(locked)
+    }
+
+    private fun lockDeposit() {
+        val market = VaultBatchTestFactory.createMarket().copy(unitLock = 1.hours)
+        depositLocks.lockDeposit(
+            batch = VaultBatchTestFactory.createVerifiedDeposit(owner = "0xabc", market = market),
+            sentAt = Instant.fromEpochSeconds(1_900_000_000),
+            txHash = "0xhash",
+        )
     }
 
     private fun transaction(

@@ -850,6 +850,20 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
     }
 
     @Test
+    fun `GIVEN deposit lock after the refresh WHEN withdraw max amount THEN rejected with the lock text`() = runTest {
+        // Arrange
+        givenState(withdrawState.copy(depositLockedUntil = now + 1.hours))
+
+        // Act
+        val actual = createSession().maxAmount(withdraw)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            Either.Left(EarnSessionError.Rejected(resourceReference(R.string.earn_vault_units_locked))),
+        )
+    }
+
+    @Test
     fun `GIVEN refresh fails WHEN withdraw max amount THEN last known balance`() = runTest {
         // Arrange
         givenState(withdrawState)

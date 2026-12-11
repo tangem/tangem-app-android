@@ -26,6 +26,7 @@ import com.tangem.features.earn.product.api.session.EarnAmount
 import com.tangem.features.earn.product.api.session.EarnFeeSelection
 import com.tangem.features.earn.vault.impl.product.VaultMinDeposit
 import com.tangem.features.earn.vault.impl.product.vaultOfferId
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLocks
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
@@ -78,6 +79,7 @@ internal abstract class VaultSessionTestBase {
     protected val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase = mockk()
     protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     protected val usdValuation: EarnUsdValuation = mockk()
+    protected var depositLocks = VaultDepositLocks()
     protected val accountName = AccountName.DefaultMain.toUM().value
 
     private var nowMillis = NOW_MILLIS
@@ -119,6 +121,7 @@ internal abstract class VaultSessionTestBase {
             usdValuation,
         )
         nowMillis = NOW_MILLIS
+        depositLocks = VaultDepositLocks()
         coEvery { usdValuation.bucket(any(), any()) } returns null
         every { toggles.isGauntletVaultEnabled } returns true
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(userWallet.walletId, currency) } returns None
@@ -146,6 +149,7 @@ internal abstract class VaultSessionTestBase {
         sentResults = VaultSentResults(getAccountCurrencyStatusUseCase),
         analyticsEventHandler = analyticsEventHandler,
         usdValuation = usdValuation,
+        depositLocks = depositLocks,
         timeProvider = timeProvider,
     )
 
