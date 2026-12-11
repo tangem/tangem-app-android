@@ -324,6 +324,16 @@ fun countMoneyAccountNetworkFeeEstimates(): Int =
         body.contains(ESTIMATE_GAS_METHOD) && body.contains(MONEY_ACCOUNT_ADDRESS_HEX, ignoreCase = true)
     }
 
+fun countPolygonUsdcTransfersToMoneyAccount(): Int {
+    val transferCallData =
+        ERC20_TRANSFER_SELECTOR.removePrefix("0x") + MONEY_ACCOUNT_ADDRESS_HEX.padStart(ABI_WORD_HEX_LENGTH, '0')
+    return findWireMockRequestBodiesByPathPattern("POST", POLYGON_RPC_PATH_PATTERN).count { body ->
+        body.contains(SEND_RAW_TRANSACTION_METHOD) &&
+            body.contains(POLYGON_USDC_CONTRACT.removePrefix("0x"), ignoreCase = true) &&
+            body.contains(transferCallData, ignoreCase = true)
+    }
+}
+
 fun BaseTestCase.openMoneyAccountBankDetails() {
     openMoneyAccountAddFunds()
     step("Click on 'From a bank account' option") {
@@ -586,6 +596,7 @@ private const val ORDER_ENDPOINT = "/bff-v2/v1/order"
 private const val BANK_OFFRAMP_ROUTE_ENDPOINT = "/bff-v2/v1/account/bank-offramp/route"
 private const val POLYGON_RPC_PATH_PATTERN = "/polygon/?"
 private const val ESTIMATE_GAS_METHOD = "eth_estimateGas"
+private const val SEND_RAW_TRANSACTION_METHOD = "eth_sendRawTransaction"
 const val MONEY_ACCOUNT_ADDRESS_HEX = "5aab90356b4cd7fb64f7f70dc6fe063a7b52f011"
 private const val GASLESS_SIGN_ENDPOINT_PATTERN = "/gasless/api/v[12]/transaction/sign"
 private const val IDEMPOTENCY_KEY_HEADER = "X-Idempotency-Key"

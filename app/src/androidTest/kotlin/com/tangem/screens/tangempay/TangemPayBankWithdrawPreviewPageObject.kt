@@ -46,6 +46,12 @@ class TangemPayBankWithdrawPreviewPageObject(semanticsProvider: SemanticsNodeInt
         sendButton(total).delegate.perform(SendButtonAction.DOUBLE_CLICK) { performTouchInput { doubleClick() } }
     }
 
+    fun amountCardSource(accountName: String): KNode = child {
+        hasTestTag(TangemPayTestTags.BANK_WITHDRAW_PREVIEW_AMOUNT_CARD)
+        hasAnyDescendant(withText(accountName))
+        useUnmergedTree = true
+    }
+
     fun amountCard(amount: String, balance: String): KNode = child {
         hasTestTag(TangemPayTestTags.BANK_WITHDRAW_PREVIEW_AMOUNT_CARD)
         hasAnyDescendant(withText(amount))

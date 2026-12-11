@@ -651,6 +651,8 @@ class TangemPayTariffPlansTest : BaseTestCase() {
     @DisplayName("Tangem Pay: plan details stay reachable while a transition is in progress")
     @Test
     fun planDetailsDuringActiveTransitionTest() {
+        val changingPlanSubtitle = getResourceString(CoreResR.string.tangempay_changing_plan)
+
         setupHooks(additionalBeforeSection = { setTangemPayVerifiedOnboardingScenarios() }).run {
             openTangemPayVerifiedFromActionRequiredTile()
             openTangemPaySelectPlanFromVerified()
@@ -676,14 +678,14 @@ class TangemPayTariffPlansTest : BaseTestCase() {
             step("Click on 'More' button") {
                 onTangemPayMainScreen { moreActionsButton.performClick() }
             }
-            step("Assert 'Change plan' menu item is displayed") {
-                awaitSuccess { onTangemPayMainScreen { changePlanMenuItem.assertIsDisplayed() } }
+            step("Assert 'Change plan' menu item with '$changingPlanSubtitle' subtitle is displayed") {
+                awaitSuccess { onTangemPayMainScreen { changePlanMenuItemWhileChanging.assertIsDisplayed() } }
             }
             step("Assert 'Change plan' menu item is clickable") {
-                onTangemPayMainScreen { changePlanMenuItem.assertHasClickAction() }
+                onTangemPayMainScreen { changePlanMenuItemWhileChanging.assertIsEnabled() }
             }
             step("Click on 'Change plan' menu item") {
-                onTangemPayMainScreen { changePlanMenuItem.performClick() }
+                onTangemPayMainScreen { changePlanMenuItemWhileChanging.performClick() }
             }
             step("Assert 'Current plan' screen is displayed") {
                 awaitSuccess { onTangemPayCurrentPlanScreen { screen.assertIsDisplayed() } }
