@@ -32,6 +32,8 @@ import com.tangem.features.earn.vault.impl.product.VaultDurationFormat
 import com.tangem.features.earn.vault.impl.product.VaultTexts
 import com.tangem.features.earn.vault.impl.product.vaultHowItWorks
 import com.tangem.features.earn.vault.impl.rate.displayedRate
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLock
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLockKey
 import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.createStepTransaction
@@ -50,6 +52,7 @@ import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Nested
@@ -350,6 +353,46 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             }
             verify(exactly = 2) { analyticsEventHandler.send(any()) }
         }
+
+    @Test
+    fun `GIVEN market with unit lock WHEN deposit sent THEN units locked from the send`() = runTest {
+        // Arrange
+        val lockedBatch = batch.copy(market = state.market.copy(unitLock = 1.hours))
+        coEvery { transactions.prepareDeposit(userWallet, any(), any()) } returns Either.Right(lockedBatch)
+        every { transactions.build(lockedBatch, any()) } returns Either.Right(steps)
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, lockedBatch, steps) } returns Either.Right(
+            listOf(VaultSentTransaction(type = EarnVaultStepType.DEPOSIT, txHash = "0xdeposit")),
+        )
+
+        // Act
+        session.execute(verified).toList()
+
+        // Assert
+        val expected = mapOf(
+            VaultDepositLockKey(state.market.id, state.address.orEmpty()) to setOf(
+                VaultDepositLock(until = Instant.fromEpochMilliseconds(NOW_MILLIS) + 1.hours, txHash = "0xdeposit"),
+            ),
+        )
+        assertThat(depositLocks.locks.value).isEqualTo(expected)
+    }
+
+    @Test
+    fun `GIVEN market without unit lock WHEN deposit sent THEN nothing locked`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, batch, steps) } returns Either.Right(
+            listOf(VaultSentTransaction(type = EarnVaultStepType.DEPOSIT, txHash = "0xdeposit")),
+        )
+
+        // Act
+        session.execute(verified).toList()
+
+        // Assert
+        assertThat(depositLocks.locks.value).isEmpty()
+    }
 
     @Test
     fun `GIVEN the user declines signing WHEN execute THEN only Sign Cancelled goes out`() = runTest {

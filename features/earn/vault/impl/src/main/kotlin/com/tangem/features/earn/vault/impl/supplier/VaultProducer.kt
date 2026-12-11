@@ -73,6 +73,7 @@ internal class DefaultVaultProducer @AssistedInject constructor(
     private val quoteStatusSupplier: SingleQuoteStatusSupplier,
     private val repository: EarnVaultRepository,
     private val matcher: VaultMarketMatcher,
+    private val depositLocks: VaultDepositLocks,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : VaultProducer {
 
@@ -138,8 +139,11 @@ internal class DefaultVaultProducer @AssistedInject constructor(
         val networkFlows = matches.groupBy { it.currency.network }.map { (network, group) ->
             networkStates(network, group)
         }
-        return combine(networkFlows) { groups ->
-            val (delisted, listed) = groups.flatMap { it }.partition { (match, _) -> match.isDelisted }
+        val states = combine(networkFlows) { groups -> groups.flatMap { it } }
+        return combine(states, depositLocks.locks) { matched, locks ->
+            val (delisted, listed) = matched
+                .map { (match, state) -> match to state.withDepositLock(locks) }
+                .partition { (match, _) -> match.isDelisted }
             val listedStates = listed.map { (_, state) -> state }
             VaultSnapshot(
                 markets = listedStates.associateBy(VaultMarketState::key),
@@ -287,6 +291,11 @@ internal class DefaultVaultProducer @AssistedInject constructor(
 }
 
 private fun VaultMarketState.key() = VaultMarketKey(currency.id, market.id.vaultId)
+
+private fun VaultMarketState.withDepositLock(locks: Map<VaultDepositLockKey, Set<VaultDepositLock>>): VaultMarketState {
+    val keyLocks = address?.let { owner -> locks[VaultDepositLockKey(market.id, owner)] }
+    return copy(depositLockedUntil = keyLocks?.maxOfOrNull(VaultDepositLock::until))
+}
 
 /** A delisted market leaves the snapshot once the backend reports no position there */
 private fun VaultPositionState.mayHoldMoney(): Boolean = this is VaultPositionState.Loading || lastKnown() != null

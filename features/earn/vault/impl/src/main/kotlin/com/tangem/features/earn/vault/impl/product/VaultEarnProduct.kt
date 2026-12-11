@@ -39,7 +39,7 @@ import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
 import com.tangem.features.earn.vault.impl.supplier.VaultSupplier
-import com.tangem.features.earn.vault.impl.supplier.lastKnown
+import com.tangem.features.earn.vault.impl.supplier.unitsLockedUntil
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -148,7 +148,7 @@ internal class VaultEarnProduct @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun lockTicksOf(lookups: Flow<MarketLookup>): Flow<Unit> = lookups
-        .map { (it as? MarketLookup.Done)?.state?.position?.lastKnown()?.unitsLockedUntil }
+        .map { (it as? MarketLookup.Done)?.state?.unitsLockedUntil }
         .distinctUntilChanged()
         .flatMapLatest(lockTicks::of)
 
