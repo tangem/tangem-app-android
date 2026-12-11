@@ -120,6 +120,38 @@ internal class DefaultVaultProducerTest {
     }
 
     @Test
+    fun `GIVEN no network and a held market WHEN produce THEN the held position shows on the stale market`() = runTest {
+        // Arrange
+        repository.markets.value = null
+        repository.marketsError = EarnVaultError.VaultUnavailable
+        repository.heldMarkets.value = listOf(ethMarket)
+        val held = createPosition().copy(isStale = true, isEarnedStale = true)
+        repository.heldPositions = mapOf(ADDRESS to positions(held))
+        repository.positionsError = EarnVaultError.VaultUnavailable
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ONLY_CACHE }
+
+        // Assert
+        val expected = ethSnapshot(VaultPositionState.Unknown(last = held), StatusSource.ONLY_CACHE)
+        val staleMarket = expected.markets.mapValues { (_, state) -> state.copy(market = ethMarket.copy(isStale = true)) }
+        assertThat(actual).isEqualTo(expected.copy(markets = staleMarket))
+    }
+
+    @Test
+    fun `GIVEN no network and nothing held WHEN produce THEN Failed`() = runTest {
+        // Arrange
+        repository.markets.value = null
+        repository.marketsError = EarnVaultError.VaultUnavailable
+
+        // Act
+        val actual = createProducer().produce().first { it != VaultSnapshot.Loading }
+
+        // Assert
+        assertThat(actual).isEqualTo(VaultSnapshot.Failed)
+    }
+
+    @Test
     fun `GIVEN markets never read WHEN produce THEN reads them once`() = runTest {
         // Arrange
         repository.markets.value = null
@@ -360,6 +392,20 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(repository.positionUpdates).hasSize(2)
+    }
+
+    @Test
+    fun `GIVEN position held on disk and no network WHEN produce THEN Unknown with the held position`() = runTest {
+        // Arrange
+        val held = createPosition().copy(isStale = true, isEarnedStale = true)
+        repository.heldPositions = mapOf(ADDRESS to positions(held))
+        repository.positionsError = EarnVaultError.VaultUnavailable
+
+        // Act
+        val actual = createProducer().produce().first { it.source == StatusSource.ONLY_CACHE }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Unknown(last = held), StatusSource.ONLY_CACHE))
     }
 
     @Test

@@ -112,6 +112,20 @@ internal class DefaultEarnVaultRepository @Inject constructor(
         return positions.get().map { stored -> stored[key]?.positions }.distinctUntilChanged { old, new -> old === new }
     }
 
+    override suspend fun restoreHeldPositions(userWalletId: UserWalletId, networkId: String, address: String) {
+        withContext(dispatchers.io) {
+            val key = positionsKey(networkId, address)
+            positionsLocks.getOrPut(key, ::Mutex).withLock {
+                if (positions.get().value[key] != null) return@withLock
+                val held = heldPositionsStore.get(userWalletId, key) ?: return@withLock
+                val listed = markets.getSyncOrNull().orEmpty()
+                val restored = restorePositions(held, listed + delistedMarketsOf(held, listed))
+                val stale = restored.copy(items = restored.items.map(EarnVaultPosition::markedStale))
+                positions.update { all -> all + (key to StoredPositions(stale, readAt = null, held = held)) }
+            }
+        }
+    }
+
     override fun heldMarketsFlow(userWalletId: UserWalletId): Flow<List<EarnVaultMarket>> =
         heldPositionsStore.marketsFlow(userWalletId).map { dtos -> dtos.mapNotNull(::convertMarketOrNull) }
 
@@ -395,7 +409,8 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     /** Not a data class: two reads of equal positions must stay distinct for [positionsFlow] to emit both */
     private class StoredPositions(
         val positions: EarnVaultPositions,
-        val readAt: Long,
+        /** Null for positions restored from disk: they were not read by this process */
+        val readAt: Long?,
         val held: EarnVaultHeldPositionsDto,
     )
 
@@ -415,8 +430,10 @@ private fun EarnVaultPositions.keepingLastKnown(previous: EarnVaultPositions?): 
     val read = items.mapTo(mutableSetOf()) { it.marketId }
     val lastKnown = previous?.items.orEmpty()
         .filter { it.marketId in unavailable && it.marketId !in read }
-        .map { it.copy(isStale = true, isEarnedStale = true) }
+        .map(EarnVaultPosition::markedStale)
     return if (lastKnown.isEmpty()) this else copy(items = items + lastKnown)
 }
+
+private fun EarnVaultPosition.markedStale() = copy(isStale = true, isEarnedStale = true)
 
 internal data class PositionsKey(val networkId: String, val address: String)

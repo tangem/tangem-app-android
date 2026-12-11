@@ -101,7 +101,14 @@ internal class DefaultVaultProducer @AssistedInject constructor(
             .distinctUntilChanged()
 
         val markets = combine(marketsRead(), repository.heldMarketsFlow(params.userWalletId)) { read, held ->
-            if (read is MarketsRead.Loaded) read.copy(delisted = delistedOf(read.markets, held)) else read
+            when {
+                read is MarketsRead.Loaded -> read.copy(delisted = delistedOf(read.markets, held))
+                // Without network the list is never read: the markets the wallet held money in still show it, stale
+                read is MarketsRead.Failed && held.isNotEmpty() -> MarketsRead.Loaded(
+                    held.map { it.copy(isStale = true) },
+                )
+                else -> read
+            }
         }.distinctUntilChanged()
 
         return combine(currencies, markets) { walletCurrencies, read -> walletCurrencies to read }
@@ -192,6 +199,7 @@ internal class DefaultVaultProducer @AssistedInject constructor(
                 val positions = repository.positionsFlow(network.rawId, address)
                 val failure = MutableStateFlow<FailedRead?>(null)
                 launch {
+                    repository.restoreHeldPositions(params.userWalletId, network.rawId, address)
                     values.filter { it.isSettledRead() }.collect {
                         val storedBefore = positions.first()
                         failure.value = repository

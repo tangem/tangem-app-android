@@ -34,6 +34,7 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     var marketsGate: CompletableDeferred<Unit>? = null
     var positionsOnUpdate: Map<String, EarnVaultPositions> = emptyMap()
     var positionsError: EarnVaultError? = null
+    var heldPositions: Map<String, EarnVaultPositions> = emptyMap()
     var apyHistory: Either<EarnVaultError, EarnVaultApyHistory>? = null
     var transactions: List<EarnVaultTransaction> = emptyList()
     var findError: EarnVaultError? = null
@@ -55,6 +56,11 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
 
     override fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?> =
         positions.map { it[key(networkId, address)]?.positions }.distinctUntilChanged { old, new -> old === new }
+
+    override suspend fun restoreHeldPositions(userWalletId: UserWalletId, networkId: String, address: String) {
+        if (positions.value[key(networkId, address)] != null) return
+        heldPositions[address]?.let { held -> storePositions(networkId, address, held) }
+    }
 
     override fun heldMarketsFlow(userWalletId: UserWalletId): Flow<List<EarnVaultMarket>> = heldMarkets
 
