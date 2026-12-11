@@ -10,9 +10,10 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Keeps the CSV reports in a folder of their own in the cache of the app. The app's `FileProvider` shares the whole
- * cache already, so a report can be handed to other apps as it is. The system may clear the cache, and a report can be
- * made again from what is loaded.
+ * Keeps the CSV reports in a folder of their own in the private files of the app, not in its cache: the system clears
+ * the cache by itself, and a report that vanished would leave the stored state saying the export is completed. The
+ * folder is shared through the `FileProvider` of the app (`provider_paths.xml`), so a report can be handed to other apps
+ * as it is. A report is removed with the export that made it.
  *
  * The files are written on the calling thread, so call it off the main one.
  */
@@ -20,7 +21,7 @@ internal class CsvHistoryReportStore @Inject constructor(
     @ApplicationContext private val applicationContext: Context,
 ) {
 
-    private val reportsDir get() = File(applicationContext.cacheDir, REPORTS_DIR_NAME)
+    private val reportsDir get() = File(applicationContext.filesDir, REPORTS_DIR_NAME)
 
     /**
      * Creates an empty report named after the wallet and the moment its history was dumped:

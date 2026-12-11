@@ -15,7 +15,7 @@ interface CsvHistoryLoadManager {
 
     /**
      * Where the loading stands. The completed state carries the report file. The state is kept when the app is closed or
-     * killed, and a completed one is dropped when the system cleared the report file
+     * killed, and a completed one is dropped when its report file is gone
      */
     val state: Flow<CsvHistoryLoadState>
 

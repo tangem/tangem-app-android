@@ -19,8 +19,8 @@ import javax.inject.Inject
  * failure, one that was completed shows its report. There is one export at a time, so there is one record, replaced as
  * a whole. A record that cannot be decoded reads as absent.
  *
- * What was loaded is in the databases of the loaders; this is only the state. A completed report lives in the cache of
- * the app, which the system may clear: a completed export whose file is gone reads as not started.
+ * What was loaded is in the databases of the loaders; this is only the state. A completed report lives in the private
+ * files of the app: a completed export whose file is gone reads as not started.
  */
 internal class CsvHistoryStateStore @Inject constructor(
     private val appPreferencesStore: AppPreferencesStore,

@@ -16,7 +16,7 @@ internal class ExportHistoryItemBuilderTest {
 
     private val wallet = UserWalletId("0102030405060708")
     private val otherWallet = UserWalletId("0807060504030201")
-    private val report = File("/cache/csv_history_reports/Main wallet_2026-11-27_14-30-05.csv")
+    private val report = File("/files/csv_history_reports/Main wallet_2026-11-27_14-30-05.csv")
 
     private var exportClicks = 0
     private val sharedFiles = mutableListOf<File>()

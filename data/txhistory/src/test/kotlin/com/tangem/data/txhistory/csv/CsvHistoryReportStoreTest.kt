@@ -16,11 +16,11 @@ import java.time.Instant
 internal class CsvHistoryReportStoreTest {
 
     @TempDir
-    lateinit var cacheDir: File
+    lateinit var filesDir: File
 
     private val store by lazy {
         CsvHistoryReportStore(
-            applicationContext = mockk<Context> { every { cacheDir } returns this@CsvHistoryReportStoreTest.cacheDir },
+            applicationContext = mockk<Context> { every { filesDir } returns this@CsvHistoryReportStoreTest.filesDir },
         )
     }
 
@@ -30,7 +30,7 @@ internal class CsvHistoryReportStoreTest {
         val actual = store.create(walletName = "Main wallet", createdAtMillis = DUMP_MILLIS)
 
         // Assert
-        assertThat(actual).isEqualTo(File(File(cacheDir, "csv_history_reports"), "Main wallet_2026-11-27_14-30-05.csv"))
+        assertThat(actual).isEqualTo(File(File(filesDir, "csv_history_reports"), "Main wallet_2026-11-27_14-30-05.csv"))
         assertThat(actual.isFile).isTrue()
         assertThat(actual.length()).isEqualTo(0L)
     }
@@ -79,7 +79,7 @@ internal class CsvHistoryReportStoreTest {
         store.clear()
 
         // Assert
-        assertThat(File(cacheDir, "csv_history_reports").exists()).isFalse()
+        assertThat(File(filesDir, "csv_history_reports").exists()).isFalse()
     }
 
     @Test
