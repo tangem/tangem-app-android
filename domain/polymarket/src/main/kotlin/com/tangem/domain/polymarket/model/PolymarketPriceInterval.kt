@@ -22,9 +22,44 @@ enum class PolymarketPriceInterval(val duration: Duration?) {
         val fidelityMinutes = interval.fidelityMinutes(age)
         if (this != MAX) return intervalQuery(interval, fidelityMinutes)
 
+        return maxHistoryQuery(
+            start = start,
+            lifetime = lifetime,
+            now = now,
+            fidelityMinutes = fidelityMinutes,
+        )
+    }
+
+    private fun maxHistoryQuery(
+        start: Instant,
+        lifetime: PolymarketMarketLifetime,
+        now: Instant,
+        fidelityMinutes: Int,
+    ): PolymarketPriceHistoryQuery {
+        val openSpan = Duration.between(start, now)
         val closedAt = (lifetime.status as? PolymarketMarketLifetime.Status.Closed)?.closedAt
-        val end = closedAt?.takeIf { it > start && Duration.between(start, it) <= BOUNDED_RANGE_LIMIT }
-        return PolymarketPriceHistoryQuery(PolymarketPriceHistoryQuery.Window.Range(start, end), fidelityMinutes)
+        val boundedEnd = closedAt?.takeIf { it > start && Duration.between(start, it) <= BOUNDED_RANGE_LIMIT }
+        if (boundedEnd != null) {
+            // data-api v2 retains 1m buckets for ~8 days; lift older short closed spans to 5m
+            val adjustedFidelity = if (openSpan > SHORT_RETENTION_LIMIT) {
+                maxOf(fidelityMinutes, DAY_FIDELITY_MINUTES)
+            } else {
+                fidelityMinutes
+            }
+            return PolymarketPriceHistoryQuery(
+                PolymarketPriceHistoryQuery.Window.Range(start, boundedEnd),
+                adjustedFidelity,
+            )
+        }
+        if (!openSpan.isNegative && openSpan <= BOUNDED_RANGE_LIMIT) {
+            return PolymarketPriceHistoryQuery(
+                PolymarketPriceHistoryQuery.Window.Range(start, null),
+                fidelityForSpan(openSpan),
+            )
+        }
+        // data-api v2 caps start/end spans at 15d and retains finer buckets only within recent windows
+        val fallbackFidelity = if (openSpan.isNegative) MAX_FIDELITY_MINUTES else fidelityForSpan(openSpan)
+        return intervalQuery(MAX, fallbackFidelity)
     }
 
     private fun fidelityMinutes(age: Duration): Int = when (this) {
@@ -44,6 +79,7 @@ enum class PolymarketPriceInterval(val duration: Duration?) {
         private const val MONTH_FIDELITY_MINUTES = 180
         private const val MAX_FIDELITY_MINUTES = 720
         private const val UNKNOWN_AGE_FIDELITY_MINUTES = 10
+        private val SHORT_RETENTION_LIMIT = Duration.ofDays(DAYS_IN_WEEK)
         private val BOUNDED_RANGE_LIMIT = Duration.ofDays(14)
         private val FINE_WEEK_GRID_LIMIT = Duration.ofDays(DAYS_IN_WEEK).dividedBy(2)
         private val FINE_MONTH_GRID_LIMIT = Duration.ofDays(15)
@@ -58,6 +94,10 @@ enum class PolymarketPriceInterval(val duration: Duration?) {
                 else -> listOf(HOUR, DAY, WEEK, MONTH, MAX)
             }
         }
+
+        private fun fidelityForSpan(span: Duration): Int =
+            entries.first { it == MAX || it.duration?.let { duration -> span < duration } == true }
+                .fidelityMinutes(span)
 
         private fun intervalQuery(interval: PolymarketPriceInterval, fidelityMinutes: Int) =
             PolymarketPriceHistoryQuery(PolymarketPriceHistoryQuery.Window.Interval(interval), fidelityMinutes)
