@@ -19,27 +19,22 @@ import javax.inject.Inject
 @ModelScoped
 internal class ExportHistoryItemBuilder @Inject constructor() {
 
-    /**
-     * @param isFailed the last start for this wallet failed; it comes before the state of the loading, which stays in
-     * progress after a failure
-
-     */
-    @Suppress("LongParameterList")
+    /** @param formatDate formats the time the report was created at */
     fun build(
         userWalletId: UserWalletId,
         loadState: CsvHistoryLoadState,
-        isFailed: Boolean,
         onExportClick: () -> Unit,
         onShareClick: (File) -> Unit,
         formatDate: (Long) -> String = { it.formatAsDateTime(DateTimeFormatters.dateMMMdYYYY) },
     ): WalletSettingsItemUM.ExportHistory {
         val state = when {
-            isFailed -> WalletSettingsItemUM.ExportHistory.State.Failed(
-                title = resourceReference(R.string.wallet_settings_export_history_failed_title),
-                subtitle = resourceReference(R.string.wallet_settings_export_history_failed_subtitle),
-                description = resourceReference(R.string.wallet_settings_export_history_description),
-                onRetryClick = onExportClick,
-            )
+            loadState is CsvHistoryLoadState.Failed && loadState.userWalletId == userWalletId ->
+                WalletSettingsItemUM.ExportHistory.State.Failed(
+                    title = resourceReference(R.string.wallet_settings_export_history_failed_title),
+                    subtitle = resourceReference(R.string.wallet_settings_export_history_failed_subtitle),
+                    description = resourceReference(R.string.wallet_settings_export_history_description),
+                    onRetryClick = onExportClick,
+                )
             loadState is CsvHistoryLoadState.InProgress && loadState.userWalletId == userWalletId ->
                 WalletSettingsItemUM.ExportHistory.State.InProgress(
                     title = resourceReference(R.string.wallet_settings_export_history_in_progress_title),
