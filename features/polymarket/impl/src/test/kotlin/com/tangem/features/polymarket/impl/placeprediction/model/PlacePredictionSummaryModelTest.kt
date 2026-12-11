@@ -566,6 +566,10 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                             order = BUY_PARAMS.analyticsOrder,
                             result = PredictionsAnalytics.OrderResult.Failed,
                             errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+                            amounts = PredictionsAnalytics.OrderAmounts.from(
+                                quote = createQuote(),
+                                action = BUY_PARAMS.analyticsOrder.action,
+                            ),
                         ),
                     )
                 }

@@ -6,11 +6,15 @@ import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
+import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 internal sealed class PredictionsAnalyticsEvent(
     event: String,
     params: Map<String, String> = emptyMap(),
-) : AnalyticsEvent(category = CATEGORY, event = event, params = params) {
+    numericParams: Map<String, Double> = emptyMap(),
+) : AnalyticsEvent(category = CATEGORY, event = event, params = params, numericParams = numericParams) {
 
     class WelcomeScreenOpened(
         source: PredictionsAnalytics.EntrySource,
@@ -71,6 +75,7 @@ internal sealed class PredictionsAnalyticsEvent(
         order: PredictionsAnalytics.Order,
         result: PredictionsAnalytics.OrderResult,
         errorCode: PredictionsAnalytics.OrderErrorCode? = null,
+        amounts: PredictionsAnalytics.OrderAmounts? = null,
     ) : PredictionsAnalyticsEvent(
         event = "Order Result",
         params = buildMap {
@@ -78,6 +83,7 @@ internal sealed class PredictionsAnalyticsEvent(
             put(PARAM_RESULT, result.value)
             errorCode?.let { put(AnalyticsParam.ERROR_CODE, it.value) }
         },
+        numericParams = amounts?.toNumericParams().orEmpty(),
     )
 
     class ButtonAddFunds : PredictionsAnalyticsEvent(event = "Button - Add Funds")
@@ -287,6 +293,28 @@ internal object PredictionsAnalytics {
             putAll(event.toParams())
         }
     }
+
+    data class OrderAmounts(
+        val amountUsd: BigDecimal,
+        val toWinUsd: BigDecimal? = null,
+    ) {
+        fun toNumericParams(): Map<String, Double> = buildMap {
+            put(AMOUNT_USD_PARAM, roundUsd(amountUsd))
+            toWinUsd?.let { put(TO_WIN_USD_PARAM, roundUsd(it)) }
+        }
+
+        companion object {
+            private const val USD_SCALE = 2
+
+            fun from(quote: PredictionOrderQuote, action: OrderAction): OrderAmounts = OrderAmounts(
+                amountUsd = quote.total,
+                toWinUsd = quote.expectedExecutionAmount.takeIf { action == OrderAction.Open },
+            )
+
+            private fun roundUsd(amount: BigDecimal): Double =
+                amount.setScale(USD_SCALE, RoundingMode.HALF_UP).toDouble()
+        }
+    }
 }
 
 private const val CATEGORY_PARAM = "Category"
@@ -295,3 +323,5 @@ private const val REASON = "Reason"
 private const val EVENT_ID_PARAM = "Event ID"
 private const val EVENT_SLUG_PARAM = "Event Slug"
 private const val EVENT_TYPE_PARAM = "Event Type"
+private const val AMOUNT_USD_PARAM = "Amount USD"
+private const val TO_WIN_USD_PARAM = "To Win USD"
