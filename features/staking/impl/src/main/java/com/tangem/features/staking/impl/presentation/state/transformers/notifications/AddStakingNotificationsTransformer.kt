@@ -242,7 +242,6 @@ internal class AddStakingNotificationsTransformer(
             isSubtractionAvailable = isSubtractAvailable,
             cryptoCurrencyStatus = cryptoCurrencyStatus,
             onClick = prevState.clickIntents::openTokenDetails,
-            onNotEnoughFeeNotificationShow = prevState.clickIntents::onNotEnoughFeeNotificationShow,
         )
         addTonExtraFeeErrorNotification()
         addExceedsBalanceNotification(
@@ -250,8 +249,8 @@ internal class AddStakingNotificationsTransformer(
             cryptoCurrencyStatus = cryptoCurrencyStatus,
             shouldMergeFeeNetworkName = BlockchainUtils.isArbitrum(network.rawId),
             onClick = prevState.clickIntents::openTokenDetails,
-            onAnalyticsEvent = { prevState.clickIntents.onNotEnoughFeeNotificationShow() },
-            onResetAnalyticsEvent = { /*no-op*/ },
+            onAnalyticsEvent = {},
+            onResetAnalyticsEvent = {},
         )
         if (!BlockchainUtils.isCardano(network.rawId)) {
             addDustWarningNotification(
@@ -317,14 +316,12 @@ internal class AddStakingNotificationsTransformer(
         isSubtractionAvailable: Boolean,
         cryptoCurrencyStatus: CryptoCurrencyStatus,
         onClick: (CryptoCurrency) -> Unit,
-        onNotEnoughFeeNotificationShow: () -> Unit,
     ) {
         val balance = cryptoCurrencyStatus.value.amount.orZero()
         if (!isSubtractionAvailable) return
 
         val isExceedsBalance = sendingAmount + feeAmount > balance
         if (isExceedsBalance) {
-            onNotEnoughFeeNotificationShow()
             val notification = if (actionType is StakingActionCommonType.Enter) {
                 NotificationUM.Error.TotalExceedsBalance
             } else {
@@ -360,7 +357,6 @@ internal class AddStakingNotificationsTransformer(
         val cryptoCurrencyNetworkIdValue = cryptoCurrencyStatusProvider().currency.network.rawId
 
         if (isTon(cryptoCurrencyNetworkIdValue) && !isAccountInitialized) {
-            prevState.clickIntents.onActivateTonAccountNotificationShow()
             add(
                 StakingNotification.Warning.InitializeTonAccount(
                     onInitializeClick = prevState.clickIntents::onActivateTonAccountNotificationClick,

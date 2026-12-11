@@ -179,7 +179,6 @@ internal class AddStakingNotificationsTransformerTest {
             // Assert
             assertThat(initialize).isInstanceOf(StakingNotification.Warning.InitializeTonAccount::class.java)
             assertThat(actual.isPrimaryButtonEnabled).isFalse()
-            verify(exactly = 1) { clickIntents.onActivateTonAccountNotificationShow() }
             verify(exactly = 1) { clickIntents.onActivateTonAccountNotificationClick() }
         }
 
@@ -400,7 +399,6 @@ internal class AddStakingNotificationsTransformerTest {
 
             // Assert
             assertThat(actual.notifications).contains(NotificationUM.Error.TotalExceedsBalance)
-            verify(exactly = 1) { clickIntents.onNotEnoughFeeNotificationShow() }
             assertThat(actual.isPrimaryButtonEnabled).isFalse()
         }
 
@@ -440,7 +438,6 @@ internal class AddStakingNotificationsTransformerTest {
 
             // Assert
             assertThat(actual.notifications.filterIsInstance<NotificationUM.Error.TokenExceedsBalance>()).hasSize(1)
-            verify(exactly = 1) { clickIntents.onNotEnoughFeeNotificationShow() }
         }
     }
 
@@ -689,26 +686,6 @@ internal class AddStakingNotificationsTransformerTest {
         // Assert
         assertThat(actual.notifications.single()).isInstanceOf(StakingNotification.Error.Common::class.java)
         assertThat(actual.isPrimaryButtonEnabled).isFalse()
-    }
-
-    /** The refactor requires side-effect-free transformers; these tests pin how many callbacks fire today. */
-    @Nested
-    inner class SideEffects {
-
-        @Test
-        fun `GIVEN no warnings WHEN transformer applied twice THEN no analytics callbacks`() {
-            // Arrange
-            val transformer = transformer()
-            val input = state()
-
-            // Act
-            transformer.transform(input)
-            transformer.transform(input)
-
-            // Assert
-            verify(exactly = 0) { clickIntents.onNotEnoughFeeNotificationShow() }
-            verify(exactly = 0) { clickIntents.onActivateTonAccountNotificationShow() }
-        }
     }
 
     @Nested

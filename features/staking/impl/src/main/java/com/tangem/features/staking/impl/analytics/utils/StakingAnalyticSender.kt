@@ -1,7 +1,10 @@
 package com.tangem.features.staking.impl.analytics.utils
 
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
+import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.api.ResettableOneTimeEventSender
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -16,6 +19,8 @@ internal class StakingAnalyticSender(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val screenSource: AnalyticsParam.ScreensSources?,
 ) {
+
+    private val oneTimeEventSender = ResettableOneTimeEventSender(analyticsEventHandler)
 
     fun initialInfoScreen(value: StakingUiState) {
         val initialInfoState = value.initialInfoState as? StakingStates.InitialInfoState.Data
@@ -123,6 +128,40 @@ internal class StakingAnalyticSender(
         )
     }
 
+    fun sendShownNotifications(notifications: List<NotificationUM>, cryptoCurrencyStatus: CryptoCurrencyStatus) {
+        val currency = cryptoCurrencyStatus.currency
+        sendOncePerShow(
+            key = NOT_ENOUGH_FEE_KEY,
+            isShown = notifications.any(::isNotEnoughFee),
+        ) {
+            StakingAnalyticsEvent.NotEnoughFee(
+                token = currency.symbol,
+                blockchain = currency.network.name,
+                balance = AnalyticsParam.TokenBalanceState.fromAmount(cryptoCurrencyStatus.value.amount),
+            )
+        }
+        sendOncePerShow(
+            key = UNINITIALIZED_ADDRESS_KEY,
+            isShown = notifications.any { it is StakingNotification.Warning.InitializeTonAccount },
+        ) {
+            StakingAnalyticsEvent.UninitializedAddress(token = currency.symbol)
+        }
+    }
+
+    fun resetShownNotifications() {
+        oneTimeEventSender.reset(NOT_ENOUGH_FEE_KEY)
+        oneTimeEventSender.reset(UNINITIALIZED_ADDRESS_KEY)
+    }
+
+    private fun sendOncePerShow(key: String, isShown: Boolean, event: () -> AnalyticsEvent) {
+        if (isShown) oneTimeEventSender.sendEventOnce(key = key, event = event()) else oneTimeEventSender.reset(key)
+    }
+
+    private fun isNotEnoughFee(notification: NotificationUM): Boolean =
+        notification is NotificationUM.Error.TotalExceedsBalance ||
+            notification is NotificationUM.Error.ExceedsBalance ||
+            notification is NotificationUM.Error.TokenExceedsBalance
+
     private fun getStakingActionType(value: StakingUiState): StakingActionType {
         val confirmationState = value.confirmationState as? StakingStates.ConfirmationState.Data
 
@@ -131,5 +170,10 @@ internal class StakingAnalyticSender(
             is StakingActionCommonType.Exit -> StakingActionType.UNSTAKE
             is StakingActionCommonType.Pending -> confirmationState?.pendingAction?.type ?: StakingActionType.UNKNOWN
         }
+    }
+
+    private companion object {
+        const val NOT_ENOUGH_FEE_KEY = "not_enough_fee"
+        const val UNINITIALIZED_ADDRESS_KEY = "uninitialized_address"
     }
 }
