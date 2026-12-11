@@ -89,7 +89,8 @@ internal class BlockpitFacts(
     val hasUnreadableAmount: Boolean
 
     init {
-        val movements = info.movements
+        // A failed transaction moved nothing, though BlockBook still lists the transfers of its reverted calls
+        val movements = if (info.isFailed) emptyList() else info.movements
         val feeMovement = movements.firstOrNull { it.paidGaslessFee() }
         val legs = movements.map { movement -> movement to movement.toLeg() }
         val transferLegs = legs.filter { (movement, _) -> movement !== feeMovement }.mapNotNull { it.second }
