@@ -9,10 +9,10 @@ sealed class AccessCodeRecoveryAnalyticsEvent(
 ) : AnalyticsEvent(category = "Access Code Recovery", event = event, params = params) {
 
     class FlowStarted(
-        source: AnalyticsParam.ScreensSources,
+        source: AnalyticsParam.ScreensSources?,
     ) : AccessCodeRecoveryAnalyticsEvent(
         event = "Flow Started",
-        params = mapOf(SOURCE to source.value),
+        params = source?.let { mapOf(SOURCE to it.value) }.orEmpty(),
     )
 
     class IntroScreenOpened : AccessCodeRecoveryAnalyticsEvent(event = "Intro Screen Opened")

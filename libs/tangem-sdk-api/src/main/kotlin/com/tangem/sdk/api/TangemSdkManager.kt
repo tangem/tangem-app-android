@@ -92,21 +92,39 @@ interface TangemSdkManager {
     suspend fun resetToFactorySettings(
         cardId: String,
         allowsRequestAccessCodeFromRepository: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
     ): CompletionResult<Boolean>
 
-    suspend fun resetBackupCard(cardNumber: Int, userWallet: UserWallet.Cold): CompletionResult<Boolean>
+    suspend fun resetBackupCard(
+        cardNumber: Int,
+        userWallet: UserWallet.Cold,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<Boolean>
 
     suspend fun deleteSavedUserCodes(cardsIds: Set<String>): CompletionResult<Unit>
 
     suspend fun clearSavedUserCodes(): CompletionResult<Unit>
 
-    suspend fun setPasscode(cardId: String?): CompletionResult<SuccessResponse>
+    suspend fun setPasscode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
-    suspend fun setAccessCode(cardId: String?): CompletionResult<SuccessResponse>
+    suspend fun setAccessCode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
-    suspend fun setLongTap(cardId: String?): CompletionResult<SuccessResponse>
+    suspend fun setLongTap(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
-    suspend fun setAccessCodeRecoveryEnabled(cardId: String?, enabled: Boolean): CompletionResult<SuccessResponse>
+    suspend fun setAccessCodeRecoveryEnabled(
+        cardId: String?,
+        enabled: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
+    ): CompletionResult<SuccessResponse>
 
     suspend fun scanCard(
         cardId: String? = null,

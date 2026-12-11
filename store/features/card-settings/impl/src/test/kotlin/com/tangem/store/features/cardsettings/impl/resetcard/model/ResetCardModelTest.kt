@@ -3,10 +3,12 @@ package com.tangem.store.features.cardsettings.impl.resetcard.model
 import arrow.core.left
 import arrow.core.right
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.domain.card.DeleteSavedAccessCodesUseCase
 import com.tangem.domain.card.ResetCardUseCase
+import com.tangem.domain.card.models.ResetCardError
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
@@ -20,11 +22,14 @@ import com.tangem.store.features.cardsettings.impl.domain.CardSettingsInteractor
 import com.tangem.store.features.cardsettings.impl.resetcard.api.ResetCardComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -48,7 +53,7 @@ internal class ResetCardModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getUserWalletUseCase, getSelectedWalletSyncUseCase, analyticsEventHandler, router)
+        clearMocks(getUserWalletUseCase, getSelectedWalletSyncUseCase, resetCardUseCase, analyticsEventHandler, router)
         every { getUserWalletUseCase(userWalletId = userWalletId) } returns userWallet.right()
     }
 
@@ -118,6 +123,28 @@ internal class ResetCardModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(
                 match<CardSettingsAnalyticsEvent.FactoryResetCanceled> { it.params["Cards Count"] == "1" },
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN reset confirmed WHEN reset starts THEN card session runs from card settings`() = runTest {
+        // Arrange
+        coEvery { resetCardUseCase(cardId = any(), params = any(), analyticsSource = any()) } returns
+            ResetCardError.UserCanceled.left()
+        val model = createModel(testScope = this)
+        model.uiState.value.onResetButtonClick()
+
+        // Act
+        model.uiState.value.dialog?.onConfirmClick?.invoke()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) {
+            resetCardUseCase(
+                cardId = "AF05000000000001",
+                params = any(),
+                analyticsSource = AnalyticsParam.ScreensSources.CardSettings,
             )
         }
     }

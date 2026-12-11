@@ -28,6 +28,7 @@ dependencies {
 
     // region Tangem
     api(tangemDeps.card.core)
+    implementation(tangemDeps.card.android)
     // endregion
 
     // region Core modules

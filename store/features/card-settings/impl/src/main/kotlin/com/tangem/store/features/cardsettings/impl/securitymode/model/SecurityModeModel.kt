@@ -5,6 +5,7 @@ import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsErrorHandler
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
@@ -70,10 +71,11 @@ internal class SecurityModeModel @Inject constructor(
         val selectedOption = uiState.value.selectedSecurityMode
 
         modelScope.launch {
+            val source = AnalyticsParam.ScreensSources.CardSettings
             val result = when (selectedOption) {
-                SecurityOption.LongTap -> tangemSdkManager.setLongTap(cardId)
-                SecurityOption.PassCode -> tangemSdkManager.setPasscode(cardId)
-                SecurityOption.AccessCode -> tangemSdkManager.setAccessCode(cardId)
+                SecurityOption.LongTap -> tangemSdkManager.setLongTap(cardId, source)
+                SecurityOption.PassCode -> tangemSdkManager.setPasscode(cardId, source)
+                SecurityOption.AccessCode -> tangemSdkManager.setAccessCode(cardId, source)
             }
 
             when (result) {

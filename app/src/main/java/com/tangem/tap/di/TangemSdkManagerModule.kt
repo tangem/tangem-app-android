@@ -12,6 +12,7 @@ import com.tangem.lib.auth.session.DeviceRegistrar
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.tap.common.analytics.paramsInterceptor.CardContextInterceptor
+import com.tangem.sdk.api.analytics.CardSdkAnalyticsSession
 import com.tangem.tap.domain.sdk.impl.DefaultTangemSdkManager
 import com.tangem.tap.domain.sdk.impl.MockTangemSdkManager
 import com.tangem.tap.domain.tasks.tangempay.TangemPayGenerateAddressAndSignChallengeTask
@@ -45,6 +46,7 @@ internal class TangemSdkManagerModule {
         deviceRegistrar: Lazy<DeviceRegistrar>,
         walletRegistrar: Lazy<WalletRegistrar>,
         foregroundActivityProvider: ForegroundActivityProvider,
+        cardSdkAnalyticsSession: CardSdkAnalyticsSession,
     ): TangemSdkManager {
         return if (BuildConfig.MOCK_DATA_SOURCE) {
             MockTangemSdkManager(foregroundActivityProvider, deviceRegistrar, walletRegistrar)
@@ -60,6 +62,7 @@ internal class TangemSdkManagerModule {
                 cardRepository = cardRepository,
                 derivationsHelper = derivationsHelper,
                 walletRegistrationLauncher = walletRegistrationLauncher,
+                cardSdkAnalyticsSession = cardSdkAnalyticsSession,
             )
         }
     }

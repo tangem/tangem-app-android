@@ -131,11 +131,16 @@ class MockTangemSdkManager(
     override suspend fun resetToFactorySettings(
         cardId: String,
         allowsRequestAccessCodeFromRepository: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources?,
     ): CompletionResult<Boolean> {
         return CompletionResult.Success(true)
     }
 
-    override suspend fun resetBackupCard(cardNumber: Int, userWallet: UserWallet.Cold): CompletionResult<Boolean> {
+    override suspend fun resetBackupCard(
+        cardNumber: Int,
+        userWallet: UserWallet.Cold,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<Boolean> {
         return CompletionResult.Success(true)
     }
 
@@ -147,21 +152,31 @@ class MockTangemSdkManager(
         return CompletionResult.Success(Unit)
     }
 
-    override suspend fun setPasscode(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setPasscode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
 
-    override suspend fun setAccessCode(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setAccessCode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
 
-    override suspend fun setLongTap(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setLongTap(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
 
     override suspend fun setAccessCodeRecoveryEnabled(
         cardId: String?,
         enabled: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources?,
     ): CompletionResult<SuccessResponse> {
         return MockProvider.getSuccessResponse()
     }
