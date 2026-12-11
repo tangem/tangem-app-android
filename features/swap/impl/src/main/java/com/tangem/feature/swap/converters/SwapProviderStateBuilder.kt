@@ -100,10 +100,7 @@ internal object SwapProviderStateBuilder {
         )
     }
 
-    /**
-     * Subtitle (formatted *to* amount) used both for picker rows and when refreshing
-     * the provider-picker bottom sheet. Single source of truth so both paths stay in sync.
-     */
+    /** Subtitle (formatted *to* amount) of a provider-picker row. */
     fun buildSelectableSubtitle(toTokenInfo: TokenSwapInfo): TextReference {
         val toAmount = toTokenInfo.tokenAmount.value.format {
             crypto(toTokenInfo.swapCurrencyStatus.currency)

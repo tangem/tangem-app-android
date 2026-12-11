@@ -1395,33 +1395,6 @@ internal class StateBuilder(
         )
     }
 
-    fun updateProvidersSheetSource(
-        source: ChooseProviderSheetSource,
-        pricesLowerBest: Map<String, Float>,
-        tokenSwapInfoForProviders: Map<String, TokenSwapInfo>,
-    ): ChooseProviderSheetSource {
-        fun updateState(providerState: ProviderState): ProviderState {
-            val tokenInfo = tokenSwapInfoForProviders[providerState.id]
-            return if (providerState is ProviderState.Content && tokenInfo != null) {
-                providerState.copy(
-                    subtitle = SwapProviderStateBuilder.buildSelectableSubtitle(tokenInfo),
-                    percentLowerThenBest = if (
-                        providerState.additionalBadge == ProviderState.AdditionalBadge.Unavailable
-                    ) {
-                        PercentDifference.Empty
-                    } else {
-                        pricesLowerBest[providerState.id]?.let { percent ->
-                            PercentDifference.Value(percent)
-                        } ?: PercentDifference.Value(0f)
-                    },
-                )
-            } else {
-                providerState
-            }
-        }
-        return source.copy(allProviders = source.allProviders.map(::updateState).toImmutableList())
-    }
-
     private fun formatSwapFeeForSuccess(swapFee: SwapFee, isFeeSponsored: Boolean): TextReference {
         val feeAmount = swapFee.fee.amount
         // fee.amount already includes the bridge fee (folded in SwapFeeFactory); no re-add.

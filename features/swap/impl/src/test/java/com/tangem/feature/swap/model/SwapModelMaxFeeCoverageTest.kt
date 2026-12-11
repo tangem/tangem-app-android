@@ -15,6 +15,7 @@ import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.feature.swap.domain.models.ui.SwapState
+import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.feature.swap.mcp.createToken
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
@@ -385,6 +386,90 @@ internal class SwapModelMaxFeeCoverageTest : SwapModelTestBase() {
             }
     }
 
+    @Nested
+    inner class ProviderSheetOpen {
+
+        @Test
+        fun `GIVEN provider sheet open WHEN the re-quote makes another provider best THEN best rate badge moves to it and it is first`() =
+            runTest {
+                // Arrange
+                val model = createLoadedModel()
+                model.dataState = model.dataState.copy(
+                    lastLoadedSwapStates = mapOf(
+                        selectedProvider to quote(provider = selectedProvider, quotedAmount = ENTERED, toFiat = "120"),
+                        otherProvider to quote(provider = otherProvider, quotedAmount = ENTERED, toFiat = "110"),
+                    ),
+                )
+                SlotTracker(model.flatSheetSlotNavigation)
+                model.actions.onProviderClick(selectedProvider.providerId)
+                coEvery { swapInteractor.applySwapFee(any(), any(), any(), any()) } coAnswers { firstArg() }
+                stubAppliedFee(model, balanceStatus = feeAdjusted(CUT))
+                val requotedSelected = quote(
+                    provider = selectedProvider,
+                    quotedAmount = CUT,
+                    balanceStatus = feeAdjusted(CUT),
+                    toFiat = "100",
+                )
+                coEvery {
+                    swapInteractor.findBestQuote(any(), any(), listOf(selectedProvider), any(), any(), any(), any(), any())
+                } returns mapOf(selectedProvider to requotedSelected)
+
+                // Act
+                model.feeSelectorRepository.onResult(feeContent(fee = "0.01"))
+                runCurrent()
+
+                // Assert
+                val rows = model.providersSheetSource.value.allProviders.map { row ->
+                    row.id to (row as ProviderState.Content).additionalBadge
+                }
+                assertThat(rows).containsExactly(
+                    otherProvider.providerId to ProviderState.AdditionalBadge.BestTrade,
+                    selectedProvider.providerId to ProviderState.AdditionalBadge.Empty,
+                ).inOrder()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN provider sheet open AND only the selected provider re-quoted for the cut amount WHEN it still has the best rate THEN it keeps the badge and stays first`() =
+            runTest {
+                // Arrange
+                val model = createLoadedModel()
+                model.dataState = model.dataState.copy(
+                    lastLoadedSwapStates = mapOf(
+                        selectedProvider to quote(provider = selectedProvider, quotedAmount = ENTERED, toFiat = "120"),
+                        otherProvider to quote(provider = otherProvider, quotedAmount = ENTERED, toFiat = "119"),
+                    ),
+                )
+                SlotTracker(model.flatSheetSlotNavigation)
+                model.actions.onProviderClick(selectedProvider.providerId)
+                coEvery { swapInteractor.applySwapFee(any(), any(), any(), any()) } coAnswers { firstArg() }
+                stubAppliedFee(model, balanceStatus = feeAdjusted(CUT))
+                val requotedSelected = quote(
+                    provider = selectedProvider,
+                    quotedAmount = CUT,
+                    balanceStatus = feeAdjusted(CUT),
+                    toFiat = "118.56",
+                )
+                coEvery {
+                    swapInteractor.findBestQuote(any(), any(), listOf(selectedProvider), any(), any(), any(), any(), any())
+                } returns mapOf(selectedProvider to requotedSelected)
+
+                // Act
+                model.feeSelectorRepository.onResult(feeContent(fee = "0.01"))
+                runCurrent()
+
+                // Assert
+                val rows = model.providersSheetSource.value.allProviders.map { row ->
+                    row.id to (row as ProviderState.Content).additionalBadge
+                }
+                assertThat(rows).containsExactly(
+                    selectedProvider.providerId to ProviderState.AdditionalBadge.BestTrade,
+                    otherProvider.providerId to ProviderState.AdditionalBadge.Empty,
+                ).inOrder()
+                model.onDestroy()
+            }
+    }
+
     private fun TestScope.createLoadedModel(
         requestedAmount: String? = null,
         provider: SwapProvider = selectedProvider,
@@ -418,13 +503,24 @@ internal class SwapModelMaxFeeCoverageTest : SwapModelTestBase() {
         provider: SwapProvider,
         quotedAmount: String,
         balanceStatus: SwapBalanceStatus = SwapBalanceStatus.Sufficient,
-    ): SwapState.QuotesLoadedState = createQuotesLoadedState(
-        provider = provider,
-        fromAmount = quotedAmount,
-        from = fromStatus,
-        to = toStatus,
-        balanceStatus = balanceStatus,
-    )
+        toFiat: String? = null,
+    ): SwapState.QuotesLoadedState {
+        val state = createQuotesLoadedState(
+            provider = provider,
+            fromAmount = quotedAmount,
+            from = fromStatus,
+            to = toStatus,
+            balanceStatus = balanceStatus,
+        )
+        if (toFiat == null) return state
+        return state.copy(
+            fromTokenInfo = state.fromTokenInfo.copy(amountFiat = BigDecimal(quotedAmount).multiply(BigDecimal("100"))),
+            toTokenInfo = state.toTokenInfo.copy(
+                tokenAmount = state.toTokenInfo.tokenAmount.copy(value = BigDecimal(toFiat).setScale(DECIMALS)),
+                amountFiat = BigDecimal(toFiat),
+            ),
+        )
+    }
 
     private fun failedQuote(provider: SwapProvider) = SwapState.SwapError(
         fromTokenInfo = quote(provider = provider, quotedAmount = CUT).fromTokenInfo,

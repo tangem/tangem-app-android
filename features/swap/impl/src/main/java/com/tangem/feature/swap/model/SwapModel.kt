@@ -195,6 +195,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.math.MathContext
 import java.math.RoundingMode
 import javax.inject.Inject
 
@@ -1499,14 +1500,12 @@ internal class SwapModel @Inject constructor(
 
                         val successStates = dataState.getLastLoadedSuccessStates()
                         val pricesLowerBest = getPricesLowerBest(provider.providerId, successStates)
-                        providersSheetSource.update { source ->
-                            stateBuilder.updateProvidersSheetSource(
-                                source = source,
-                                pricesLowerBest = pricesLowerBest,
-                                tokenSwapInfoForProviders = successStates.entries
-                                    .associate { it.key.providerId to it.value.toTokenInfo },
-                            )
-                        }
+                        providersSheetSource.value = stateBuilder.buildProvidersSheetSource(
+                            selectedProviderId = provider.providerId,
+                            pricesLowerBest = pricesLowerBest,
+                            providersStates = dataState.lastLoadedSwapStates,
+                            needApplyFCARestrictions = userCountry.needApplyFCARestrictions(),
+                        )
                         if (shouldUpdateFeeBlock && isPermissionNotNeeded) {
                             modelScope.launch { feeSelectorReloadTrigger.triggerUpdate() }
                         } else {
@@ -3568,19 +3567,29 @@ internal class SwapModel @Inject constructor(
         val selectedProviderEntry =
             state.filter { entry -> entry.key.providerId == selectedProviderId }.entries.firstOrNull()
                 ?: return emptyMap()
-        val selectedProviderRate = selectedProviderEntry.value.toTokenInfo.tokenAmount.value
+        val selectedProviderRate = selectedProviderEntry.value.receivedPerSentUnit() ?: return emptyMap()
         val hundredPercent = BigDecimal("100")
         return state.entries.mapNotNull { entry ->
-            val amount = entry.value.toTokenInfo.tokenAmount.value
-            if (entry.key != selectedProviderEntry.key && amount.signum() != 0) {
+            val rate = entry.value.receivedPerSentUnit()
+            if (entry.key != selectedProviderEntry.key && rate != null && rate.signum() != 0) {
                 val percentDiff = BigDecimal.ONE.minus(
-                    selectedProviderRate.divide(amount, RoundingMode.HALF_UP),
+                    selectedProviderRate.divide(rate, MathContext.DECIMAL64),
                 ).multiply(hundredPercent)
                 entry.key.providerId to percentDiff.setScale(2, RoundingMode.HALF_UP).toFloat()
             } else {
                 null
             }
         }.toMap()
+    }
+
+    /**
+     * Compared per unit sent, not by the amount received: after the max fee coverage cut only the selected provider
+     * is re-quoted for the smaller amount, while the others keep their quotes for the entered one until the next tick.
+     */
+    private fun SwapState.QuotesLoadedState.receivedPerSentUnit(): BigDecimal? {
+        val sentAmount = fromTokenInfo.tokenAmount.value
+        if (sentAmount.signum() == 0) return null
+        return toTokenInfo.tokenAmount.value.divide(sentAmount, MathContext.DECIMAL64)
     }
 
     private fun createSelectedAppCurrencyFlow(): StateFlow<AppCurrency> {
