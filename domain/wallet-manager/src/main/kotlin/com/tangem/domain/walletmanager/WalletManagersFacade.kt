@@ -151,7 +151,7 @@ interface WalletManagersFacade {
 
     /**
      * Returns the history provider of the network if it is one of the Etherscan family, otherwise `null`; also `null`
-     * when the wallet manager is not available, for example when the wallet is locked
+
      *
      * @param userWalletId selected wallet id
      * @param network network of currency
@@ -163,8 +163,8 @@ interface WalletManagersFacade {
 
     /**
      * Returns the history provider of the network if it is one of the BlockBook family (Bitcoin and the coins like it,
-     * Ethereum-like networks, Tron), otherwise `null`; also `null` when the wallet manager is not available, for
-     * example when the wallet is locked
+
+     * example when the network has no derived key
      *
      * @param userWalletId selected wallet id
      * @param network network of currency
@@ -176,7 +176,7 @@ interface WalletManagersFacade {
 
     /**
      * Returns the history provider of the network if it is Solana's, otherwise `null`; also `null` when the wallet
-     * manager is not available, for example when the wallet is locked
+
      *
      * @param userWalletId selected wallet id
      * @param network network of currency
@@ -185,7 +185,7 @@ interface WalletManagersFacade {
 
     /**
      * Returns the history provider of the network if it is the XRP Ledger's, otherwise `null`; also `null` when the
-     * wallet manager is not available, for example when the wallet is locked
+
      *
      * @param userWalletId selected wallet id
      * @param network network of currency
