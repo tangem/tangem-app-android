@@ -12,6 +12,7 @@ import com.tangem.features.pushnotifications.api.OnboardingPushNotificationsComp
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 internal class DefaultOnboardingDesign @Inject constructor(
     private val askBiometryComponentFactory: OnboardingAskBiometryComponent.Factory,
@@ -23,14 +24,20 @@ internal class DefaultOnboardingDesign @Inject constructor(
         onBackClick: () -> Unit,
         onSupportClick: () -> Unit,
         endButton: TopAppBarButtonUM?,
-    ) = OnboardingStepperUM(
-        title = null,
-        startButton = null,
-        endButton = endButton,
-        currentStep = state.currentStep,
-        totalSteps = state.steps,
-        isProgressVisible = state.shouldShowProgress,
-    )
+    ): OnboardingStepperUM {
+        // the redesigned permission steps bring their own Skip and have no Back
+        val isPermissionStep = endButton != null
+        val isLastStep = state.steps == state.currentStep
+        val supportButton = TopAppBarButtonUM.Icon(iconRes = CoreUiR.drawable.ic_chat_24, onClicked = onSupportClick)
+        return OnboardingStepperUM(
+            title = null,
+            startButton = TopAppBarButtonUM.Back(onBackClick).takeUnless { isPermissionStep },
+            endButton = endButton ?: supportButton.takeUnless { isLastStep },
+            currentStep = state.currentStep,
+            totalSteps = state.steps,
+            isProgressVisible = state.shouldShowProgress,
+        )
+    }
 
     override fun createAskBiometry(
         context: AppComponentContext,
