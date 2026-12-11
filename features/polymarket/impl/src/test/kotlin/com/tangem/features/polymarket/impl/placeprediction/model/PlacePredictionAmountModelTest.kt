@@ -835,7 +835,6 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
             val model = createAmountModel(testScope = this)
             advanceUntilIdle()
             model.onResume()
-            val initialMarket = model.uiState.value.market
 
             // Act
             model.onAmountChange(value = "10")
@@ -998,6 +997,40 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.amountCaption)
                     .isNotInstanceOf(AmountCaptionUM.BelowMinimum::class.java)
                 assertThat(model.uiState.value.quote).isInstanceOf(QuoteUM.Content::class.java)
+
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN a failed buy quote dashed the price WHEN slippage applied THEN header shows the last price`() =
+            runTest {
+                // Arrange
+                coEvery { getQuoteUseCase(any(), request = any()) } returnsMany listOf(
+                    createQuote().copy(averagePrice = BigDecimal("0.61")).right(),
+                    PredictionOrderQuoteError.Network.left(),
+                )
+                val route = slot<PlacePredictionRoute.Slippage>()
+                every { router.push(capture(route), any()) } returns Unit
+                val model = createAmountModel(testScope = this)
+                advanceUntilIdle()
+                model.onResume()
+                model.onAmountChange(value = "10")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                val priced = model.uiState.value.market
+                advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS + 1)
+                val failed = model.uiState.value.market
+
+                // Act
+                model.onSlippageClick()
+                model.onPause()
+                route.captured.onConfirm(BigDecimal("5"))
+
+                // Assert
+                val state = model.uiState.value
+                assertThat(failed.priceLabel()).isEqualTo(DASH_SIGN)
+                assertThat(state.quote).isEqualTo(QuoteUM.Loading)
+                assertThat(state.market).isEqualTo(priced)
+                assertThat(state.market.priceLabel()).isEqualTo("61¢")
 
                 model.onDestroy()
             }
