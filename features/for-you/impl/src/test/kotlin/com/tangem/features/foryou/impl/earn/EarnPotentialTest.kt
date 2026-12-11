@@ -69,8 +69,22 @@ internal class EarnPotentialTest {
                 ),
                 expected = EarnPotential.Available(yearlyRewards = BigDecimal("3"), isEarning = true),
             ),
+            // Dust that would earn less than a cent leaves nothing to pitch: the card falls back to the best rate
             EarnPotentialModel(
                 holdings = listOf(EarnHolding(isActive = false, idleYearlyRewards = BigDecimal.ZERO)),
+                expected = EarnPotential.Nothing,
+            ),
+            // Dust next to a stake leaves nothing more to earn
+            EarnPotentialModel(
+                holdings = listOf(
+                    EarnHolding(isActive = true, idleYearlyRewards = BigDecimal.ZERO),
+                    EarnHolding(isActive = false, idleYearlyRewards = BigDecimal.ZERO),
+                ),
+                expected = EarnPotential.AllEarning,
+            ),
+            // A holding without a rate still keeps the card, adding nothing to the sum
+            EarnPotentialModel(
+                holdings = listOf(EarnHolding(isActive = false, idleYearlyRewards = null)),
                 expected = EarnPotential.Available(yearlyRewards = BigDecimal.ZERO, isEarning = false),
             ),
         )
@@ -95,6 +109,17 @@ internal class EarnPotentialTest {
                 earn = earn(isActive = false, potentialRewards = BigDecimal("10")),
                 value = createLoadedValue(amount = BigDecimal(2), fiatRate = BigDecimal(100)),
                 expected = EarnHolding(isActive = false, idleYearlyRewards = BigDecimal("10")),
+            ),
+            // Dust: less than a cent a year is not counted
+            HoldingModel(
+                earn = earn(isActive = false, potentialRewards = BigDecimal("0.009")),
+                value = createLoadedValue(amount = BigDecimal("0.0018"), fiatRate = BigDecimal(100)),
+                expected = EarnHolding(isActive = false, idleYearlyRewards = BigDecimal.ZERO),
+            ),
+            HoldingModel(
+                earn = earn(isActive = false, potentialRewards = null),
+                value = createLoadedValue(amount = BigDecimal(2), fiatRate = BigDecimal(100)),
+                expected = EarnHolding(isActive = false, idleYearlyRewards = null),
             ),
             // A stake sits on top of the amount: the 2 units next to it are idle (2 × 100 × 5%)
             HoldingModel(
