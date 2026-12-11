@@ -7,7 +7,6 @@ import com.amplitude.api.Identify
 import com.tangem.core.analytics.api.EventLogger
 import com.tangem.core.analytics.api.UserIdHolder
 import com.tangem.core.analytics.AnalyticsEventsLogger
-import com.tangem.utils.converter.Converter
 import com.tangem.core.analytics.impl.BuildConfig
 import org.json.JSONObject
 
@@ -46,14 +45,16 @@ internal class AmplitudeClient(
         client.identify(identify)
     }
 
-    override fun logEvent(event: String, params: Map<String, String>) {
-        logger?.logEvent(event, params)
-        client.logEvent(event, ParamsToJSONObjectConverter().convert(params))
+    override fun logEvent(event: String, params: Map<String, String>, numericParams: Map<String, Double>) {
+        logger?.logEvent(event, params, numericParams)
+        client.logEvent(event, ParamsToJSONObjectConverter.convert(params = params, numericParams = numericParams))
     }
 }
 
-private class ParamsToJSONObjectConverter : Converter<Map<String, String>, JSONObject> {
-    override fun convert(value: Map<String, String>): JSONObject = JSONObject().apply {
-        value.forEach { this.put(it.key, it.value) }
-    }
+internal object ParamsToJSONObjectConverter {
+    fun convert(params: Map<String, String>, numericParams: Map<String, Double> = emptyMap()): JSONObject =
+        JSONObject().apply {
+            params.forEach { (key, value) -> put(key, value) }
+            numericParams.forEach { (key, value) -> if (value.isFinite()) put(key, value) }
+        }
 }
