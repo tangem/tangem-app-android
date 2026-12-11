@@ -309,6 +309,7 @@ internal class StakeKitTransactionSender @AssistedInject constructor(
                 token = cryptoCurrencyStatus.currency.symbol,
                 blockchain = cryptoCurrencyStatus.currency.network.name,
                 provider = STAKEKIT_PROVIDER,
+                integrationId = integration.integrationId,
             )
             worst = maxOf(worst, verdict)
         }

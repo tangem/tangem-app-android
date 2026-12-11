@@ -130,7 +130,7 @@ internal class StakeKitTransactionSenderTest {
             getConstructedStakingTransactionUseCase(any(), any(), any(), any())
         }
         coVerify(exactly = model.expectedScans) {
-            checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any())
+            checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any())
         }
         coVerify(exactly = 1) {
             checkStakingTransactionUseCase(
@@ -140,6 +140,7 @@ internal class StakeKitTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             )
         }
         if (model.blocked) {
@@ -182,7 +183,7 @@ internal class StakeKitTransactionSenderTest {
             assertThat(revalidateVerdict).isEqualTo(StakingTransactionVerdict.SAFE)
             assertThat(recorder.constructErrors).isEmpty()
             coVerify(exactly = 1) { getConstructedStakingTransactionUseCase(any(), any(), any(), any()) }
-            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) {
                 sendTransactionUseCase(
                     txsData = listOf(compiled("build-1")),
@@ -216,7 +217,7 @@ internal class StakeKitTransactionSenderTest {
             assertThat(revalidateVerdict).isEqualTo(StakingTransactionVerdict.SAFE)
             assertThat(recorder.constructErrors).isEmpty()
             coVerify(exactly = 1) { getConstructedStakingTransactionUseCase(any(), any(), any(), any()) }
-            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) {
                 sendTransactionUseCase(
                     txsData = listOf(compiled("build-1")),
@@ -287,7 +288,7 @@ internal class StakeKitTransactionSenderTest {
 
         // Assert
         assertThat(actual).isEqualTo(StakingTransactionVerdict.UNSAFE)
-        coVerify(exactly = 0) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Nested
@@ -380,6 +381,7 @@ internal class StakeKitTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             ) }
         }
 
@@ -402,7 +404,7 @@ internal class StakeKitTransactionSenderTest {
 
             // Assert
             assertThat(actual).isEqualTo(StakingTransactionVerdict.SAFE)
-            coVerify(exactly = 0) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
         }
 
         @Test
@@ -446,6 +448,7 @@ internal class StakeKitTransactionSenderTest {
                         token = "SOL",
                         blockchain = "Solana",
                         provider = "StakeKit",
+                        integrationId = StakingIntegrationID.StakeKit.Coin.Solana,
                     )
                 }
             }
@@ -462,6 +465,7 @@ internal class StakeKitTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             ) }
         }
     }
@@ -1030,6 +1034,7 @@ internal class StakeKitTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             )
         } returns StakingTransactionVerdict.SAFE
         every { isFeeApproximateUseCase(any(), any()) } returns false
@@ -1080,7 +1085,7 @@ internal class StakeKitTransactionSenderTest {
 
     private fun givenVerdictForUnsigned(unsignedTransaction: String, verdict: StakingTransactionVerdict) {
         coEvery {
-            checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = unsignedTransaction, token = any(), blockchain = any(), provider = any())
+            checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = unsignedTransaction, token = any(), blockchain = any(), provider = any(), integrationId = any())
         } returns verdict
     }
 
@@ -1240,7 +1245,7 @@ internal class StakeKitTransactionSenderTest {
             Either.Right(build to compiled(build.id))
         }
         coEvery {
-            checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any())
+            checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any())
         } returns verdict
     }
 

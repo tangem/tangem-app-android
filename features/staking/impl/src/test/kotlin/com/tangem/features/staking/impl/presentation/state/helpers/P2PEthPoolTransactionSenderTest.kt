@@ -7,6 +7,7 @@ import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.domain.staking.model.NetworkType
+import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.CheckStakingTransactionUseCase
 import com.tangem.domain.staking.StakingTransactionVerdict
 import com.tangem.domain.staking.model.ethpool.P2PEthPoolBroadcastResult
@@ -78,7 +79,7 @@ internal class P2PEthPoolTransactionSenderTest {
         every { transactionCreator.extractParams(any(), any()) } returns enterParams(amount = BigDecimal.ONE)
         coEvery { transactionCreator.createTransaction(any(), any()) } returns unsignedTx().right()
         coEvery {
-            checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
+            checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any(), integrationId = any())
         } returns StakingTransactionVerdict.SAFE
         coEvery {
             prepareForSendUseCase(transactionData = any<TransactionData>(), userWallet = any(), network = any())
@@ -113,6 +114,7 @@ internal class P2PEthPoolTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             ) }
         }
 
@@ -135,6 +137,7 @@ internal class P2PEthPoolTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             ) }
         }
 
@@ -143,7 +146,7 @@ internal class P2PEthPoolTransactionSenderTest {
             runTest {
                 // Arrange
                 coEvery {
-                    checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
+                    checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any(), integrationId = any())
                 } returns StakingTransactionVerdict.WARNING
 
                 // Act
@@ -159,6 +162,7 @@ internal class P2PEthPoolTransactionSenderTest {
                         token = "ETH",
                         blockchain = "Ethereum",
                         provider = "p2p-ethereum-pooled",
+                        integrationId = StakingIntegrationID.P2PEthPool,
                     )
                 }
             }
@@ -171,7 +175,7 @@ internal class P2PEthPoolTransactionSenderTest {
             } returns unsignedTx(value = BigDecimal.ZERO, gasLimit = BigDecimal("15")).right()
             val unsignedSlot = slot<String>()
             coEvery {
-                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = capture(unsignedSlot), token = any(), blockchain = any(), provider = any())
+                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = capture(unsignedSlot), token = any(), blockchain = any(), provider = any(), integrationId = any())
             } returns StakingTransactionVerdict.SAFE
 
             // Act
@@ -214,7 +218,7 @@ internal class P2PEthPoolTransactionSenderTest {
             createSender().send(recorder.callbacks)
 
             // Assert
-            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) {
                 checkStakingTransactionUseCase(
                     network = NetworkType.ETHEREUM,
@@ -223,6 +227,7 @@ internal class P2PEthPoolTransactionSenderTest {
                     token = "ETH",
                     blockchain = "Ethereum",
                     provider = "p2p-ethereum-pooled",
+                    integrationId = StakingIntegrationID.P2PEthPool,
                 )
             }
             assertThat(recorder.constructErrors).containsExactly(BLOCKED_ERROR)
@@ -263,12 +268,12 @@ internal class P2PEthPoolTransactionSenderTest {
                 // Assert
                 assertThat(recorder.constructErrors).isEmpty()
                 assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
-                coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+                coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
             }
 
         private fun givenVerdict(verdict: StakingTransactionVerdict) {
             coEvery {
-                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
+                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any(), integrationId = any())
             } returns verdict
         }
     }
@@ -299,7 +304,7 @@ internal class P2PEthPoolTransactionSenderTest {
             // Assert
             assertThat(recorder.constructErrors).isEmpty()
             assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
-            coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) {
                 checkStakingTransactionUseCase(
                     network = NetworkType.ETHEREUM,
@@ -308,6 +313,7 @@ internal class P2PEthPoolTransactionSenderTest {
                     token = "ETH",
                     blockchain = "Ethereum",
                     provider = "p2p-ethereum-pooled",
+                    integrationId = StakingIntegrationID.P2PEthPool,
                 )
             }
             coVerify(exactly = 1) {
@@ -326,7 +332,7 @@ internal class P2PEthPoolTransactionSenderTest {
             // Arrange
             every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns true
             coEvery {
-                checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any())
+                checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any())
             } returnsMany listOf(StakingTransactionVerdict.SAFE, StakingTransactionVerdict.UNSAFE)
             val sender = createSender()
             sender.validate()
@@ -353,7 +359,7 @@ internal class P2PEthPoolTransactionSenderTest {
 
             // Assert
             assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
-            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
         }
     }
 

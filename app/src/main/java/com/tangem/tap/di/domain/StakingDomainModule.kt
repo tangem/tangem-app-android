@@ -268,6 +268,7 @@ internal object StakingDomainModule {
         requestFactory: StakingBlockAidRequestFactory,
         analyticsEventHandler: AnalyticsEventHandler,
         analyticsExceptionHandler: AnalyticsExceptionHandler,
+        stakingFeatureToggles: StakingFeatureToggles,
     ): CheckStakingTransactionUseCase {
         return CheckStakingTransactionUseCase(
             blockAidVerifier = blockAidVerifier,
@@ -275,6 +276,7 @@ internal object StakingDomainModule {
             requestFactory = requestFactory,
             analyticsEventHandler = analyticsEventHandler,
             analyticsExceptionHandler = analyticsExceptionHandler,
+            stakingFeatureToggles = stakingFeatureToggles,
         )
     }
 }
