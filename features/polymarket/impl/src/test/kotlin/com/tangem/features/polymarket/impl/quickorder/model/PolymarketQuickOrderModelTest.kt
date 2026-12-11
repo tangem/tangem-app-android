@@ -1124,6 +1124,30 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     }
 
     @Test
+    fun `GIVEN quick buy terms failed WHEN amount changed THEN terms reload and the best ask replaces the dash`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returnsMany listOf(
+                PredictionOrderQuoteError.Network.left(),
+                createQuote().right(),
+            )
+            val model = openSheet()
+            val failed = model.uiState.value.order
+
+            // Act
+            model.onAmountChange("12")
+            advanceTimeBy(10_000)
+            runCurrent()
+
+            // Assert
+            val order = model.uiState.value.order
+            assertThat(failed.market.priceLabel()).isEqualTo(DASH_SIGN)
+            assertThat(order.quote).isInstanceOf(QuoteUM.Content::class.java)
+            assertThat(order.market.priceLabel()).isEqualTo("42¢")
+            coVerify(exactly = 2) { getQuoteUseCase(any(), any()) }
+        }
+
+    @Test
     fun `GIVEN a quick buy WHEN the book and amount change THEN only the user's latest quote can be signed`() = runSheetTest {
         // Arrange
         val model = openSheet()
