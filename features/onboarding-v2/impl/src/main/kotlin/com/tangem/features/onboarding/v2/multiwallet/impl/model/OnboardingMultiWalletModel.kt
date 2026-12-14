@@ -67,7 +67,7 @@ internal class OnboardingMultiWalletModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     init {
-        analyticsHandler.send(OnboardingAnalyticsEvent.Onboarding.Started())
+        if (params.mode.isOnboardingStart()) analyticsHandler.send(OnboardingAnalyticsEvent.Onboarding.Started())
         initScreenTitle()
         loadCardArtwork()
         subscribeToBackups()
@@ -220,4 +220,13 @@ internal class OnboardingMultiWalletModel @Inject constructor(
             }
         }
     }
+}
+
+private fun OnboardingMultiWalletComponent.Mode.isOnboardingStart(): Boolean = when (this) {
+    OnboardingMultiWalletComponent.Mode.Onboarding,
+    OnboardingMultiWalletComponent.Mode.AddBackup,
+    OnboardingMultiWalletComponent.Mode.ContinueFinalize,
+    is OnboardingMultiWalletComponent.Mode.UpgradeHotWallet,
+    -> true
+    is OnboardingMultiWalletComponent.Mode.AddressSync -> false
 }
