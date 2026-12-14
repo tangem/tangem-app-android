@@ -34,6 +34,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor
+import com.tangem.features.onboarding.v2.addresssync.interactor.SyncWalletOnDeviceInteractor.WalletSyncOutcome
 import com.tangem.features.onboarding.v2.addresssync.navigation.AddressSyncStep
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent.ExistingWallet
@@ -331,18 +332,27 @@ internal class AddressSyncModel @Inject constructor(
             ifRight = { outcome ->
                 if (outcome.isCardTapped) attempt.tapsCount++
                 attempt.isTangemPaySynced = outcome.isTangemPaySynced
-                when (outcome.derivation) {
-                    DerivationOutcome.DERIVED -> {
-                        outcome.registration?.let { ensureLinked(it, attempt) } ?: AddressSyncResult.Synced
-                    }
-                    DerivationOutcome.NOTHING_MISSING -> ensureLinked(outcome.registration, attempt)
-                    DerivationOutcome.NOTHING_DERIVED -> {
+                when {
+                    outcome.derivation == DerivationOutcome.NOTHING_DERIVED -> {
                         uiMessageSender.send(Dialogs.wrongWalletTapped())
                         AddressSyncResult.Failed()
                     }
+                    outcome.isTangemPaySynced == false -> {
+                        showSyncFailed(message = "Unable to sync Tangem Pay")
+                        AddressSyncResult.Failed()
+                    }
+                    else -> ensureLinked(outcome, attempt)
                 }
             },
         )
+    }
+
+    private suspend fun ensureLinked(outcome: WalletSyncOutcome, attempt: SyncAttempt): AddressSyncResult {
+        return if (outcome.derivation == DerivationOutcome.DERIVED && outcome.registration == null) {
+            AddressSyncResult.Synced
+        } else {
+            ensureLinked(outcome.registration, attempt)
+        }
     }
 
     private suspend fun ensureLinked(
@@ -476,7 +486,7 @@ private fun syncFinishedEvent(
     val failedAccountsCount = missingKeysAfter.count { it > 0 }
     val eventResult = when {
         result is AddressSyncResult.Failed -> SyncFinished.Result.Failed
-        failedAccountsCount > 0 || attempt.isTangemPaySynced == false -> SyncFinished.Result.Partial
+        failedAccountsCount > 0 -> SyncFinished.Result.Partial
         else -> SyncFinished.Result.Success
     }
     return SyncFinished(

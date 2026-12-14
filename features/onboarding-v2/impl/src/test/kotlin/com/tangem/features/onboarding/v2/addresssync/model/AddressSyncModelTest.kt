@@ -876,6 +876,18 @@ internal class AddressSyncModelTest {
                 userWallet = Either.Left(GetUserWalletError.UserWalletNotFound),
                 expectedDialogTitles = listOf(syncFailedTitle),
             ),
+            SyncFailureModel(
+                derivation = tapped(DerivationOutcome.DERIVED, isTangemPaySynced = false),
+                expectedDialogTitles = listOf(syncFailedTitle),
+            ),
+            SyncFailureModel(
+                derivation = tapped(DerivationOutcome.NOTHING_MISSING, isTangemPaySynced = false),
+                expectedDialogTitles = listOf(syncFailedTitle),
+            ),
+            SyncFailureModel(
+                derivation = tapped(DerivationOutcome.NOTHING_DERIVED, isTangemPaySynced = false),
+                expectedDialogTitles = listOf(Dialogs.wrongWalletTapped().title),
+            ),
         )
 
         private val syncFailedTitle = resourceReference(R.string.common_something_went_wrong)
@@ -1362,7 +1374,7 @@ internal class AddressSyncModelTest {
 
         @ParameterizedTest
         @MethodSource("provideCountModels")
-        fun `GIVEN missing keys before and after WHEN Sync THEN counts and Partial follow what is left`(
+        fun `GIVEN missing keys before and after WHEN Sync THEN counts and result follow what is left`(
             model: SyncCountsModel,
         ) = runTest {
             // Arrange
@@ -1528,7 +1540,7 @@ internal class AddressSyncModelTest {
             SyncCountsModel(
                 derivation = tapped(DerivationOutcome.DERIVED, isTangemPaySynced = false),
                 missingKeysAfter = listOf(0, 0),
-                expected = syncFinished(SyncFinished.Result.Partial, taps = 1, tokens = 5, isTangemPaySynced = false),
+                expected = syncFinished(SyncFinished.Result.Failed, taps = 1, tokens = 5, isTangemPaySynced = false),
             ),
             SyncCountsModel(
                 derivation = Either.Left(IllegalStateException()),
