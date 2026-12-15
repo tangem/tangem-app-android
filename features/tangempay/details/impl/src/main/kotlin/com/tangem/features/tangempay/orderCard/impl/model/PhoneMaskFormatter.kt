@@ -31,7 +31,7 @@ internal object PhoneMaskFormatter {
         } else {
             digits
         }
-        return national.take(placeholders)
+        return national.take(maxNationalDigits(mask))
     }
 
     fun apply(rawDigits: String, mask: String): String {
@@ -51,7 +51,7 @@ internal object PhoneMaskFormatter {
                 builder.append(maskChar)
             }
         }
-        return builder.toString()
+        return builder.append(rawDigits.drop(digitIndex)).toString()
     }
 
     fun enteredLength(rawDigits: String, mask: String): Int {
@@ -68,11 +68,14 @@ internal object PhoneMaskFormatter {
         return if (placeholders == 0) {
             rawDigits.length in MIN_E164_DIGITS..MAX_E164_DIGITS
         } else {
-            rawDigits.length == placeholders
+            rawDigits.length in placeholders..maxNationalDigits(mask)
         }
     }
 
     private fun countryCodeOf(mask: String): String = mask.takeWhile { it != PLACEHOLDER }.filter(Char::isAsciiDigit)
+
+    private fun maxNationalDigits(mask: String): Int =
+        maxOf(placeholderCount(mask), MAX_E164_DIGITS - mask.count(Char::isAsciiDigit))
 
     private fun filledLength(rawDigits: String, mask: String): Int {
         var digitsLeft = rawDigits.length
@@ -82,7 +85,7 @@ internal object PhoneMaskFormatter {
                 digitsLeft--
             }
         }
-        return mask.length
+        return mask.length + digitsLeft
     }
 }
 

@@ -72,16 +72,15 @@ internal class PhoneVisualTransformation(
                 transformedIndex++
                 if (maskChar == PhoneMaskFormatter.PLACEHOLDER) consumed++
             }
-            return transformedIndex.coerceAtMost(masked.length)
+            val beyondMask = offset - consumed
+            return (transformedIndex + beyondMask).coerceAtMost(masked.length)
         }
 
         override fun transformedToOriginal(offset: Int): Int {
             val clamped = offset.coerceIn(0, masked.length)
-            var consumed = 0
-            for (index in 0 until clamped) {
-                if (mask[index] == PhoneMaskFormatter.PLACEHOLDER) consumed++
-            }
-            return consumed.coerceAtMost(raw.length)
+            val withinMask = mask.take(clamped).count { it == PhoneMaskFormatter.PLACEHOLDER }
+            val beyondMask = (clamped - mask.length).coerceAtLeast(0)
+            return (withinMask + beyondMask).coerceAtMost(raw.length)
         }
     }
 }
