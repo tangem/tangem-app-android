@@ -2,6 +2,7 @@ package com.tangem.data.txhistory.csv
 
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.txhistory.csv.blockpit.BlockpitCsv
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.every
 import io.mockk.mockk
@@ -25,18 +26,18 @@ internal class CsvHistoryReportStoreTest {
     }
 
     @Test
-    fun `GIVEN no reports folder WHEN create THEN an empty file named by wallet and date is made in it`() {
+    fun `GIVEN no reports folder WHEN create THEN a file with the header named by wallet and date is made in it`() {
         // Act
         val actual = store.create(walletName = "Main wallet", createdAtMillis = DUMP_MILLIS)
 
         // Assert
         assertThat(actual).isEqualTo(File(File(filesDir, "csv_history_reports"), "Main wallet_2026-11-27_14-30-05.csv"))
         assertThat(actual.isFile).isTrue()
-        assertThat(actual.length()).isEqualTo(0L)
+        assertThat(actual.readText()).isEqualTo(BlockpitCsv.HEADER + "\n")
     }
 
     @Test
-    fun `GIVEN a report of the same name WHEN create THEN it is replaced by an empty one`() {
+    fun `GIVEN a report of the same name WHEN create THEN it is replaced by one with the header only`() {
         // Arrange
         store.create(walletName = "Main wallet", createdAtMillis = DUMP_MILLIS).writeText("old report")
 
@@ -44,7 +45,7 @@ internal class CsvHistoryReportStoreTest {
         val actual = store.create(walletName = "Main wallet", createdAtMillis = DUMP_MILLIS)
 
         // Assert
-        assertThat(actual.length()).isEqualTo(0L)
+        assertThat(actual.readText()).isEqualTo(BlockpitCsv.HEADER + "\n")
     }
 
     @Test
@@ -83,7 +84,7 @@ internal class CsvHistoryReportStoreTest {
     }
 
     @Test
-    fun `GIVEN a cleared folder WHEN create THEN a new empty report is made`() {
+    fun `GIVEN a cleared folder WHEN create THEN a new report with the header only is made`() {
         // Arrange
         store.create(walletName = "Main wallet", createdAtMillis = DUMP_MILLIS).writeText("old report")
         store.clear()
@@ -93,7 +94,7 @@ internal class CsvHistoryReportStoreTest {
 
         // Assert
         assertThat(actual.isFile).isTrue()
-        assertThat(actual.length()).isEqualTo(0L)
+        assertThat(actual.readText()).isEqualTo(BlockpitCsv.HEADER + "\n")
     }
 
     @Nested

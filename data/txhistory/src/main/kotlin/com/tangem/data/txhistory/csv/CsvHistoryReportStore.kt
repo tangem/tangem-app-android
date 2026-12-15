@@ -1,6 +1,7 @@
 package com.tangem.data.txhistory.csv
 
 import android.content.Context
+import com.tangem.data.txhistory.csv.blockpit.BlockpitCsv
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.Instant
@@ -24,13 +25,16 @@ internal class CsvHistoryReportStore @Inject constructor(
     private val reportsDir get() = File(applicationContext.filesDir, REPORTS_DIR_NAME)
 
     /**
-     * Creates an empty report named after the wallet and the moment its history was dumped:
-     * `<wallet name>_<UTC date and time>.csv`. A report that has the same name is replaced.
+     * Creates a report that holds the header of the Blockpit file and no rows, so a report of a wallet with nothing to
+     * export is a file Blockpit reads, not an empty one. It is named after the wallet and the moment its history was
+     * dumped: `<wallet name>_<UTC date and time>.csv`. A report that has the same name is replaced.
      */
     fun create(walletName: String, createdAtMillis: Long): File {
         reportsDir.mkdirs()
 
-        return File(reportsDir, fileName(walletName, createdAtMillis)).apply { writeText("") }
+        return File(reportsDir, fileName(walletName, createdAtMillis)).apply {
+            writeText(BlockpitCsv.HEADER + BlockpitCsv.LINE_SEPARATOR)
+        }
     }
 
     /** Deletes every report, so the next loading starts from a new empty one. No reports is no error. */
