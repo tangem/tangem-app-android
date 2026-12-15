@@ -18,6 +18,7 @@ import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.UnlockHotWallet
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineStart
@@ -48,6 +49,7 @@ internal class HotWalletRestoreSyncer @Inject constructor(
     private val isTangemPaySyncRequiredUseCase: IsTangemPaySyncRequiredUseCase,
     private val produceTangemPayHotInitialDataUseCase: ProduceTangemPayHotInitialDataUseCase,
     private val walletBalanceFetcher: WalletBalanceFetcher,
+    private val simpleRestoreExperiments: SimpleRestoreExperiments,
 ) : RestoredWalletSyncStatus {
 
     private val pendingRemoteSyncs = ConcurrentHashMap<UserWalletId, Deferred<WalletSyncResult>>()
@@ -72,7 +74,7 @@ internal class HotWalletRestoreSyncer @Inject constructor(
 
     fun onAuthSettled(userWalletId: UserWalletId, accessCode: CharArray?) {
         val remoteSync = pendingRemoteSyncs.remove(userWalletId)
-        if (remoteSync == null) {
+        if (remoteSync == null || !simpleRestoreExperiments.isActivatedWalletSyncEnabled) {
             accessCode?.wipe()
             return
         }

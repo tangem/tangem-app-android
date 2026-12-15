@@ -55,6 +55,9 @@ dependencies {
     implementation(projects.common.google)
     runtimeOnly(projects.common.ui)
 
+    /** Libs */
+    implementation(projects.libs.tangemSdkApi)
+
     /** Tangem libraries */
     api(tangemDeps.hot.core)
     implementation(tangemDeps.card.core)

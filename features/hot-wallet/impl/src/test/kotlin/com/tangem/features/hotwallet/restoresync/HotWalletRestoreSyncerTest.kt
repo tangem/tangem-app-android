@@ -26,6 +26,7 @@ import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.hot.sdk.model.UnlockHotWallet
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
@@ -61,6 +62,7 @@ internal class HotWalletRestoreSyncerTest {
     private val isTangemPaySyncRequiredUseCase: IsTangemPaySyncRequiredUseCase = mockk()
     private val produceTangemPayHotInitialDataUseCase: ProduceTangemPayHotInitialDataUseCase = mockk()
     private val walletBalanceFetcher: WalletBalanceFetcher = mockk()
+    private val simpleRestoreExperiments: SimpleRestoreExperiments = mockk()
     private val accountList: AccountList = mockk()
 
     private var contextualUnlock: UnlockHotWallet? = null
@@ -79,6 +81,7 @@ internal class HotWalletRestoreSyncerTest {
             isTangemPaySyncRequiredUseCase,
             produceTangemPayHotInitialDataUseCase,
             walletBalanceFetcher,
+            simpleRestoreExperiments,
             accountList,
         )
         contextualUnlock = null
@@ -98,6 +101,7 @@ internal class HotWalletRestoreSyncerTest {
         coEvery { isTangemPaySyncRequiredUseCase(WALLET_ID) } returns true.right()
         coEvery { produceTangemPayHotInitialDataUseCase(USER_WALLET, any()) } returns Unit.right()
         coEvery { walletBalanceFetcher(any()) } returns Unit.right()
+        every { simpleRestoreExperiments.isActivatedWalletSyncEnabled } returns true
     }
 
     @Test
@@ -181,6 +185,41 @@ internal class HotWalletRestoreSyncerTest {
             walletBalanceFetcher(any())
         }
         assertThat(accessCode.isWiped()).isTrue()
+    }
+
+    @Test
+    fun `GIVEN control group WHEN auth settled THEN nothing synced AND not syncing AND code wiped`() = runTest {
+        // Arrange
+        every { simpleRestoreExperiments.isActivatedWalletSyncEnabled } returns false
+        val syncer = createSyncer()
+        val accessCode = ACCESS_CODE.toCharArray()
+        syncer.syncWithRemote(WALLET_ID)
+
+        // Act
+        syncer.onAuthSettled(WALLET_ID, accessCode)
+        val isSyncing = syncer.isSyncingNow()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) {
+            unlockHotWalletContextualUseCase(any(), any())
+            multiWalletAccountListFetcher(any())
+            walletBalanceFetcher(any())
+        }
+        assertThat(isSyncing).isFalse()
+        assertThat(accessCode.isWiped()).isTrue()
+    }
+
+    @Test
+    fun `GIVEN no remote sync started WHEN auth settled THEN sync experiment not read`() = runTest {
+        // Arrange
+        val syncer = createSyncer()
+
+        // Act
+        syncer.onAuthSettled(WALLET_ID, ACCESS_CODE.toCharArray())
+
+        // Assert
+        verify(exactly = 0) { simpleRestoreExperiments.isActivatedWalletSyncEnabled }
     }
 
     @Test
@@ -478,6 +517,7 @@ internal class HotWalletRestoreSyncerTest {
         isTangemPaySyncRequiredUseCase = isTangemPaySyncRequiredUseCase,
         produceTangemPayHotInitialDataUseCase = produceTangemPayHotInitialDataUseCase,
         walletBalanceFetcher = walletBalanceFetcher,
+        simpleRestoreExperiments = simpleRestoreExperiments,
     )
 
     private fun CharArray.isWiped(): Boolean = all { it == Char.MIN_VALUE }
