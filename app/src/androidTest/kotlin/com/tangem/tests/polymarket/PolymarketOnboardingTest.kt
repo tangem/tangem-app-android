@@ -221,10 +221,10 @@ class PolymarketOnboardingTest : BaseTestCase() {
                     secondRequestsBefore = deriveRequestsBefore,
                 )
             }
-            step("Assert credentials are derived first, then created") {
+            step("Assert credentials are derived first, then created for the owner and for the session key") {
                 assertTrue(getWireMockRequestCount("GET", POLYMARKET_DERIVE_KEY_PATH) > deriveRequestsBefore)
                 assertEquals(
-                    createRequestsBefore + 1,
+                    createRequestsBefore + 2,
                     getWireMockRequestCount("POST", POLYMARKET_CREATE_KEY_PATH),
                 )
                 assertPolymarketRequestOrder(

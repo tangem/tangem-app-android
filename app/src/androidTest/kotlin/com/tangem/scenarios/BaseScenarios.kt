@@ -1,8 +1,11 @@
 package com.tangem.scenarios
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.MainScreenTestTags
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
@@ -57,6 +60,10 @@ fun BaseTestCase.openMainScreen(
             isTwinsCard = isTwinsCard,
         )
     }
+    finishAddressSyncIfShown(
+        or_ = hasText(getResourceString(CommonR.string.common_allow))
+            or hasTestTag(MainScreenTestTags.SCREEN_CONTAINER),
+    )
     step("Allow push notifications if the ask is shown") {
         // Introduction redesign (6.4) defers the push soft-ask to just after the wallet is added, so it can
         // appear between Scan and Main. Wait for it or for Main, then allow it through — POST_NOTIFICATIONS is
@@ -70,6 +77,7 @@ fun BaseTestCase.openMainScreen(
             if (isAllowButtonShown()) allowButton.performClick()
         }
     }
+    finishAddressSyncIfShown(or_ = hasTestTag(MainScreenTestTags.SCREEN_CONTAINER))
     step("Assert 'Main' screen is displayed") {
         onMainScreen { screenContainer.assertIsDisplayed() }
     }
@@ -268,5 +276,16 @@ fun BaseTestCase.openWalletConnectScreen() {
     }
     step("Click on 'Wallet Connect' button") {
         onDetailsScreen { walletConnectButton.clickWithAssertion() }
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
+fun BaseTestCase.finishAddressSyncIfShown(or_: SemanticsMatcher) {
+    step("Finish address sync onboarding if its success screen is shown") {
+        val finishText = getResourceString(CommonR.string.common_finish)
+        composeTestRule.waitUntilAtLeastOneExists(hasText(finishText) or or_, timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG)
+        if (composeTestRule.onAllNodes(hasText(finishText)).fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onNodeWithText(finishText).performClick()
+        }
     }
 }

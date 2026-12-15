@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,6 +37,7 @@ import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.test.ChooseNetworkBottomSheetTestTags
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.state.ChooseNetworkUM
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.state.ChooseNetworkUM.NetworkRowUM
 import com.tangem.features.managetokens.entity.NetworkLabel
@@ -67,6 +69,7 @@ internal fun ChooseNetworkContentDs(state: ChooseNetworkUM, modifier: Modifier =
 private fun NetworkRow(row: NetworkRowUM, onClick: () -> Unit) {
     val network = row.network
     TangemRow(
+        modifier = Modifier.testTag(ChooseNetworkBottomSheetTestTags.NETWORK_ITEM),
         contentLead = TangemRowContentLead.Start,
         verticalAlignment = TangemRowVerticalAlignment.Center,
         startSlot = {

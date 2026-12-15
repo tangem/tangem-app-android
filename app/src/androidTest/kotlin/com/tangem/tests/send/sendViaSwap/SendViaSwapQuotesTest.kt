@@ -147,9 +147,17 @@ class SendViaSwapQuotesTest : BaseTestCase() {
         val assetsScenarioName = "express_api_assets"
         val assetsScenarioState = "BitcoinExchangeEnabled"
         val userTokensScenarioState = "Wallet2"
+        val networksProvidersScenarioName = "networks_providers"
+        val bitcoinMockOnlyState = "BitcoinMockOnly"
         var confirmFeeBefore = ""
 
-        setupHooks().run {
+        setupHooks(
+            additionalBeforeAppLaunchSection = {
+                check(setWireMockScenarioState(networksProvidersScenarioName, bitcoinMockOnlyState)) {
+                    "Failed to set '$networksProvidersScenarioName' to '$bitcoinMockOnlyState'"
+                }
+            },
+        ).run {
 
             step("Set WireMock scenario: '$bitcoinBalanceScenarioName' to state: '$bitcoinBalanceScenarioState'") {
                 setWireMockScenarioState(scenarioName = bitcoinBalanceScenarioName, state = bitcoinBalanceScenarioState)

@@ -24,8 +24,8 @@ class SendViaSwapPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
     }
 
     fun tokenItem(tokenName: String): KNode = child {
-        hasTestTag(ManageTokensScreenTestTags.NETWORK_NAME)
-        hasAnyChild(withText(tokenName))
+        hasTestTag(ManageTokensScreenTestTags.TOKEN_ITEM)
+        hasAnyDescendant(withText(tokenName))
         useUnmergedTree = true
     }
 }

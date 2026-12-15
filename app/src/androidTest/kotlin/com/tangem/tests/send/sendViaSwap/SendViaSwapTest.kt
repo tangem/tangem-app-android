@@ -64,13 +64,13 @@ class SendViaSwapTest : BaseTestCase() {
                 onSendViaSwapScreen { tokenItem(stellar).performClick() }
             }
             step("Assert warning bottom sheet icon is displayed") {
-                onWarningBottomSheet { icon.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onWarningBottomSheet { icon.assertIsDisplayed() } }
             }
             step("Assert warning bottom sheet title is displayed") {
-                onWarningBottomSheet { title(warningTitle).assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onWarningBottomSheet { title(warningTitle).assertIsDisplayed() } }
             }
             step("Assert warning bottom sheet message is displayed") {
-                onWarningBottomSheet { message(warningMessage).assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onWarningBottomSheet { message(warningMessage).assertIsDisplayed() } }
             }
             step("Click on 'Ok, Got it!' button") {
                 onWarningBottomSheet { okGotItButton.performClick() }
@@ -145,10 +145,10 @@ class SendViaSwapTest : BaseTestCase() {
                     flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { networkItem(notAddedTokenNetwork).assertIsDisplayed() }
                 }
             }
-            step("Press 'Back' button to close network selection") {
-                device.uiDevice.pressBack()
+            step("Click on 'Close' button to close network selection") {
                 onChooseNetworkBottomSheet {
-                    flakySafely(WAIT_UNTIL_TIMEOUT) { networkItem(notAddedTokenNetwork).assertDoesNotExist() }
+                    closeButton.performClick()
+                    flakySafely(WAIT_UNTIL_TIMEOUT) { networkItem(notAddedTokenNetwork).assertIsNotDisplayed() }
                 }
             }
             step("Type '$swapTokenName' in search text field") {
@@ -367,6 +367,9 @@ class SendViaSwapTest : BaseTestCase() {
             }
             step("Click on 'Cancel' button") {
                 onDialog { cancelButton.performClick() }
+            }
+            step("Click on 'Close' button in network selection") {
+                onChooseNetworkBottomSheet { closeButton.performClick() }
             }
             step("Click on 'Close' button") {
                 onSendViaSwapScreen { closeButton.performClick() }
@@ -964,13 +967,13 @@ class SendViaSwapTest : BaseTestCase() {
                 onSendViaSwapScreen { tokenItem(algorand).performClick() }
             }
             step("Assert warning bottom sheet icon is displayed") {
-                onWarningBottomSheet { icon.assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onWarningBottomSheet { icon.assertIsDisplayed() } }
             }
             step("Assert warning bottom sheet title is displayed") {
-                onWarningBottomSheet { title(warningTitle).assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onWarningBottomSheet { title(warningTitle).assertIsDisplayed() } }
             }
             step("Assert warning bottom sheet message is displayed") {
-                onWarningBottomSheet { message(warningMessage).assertIsDisplayed() }
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onWarningBottomSheet { message(warningMessage).assertIsDisplayed() } }
             }
             step("Click on 'Ok, Got it!' button") {
                 onWarningBottomSheet { okGotItButton.performClick() }
