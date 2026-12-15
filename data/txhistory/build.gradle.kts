@@ -43,6 +43,7 @@ dependencies {
     // endregion
 
     // region DI
+    implementation(deps.hilt.android)
     implementation(deps.hilt.core)
     ksp(deps.hilt.compiler)
     // endregion

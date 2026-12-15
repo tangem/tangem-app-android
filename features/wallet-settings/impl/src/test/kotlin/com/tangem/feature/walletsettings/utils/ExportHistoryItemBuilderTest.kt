@@ -16,7 +16,7 @@ internal class ExportHistoryItemBuilderTest {
 
     private val wallet = UserWalletId("0102030405060708")
     private val otherWallet = UserWalletId("0807060504030201")
-    private val report = File("/cache/csv_history_reports/Main wallet_2026-11-27_14-30-05.csv")
+    private val report = File("/files/csv_history_reports/Main wallet_2026-11-27_14-30-05.csv")
 
     private var exportClicks = 0
     private val sharedFiles = mutableListOf<File>()
@@ -119,9 +119,9 @@ internal class ExportHistoryItemBuilderTest {
     }
 
     @Test
-    fun `GIVEN the start failed while the loading stays in progress WHEN build THEN the export failed`() {
+    fun `GIVEN the loading of this wallet failed WHEN build THEN the export failed`() {
         // Act
-        val actual = build(CsvHistoryLoadState.InProgress(wallet), isFailed = true)
+        val actual = build(CsvHistoryLoadState.Failed(wallet))
 
         // Assert
         assertThat(actual).isEqualTo(
@@ -135,9 +135,18 @@ internal class ExportHistoryItemBuilderTest {
     }
 
     @Test
-    fun `GIVEN the start failed WHEN retry is clicked THEN the export starts again`() {
+    fun `GIVEN the loading of another wallet failed WHEN build THEN the export is available`() {
+        // Act
+        val actual = build(CsvHistoryLoadState.Failed(otherWallet))
+
+        // Assert
+        assertThat(actual).isInstanceOf(State.Available::class.java)
+    }
+
+    @Test
+    fun `GIVEN the loading of this wallet failed WHEN retry is clicked THEN the export starts again`() {
         // Arrange
-        val actual = build(CsvHistoryLoadState.NotStarted, isFailed = true) as State.Failed
+        val actual = build(CsvHistoryLoadState.Failed(wallet)) as State.Failed
 
         // Act
         actual.onRetryClick()
@@ -146,11 +155,10 @@ internal class ExportHistoryItemBuilderTest {
         assertThat(exportClicks).isEqualTo(1)
     }
 
-    private fun build(loadState: CsvHistoryLoadState, isFailed: Boolean = false): State {
+    private fun build(loadState: CsvHistoryLoadState): State {
         return builder.build(
             userWalletId = wallet,
             loadState = loadState,
-            isFailed = isFailed,
             onExportClick = onExportClick,
             onShareClick = { file -> sharedFiles.add(file) },
             formatDate = { millis -> "date of $millis" },

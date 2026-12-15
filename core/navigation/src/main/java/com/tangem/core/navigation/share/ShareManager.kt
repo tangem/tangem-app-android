@@ -18,5 +18,6 @@ interface ShareManager {
      */
     fun shareTrackedText(text: String) = shareText(text)
 
+    /** Shares [file] with the app the user picks. [mimeType] tells that app what the file is */
     fun shareFile(file: File, mimeType: String)
 }

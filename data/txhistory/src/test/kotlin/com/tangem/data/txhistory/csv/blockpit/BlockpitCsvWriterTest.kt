@@ -277,6 +277,29 @@ internal class BlockpitCsvWriterTest {
             assertThat(hashesOf(file.readText())).containsExactly("hash-a")
         }
 
+    @Test
+    fun `GIVEN a transaction of unknown time WHEN appendRows THEN it gets no row and the older pages are still read`() =
+        runTest {
+            // Arrange
+            val file = File(directory, "report.csv")
+            val pages = mapOf<Int?, BlockpitPage<Pair<String, Long?>, Int>>(
+                null to BlockpitPage(listOf("hash-a" to 3_000L, "hash-unknown" to null), nextCursor = 1),
+                1 to BlockpitPage(listOf("hash-b" to 2_500L, "hash-old" to 1_000L), nextCursor = 2),
+                2 to BlockpitPage(listOf("hash-never" to 500L), nextCursor = null),
+            )
+
+            // Act
+            writer.appendRows<Pair<String, Long?>, Int>(
+                file = file,
+                fromSeconds = 2_000L,
+                timestampMillisOf = { it.second?.times(1_000L) },
+                toRows = { (hash, _) -> listOf(row(hash)) },
+            ) { cursor -> pages.getValue(cursor) }
+
+            // Assert
+            assertThat(hashesOf(file.readText())).containsExactly("hash-b", "hash-a").inOrder()
+        }
+
     private fun row(hash: String, comment: String = "") = BlockpitRow(
         date = "01.01.2026 00:00:00",
         integrationName = INTEGRATION_NAME,

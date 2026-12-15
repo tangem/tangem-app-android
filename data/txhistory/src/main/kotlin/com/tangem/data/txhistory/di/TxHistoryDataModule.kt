@@ -3,7 +3,8 @@ package com.tangem.data.txhistory.di
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.txhistory.cleaner.EarnVaultHistoryUserWalletDataCleaner
 import com.tangem.data.txhistory.cleaner.JointOperationHistoryUserWalletDataCleaner
-import com.tangem.data.txhistory.csv.MockCsvHistoryLoadManager
+import com.tangem.data.txhistory.csv.CsvHistoryUserWalletDataCleaner
+import com.tangem.data.txhistory.csv.DefaultCsvHistoryLoadManager
 import com.tangem.data.txhistory.fetcher.DefaultAppTxHistoryFetcher
 import com.tangem.data.txhistory.fetcher.DefaultTxHistoryFetcherUtils
 import com.tangem.data.txhistory.fetcher.TxHistoryFetcherUtils
@@ -68,6 +69,10 @@ internal interface TxHistoryDataModule {
     fun provideNetworkReserveProvider(default: DefaultNetworkReserveProvider): NetworkReserveProvider
 
     @Binds
+    @Singleton
+    fun provideCsvHistoryLoadManager(default: DefaultCsvHistoryLoadManager): CsvHistoryLoadManager
+
+    @Binds
     @IntoSet
     fun bindJointOperationHistoryUserWalletDataCleaner(
         impl: JointOperationHistoryUserWalletDataCleaner,
@@ -78,9 +83,9 @@ internal interface TxHistoryDataModule {
     fun bindEarnVaultHistoryUserWalletDataCleaner(impl: EarnVaultHistoryUserWalletDataCleaner): UserWalletDataCleaner
 
     @Binds
-    fun provideHistoryTxListManagerFactory(default: DefaultHistoryTxListManager.Factory): HistoryTxListManager.Factory
+    @IntoSet
+    fun bindCsvHistoryUserWalletDataCleaner(impl: CsvHistoryUserWalletDataCleaner): UserWalletDataCleaner
 
     @Binds
-    @Singleton
-    fun provideCsvHistoryLoadManager(default: MockCsvHistoryLoadManager): CsvHistoryLoadManager
+    fun provideHistoryTxListManagerFactory(default: DefaultHistoryTxListManager.Factory): HistoryTxListManager.Factory
 }

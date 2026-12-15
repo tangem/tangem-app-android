@@ -10,26 +10,18 @@ import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM.ExportHistory.State
-import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.Runs
 import io.mockk.clearMocks
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.io.IOException
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class ExportHistoryDelegateTest {
 
     private val manager: CsvHistoryLoadManager = mockk()
@@ -45,7 +37,7 @@ internal class ExportHistoryDelegateTest {
         clearMocks(manager, toggles, shareManager)
         every { manager.state } returns loadState
         every { toggles.isCsvExportEnabled } returns true
-        coEvery { manager.start(walletId) } just Runs
+        every { manager.start(walletId) } just Runs
     }
 
     @Test
@@ -72,24 +64,21 @@ internal class ExportHistoryDelegateTest {
         available.onClick()
 
         // Assert
-        coVerify(exactly = 1) { manager.start(walletId) }
+        verify(exactly = 1) { manager.start(walletId) }
     }
 
     @Test
-    fun `GIVEN the start fails WHEN the export is clicked THEN the item is failed until it is retried`() = runTest {
+    fun `GIVEN the loading of this wallet failed WHEN retry is clicked THEN the loading starts again`() = runTest {
         // Arrange
-        coEvery { manager.start(walletId) } throws IOException("disk full") andThen Unit
+        loadState.value = CsvHistoryLoadState.Failed(walletId)
         val delegate = createDelegate()
-        (delegate.exportItemFlow(wallet).first()?.state as State.Available).onClick()
+        val failed = delegate.exportItemFlow(wallet).first()?.state as State.Failed
 
         // Act
-        val failed = delegate.exportItemFlow(wallet).first()?.state
-        (failed as State.Failed).onRetryClick()
-        val retried = delegate.exportItemFlow(wallet).first()?.state
+        failed.onRetryClick()
 
         // Assert
-        assertThat(retried).isInstanceOf(State.Available::class.java)
-        coVerify(exactly = 2) { manager.start(walletId) }
+        verify(exactly = 1) { manager.start(walletId) }
     }
 
     @Test
@@ -105,12 +94,11 @@ internal class ExportHistoryDelegateTest {
         assertThat(actual).isInstanceOf(State.Unavailable::class.java)
     }
 
-    private fun TestScope.createDelegate() = ExportHistoryDelegate(
+    private fun createDelegate() = ExportHistoryDelegate(
         paramsContainer = MutableParamsContainer(WalletSettingsComponent.Params(userWalletId = walletId)),
         csvHistoryLoadManager = manager,
         txHistoryFeatureToggles = toggles,
         itemBuilder = ExportHistoryItemBuilder(),
         shareManager = shareManager,
-        appScope = TestAppCoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
     )
 }
