@@ -6,6 +6,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.txhistory.models.CsvExportSource
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.datastore.MockStateDataStore
@@ -17,6 +18,9 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 
 internal class CsvHistoryStateStoreTest {
@@ -69,6 +73,25 @@ internal class CsvHistoryStateStoreTest {
 
             // Assert
             assertThat(actual).isEqualTo(CsvHistoryLoadState.NotStarted)
+        }
+    }
+
+    @Nested
+    inner class LegacyRecord {
+
+        @Test
+        fun `GIVEN a record in progress stored without a source WHEN get THEN the source is upload`() = runTest {
+            // Arrange
+            store.save(CsvHistoryLoadState.InProgress(WALLET_ID, CsvExportSource.ExportAgain))
+            val stored = prefs.data.first()[stringPreferencesKey(STATE_KEY)].orEmpty()
+            val withoutSource = JsonObject(Json.parseToJsonElement(stored).jsonObject - "source")
+            prefs.editData { it[stringPreferencesKey(STATE_KEY)] = withoutSource.toString() }
+
+            // Act
+            val actual = store.get()
+
+            // Assert
+            assertThat(actual).isEqualTo(CsvHistoryLoadState.InProgress(WALLET_ID, CsvExportSource.Upload))
         }
     }
 
@@ -182,6 +205,9 @@ internal class CsvHistoryStateStoreTest {
 
         private fun provideTestModels() = listOf(
             RoundTripModel(label = "in progress") { CsvHistoryLoadState.InProgress(WALLET_ID) },
+            RoundTripModel(label = "in progress by export again") {
+                CsvHistoryLoadState.InProgress(WALLET_ID, CsvExportSource.ExportAgain)
+            },
             RoundTripModel(label = "failed") { CsvHistoryLoadState.Failed(WALLET_ID) },
             RoundTripModel(label = "completed") { completed -> completed },
         )

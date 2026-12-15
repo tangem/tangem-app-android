@@ -24,6 +24,7 @@ internal class ExportHistoryItemBuilder @Inject constructor() {
         userWalletId: UserWalletId,
         loadState: CsvHistoryLoadState,
         onExportClick: () -> Unit,
+        onExportAgainClick: () -> Unit,
         onShareClick: (File) -> Unit,
         formatDate: (Long) -> String = { it.formatAsDateTime(DateTimeFormatters.dateMMMdYYYY) },
     ): WalletSettingsItemUM.ExportHistory {
@@ -33,7 +34,7 @@ internal class ExportHistoryItemBuilder @Inject constructor() {
                     title = resourceReference(R.string.wallet_settings_export_history_failed_title),
                     subtitle = resourceReference(R.string.wallet_settings_export_history_failed_subtitle),
                     description = resourceReference(R.string.wallet_settings_export_history_description),
-                    onRetryClick = onExportClick,
+                    onRetryClick = onExportAgainClick,
                 )
             loadState is CsvHistoryLoadState.InProgress && loadState.userWalletId == userWalletId ->
                 WalletSettingsItemUM.ExportHistory.State.InProgress(
@@ -54,7 +55,7 @@ internal class ExportHistoryItemBuilder @Inject constructor() {
                     ),
                     exportAgain = resourceReference(R.string.wallet_settings_export_history_export_again),
                     onShareClick = { onShareClick(loadState.file) },
-                    onExportAgainClick = onExportClick,
+                    onExportAgainClick = onExportAgainClick,
                 )
             else -> WalletSettingsItemUM.ExportHistory.State.Available(
                 title = resourceReference(R.string.wallet_settings_export_history_title),

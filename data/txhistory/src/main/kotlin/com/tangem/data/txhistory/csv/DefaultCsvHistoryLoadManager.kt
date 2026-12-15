@@ -2,6 +2,7 @@ package com.tangem.data.txhistory.csv
 
 import com.tangem.blockchain.common.address.Address
 import com.tangem.data.txhistory.blockbook.repository.DefaultBlockBookHistoryRepository
+import com.tangem.data.txhistory.csv.analytics.CsvExportAnalyticsSender
 import com.tangem.data.txhistory.dump.DefaultTxHistoryDumpRepository
 import com.tangem.data.txhistory.etherscan.repository.DefaultEtherscanHistoryRepository
 import com.tangem.data.txhistory.solana.repository.DefaultSolanaHistoryRepository
@@ -12,6 +13,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
+import com.tangem.domain.txhistory.models.CsvExportSource
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
 import com.tangem.domain.txhistory.models.DumpedAddress
 import com.tangem.domain.txhistory.models.TxHistoryDump
@@ -62,6 +64,9 @@ import javax.inject.Singleton
  * loader that gave up is skipped: what the others loaded is in the report, and the addresses that failed are not. When
  * every loader failed there is nothing to report, and the loading fails. A locked wallet has no wallet manager, and a
  * network of it with no provider found fails the loading too: it cannot be told from a network no provider serves.
+ *
+ * What the loading sends to the analytics: the tap that started it, once the networks it will load are known, and how
+ * it ended. The time it took is counted from the moment of the dump, so it is known after the app was killed too.
  */
 @Suppress("LongParameterList")
 @Singleton
@@ -83,6 +88,7 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val txHistoryFeatureToggles: TxHistoryFeatureToggles,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val analyticsSender: CsvExportAnalyticsSender,
 ) : CsvHistoryLoadManager {
 
     @Volatile
@@ -102,8 +108,8 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
             is CsvHistoryLoadState.Completed -> userWalletId
         }
 
-    override fun start(userWalletId: UserWalletId) {
-        launchLoading(userWalletId)
+    override fun start(userWalletId: UserWalletId, source: CsvExportSource) {
+        launchLoading(userWalletId, source, isTapped = true)
     }
 
     override fun resumeIfInterrupted() {
@@ -115,7 +121,7 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
             if (getUserWalletUseCase(interrupted.userWalletId).getOrNull() == null) {
                 stateStore.clear()
             } else {
-                launchLoading(interrupted.userWalletId)
+                launchLoading(interrupted.userWalletId, interrupted.source, isTapped = false)
             }
         }
     }
@@ -135,18 +141,23 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
         clearStored()
     }
 
-    private fun launchLoading(userWalletId: UserWalletId) {
+    /** @param isTapped a button started it; an export that goes on after the app was killed was not started by one */
+    private fun launchLoading(userWalletId: UserWalletId, source: CsvExportSource, isTapped: Boolean) {
         if (loadingJob?.isActive == true) return
 
         loadingJob = appScope.launch {
-            runSuspendCatching { prepare(userWalletId) }.onFailure { error ->
+            val startedAtMillis = currentTimeProvider.nowMillis()
+            val run = runSuspendCatching { prepare(userWalletId, source) }.getOrElse { error ->
                 TangemLogger.e("TxHistory CSV: the loading cannot be prepared", error)
-                return@launch fail(userWalletId)
+                return@launch fail(userWalletId, source, startedAtMillis)
             }
+
+            if (isTapped) analyticsSender.sendButtonTapped(source, run.networkIds.size)
+
             replayOnForeground(foreground = appScope.isForeground) {
-                runSuspendCatching { load(userWalletId) }.onFailure { error ->
+                runSuspendCatching { load(userWalletId, run) }.onFailure { error ->
                     TangemLogger.e("TxHistory CSV: the loading failed", error)
-                    fail(userWalletId)
+                    fail(userWalletId, source, run.dump.createdAtMillis)
                 }
             }.join()
         }
@@ -154,9 +165,10 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
 
     /**
      * A loading that follows a completed one, or one of another wallet, begins anew: what the earlier one loaded and
-     * wrote is cleared. One that follows a failed or an interrupted loading of the same wallet goes on.
+     * wrote is cleared. One that follows a failed or an interrupted loading of the same wallet goes on. The dump is
+     * taken here, so the networks the loading will load are known before it starts asking the providers.
      */
-    private suspend fun prepare(userWalletId: UserWalletId) {
+    private suspend fun prepare(userWalletId: UserWalletId, source: CsvExportSource): ExportRun {
         val earlier = stateStore.get()
         val earlierWalletId = earlier.userWalletIdOrNull
         val isNewExport = earlier is CsvHistoryLoadState.Completed ||
@@ -166,28 +178,45 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
             setOfNotNull(earlierWalletId, userWalletId).forEach { dumpRepository.clearDump(it) }
             clearStored()
         }
-        stateStore.save(CsvHistoryLoadState.InProgress(userWalletId))
-    }
+        stateStore.save(CsvHistoryLoadState.InProgress(userWalletId, source))
 
-    private suspend fun load(userWalletId: UserWalletId) {
         val dump = dumpRepository.getDump(userWalletId)
             ?: dumpRepository.takeDump(allAccounts.mapNotNull { it[userWalletId] }.first())
+        val networkIds = dump.networks
+            .filter { loaderSourceOf(userWalletId, it.network) != null }
+            .mapTo(linkedSetOf()) { it.network.rawId }
+
+        return ExportRun(source = source, dump = dump, networkIds = networkIds)
+    }
+
+    private suspend fun load(userWalletId: UserWalletId, run: ExportRun) {
         val loadingContext = currentCoroutineContext()
         // A loader keeps a coroutine in its scope that never ends, so the scope is cancelled with the report: in the
         // scope of the loading itself the loading would never return and the next start would find it running
         val loadersScope = CoroutineScope(loadingContext + SupervisorJob(loadingContext.job))
 
         try {
-            val loaders = createLoaders(
+            val entries = createLoaders(
                 userWalletId = userWalletId,
-                dump = dump,
-                from = periodStart(dump.createdAtMillis),
+                dump = run.dump,
+                from = periodStart(run.dump.createdAtMillis),
                 scope = loadersScope,
             )
-            val loaded = loaders - loadAll(loaders)
-            val report = if (loaders.isNotEmpty() && loaded.isEmpty()) null else writeReport(userWalletId, dump, loaded)
+            val gaveUp = loadAll(entries)
+            val loaded = entries - gaveUp
+            val writing = if (entries.isNotEmpty() && loaded.isEmpty()) null else writeReport(userWalletId, run, loaded)
+            val report = writing?.report
 
-            if (report == null) fail(userWalletId) else complete(userWalletId, report)
+            if (report == null) {
+                fail(userWalletId, run.source, run.dump.createdAtMillis)
+            } else {
+                complete(
+                    userWalletId = userWalletId,
+                    run = run,
+                    report = report,
+                    failed = gaveUp + writing.failed,
+                )
+            }
         } finally {
             loadersScope.cancel()
         }
@@ -199,9 +228,9 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
      *
      * @return the loaders that gave up
      */
-    private suspend fun loadAll(loaders: List<CsvAddressLoader>): Set<CsvAddressLoader> = coroutineScope {
-        loaders.groupBy { loader -> loader::class }.values
-            .map { queue -> async { queue.filterNot { loader -> loader.loadOrSkip() } } }
+    private suspend fun loadAll(entries: List<LoaderEntry>): Set<LoaderEntry> = coroutineScope {
+        entries.groupBy { entry -> entry.provider }.values
+            .map { queue -> async { queue.filterNot { entry -> entry.loader.loadOrSkip() } } }
             .awaitAll()
             .flatten()
             .toSet()
@@ -218,37 +247,61 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
     /** @return the report, `null` when there were loaders and none of them could write to it */
     private suspend fun writeReport(
         userWalletId: UserWalletId,
-        dump: TxHistoryDump,
-        loaders: List<CsvAddressLoader>,
-    ): File? {
+        run: ExportRun,
+        entries: List<LoaderEntry>,
+    ): ReportWriting {
         val walletName = getUserWalletUseCase(userWalletId).getOrNull()?.name.orEmpty()
-        val report = reportStore.create(walletName = walletName, createdAtMillis = dump.createdAtMillis)
-        val writtenCount = loaders.count { loader ->
-            runSuspendCatching { loader.writeBlockpitCsv(report, walletName) }
+        val report = reportStore.create(walletName = walletName, createdAtMillis = run.dump.createdAtMillis)
+        val failed = entries.filterNot { entry ->
+            runSuspendCatching { entry.loader.writeBlockpitCsv(report, walletName) }
                 .onFailure { error ->
-                    TangemLogger.e("TxHistory CSV: a loader of ${loader::class.simpleName} wrote nothing", error)
+                    TangemLogger.e("TxHistory CSV: a loader of ${entry.loader::class.simpleName} wrote nothing", error)
                 }
                 .isSuccess
         }
 
-        return report.takeIf { loaders.isEmpty() || writtenCount > 0 }
+        val isWritten = entries.isEmpty() || failed.size < entries.size
+
+        return ReportWriting(report = report.takeIf { isWritten }, failed = failed)
     }
 
-    private suspend fun complete(userWalletId: UserWalletId, report: File) {
+    /** @param failed the loaders whose addresses are not in the report; the export is partial when there are some */
+    private suspend fun complete(
+        userWalletId: UserWalletId,
+        run: ExportRun,
+        report: File,
+        failed: Collection<LoaderEntry>,
+    ) {
+        val completedAtMillis = currentTimeProvider.nowMillis()
         val completed = CsvHistoryLoadState.Completed(
             userWalletId = userWalletId,
             file = report,
-            completedAtMillis = currentTimeProvider.nowMillis(),
+            completedAtMillis = completedAtMillis,
         )
 
         stateStore.save(completed)
+        analyticsSender.sendFinished(
+            source = run.source,
+            networksCount = run.networkIds.size,
+            failedNetworks = failed.map(LoaderEntry::networkId).distinct(),
+            failedProviders = failed.map { entry -> entry.provider.title }.distinct(),
+            durationSeconds = secondsBetween(run.dump.createdAtMillis, completedAtMillis),
+        )
     }
 
-    private suspend fun fail(userWalletId: UserWalletId) {
+    /** @param startedAtMillis when the export began: the moment of its dump, or of the start when it has none */
+    private suspend fun fail(userWalletId: UserWalletId, source: CsvExportSource, startedAtMillis: Long) {
         val failed = CsvHistoryLoadState.Failed(userWalletId)
 
         stateStore.save(failed)
+        analyticsSender.sendFailed(
+            source = source,
+            durationSeconds = secondsBetween(startedAtMillis, currentTimeProvider.nowMillis()),
+        )
     }
+
+    private fun secondsBetween(startMillis: Long, endMillis: Long): Long =
+        ((endMillis - startMillis) / MILLIS_IN_SECOND).coerceAtLeast(0L)
 
     private suspend fun clearStored() {
         etherscanHistoryRepository.clearAll()
@@ -276,18 +329,13 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
         dump: TxHistoryDump,
         from: Instant,
         scope: CoroutineScope,
-    ): List<CsvAddressLoader> {
+    ): List<LoaderEntry> {
         val isLocked = getUserWalletUseCase(userWalletId).getOrNull()?.isLocked == true
 
         return dump.networks.flatMap { dumpedNetwork ->
-            val loaderFor = loaderFactoryOf(
-                userWalletId = userWalletId,
-                network = dumpedNetwork.network,
-                from = from,
-                scope = scope,
-            )
+            val loaderSource = loaderSourceOf(userWalletId, dumpedNetwork.network)
 
-            if (loaderFor == null) {
+            if (loaderSource == null) {
                 // A locked wallet has no wallet manager, so its network looks like one that no provider serves
                 val isManagerMissing = isLocked &&
                     walletManagersFacade.getAddresses(userWalletId, dumpedNetwork.network).isEmpty()
@@ -299,7 +347,13 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
                 .map(Address::value)
 
             dumpedNetwork.addresses.flatMap { dumped ->
-                addresses.map { address -> loaderFor(address, dumped) }
+                addresses.map { address ->
+                    LoaderEntry(
+                        loader = loaderSource.create(address, dumped, from, scope),
+                        networkId = dumpedNetwork.network.rawId,
+                        provider = loaderSource.provider,
+                    )
+                }
             }
         }
     }
@@ -308,14 +362,9 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
      * The history of a network comes from one provider: Etherscan when it has the network, else BlockBook, else
      * Solana's node, else the XRP Ledger's. `null` when none of them has it.
      */
-    private suspend fun loaderFactoryOf(
-        userWalletId: UserWalletId,
-        network: Network,
-        from: Instant,
-        scope: CoroutineScope,
-    ): ((address: String, dumped: DumpedAddress) -> CsvAddressLoader)? {
+    private suspend fun loaderSourceOf(userWalletId: UserWalletId, network: Network): LoaderSource? {
         walletManagersFacade.getEtherscanHistoryProvider(userWalletId, network)?.let { provider ->
-            return { address, dumped ->
+            return LoaderSource(HistoryProvider.Etherscan) { address, dumped, from, scope ->
                 loaderFactory.create(
                     provider = provider,
                     address = address,
@@ -327,7 +376,7 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
             }
         }
         walletManagersFacade.getBlockBookHistoryProvider(userWalletId, network)?.let { provider ->
-            return { address, dumped ->
+            return LoaderSource(HistoryProvider.BlockBook) { address, dumped, from, scope ->
                 blockBookLoaderFactory.create(
                     provider = provider,
                     address = address,
@@ -339,7 +388,7 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
             }
         }
         walletManagersFacade.getSolanaHistoryProvider(userWalletId, network)?.let { provider ->
-            return { address, dumped ->
+            return LoaderSource(HistoryProvider.Solana) { address, dumped, from, scope ->
                 solanaLoaderFactory.create(
                     provider = provider,
                     address = address,
@@ -352,7 +401,7 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
         }
 
         walletManagersFacade.getXrpHistoryProvider(userWalletId, network)?.let { provider ->
-            return { address, dumped ->
+            return LoaderSource(HistoryProvider.Xrp) { address, dumped, from, scope ->
                 xrpLoaderFactory.create(
                     provider = provider,
                     address = address,
@@ -366,4 +415,39 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
 
         return null
     }
+
+    private companion object {
+        const val MILLIS_IN_SECOND = 1_000L
+    }
 }
+
+/** Who gives the history of a network, by the name the analytics knows it by */
+private enum class HistoryProvider(val title: String) {
+    Etherscan("Etherscan"),
+    BlockBook("BlockBook"),
+    Solana("Alchemy"),
+    Xrp("XRP"),
+}
+
+/** What one loading is made of: its dump and the ids of the networks it loads the history of */
+private class ExportRun(
+    val source: CsvExportSource,
+    val dump: TxHistoryDump,
+    val networkIds: Set<String>,
+)
+
+/** A loader with the network and the provider it works for, which the analytics names when the loader fails */
+private class LoaderEntry(
+    val loader: CsvAddressLoader,
+    val networkId: String,
+    val provider: HistoryProvider,
+)
+
+/** How to make the loaders of one network: all of them ask the same [provider] */
+private class LoaderSource(
+    val provider: HistoryProvider,
+    val create: (address: String, dumped: DumpedAddress, from: Instant, scope: CoroutineScope) -> CsvAddressLoader,
+)
+
+/** The report and the loaders that wrote nothing to it */
+private class ReportWriting(val report: File?, val failed: List<LoaderEntry>)

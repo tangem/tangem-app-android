@@ -19,8 +19,10 @@ internal class ExportHistoryItemBuilderTest {
     private val report = File("/files/csv_history_reports/Main wallet_2026-11-27_14-30-05.csv")
 
     private var exportClicks = 0
+    private var exportAgainClicks = 0
     private val sharedFiles = mutableListOf<File>()
     private val onExportClick: () -> Unit = { exportClicks++ }
+    private val onExportAgainClick: () -> Unit = { exportAgainClicks++ }
 
     @Test
     fun `GIVEN nothing started WHEN build THEN the export is available`() {
@@ -98,7 +100,7 @@ internal class ExportHistoryItemBuilderTest {
     }
 
     @Test
-    fun `GIVEN an exported file WHEN export again is clicked THEN the export starts`() {
+    fun `GIVEN an exported file WHEN export again is clicked THEN the export again action runs`() {
         // Arrange
         val actual = build(CsvHistoryLoadState.Completed(wallet, report, COMPLETED_AT_MILLIS)) as State.Exported
 
@@ -106,7 +108,8 @@ internal class ExportHistoryItemBuilderTest {
         actual.onExportAgainClick()
 
         // Assert
-        assertThat(exportClicks).isEqualTo(1)
+        assertThat(exportAgainClicks).isEqualTo(1)
+        assertThat(exportClicks).isEqualTo(0)
     }
 
     @Test
@@ -129,7 +132,7 @@ internal class ExportHistoryItemBuilderTest {
                 title = resourceReference(R.string.wallet_settings_export_history_failed_title),
                 subtitle = resourceReference(R.string.wallet_settings_export_history_failed_subtitle),
                 description = resourceReference(R.string.wallet_settings_export_history_description),
-                onRetryClick = onExportClick,
+                onRetryClick = onExportAgainClick,
             ),
         )
     }
@@ -144,7 +147,7 @@ internal class ExportHistoryItemBuilderTest {
     }
 
     @Test
-    fun `GIVEN the loading of this wallet failed WHEN retry is clicked THEN the export starts again`() {
+    fun `GIVEN the loading of this wallet failed WHEN retry is clicked THEN the export again action runs`() {
         // Arrange
         val actual = build(CsvHistoryLoadState.Failed(wallet)) as State.Failed
 
@@ -152,7 +155,8 @@ internal class ExportHistoryItemBuilderTest {
         actual.onRetryClick()
 
         // Assert
-        assertThat(exportClicks).isEqualTo(1)
+        assertThat(exportAgainClicks).isEqualTo(1)
+        assertThat(exportClicks).isEqualTo(0)
     }
 
     private fun build(loadState: CsvHistoryLoadState): State {
@@ -160,6 +164,7 @@ internal class ExportHistoryItemBuilderTest {
             userWalletId = wallet,
             loadState = loadState,
             onExportClick = onExportClick,
+            onExportAgainClick = onExportAgainClick,
             onShareClick = { file -> sharedFiles.add(file) },
             formatDate = { millis -> "date of $millis" },
         ).state

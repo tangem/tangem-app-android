@@ -1,6 +1,7 @@
 package com.tangem.domain.txhistory.csv
 
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.txhistory.models.CsvExportSource
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
 import kotlinx.coroutines.flow.Flow
 
@@ -23,8 +24,10 @@ interface CsvHistoryLoadManager {
      * Starts loading the history of the wallet and returns at once; [state] tells how it goes. Does nothing when a
      * loading is running already. When the previous loading was completed, what it loaded is cleared and the loading
      * begins anew; after one that failed or was interrupted it goes on from where it stopped.
+     *
+     * @param source which button started it
      */
-    fun start(userWalletId: UserWalletId)
+    fun start(userWalletId: UserWalletId, source: CsvExportSource)
 
     /**
      * Goes on with the loading that was left unfinished when the app was closed or killed: the wallet is the one the

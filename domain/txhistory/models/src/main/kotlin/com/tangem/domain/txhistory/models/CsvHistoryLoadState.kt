@@ -24,10 +24,14 @@ sealed interface CsvHistoryLoadState {
      * start goes on from where it stopped.
      *
      * @property userWalletId the wallet whose history is being loaded
+     * @property source which button started it; a state stored without it reads as [CsvExportSource.Upload]
      */
     @Serializable
     @SerialName("in_progress")
-    data class InProgress(val userWalletId: UserWalletId) : CsvHistoryLoadState
+    data class InProgress(
+        val userWalletId: UserWalletId,
+        val source: CsvExportSource = CsvExportSource.Upload,
+    ) : CsvHistoryLoadState
 
     /**
      * The history could not be loaded at all: every address failed on every try. A new start goes on from where each

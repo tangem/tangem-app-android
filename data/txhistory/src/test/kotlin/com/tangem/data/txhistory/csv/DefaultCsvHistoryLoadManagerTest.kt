@@ -11,6 +11,7 @@ import com.tangem.blockchain.transactionhistory.blockchains.xrp.XrpAddressHistor
 import androidx.datastore.preferences.core.emptyPreferences
 import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.data.txhistory.blockbook.repository.DefaultBlockBookHistoryRepository
+import com.tangem.data.txhistory.csv.analytics.CsvExportAnalyticsSender
 import com.tangem.data.txhistory.dump.DefaultTxHistoryDumpRepository
 import com.tangem.data.txhistory.dump.DumpFixtures
 import com.tangem.data.txhistory.etherscan.repository.DefaultEtherscanHistoryRepository
@@ -19,8 +20,10 @@ import com.tangem.data.txhistory.xrp.repository.DefaultXrpHistoryRepository
 import com.tangem.data.txhistory.retry.LoadGaveUpException
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
+import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.TxHistoryFeatureToggles
+import com.tangem.domain.txhistory.models.CsvExportSource
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
 import com.tangem.domain.txhistory.models.DumpedAddress
 import com.tangem.domain.txhistory.models.DumpedNetwork
@@ -97,6 +100,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
     private val txHistoryFeatureToggles: TxHistoryFeatureToggles = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val currentTimeProvider: CurrentTimeProvider = mockk()
+    private val analyticsSender: CsvExportAnalyticsSender = mockk(relaxed = true)
     private val provider: EtherscanAddressHistoryProvider = mockk()
     private val ethereumLoader: EtherscanAddressLoader = mockk()
     private val polygonLoader: EtherscanAddressLoader = mockk()
@@ -150,6 +154,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             txHistoryFeatureToggles,
             getUserWalletUseCase,
             currentTimeProvider,
+            analyticsSender,
             ethereumLoader,
             polygonLoader,
         )
@@ -203,7 +208,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -226,7 +231,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 runCurrent()
 
                 // Assert
@@ -253,9 +258,9 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -270,7 +275,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -286,7 +291,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -330,7 +335,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -372,7 +377,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -394,7 +399,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -409,7 +414,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -427,7 +432,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -444,7 +449,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -460,7 +465,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -479,7 +484,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -493,12 +498,12 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val gate = CompletableDeferred<Unit>()
                 coEvery { ethereumLoader.load() } coAnswers { gate.await() }
                 val manager = createManager()
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 runCurrent()
                 assertThat(manager.state.first()).isEqualTo(CsvHistoryLoadState.InProgress(userWalletId))
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
 
                 // Assert
                 coVerify(exactly = 1) { dumpRepository.takeDump(accountList) }
@@ -524,7 +529,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceTimeBy(10_000L)
 
                 // Assert
@@ -547,7 +552,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -567,7 +572,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -584,7 +589,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -599,7 +604,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -614,7 +619,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -627,12 +632,12 @@ internal class DefaultCsvHistoryLoadManagerTest {
             every { reportStore.create(any(), any()) } throws IOException("disk full") andThen reportFile
             coEvery { dumpRepository.getDump(userWalletId) } returnsMany listOf(null, dump)
             val manager = createManager()
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
             assertThat(manager.state.first()).isEqualTo(CsvHistoryLoadState.Failed(userWalletId))
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -665,7 +670,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -693,7 +698,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager()
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -709,13 +714,13 @@ internal class DefaultCsvHistoryLoadManagerTest {
             runTest {
                 // Arrange
                 val manager = createManager()
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
                 verify(exactly = 0) { etherscanHistoryRepository.clearAll() }
                 verify(exactly = 0) { reportStore.clear() }
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -739,7 +744,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -766,12 +771,12 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 coEvery { polygonLoader.load() } throws IllegalStateException("rate limit") andThen Unit
                 coEvery { dumpRepository.getDump(userWalletId) } returnsMany listOf(null, dump)
                 val manager = createManager()
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
                 assertThat(manager.state.first()).isEqualTo(CsvHistoryLoadState.Failed(userWalletId))
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Assert
@@ -792,7 +797,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -817,7 +822,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -835,7 +840,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -863,7 +868,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 coEvery { ethereumLoader.load() } coAnswers { CompletableDeferred<Unit>().await() } andThen Unit
                 coEvery { dumpRepository.getDump(userWalletId) } returnsMany listOf(null, dump)
                 val manager = createManager(isForeground = isForeground)
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 runCurrent()
 
                 // Act
@@ -889,7 +894,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 val manager = createManager(isForeground = isForeground)
 
                 // Act
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
                 val inBackground = manager.state.first()
                 coVerify(exactly = 0) { ethereumLoader.load() }
@@ -1008,7 +1013,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
                 // Arrange
                 coEvery { ethereumLoader.load() } coAnswers { CompletableDeferred<Unit>().await() }
                 val manager = createManager()
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 runCurrent()
 
                 // Act
@@ -1068,7 +1073,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             runTest {
                 // Arrange
                 val manager = createManager()
-                manager.start(userWalletId)
+                manager.start(userWalletId, CsvExportSource.Upload)
                 advanceUntilIdle()
 
                 // Act
@@ -1087,6 +1092,305 @@ internal class DefaultCsvHistoryLoadManagerTest {
             StoredStateModel(stored = CsvHistoryLoadState.Failed(userWalletId)),
             StoredStateModel(stored = CsvHistoryLoadState.InProgress(userWalletId)),
         )
+    }
+
+    @Nested
+    inner class Analytics {
+
+        private val ethereumId = ethereum.coin.network.rawId
+        private val polygonId = polygon.coin.network.rawId
+        private val bitcoinId = DumpFixtures.coin(Blockchain.Bitcoin).network.rawId
+
+        @Test
+        fun `GIVEN a start by the upload button WHEN the networks are known THEN the button is sent once with their count`() =
+            runTest {
+                // Arrange
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId, CsvExportSource.Upload)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { analyticsSender.sendButtonTapped(CsvExportSource.Upload, networksCount = 2) }
+                verify(exactly = 1) { analyticsSender.sendButtonTapped(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a start by export again with a BlockBook network WHEN start THEN the button counts it too`() =
+            runTest {
+                // Arrange
+                stubBitcoinNetwork()
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId, CsvExportSource.ExportAgain)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { analyticsSender.sendButtonTapped(CsvExportSource.ExportAgain, networksCount = 3) }
+            }
+
+        @Test
+        fun `GIVEN a network no provider serves WHEN start THEN it is not counted`() = runTest {
+            // Arrange
+            val dogecoin = DumpFixtures.dumpedAddress(DumpFixtures.coin(Blockchain.Dogecoin))
+            coEvery { dumpRepository.takeDump(accountList) } returns dump.copy(
+                networks = dump.networks + DumpedNetwork(network = dogecoin.coin.network, addresses = listOf(dogecoin)),
+            )
+            coEvery { walletManagersFacade.getEtherscanHistoryProvider(userWalletId, dogecoin.coin.network) } returns null
+            val manager = createManager()
+
+            // Act
+            manager.start(userWalletId, CsvExportSource.Upload)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsSender.sendButtonTapped(CsvExportSource.Upload, networksCount = 2) }
+        }
+
+        @Test
+        fun `GIVEN the same blockchain in two accounts WHEN start THEN it is counted once`() = runTest {
+            // Arrange
+            val derivation = Network.DerivationPath.Custom("m/44'/60'/1'/0/0")
+            val secondEthereum = DumpFixtures.dumpedAddress(DumpFixtures.coin(Blockchain.Ethereum, derivation))
+            coEvery { dumpRepository.takeDump(accountList) } returns dump.copy(
+                networks = dump.networks + DumpedNetwork(
+                    network = secondEthereum.coin.network,
+                    addresses = listOf(secondEthereum),
+                ),
+            )
+            stubNetwork(secondEthereum, ETHEREUM_ADDRESS, ethereumLoader)
+            val manager = createManager()
+
+            // Act
+            manager.start(userWalletId, CsvExportSource.Upload)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsSender.sendButtonTapped(CsvExportSource.Upload, networksCount = 2) }
+        }
+
+        @Test
+        fun `GIVEN a loading running WHEN start again THEN the button is not sent twice`() = runTest {
+            // Arrange
+            coEvery { ethereumLoader.load() } coAnswers { CompletableDeferred<Unit>().await() }
+            val manager = createManager()
+
+            // Act
+            manager.start(userWalletId, CsvExportSource.Upload)
+            runCurrent()
+            manager.start(userWalletId, CsvExportSource.ExportAgain)
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) { analyticsSender.sendButtonTapped(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN a loading interrupted with the app killed WHEN resumeIfInterrupted THEN no button is sent`() =
+            runTest {
+                // Arrange
+                stateStore.save(CsvHistoryLoadState.InProgress(userWalletId, CsvExportSource.ExportAgain))
+                val manager = createManager()
+
+                // Act
+                manager.resumeIfInterrupted()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) { analyticsSender.sendButtonTapped(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN every loader loaded WHEN the loading completes THEN a success is sent with the seconds since the dump`() =
+            runTest {
+                // Arrange
+                every { currentTimeProvider.nowMillis() } returns dump.createdAtMillis + SECONDS_90_AND_A_HALF
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId, CsvExportSource.Upload)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsSender.sendFinished(
+                        source = CsvExportSource.Upload,
+                        networksCount = 2,
+                        failedNetworks = emptyList(),
+                        failedProviders = emptyList(),
+                        durationSeconds = 90,
+                    )
+                }
+                verify(exactly = 0) { analyticsSender.sendFailed(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a loader gave up WHEN the loading completes THEN the finish names its network and provider`() =
+            runTest {
+                // Arrange
+                coEvery { ethereumLoader.load() } throws LoadGaveUpException("a page", IllegalStateException("429"))
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId, CsvExportSource.ExportAgain)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsSender.sendFinished(
+                        source = CsvExportSource.ExportAgain,
+                        networksCount = 2,
+                        failedNetworks = listOf(ethereumId),
+                        failedProviders = listOf("Etherscan"),
+                        durationSeconds = any(),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN a loader failed to write WHEN the loading completes THEN the finish names its network`() = runTest {
+            // Arrange
+            coEvery { polygonLoader.writeBlockpitCsv(reportFile, walletName) } throws IOException("disk full")
+            val manager = createManager()
+
+            // Act
+            manager.start(userWalletId, CsvExportSource.Upload)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsSender.sendFinished(
+                    source = CsvExportSource.Upload,
+                    networksCount = 2,
+                    failedNetworks = listOf(polygonId),
+                    failedProviders = listOf("Etherscan"),
+                    durationSeconds = any(),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN loaders of two providers gave up WHEN the loading completes THEN both providers are named`() =
+            runTest {
+                // Arrange
+                stubBitcoinNetwork()
+                coEvery { ethereumLoader.load() } throws LoadGaveUpException("a page", IllegalStateException("429"))
+                coEvery { bitcoinLoader.load() } throws LoadGaveUpException("a page", IllegalStateException("429"))
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId, CsvExportSource.Upload)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsSender.sendFinished(
+                        source = CsvExportSource.Upload,
+                        networksCount = 3,
+                        failedNetworks = listOf(ethereumId, bitcoinId),
+                        failedProviders = listOf("Etherscan", "BlockBook"),
+                        durationSeconds = any(),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN two networks of one provider gave up WHEN the loading completes THEN the provider is named once`() =
+            runTest {
+                // Arrange
+                stubBitcoinNetwork()
+                coEvery { ethereumLoader.load() } throws LoadGaveUpException("a page", IllegalStateException("429"))
+                coEvery { polygonLoader.load() } throws LoadGaveUpException("a page", IllegalStateException("429"))
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId, CsvExportSource.Upload)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsSender.sendFinished(
+                        source = CsvExportSource.Upload,
+                        networksCount = 3,
+                        failedNetworks = listOf(ethereumId, polygonId),
+                        failedProviders = listOf("Etherscan"),
+                        durationSeconds = any(),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN every loader gives up WHEN the loading fails THEN a failure is sent and no finish`() = runTest {
+            // Arrange
+            every { currentTimeProvider.nowMillis() } returns dump.createdAtMillis + SECONDS_90_AND_A_HALF
+            coEvery { ethereumLoader.load() } throws LoadGaveUpException("a page", IllegalStateException("429"))
+            coEvery { polygonLoader.load() } throws LoadGaveUpException("a page", IllegalStateException("429"))
+            val manager = createManager()
+
+            // Act
+            manager.start(userWalletId, CsvExportSource.ExportAgain)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsSender.sendFailed(CsvExportSource.ExportAgain, durationSeconds = 90) }
+            verify(exactly = 0) { analyticsSender.sendFinished(any(), any(), any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN the dump cannot be taken WHEN start THEN a failure is sent and no button`() = runTest {
+            // Arrange
+            coEvery { dumpRepository.takeDump(accountList) } throws IOException("no dump")
+            val manager = createManager()
+
+            // Act
+            manager.start(userWalletId, CsvExportSource.Upload)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analyticsSender.sendFailed(CsvExportSource.Upload, durationSeconds = 0) }
+            verify(exactly = 0) { analyticsSender.sendButtonTapped(any(), any()) }
+            assertThat(manager.state.first()).isEqualTo(CsvHistoryLoadState.Failed(userWalletId))
+        }
+
+        @Test
+        fun `GIVEN a loading started by export again WHEN the app is killed and resumed THEN the finish keeps the source`() =
+            runTest {
+                // Arrange
+                stateStore.save(CsvHistoryLoadState.InProgress(userWalletId, CsvExportSource.ExportAgain))
+                val manager = createManager()
+
+                // Act
+                manager.resumeIfInterrupted()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsSender.sendFinished(
+                        source = CsvExportSource.ExportAgain,
+                        networksCount = 2,
+                        failedNetworks = emptyList(),
+                        failedProviders = emptyList(),
+                        durationSeconds = any(),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN a start WHEN the loading is prepared THEN the state keeps the source of the button`() = runTest {
+            // Arrange
+            coEvery { ethereumLoader.load() } coAnswers { CompletableDeferred<Unit>().await() }
+            val manager = createManager()
+
+            // Act
+            manager.start(userWalletId, CsvExportSource.ExportAgain)
+            runCurrent()
+
+            // Assert
+            assertThat(manager.state.first())
+                .isEqualTo(CsvHistoryLoadState.InProgress(userWalletId, CsvExportSource.ExportAgain))
+        }
     }
 
     @Nested
@@ -1126,7 +1430,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
             val manager = createManager()
 
             // Act
-            manager.start(userWalletId)
+            manager.start(userWalletId, CsvExportSource.Upload)
             advanceUntilIdle()
 
             // Assert
@@ -1225,6 +1529,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
         getUserWalletUseCase = getUserWalletUseCase,
         txHistoryFeatureToggles = txHistoryFeatureToggles,
         currentTimeProvider = currentTimeProvider,
+        analyticsSender = analyticsSender,
     )
 
     private fun stubNetwork(dumped: DumpedAddress, address: String, loader: EtherscanAddressLoader) {
@@ -1251,6 +1556,7 @@ internal class DefaultCsvHistoryLoadManagerTest {
         const val SOLANA_ADDRESS = "FKvZwBTjikJVTKPvM1UzmA1GJwawWScLAMvC6XtNa7f5"
         const val XRP_ADDRESS = "rJi7H7dvvMJgWFAfGS1DvDXV631oAPr7Wp"
         const val LOADER_SCOPE_ARGUMENT = 5
+        const val SECONDS_90_AND_A_HALF = 90_500L
         val OTHER_WALLET_ID = UserWalletId("fedcba9876543210")
         val NOW_MILLIS = Instant.parse("2026-11-27T14:30:05Z").toEpochMilli()
         val PERIOD_START: Instant = Instant.parse("2025-01-01T00:00:00Z")

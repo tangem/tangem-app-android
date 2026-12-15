@@ -1,12 +1,15 @@
 package com.tangem.feature.walletsettings.utils
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
+import com.tangem.domain.txhistory.models.CsvExportSource
 import com.tangem.domain.wallets.extension.isAccountsSupported
+import com.tangem.feature.walletsettings.analytics.ExportHistoryAnalyticsEvent
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +29,7 @@ internal class ExportHistoryDelegate @Inject constructor(
     private val txHistoryFeatureToggles: TxHistoryFeatureToggles,
     private val itemBuilder: ExportHistoryItemBuilder,
     private val shareManager: ShareManager,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) {
 
     private val userWalletId = paramsContainer.require<WalletSettingsComponent.Params>().userWalletId
@@ -38,18 +42,20 @@ internal class ExportHistoryDelegate @Inject constructor(
             itemBuilder.build(
                 userWalletId = userWalletId,
                 loadState = loadState,
-                onExportClick = ::onExportClick,
+                onExportClick = { startExport(CsvExportSource.Upload) },
+                onExportAgainClick = { startExport(CsvExportSource.ExportAgain) },
                 onShareClick = ::onShareClick,
             )
         }
     }
 
     /** The export outlives the screen: the screen of another wallet shows it as in progress and waits for it */
-    private fun onExportClick() {
-        csvHistoryLoadManager.start(userWalletId)
+    private fun startExport(source: CsvExportSource) {
+        csvHistoryLoadManager.start(userWalletId, source)
     }
 
     private fun onShareClick(file: File) {
+        analyticsEventHandler.send(ExportHistoryAnalyticsEvent.ButtonShare)
         shareManager.shareFile(file = file, mimeType = CSV_MIME_TYPE)
     }
 
