@@ -164,7 +164,7 @@ interface WalletManagersFacade {
     /**
      * Returns the history provider of the network if it is one of the BlockBook family (Bitcoin and the coins like it,
 
-     * example when the network has no derived key
+     * example when the wallet is locked or has no key of the network
      *
      * @param userWalletId selected wallet id
      * @param network network of currency

@@ -17,6 +17,7 @@ import com.tangem.data.txhistory.etherscan.repository.DefaultEtherscanHistoryRep
 import com.tangem.data.txhistory.solana.repository.DefaultSolanaHistoryRepository
 import com.tangem.data.txhistory.xrp.repository.DefaultXrpHistoryRepository
 import com.tangem.data.txhistory.retry.LoadGaveUpException
+import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.TxHistoryFeatureToggles
@@ -107,6 +108,11 @@ internal class DefaultCsvHistoryLoadManagerTest {
         userWalletId = DumpFixtures.userWallet.walletId,
         file = reportFile,
         completedAtMillis = NOW_MILLIS,
+    )
+    private val lockedWallet = DumpFixtures.userWallet.copy(
+        scanResponse = DumpFixtures.userWallet.scanResponse.copy(
+            card = DumpFixtures.userWallet.scanResponse.card.copy(wallets = emptyList()),
+        ),
     )
     private val accountList = MockAccounts.createAccountList(activeAccounts = 1, userWalletId = userWalletId)
     private val ethereum = DumpFixtures.dumpedAddress(DumpFixtures.coin(Blockchain.Ethereum))
@@ -410,6 +416,57 @@ internal class DefaultCsvHistoryLoadManagerTest {
             verify(exactly = 1) { reportStore.create(walletName, dump.createdAtMillis) }
             assertThat(manager.state.first()).isEqualTo(completedState)
         }
+
+        @Test
+        fun `GIVEN a locked wallet without a wallet manager WHEN start THEN the loading fails and no report is made`() =
+            runTest {
+                // Arrange
+                coEvery { walletManagersFacade.getEtherscanHistoryProvider(any(), any()) } returns null
+                coEvery { walletManagersFacade.getAddresses(any(), any()) } returns emptySet()
+                every { getUserWalletUseCase(userWalletId) } returns Either.Right(lockedWallet)
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(manager.state.first()).isEqualTo(CsvHistoryLoadState.Failed(userWalletId))
+                verify(exactly = 0) { reportStore.create(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a locked wallet with a wallet manager and no network a provider serves WHEN start THEN it completes`() =
+            runTest {
+                // Arrange
+                coEvery { walletManagersFacade.getEtherscanHistoryProvider(any(), any()) } returns null
+                every { getUserWalletUseCase(userWalletId) } returns Either.Right(lockedWallet)
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(manager.state.first()).isEqualTo(completedState)
+            }
+
+        @Test
+        fun `GIVEN a stored dump and no account list of the wallet WHEN start THEN it loads without the accounts`() =
+            runTest {
+                // Arrange
+                coEvery { dumpRepository.getDump(userWalletId) } returns dump
+                every { multiAccountListSupplier.invokeMap() } returns flowOf(linkedMapOf<UserWalletId, AccountList>())
+                val manager = createManager()
+
+                // Act
+                manager.start(userWalletId)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(manager.state.first()).isEqualTo(completedState)
+                coVerify(exactly = 0) { dumpRepository.takeDump(any()) }
+            }
 
         @Test
         fun `GIVEN a wallet that cannot be found WHEN start THEN the report is named with an empty wallet name`() =

@@ -9,6 +9,7 @@ import com.tangem.data.txhistory.xrp.repository.DefaultXrpHistoryRepository
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
 import com.tangem.domain.txhistory.models.CsvHistoryLoadState
@@ -59,7 +60,8 @@ import javax.inject.Singleton
  * The loaders are split by what serves the history: Etherscan, BlockBook, Solana's node, the XRP Ledger. The loaders of
  * one kind wait in one queue, one after another, as they ask one service; the queues of the kinds run side by side. A
  * loader that gave up is skipped: what the others loaded is in the report, and the addresses that failed are not. When
- * every loader failed there is nothing to report, and the loading fails.
+ * every loader failed there is nothing to report, and the loading fails. A locked wallet has no wallet manager, and a
+ * network of it with no provider found fails the loading too: it cannot be told from a network no provider serves.
  */
 @Suppress("LongParameterList")
 @Singleton
@@ -168,8 +170,8 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
     }
 
     private suspend fun load(userWalletId: UserWalletId) {
-        val accountList = allAccounts.mapNotNull { it[userWalletId] }.first()
-        val dump = dumpRepository.getDump(userWalletId) ?: dumpRepository.takeDump(accountList)
+        val dump = dumpRepository.getDump(userWalletId)
+            ?: dumpRepository.takeDump(allAccounts.mapNotNull { it[userWalletId] }.first())
         val loadingContext = currentCoroutineContext()
         // A loader keeps a coroutine in its scope that never ends, so the scope is cancelled with the report: in the
         // scope of the loading itself the loading would never return and the next start would find it running
@@ -275,6 +277,8 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
         from: Instant,
         scope: CoroutineScope,
     ): List<CsvAddressLoader> {
+        val isLocked = getUserWalletUseCase(userWalletId).getOrNull()?.isLocked == true
+
         return dump.networks.flatMap { dumpedNetwork ->
             val loaderFor = loaderFactoryOf(
                 userWalletId = userWalletId,
@@ -282,7 +286,15 @@ internal class DefaultCsvHistoryLoadManager @Inject constructor(
                 from = from,
                 scope = scope,
             )
-                ?: return@flatMap emptyList()
+
+            if (loaderFor == null) {
+                // A locked wallet has no wallet manager, so its network looks like one that no provider serves
+                val isManagerMissing = isLocked &&
+                    walletManagersFacade.getAddresses(userWalletId, dumpedNetwork.network).isEmpty()
+
+                check(!isManagerMissing) { "The wallet is locked, so its wallet manager cannot be built" }
+                return@flatMap emptyList()
+            }
             val addresses = walletManagersFacade.getAddresses(userWalletId, dumpedNetwork.network)
                 .map(Address::value)
 
