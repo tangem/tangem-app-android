@@ -2526,7 +2526,7 @@ internal class TxTypeDetectorTest {
             }
 
         @Test
-        fun `GIVEN swap of a token the explorer gives no symbol WHEN detect THEN the shortened contract names the side`() =
+        fun `GIVEN swap of a token the explorer gives no symbol WHEN detect THEN the contract names the side`() =
             runTest {
                 // Arrange
                 val unnamed = SdkToken(name = "", symbol = "", contractAddress = USDC, decimals = 6)
@@ -2547,7 +2547,7 @@ internal class TxTypeDetectorTest {
                         from = tokenAmount(
                             network = coin.network,
                             contractAddress = USDC,
-                            symbol = "0x3c49…3359",
+                            symbol = USDC,
                             decimals = 6,
                             value = BigDecimal.TEN,
                         ),
@@ -2652,6 +2652,38 @@ internal class TxTypeDetectorTest {
             // Assert
             assertThat((actual as TxType.Swap).isHeuristic).isFalse()
         }
+
+        @Test
+        fun `GIVEN swap named call that gave back a part of the paid token WHEN detect THEN swap of what was paid less it`() =
+            runTest {
+                // Arrange
+                val transaction = transaction(
+                    call = call(
+                        methodId = "0x2c57e884",
+                        functionName = "swapTokensMultipleV3ERC20ToNative(bytes32,address,tuple[])",
+                    ),
+                    internalTransfers = listOf(internalTransfer(amount = BigDecimal("208.857853982023769857"))),
+                    tokenTransfers = listOf(
+                        tokenTransfer(isOutgoing = true, amount = BigDecimal("19.702002")),
+                        tokenTransfer(amount = BigDecimal("0.000001")),
+                    ),
+                )
+
+                // Act
+                val actual = typeOf(transaction)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    TxType.Swap(
+                        from = usdc(BigDecimal("19.702001")),
+                        to = coinAmount(BigDecimal("208.857853982023769857")),
+                        heuristic = TxType.Swap.Heuristic(
+                            methodId = "0x2c57e884",
+                            methodName = "swapTokensMultipleV3ERC20ToNative",
+                        ),
+                    ),
+                )
+            }
 
         @Test
         fun `GIVEN a call without a swap name that paid a token and received another WHEN detect THEN contract call`() =

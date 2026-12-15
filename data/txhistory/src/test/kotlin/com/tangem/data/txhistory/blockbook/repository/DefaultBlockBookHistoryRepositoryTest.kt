@@ -12,6 +12,7 @@ import com.tangem.data.txhistory.blockbook.BlockBookFixtures
 import com.tangem.data.txhistory.blockbook.BlockBookFixtures.ADDRESS
 import com.tangem.data.txhistory.blockbook.BlockBookFixtures.EXTRA
 import com.tangem.data.txhistory.blockbook.BlockBookFixtures.OTHER
+import com.tangem.data.txhistory.blockbook.converter.BlockBookTxRows
 import com.tangem.data.txhistory.blockbook.converter.toRows
 import com.tangem.domain.txhistory.models.BlockBookHistoryCursor
 import com.tangem.domain.txhistory.models.BlockBookHistoryQuery
@@ -52,7 +53,7 @@ internal class DefaultBlockBookHistoryRepositoryTest {
 
     private val factory = MockCryptoCurrencyFactory()
     private val network = factory.ethereum.network
-    private val query = BlockBookHistoryQuery(coin = factory.ethereum, address = ADDRESS)
+    private val query = BlockBookHistoryQuery(coin = factory.ethereum, address = ADDRESS, tokens = emptySet())
 
     @BeforeEach
     fun setUp() {
@@ -365,6 +366,96 @@ internal class DefaultBlockBookHistoryRepositoryTest {
         assertThat(actual.map { it.txid }).containsExactly("0xa")
     }
 
+    @Nested
+    inner class TokensOfTheUser {
+
+        private val usdc = factory.createToken(Blockchain.Ethereum, contractAddress = BlockBookFixtures.CONTRACT)
+        private val tokenQuery = query.copy(tokens = setOf(usdc))
+
+        @Test
+        fun `GIVEN a transaction whose only record of the address is a token the user did not add WHEN getTransactions THEN it is left out`() =
+            runTest {
+                // Arrange
+                stubRows(
+                    transactionOf("0xspam", from = OTHER, token = FAKE_CONTRACT),
+                    transactionOf("0xusdc", from = OTHER, token = BlockBookFixtures.CONTRACT),
+                )
+
+                // Act
+                val actual = repository.getTransactions(tokenQuery)
+
+                // Assert
+                assertThat(actual.map { it.txid }).containsExactly("0xusdc")
+            }
+
+        @Test
+        fun `GIVEN a transaction the address signed with a token the user did not add WHEN getTransactions THEN it stays`() =
+            runTest {
+                // Arrange
+                stubRows(transactionOf("0xsigned", from = ADDRESS, token = FAKE_CONTRACT, isSigned = true))
+
+                // Act
+                val actual = repository.getTransactions(tokenQuery)
+
+                // Assert
+                assertThat(actual.map { it.txid }).containsExactly("0xsigned")
+            }
+
+        @Test
+        fun `GIVEN a coin sent to the address with a token the user did not add WHEN getTransactions THEN it stays`() =
+            runTest {
+                // Arrange
+                stubRows(transactionOf("0xcoin", from = OTHER, token = FAKE_CONTRACT, isCoinToUs = true))
+
+                // Act
+                val actual = repository.getTransactions(tokenQuery)
+
+                // Assert
+                assertThat(actual.map { it.txid }).containsExactly("0xcoin")
+            }
+
+        @Test
+        fun `GIVEN a token of the user in different case WHEN getTransactions THEN it stays`() = runTest {
+            // Arrange
+            stubRows(transactionOf("0xusdc", from = OTHER, token = BlockBookFixtures.CONTRACT.lowercase()))
+
+            // Act
+            val actual = repository.getTransactions(tokenQuery)
+
+            // Assert
+            assertThat(actual.map { it.txid }).containsExactly("0xusdc")
+        }
+
+        private fun transactionOf(
+            txid: String,
+            from: String,
+            token: String,
+            isSigned: Boolean = false,
+            isCoinToUs: Boolean = false,
+        ): BlockBookTxRows = BlockBookFixtures.transaction(
+            txid = txid,
+            vin = listOf(BlockBookFixtures.vin(from, isOwn = isSigned.takeIf { it })),
+            vout = listOf(
+                if (isCoinToUs) {
+                    BlockBookFixtures.vout(ADDRESS, value = "5", isOwn = true)
+                } else {
+                    BlockBookFixtures.vout(OTHER, value = "0")
+                },
+            ),
+            tokenTransfers = listOf(BlockBookFixtures.tokenTransfer(from = from, to = ADDRESS, contract = token)),
+        ).toRows(BLOCKCHAIN, ADDRESS)!!
+
+        private fun stubRows(vararg rows: BlockBookTxRows) {
+            coEvery { dao.getTransactions(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns rows.map { it.tx }
+            coEvery { dao.getInputs(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns rows.flatMap { it.inputs }
+            coEvery { dao.getOutputs(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns rows.flatMap { it.outputs }
+            coEvery { dao.getTokenTransfers(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns
+                rows.flatMap { it.tokenTransfers }
+            coEvery { dao.getInternalTransfers(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns emptyList()
+            coEvery { dao.getTronVotes(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns emptyList()
+        }
+    }
+
     private fun stubRead(fromBlock: Long, toBlock: Long, txids: List<String>) {
         coEvery { dao.getTransactions(BLOCKCHAIN, ADDRESS, fromBlock, toBlock) } returns txids.map(::txEntity)
         coEvery { dao.getInputs(BLOCKCHAIN, ADDRESS, fromBlock, toBlock) } returns emptyList()
@@ -380,5 +471,6 @@ internal class DefaultBlockBookHistoryRepositoryTest {
     private companion object {
         val BLOCKCHAIN = Blockchain.Ethereum.id
         const val TIME_SECONDS = 1_700_000_000L
+        const val FAKE_CONTRACT = "0x31c17aC30eca01eCf61CbFdfFc7e65b8069f5a48"
     }
 }

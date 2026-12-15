@@ -606,7 +606,7 @@ internal class TxTypeDetectorSolanaTest {
                 val actual = detect(tx).first
 
                 // Assert
-                val bsol = customToken(solana.network, contractAddress = BSOL_MINT, symbol = "bSo13r…piy1", decimals = 9)
+                val bsol = customToken(solana.network, contractAddress = BSOL_MINT, symbol = BSOL_MINT, decimals = 9)
                 assertThat(actual).isEqualTo(
                     TxType.Swap(from = coinAmount(sol("0.33")), to = tokenAmount(bsol, BigDecimal("0.215263000"))),
                 )

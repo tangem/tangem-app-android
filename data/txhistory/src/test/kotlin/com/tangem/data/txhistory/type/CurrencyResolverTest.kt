@@ -150,7 +150,7 @@ internal class CurrencyResolverTest {
                     symbol = "",
                     contract = USDC,
                     expectedName = "USD Coin",
-                    expectedSymbol = "0xa0b8…eb48",
+                    expectedSymbol = USDC,
                 ),
                 PlaceholderModel(
                     name = "",
@@ -163,8 +163,8 @@ internal class CurrencyResolverTest {
                     name = "",
                     symbol = "",
                     contract = USDC,
-                    expectedName = "0xa0b8…eb48",
-                    expectedSymbol = "0xa0b8…eb48",
+                    expectedName = USDC,
+                    expectedSymbol = USDC,
                 ),
                 PlaceholderModel(
                     name = "  ",
@@ -178,14 +178,14 @@ internal class CurrencyResolverTest {
                     symbol = " ",
                     contract = USDC,
                     expectedName = "USD Coin",
-                    expectedSymbol = "0xa0b8…eb48",
+                    expectedSymbol = USDC,
                 ),
                 PlaceholderModel(
                     name = "",
                     symbol = "",
                     contract = MINT,
-                    expectedName = "bSo13r…piy1",
-                    expectedSymbol = "bSo13r…piy1",
+                    expectedName = MINT,
+                    expectedSymbol = MINT,
                 ),
                 PlaceholderModel(
                     name = "",
@@ -198,8 +198,8 @@ internal class CurrencyResolverTest {
                     name = "",
                     symbol = "",
                     contract = "0x12345678901",
-                    expectedName = "0x1234…8901",
-                    expectedSymbol = "0x1234…8901",
+                    expectedName = "0x12345678901",
+                    expectedSymbol = "0x12345678901",
                 ),
             )
         }
@@ -323,7 +323,7 @@ internal class CurrencyResolverTest {
             val actual = resolver(isCaseSensitive = true).tokenByAddress(MINT, decimals = 9)
 
             // Assert
-            assertThat(actual).isEqualTo(customToken(coin.network, MINT, symbol = "bSo13r…piy1", decimals = 9))
+            assertThat(actual).isEqualTo(customToken(coin.network, MINT, symbol = MINT, decimals = 9))
         }
 
         @Test

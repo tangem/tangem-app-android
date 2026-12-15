@@ -46,6 +46,13 @@ internal open class ContractCallRules(
 
     private val feeCollectors: Set<String> = reference.feeCollectors
 
+    /**
+     * Whether a call that has no name may be taken for a swap by its legs alone. It may when the provider names no
+     * method at all (BlockBook); for a provider that does (Etherscan) no name means an unverified contract, and
+     * what it moved is no proof of a swap.
+     */
+    protected open val isSwapReadWithoutName: Boolean = false
+
     protected fun coinAmount(value: BigDecimal): TxAmount = TxAmount(currency = coin, value = value)
 
     /**
@@ -112,7 +119,12 @@ internal open class ContractCallRules(
             callTo = callTo,
             tokens = tokens,
             plainTransfer = plainTransfer,
-        ) ?: swapByLegs(own, method, feeCollectors)
+        ) ?: swapByLegs(
+            legs = own,
+            method = method,
+            feeCollectors = feeCollectors,
+            isNameOptional = isSwapReadWithoutName,
+        )
             ?: TxType.ContractCall(methodId = method.selector, methodName = method.name, transfer = movedBy(own))
         val module = callTo.takeIf { method.known == KnownMethod.YIELD_SEND }
         val isAccountActing = own.any { it.isOutgoing }
@@ -487,6 +499,7 @@ internal fun String.toComparableContract(): String = lowercase().removePrefix("0
 private const val FUNCTION_ARGUMENTS_START = "("
 private const val SWAP_NAME_PART = "swap"
 private const val ROUTER_EXECUTE_NAME = "execute"
+private const val UNNAMED_METHOD = "unknown"
 private const val HEX_PREFIX = "0x"
 private const val SELECTOR_HEX_LENGTH = 8
 private const val WORD_HEX_LENGTH = 64
@@ -529,21 +542,39 @@ private fun transferOf(legs: List<Leg>, plainTransfer: Leg?): TxType.Transfer? =
  * and whatever comes next. It runs after every rule that names a call, so a method that gets a rule of its
  * own is never guessed at.
  *
- * Neither the name nor the shape is proof alone: a mint or a deposit moves the same legs. The call is taken
- * for a swap when its name says so (`swap` in it, or the router's `execute`) and the legs agree: the account
- * gave exactly one asset and received exactly one other, and what it received was not minted to it. The result
- * is marked in [TxType.Swap.heuristic]; anything that does not fit stays a contract call.
+ * The call is taken for a swap when the legs agree: the account gave exactly one asset and received exactly one
+ * other, and what it received was not minted to it. What a router gives back of the asset that was paid is change,
+ * not a side of the swap, so the legs of one asset are netted. A method that has a name must say swap (`swap` in it,
+ * or the router's `execute`); a method without one is read by the legs alone only when [isNameOptional], that is
+ * when the provider names no method at all. The result is marked in [TxType.Swap.heuristic]; anything that does not
+ * fit stays a contract call.
  */
-private fun swapByLegs(legs: List<Leg>, method: Method, feeCollectors: Set<String>): TxType.Swap? {
-    val name = method.name?.takeIf { it.looksLikeSwap() } ?: return null
-    val given = legs.filter { it.isOutgoing && !it.isFeeTo(feeCollectors) }.singleAsset() ?: return null
-    val received = legs.filter { !it.isOutgoing && !it.isMint() }.singleAsset() ?: return null
-    if (given.assetKey() == received.assetKey()) return null
+private fun swapByLegs(
+    legs: List<Leg>,
+    method: Method,
+    feeCollectors: Set<String>,
+    isNameOptional: Boolean,
+): TxType.Swap? {
+    val name = method.name
+    if (!(name?.looksLikeSwap() ?: isNameOptional)) return null
+
+    val sides = legs
+        .filterNot { it.isFeeTo(feeCollectors) || !it.isOutgoing && it.isMint() }
+        .groupBy(Leg::assetKey).values
+        .map { sameAsset ->
+            netTransfer(
+                sameAsset.first().currency,
+                sameAsset.map { Movement(it.value, it.isOutgoing, it.counterparty) },
+            )
+        }
+        .filter { it.amount.value.let { value -> value != null && value.signum() > 0 } }
+    val given = sides.singleOrNull { it.isOutgoing }?.amount ?: return null
+    val received = sides.singleOrNull { !it.isOutgoing }?.amount ?: return null
 
     return TxType.Swap(
         from = given,
         to = received,
-        heuristic = TxType.Swap.Heuristic(methodId = method.selector, methodName = name),
+        heuristic = TxType.Swap.Heuristic(methodId = method.selector, methodName = name ?: UNNAMED_METHOD),
     )
 }
 

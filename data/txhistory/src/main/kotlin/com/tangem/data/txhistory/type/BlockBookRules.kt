@@ -36,6 +36,10 @@ internal class BlockBookRules(
     currencies: CurrencyResolver,
 ) : ContractCallRules(reference, context, currencies) {
 
+    private val gaslessFeeCollectors: Set<String> = reference.gaslessFeeCollectors
+
+    override val isSwapReadWithoutName: Boolean = true
+
     fun detect(transaction: BlockBookTransaction): TxTypeResult {
         val call = transaction.call
         val tron = transaction.tron
@@ -76,11 +80,30 @@ internal class BlockBookRules(
         tron: BlockBookTransaction.Tron,
     ): TxTypeResult {
         val networkFee = (tron.totalFee ?: BigDecimal.ZERO).ifSentBy(transaction)
-        val byContract = tronTypeOf(tron) ?: return detectCall(transaction, call, networkFee)
+        val byContract = tronTypeOf(tron)
+            ?: return tronGaslessFeeOf(transaction, call) ?: detectCall(transaction, call, networkFee)
 
         return TxTypeResult(
             type = byContract,
             feeType = feeTypeOf(legs = emptyList(), method = null, networkFee = networkFee),
+            status = call.status.toTxStatus(),
+        )
+    }
+
+    /**
+     * A gasless transaction on Tron pays its fee by a transfer of a token of its own, in a transaction of its own: it
+     * is a payment of the fee when the account signed it and everything it moved went to a collector. A transfer to
+     * a collector that someone else signed is what a spoofed event looks like, so it is no fee.
+     */
+    private fun tronGaslessFeeOf(transaction: BlockBookTransaction, call: BlockBookTransaction.Call): TxTypeResult? {
+        if (!transaction.isSentBy(address)) return null
+
+        val legs = transaction.legs(call)
+        if (legs.isEmpty() || !legs.all { it.isOutgoing && it.to?.lowercase() in gaslessFeeCollectors }) return null
+
+        return TxTypeResult(
+            type = TxType.FeePayment,
+            feeType = TxFeeType.Gasless(fee = legs.firstAsset()),
             status = call.status.toTxStatus(),
         )
     }

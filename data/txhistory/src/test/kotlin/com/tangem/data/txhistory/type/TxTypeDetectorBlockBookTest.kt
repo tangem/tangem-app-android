@@ -64,7 +64,7 @@ internal class TxTypeDetectorBlockBookTest {
     )
 
     init {
-        coEvery { gaslessTransactionRepository.getGaslessFeeAddresses() } returns setOf(FEE_COLLECTOR)
+        coEvery { gaslessTransactionRepository.getGaslessFeeAddresses() } returns setOf(FEE_COLLECTOR, TRON_COLLECTOR)
         coEvery { yieldModuleAddressProvider.getOrFetch(any(), any()) } returns null
         every { tokenInfoRepository.observeCachedTokensForNetwork(any(), any()) } returns cachedTokens
     }
@@ -443,6 +443,66 @@ internal class TxTypeDetectorBlockBookTest {
                     ),
                 )
                 verify(exactly = 0) { tokenInfoRepository.fetchMissing(any()) }
+            }
+
+        @Test
+        fun `GIVEN a call of a method nobody names that paid a token, got a part back and received a coin WHEN detect THEN swap`() =
+            runTest {
+                // Arrange
+                val transaction = ethereumCall(
+                    methodId = "0x2c57e884",
+                    to = ETH_OTHER,
+                    tokenTransfers = listOf(
+                        tokenTransfer(from = ETH_ADDRESS, to = ETH_OTHER, amount = "19.702002"),
+                        tokenTransfer(from = ETH_OTHER, to = ETH_ADDRESS, amount = "0.000001"),
+                    ),
+                    internalTransfers = listOf(
+                        BlockBookModelFixtures.internalTransfer(
+                            from = ETH_OTHER,
+                            to = ETH_ADDRESS,
+                            amount = "208.857853982023769857",
+                            address = ETH_ADDRESS,
+                        ),
+                    ),
+                )
+
+                // Act
+                val actual = detect(transaction, ethereum, ETH_ADDRESS).first
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    TxType.Swap(
+                        from = usdc("19.702001"),
+                        to = coinAmount(ethereum, BigDecimal("208.857853982023769857")),
+                        heuristic = TxType.Swap.Heuristic(methodId = "0x2c57e884", methodName = "unknown"),
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN a call of a method nobody names whose received token was minted to the account WHEN detect THEN contract call`() =
+            runTest {
+                // Arrange
+                val transaction = ethereumCall(
+                    methodId = "0x1249c58b",
+                    to = ETH_OTHER,
+                    tokenTransfers = listOf(
+                        tokenTransfer(from = ETH_ADDRESS, to = ETH_OTHER, amount = "10"),
+                        BlockBookModelFixtures.tokenTransfer(
+                            from = ZERO_ADDRESS,
+                            to = ETH_ADDRESS,
+                            amount = "3",
+                            address = ETH_ADDRESS,
+                            contract = DAI,
+                        ),
+                    ),
+                )
+
+                // Act
+                val actual = detect(transaction, ethereum, ETH_ADDRESS).first
+
+                // Assert
+                assertThat(actual).isInstanceOf(TxType.ContractCall::class.java)
             }
     }
 
@@ -2017,6 +2077,95 @@ internal class TxTypeDetectorBlockBookTest {
             }
 
         @Test
+        fun `GIVEN a TRC-20 transfer to the gasless fee collector WHEN detect THEN a fee payment in that token`() =
+            runTest {
+                // Arrange
+                val transaction = tronTransfer(from = TRON_ADDRESS, to = TRON_COLLECTOR, sender = TRON_ADDRESS)
+
+                // Act
+                val actual = detect(transaction, tron, TRON_ADDRESS)
+
+                // Assert
+                assertThat(actual).isEqualTo(TxType.FeePayment to TxFeeType.Gasless(fee = usdc(tron, "3.920872")))
+            }
+
+        @Test
+        fun `GIVEN a TRC-20 transfer to the collector in a call of someone else WHEN detect THEN no fee payment`() =
+            runTest {
+                // Arrange
+                val transaction = tronTransfer(from = TRON_ADDRESS, to = TRON_COLLECTOR, sender = TRON_OTHER)
+
+                // Act
+                val actual = detect(transaction, tron, TRON_ADDRESS)
+
+                // Assert
+                assertThat(actual.first).isNotEqualTo(TxType.FeePayment)
+                assertThat(actual.second).isNotInstanceOf(TxFeeType.Gasless::class.java)
+            }
+
+        @Test
+        fun `GIVEN a TRC-20 transfer to the collector and to someone else WHEN detect THEN no fee payment`() = runTest {
+            // Arrange
+            val transaction = BlockBookModelFixtures.transaction(
+                inputs = listOf(BlockBookModelFixtures.input(TRON_ADDRESS)),
+                outputs = listOf(BlockBookModelFixtures.output(TRON_CONTRACT, value = "0")),
+                tokenTransfers = listOf(
+                    BlockBookModelFixtures.tokenTransfer(TRON_ADDRESS, TRON_COLLECTOR, "1", address = TRON_ADDRESS),
+                    BlockBookModelFixtures.tokenTransfer(TRON_ADDRESS, TRON_OTHER, "5", address = TRON_ADDRESS),
+                ),
+                call = BlockBookModelFixtures.call(methodId = "0xa9059cbb"),
+                tron = BlockBookModelFixtures.tron(contractType = "TriggerSmartContract"),
+            )
+
+            // Act
+            val actual = detect(transaction, tron, TRON_ADDRESS).first
+
+            // Assert
+            assertThat(actual).isNotEqualTo(TxType.FeePayment)
+        }
+
+        @Test
+        fun `GIVEN a Tron call of a method nobody names that paid TRX, got a speck back and received a token WHEN detect THEN swap`() =
+            runTest {
+                // Arrange
+                val transaction = BlockBookModelFixtures.transaction(
+                    value = "5",
+                    inputs = listOf(BlockBookModelFixtures.input(TRON_ADDRESS)),
+                    outputs = listOf(BlockBookModelFixtures.output(TRON_SPENDER, value = "5")),
+                    tokenTransfers = listOf(
+                        BlockBookModelFixtures.tokenTransfer(
+                            from = TRON_SPENDER,
+                            to = TRON_ADDRESS,
+                            amount = "1.559331",
+                            address = TRON_ADDRESS,
+                        ),
+                    ),
+                    internalTransfers = listOf(
+                        BlockBookModelFixtures.internalTransfer(
+                            from = TRON_SPENDER,
+                            to = TRON_ADDRESS,
+                            amount = "0.000005",
+                            address = TRON_ADDRESS,
+                        ),
+                    ),
+                    call = BlockBookModelFixtures.call(methodId = "0x736eac0b"),
+                    tron = BlockBookModelFixtures.tron(contractType = "TriggerSmartContract", totalFee = "40.6473"),
+                )
+
+                // Act
+                val actual = detect(transaction, tron, TRON_ADDRESS)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    TxType.Swap(
+                        from = coinAmount(tron, BigDecimal("4.999995")),
+                        to = usdc(tron, "1.559331"),
+                        heuristic = TxType.Swap.Heuristic(methodId = "0x736eac0b", methodName = "unknown"),
+                    ) to TxFeeType.Network(coinAmount(tron, BigDecimal("40.6473"))),
+                )
+            }
+
+        @Test
         fun `GIVEN a TRC-20 transfer received by a call of someone else WHEN detect THEN transfer from the sender`() =
             runTest {
                 // Arrange
@@ -2089,6 +2238,16 @@ internal class TxTypeDetectorBlockBookTest {
             // Assert
             assertThat(actual).isEqualTo(TxType.ContractCall(methodId = "0x095ea7b3", methodName = null))
         }
+
+        private fun tronTransfer(from: String, to: String, sender: String) = BlockBookModelFixtures.transaction(
+            inputs = listOf(BlockBookModelFixtures.input(sender)),
+            outputs = listOf(BlockBookModelFixtures.output(TRON_CONTRACT, value = "0")),
+            tokenTransfers = listOf(
+                BlockBookModelFixtures.tokenTransfer(from = from, to = to, amount = "3.920872", address = TRON_ADDRESS),
+            ),
+            call = BlockBookModelFixtures.call(methodId = "0xa9059cbb"),
+            tron = BlockBookModelFixtures.tron(contractType = "TriggerSmartContract"),
+        )
 
         private fun tronApproval(callData: String) = BlockBookModelFixtures.transaction(
             inputs = listOf(BlockBookModelFixtures.input(TRON_ADDRESS)),
@@ -2446,6 +2605,7 @@ internal class TxTypeDetectorBlockBookTest {
         const val YIELD_EXIT_NATIVE = "0x4423380d"
         const val YIELD_SEND = "0x0779afe6"
         const val FEE_COLLECTOR = "0x1111111111111111111111111111111111111111"
+        const val TRON_COLLECTOR = "TSWsmaEDgWaE2VsP9tCBGh5GbBRbrdHSuZ"
         const val RELAYER = "0x2222222222222222222222222222222222222222"
         val USER_WALLET_ID = UserWalletId("0123456789abcdef")
     }

@@ -82,7 +82,7 @@ internal class BlockBookAddressLoader @AssistedInject constructor(
      * row. The stored pages are read from the newest transaction down to the start of the period.
      */
     override suspend fun writeBlockpitCsv(file: File, walletName: String) {
-        val query = BlockBookHistoryQuery(coin = dumped.coin, address = address)
+        val query = BlockBookHistoryQuery(coin = dumped.coin, address = address, tokens = dumped.tokens.toSet())
         val rowConverter = BlockpitRowConverter(
             coin = dumped.coin,
             integrationName = BlockpitIntegrationName.of(walletName, dumped.accountName, dumped.network.name),

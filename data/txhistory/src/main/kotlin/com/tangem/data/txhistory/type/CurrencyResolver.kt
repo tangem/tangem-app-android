@@ -9,8 +9,8 @@ import com.tangem.domain.models.network.SdkToken
  * app has cached for the network, which brings its backend id and its icon; failing that it is built from what the
  * transaction says about it, as a custom token: the way the app shows any token that has no backend id.
  *
- * What a record does not say (a blank name or symbol) is replaced by the shortened contract, so that a token can always
- * be named. The decimals are never guessed: a token that nothing tells them for is not built.
+ * What a record does not say (a blank name or symbol) is replaced by the contract, so that a token can always be named.
+ * It is the whole contract: a report names the asset in a cell, and a cut address is no name of anything. The decimals are never guessed: a token that nothing tells them for is not built.
  *
  * @property coin the coin of the network
  * @property isCaseSensitive whether two spellings of a contract that differ by case are two contracts: they are for a
@@ -57,7 +57,7 @@ internal class CurrencyResolver(
         cachedTokens.firstOrNull { it.contractAddress.isSameContract(contract) }
 
     private fun custom(named: SdkToken): CryptoCurrency.Token {
-        val symbol = named.symbol.trim().ifEmpty { named.contractAddress.shortened() }
+        val symbol = named.symbol.trim().ifEmpty { named.contractAddress }
 
         return factory.createToken(
             network = coin.network,
@@ -71,13 +71,4 @@ internal class CurrencyResolver(
 
     private fun String.isSameContract(other: String): Boolean =
         if (isCaseSensitive) this == other else toComparableContract() == other.toComparableContract()
-
-    private fun String.shortened(): String =
-        if (length <= SHORT_LENGTH_LIMIT) this else "${take(SHORT_HEAD)}…${takeLast(SHORT_TAIL)}"
-
-    private companion object {
-        const val SHORT_LENGTH_LIMIT = 12
-        const val SHORT_HEAD = 6
-        const val SHORT_TAIL = 4
-    }
 }

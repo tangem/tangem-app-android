@@ -18,6 +18,7 @@ import com.tangem.data.txhistory.type.TxTypeDetector
 import com.tangem.data.txhistory.type.coinAmount
 import com.tangem.data.txhistory.type.result
 import com.tangem.data.txhistory.type.transferType
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.models.BlockBookHistoryCursor
 import com.tangem.domain.txhistory.models.BlockBookHistoryQuery
@@ -299,12 +300,44 @@ internal class BlockBookAddressLoaderTest {
             assertThat(actual).isEqualTo(BlockpitPage(transactions = listOf(tx), nextCursor = next))
             coVerify(exactly = 1) {
                 repository.getTransactionsPage(
-                    query = BlockBookHistoryQuery(coin = coin, address = ADDRESS),
+                    query = BlockBookHistoryQuery(coin = coin, address = ADDRESS, tokens = emptySet()),
                     cursor = cursor,
                     limit = any(),
                 )
             }
         }
+
+    @Test
+    fun `GIVEN tokens in the dump WHEN writeBlockpitCsv THEN the stored pages are read for those tokens`() = runTest {
+        // Arrange
+        val usdc = DumpFixtures.token(coin.network, "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", "USDC", 6)
+        val readPage =
+            slot<suspend (BlockBookHistoryCursor?) -> BlockpitPage<BlockBookTransaction, BlockBookHistoryCursor>>()
+        coEvery {
+            blockpitCsvWriter.appendRows<BlockBookTransaction, BlockBookHistoryCursor>(
+                file = any(),
+                fromSeconds = any(),
+                timestampMillisOf = any(),
+                toRows = any(),
+                readPage = capture(readPage),
+            )
+        } returns Unit
+        coEvery { repository.getTransactionsPage(any(), null, any()) } returns
+            BlockBookTransactionsPage(transactions = emptyList(), nextCursor = null)
+
+        // Act
+        createLoader(from = null, tokens = listOf(usdc)).writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+        readPage.captured(null)
+
+        // Assert
+        coVerify(exactly = 1) {
+            repository.getTransactionsPage(
+                query = BlockBookHistoryQuery(coin = coin, address = ADDRESS, tokens = setOf(usdc)),
+                cursor = null,
+                limit = any(),
+            )
+        }
+    }
 
     @Test
     fun `GIVEN no period WHEN writeBlockpitCsv THEN the writer gets no period start`() = runTest {
@@ -370,10 +403,10 @@ internal class BlockBookAddressLoaderTest {
             ).inOrder()
         }
 
-    private fun createLoader(from: Instant?) = BlockBookAddressLoader(
+    private fun createLoader(from: Instant?, tokens: List<CryptoCurrency.Token> = emptyList()) = BlockBookAddressLoader(
         provider = provider,
         address = ADDRESS,
-        dumped = DumpFixtures.dumpedAddress(coin),
+        dumped = DumpFixtures.dumpedAddress(coin, tokens),
         userWalletId = USER_WALLET_ID,
         scope = detectorScope,
         from = from,

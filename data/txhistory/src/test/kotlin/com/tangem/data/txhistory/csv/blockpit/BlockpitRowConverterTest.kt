@@ -981,6 +981,47 @@ internal class BlockpitRowConverterTest {
         }
 
         @Test
+        fun `GIVEN an unstake that burnt the shares of the validator and paid the rewards WHEN convert THEN a deposit`() {
+            // Arrange
+            val tx = tx(
+                call = call(to = VALIDATOR, value = "0", fee = "0.001"),
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "1000", isOutgoing = true, symbol = "", contract = VALIDATOR),
+                    tokenTransfer(amount = "0.11", isOutgoing = false, symbol = "POL", contract = "0xpol"),
+                ),
+            )
+            val type = TxType.Staking.Unstake(amount = null, validatorAddress = VALIDATOR)
+
+            // Act
+            val actual = converted(tx, type, network("0.001"))
+
+            // Assert
+            assertThat(actual.label).isEqualTo("Deposit")
+            assertThat(actual.outgoingAsset).isEmpty()
+            assertThat(actual.incomingAsset).isEqualTo("POL")
+            assertThat(actual.incomingAmount).isEqualTo("0.11")
+        }
+
+        @Test
+        fun `GIVEN an unstake that only burnt the shares of the validator WHEN convert THEN the fee is all the row says`() {
+            // Arrange
+            val tx = tx(
+                call = call(to = VALIDATOR, value = "0", fee = "0.001"),
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "1000", isOutgoing = true, symbol = "", contract = VALIDATOR),
+                ),
+            )
+            val type = TxType.Staking.Unstake(amount = null, validatorAddress = VALIDATOR)
+
+            // Act
+            val actual = converted(tx, type, network("0.001"))
+
+            // Assert
+            assertThat(actual.label).isEqualTo("Fee")
+            assertThat(actual.outgoingAsset).isEqualTo(coin.symbol)
+        }
+
+        @Test
         fun `GIVEN a plain transfer WHEN convert THEN the comment does not ask to change the label`() {
             // Arrange
             val tx = tx(call = call(to = RECIPIENT, value = "0.5", fee = "0.001"))

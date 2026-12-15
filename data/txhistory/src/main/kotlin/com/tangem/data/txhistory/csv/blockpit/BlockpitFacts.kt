@@ -92,10 +92,13 @@ internal class BlockpitFacts(
         // A failed transaction moved nothing, though BlockBook still lists the transfers of its reverted calls
         val movements = if (info.isFailed) emptyList() else info.movements
         val feeMovement = movements.firstOrNull { it.paidGaslessFee() }
+        val receiptKey = (type as? TxType.Staking.Unstake)?.validatorAddress?.lowercase()
         val legs = movements.map { movement -> movement to movement.toLeg() }
-        val transferLegs = legs.filter { (movement, _) -> movement !== feeMovement }.mapNotNull { it.second }
+        val transferLegs = legs
+            .filter { (movement, _) -> movement !== feeMovement && !movement.isBurntReceipt(receiptKey) }
+            .mapNotNull { it.second }
 
-        hasUnreadableAmount = movements.any { it.amount == null }
+        hasUnreadableAmount = movements.any { it.amount == null && !it.isBurntReceipt(receiptKey) }
         recordLegs = legs.mapNotNull { it.second }
         feeLeg = legs.firstOrNull { (movement, _) -> movement === feeMovement }?.second
         outgoing = transferLegs.filter(BlockpitLeg::isOutgoing)
@@ -203,6 +206,13 @@ internal class BlockpitFacts(
             amount != null &&
             amount.compareTo(paidAmount) == 0
     }
+
+    /**
+     * An unstake burns the shares of the validator, a token of the validator's own address with no name and no decimals:
+     * it is the receipt of the stake and no asset the address had, so it is no outgoing leg of the unstake.
+     */
+    private fun BlockpitMovement.isBurntReceipt(validator: String?): Boolean =
+        validator != null && isOutgoing && assetKey == validator
 
     private fun TxAmount.contractAddress(): String? = (currency as? CryptoCurrency.Token)?.contractAddress
 

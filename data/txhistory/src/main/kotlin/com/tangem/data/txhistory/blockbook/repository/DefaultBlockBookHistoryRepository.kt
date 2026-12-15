@@ -37,6 +37,7 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
     private class Target(
         val blockchain: String,
         val address: String,
+        val contractAddresses: Set<String>,
         val converter: BlockBookTransactionConverter,
     )
 
@@ -170,6 +171,7 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
     private fun BlockBookHistoryQuery.toTarget() = Target(
         blockchain = coin.network.blockchainId(),
         address = address,
+        contractAddresses = tokens.mapTo(mutableSetOf()) { it.contractAddress.lowercase() },
         converter = BlockBookTransactionConverter(address = address, coinDecimals = coin.decimals),
     )
 
@@ -214,6 +216,35 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
                 fromBlock = fromBlock,
                 toBlock = toBlock,
             ),
+        ).withoutForeignTokenTransactions(target.contractAddresses)
+    }
+
+    /**
+     * BlockBook lists a transaction for an address when any transfer of it has the address on a side, so a token that
+     * nobody asked for can bring a transaction in: whoever makes up a token can send it to any address. A transaction
+     * whose only record of the address is a transfer of a token that is not in [contracts] is no part of the history
+     * of the user and is dropped with all its parts.
+     */
+    private fun BlockBookTransactionConverter.Rows.withoutForeignTokenTransactions(
+        contracts: Set<String>,
+    ): BlockBookTransactionConverter.Rows {
+        val ownTxids = buildSet {
+            inputs.filter { it.isOwn == true }.mapTo(this) { it.txid }
+            outputs.filter { it.isOwn == true }.mapTo(this) { it.txid }
+            internalTransfers.mapTo(this) { it.txid }
+            votes.mapTo(this) { it.txid }
+            tokenTransfers.filter { it.contractAddress?.lowercase() in contracts }.mapTo(this) { it.txid }
+        }
+        val foreignTxids = tokenTransfers.mapTo(mutableSetOf()) { it.txid } - ownTxids
+        if (foreignTxids.isEmpty()) return this
+
+        return BlockBookTransactionConverter.Rows(
+            transactions = transactions.filterNot { it.txid in foreignTxids },
+            inputs = inputs.filterNot { it.txid in foreignTxids },
+            outputs = outputs.filterNot { it.txid in foreignTxids },
+            tokenTransfers = tokenTransfers.filterNot { it.txid in foreignTxids },
+            internalTransfers = internalTransfers,
+            votes = votes,
         )
     }
 
