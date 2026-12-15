@@ -1,6 +1,7 @@
 package com.tangem.common.ui.markets.tokenselector
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,23 +40,47 @@ fun LazyListScope.tokenSelectorSectionItems(
     sections: ImmutableList<TokenSelectorSectionUM>,
     walletHeaderHorizontalPadding: Dp? = null,
 ) {
+    tokenSelectorRows(sections, walletHeaderHorizontalPadding).forEach { row ->
+        item(key = row.key) { row.content() }
+    }
+}
+
+/**
+ * Non-lazy [tokenSelectorSectionItems] for containers that can't host a lazy list, like the DS3 modal, which sizes
+ * itself from the intrinsic height of its content.
+ */
+@Composable
+fun TokenSelectorSectionsColumn(sections: ImmutableList<TokenSelectorSectionUM>, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        tokenSelectorRows(sections = sections, walletHeaderHorizontalPadding = null).forEach { row ->
+            key(row.key) { row.content() }
+        }
+    }
+}
+
+private class TokenSelectorRow(val key: String, val content: @Composable () -> Unit)
+
+private fun tokenSelectorRows(
+    sections: ImmutableList<TokenSelectorSectionUM>,
+    walletHeaderHorizontalPadding: Dp?,
+): List<TokenSelectorRow> = buildList {
     sections.forEachIndexed { index, section ->
         when (section) {
             is TokenSelectorSectionUM.WalletHeader -> {
-                item(key = "wallet_${section.walletName}_$index") {
-                    WalletHeaderSection(
-                        section = section,
-                        horizontalPadding = walletHeaderHorizontalPadding ?: 12.dp,
-                    )
-                }
+                add(
+                    TokenSelectorRow(key = "wallet_${section.walletName}_$index") {
+                        WalletHeaderSection(
+                            section = section,
+                            horizontalPadding = walletHeaderHorizontalPadding ?: 12.dp,
+                        )
+                    },
+                )
             }
             is TokenSelectorSectionUM.TokenGroup -> {
                 if (section.items.isEmpty()) return@forEachIndexed
 
                 if (index > 0 && sections[index - 1] is TokenSelectorSectionUM.TokenGroup) {
-                    item(key = "spacer_before_group_$index") {
-                        SpacerH(8.dp)
-                    }
+                    add(TokenSelectorRow(key = "spacer_before_group_$index") { SpacerH(8.dp) })
                 }
 
                 val lastIndex = if (section.accountHeader != null) {
@@ -64,29 +90,33 @@ fun LazyListScope.tokenSelectorSectionItems(
                 }
 
                 section.accountHeader?.let { header ->
-                    item(key = "account_header_$index") {
-                        TokenGroupAccountHeaderRow(
-                            data = header,
-                            modifier = Modifier.tokenGroupRowDecoration(
-                                currentIndex = 0,
-                                lastIndex = lastIndex,
-                            ),
-                        )
-                    }
+                    add(
+                        TokenSelectorRow(key = "account_header_$index") {
+                            TokenGroupAccountHeaderRow(
+                                data = header,
+                                modifier = Modifier.tokenGroupRowDecoration(
+                                    currentIndex = 0,
+                                    lastIndex = lastIndex,
+                                ),
+                            )
+                        },
+                    )
                 }
 
                 val indexOffset = if (section.accountHeader != null) 1 else 0
                 section.items.forEachIndexed { itemIndex, single ->
-                    item(key = "token_${single.id}_$index") {
-                        SingleUserAssetItem(
-                            item = single,
-                            modifier = Modifier.tokenGroupRowDecoration(
-                                currentIndex = indexOffset + itemIndex,
-                                lastIndex = lastIndex,
-                            ),
-                            shouldUsePriceBlock = false,
-                        )
-                    }
+                    add(
+                        TokenSelectorRow(key = "token_${single.id}_$index") {
+                            SingleUserAssetItem(
+                                item = single,
+                                modifier = Modifier.tokenGroupRowDecoration(
+                                    currentIndex = indexOffset + itemIndex,
+                                    lastIndex = lastIndex,
+                                ),
+                                shouldUsePriceBlock = false,
+                            )
+                        },
+                    )
                 }
             }
         }

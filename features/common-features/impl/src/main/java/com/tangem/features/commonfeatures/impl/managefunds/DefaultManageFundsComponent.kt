@@ -7,6 +7,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -156,7 +158,7 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
                 )
             },
             content = {
-                // Lazy lists (choose token, user portfolio) and the weighted token header need a bounded height
+                // The lazy list of choose token, the scrolled user portfolio and the weighted token header need a bounded height
                 val heightModifier = when (params.launchMode) {
                     is ManageFundsComponent.LaunchMode.ChooseToken,
                     is ManageFundsComponent.LaunchMode.FilteredByRawId,
@@ -205,7 +207,8 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
             ManageFundsModel.UiRoute.UserPortfolio -> CompositionLocalProvider(
                 LocalTangemBottomSheetContentBottomInset provides 16.dp,
             ) {
-                userPortfolioComponent.Content(modifier)
+                // The step is not lazy, so the host scrolls it
+                userPortfolioComponent.Content(modifier.verticalScroll(rememberScrollState()))
             }
             is ManageFundsModel.UiRoute.TokenActions -> tokenActionsComponent.Content(modifier)
         }
