@@ -186,17 +186,6 @@ internal class DefaultSettingsRepository(
             .onFailure { TangemLogger.e("Unable to cache the user country code", it) }
     }
 
-    override suspend fun setGoogleServicesAvailability(value: Boolean) {
-        appPreferencesStore.store(key = storePreferencesKeys.isGoogleServicesAvailableKey, value = value)
-    }
-
-    override suspend fun isGoogleServicesAvailability(): Boolean {
-        return appPreferencesStore.getSyncOrDefault(
-            key = storePreferencesKeys.isGoogleServicesAvailableKey,
-            default = false,
-        )
-    }
-
     override suspend fun setGooglePayAvailability(value: Boolean) {
         appPreferencesStore.store(key = storePreferencesKeys.isGooglePayAvailableKey, value = value)
     }

@@ -90,9 +90,6 @@ class StorePreferencesKeys @Inject constructor() {
     val onboardingFinalizeScanResponseKey: Preferences.Key<String> =
         stringPreferencesKey(name = "onboardingFinalizeScanResponse")
 
-    val isGoogleServicesAvailableKey: Preferences.Key<Boolean> =
-        booleanPreferencesKey(name = "isGoogleServicesAvailable")
-
     val isGooglePayAvailableKey: Preferences.Key<Boolean> = booleanPreferencesKey(name = "isGooglePayAvailable")
 
     val walletsNftEnabledStatesKey: Preferences.Key<String> = stringPreferencesKey(name = "walletsNftEnabledStates")

@@ -42,7 +42,6 @@ import com.tangem.domain.apptheme.model.AppThemeMode
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.settings.SetGooglePayAvailabilityUseCase
-import com.tangem.domain.settings.SetGoogleServicesAvailabilityUseCase
 import com.tangem.domain.staking.SendUnsubmittedHashesUseCase
 import com.tangem.domain.wallets.backup.WalletCardsBackupDeliveryScheduler
 import com.tangem.features.earn.product.api.session.EarnTxTracker
@@ -56,6 +55,7 @@ import com.tangem.spend.pushProvisioning.PushProvisioningActivityBridge
 import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
 import com.tangem.tap.common.ActivityResultCallbackHolder
 import com.tangem.tap.common.OnActivityResultCallback
+import com.tangem.tap.common.analytics.GoogleServicesUserPropertySetter
 import com.tangem.tap.common.apptheme.MutableAppThemeModeHolder
 import com.tangem.tap.common.pushes.PayloadToDeeplinkConverter
 import com.tangem.tap.common.pushes.PushNotificationDelegate
@@ -108,7 +108,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     lateinit var cardRepository: CardRepository
 
     @Inject
-    lateinit var setGoogleServicesAvailabilityUseCase: SetGoogleServicesAvailabilityUseCase
+    internal lateinit var googleServicesUserPropertySetter: GoogleServicesUserPropertySetter
 
     @Inject
     lateinit var setGooglePayAvailabilityUseCase: SetGooglePayAvailabilityUseCase
@@ -486,11 +486,11 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     }
 
     private fun checkGoogleServicesAvailability() {
+        googleServicesUserPropertySetter.set()
+
         val isGoogleServicesAvailable = GoogleServicesHelper.checkGoogleServicesAvailability(this)
 
         lifecycleScope.launch {
-            setGoogleServicesAvailabilityUseCase(isGoogleServicesAvailable)
-
             if (isGoogleServicesAvailable) {
                 val paymentsClient = GoogleServicesHelper.createPaymentsClient(this@MainActivity)
                 val isGooglePayAvailable = GoogleServicesHelper.checkGooglePayAvailability(paymentsClient)

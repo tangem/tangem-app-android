@@ -85,4 +85,10 @@ internal object StorePreferencesMigrationsModule {
     fun provideWalletsScrollPreviewCleanupMigration(): DataMigration<Preferences> {
         return CleanupKeyMigration(key = booleanPreferencesKey(name = "walletsScrollPreview"))
     }
+
+    @Provides
+    @IntoSet
+    fun provideGoogleServicesAvailabilityCleanupMigration(): DataMigration<Preferences> {
+        return CleanupKeyMigration(key = booleanPreferencesKey(name = "isGoogleServicesAvailable"))
+    }
 }

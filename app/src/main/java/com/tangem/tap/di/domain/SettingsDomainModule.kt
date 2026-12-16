@@ -174,22 +174,6 @@ internal object SettingsDomainModule {
     // region Google services availability
     @Provides
     @Singleton
-    fun provideSetGoogleServicesAvailabilityUseCase(
-        settingsRepository: SettingsRepository,
-    ): SetGoogleServicesAvailabilityUseCase {
-        return SetGoogleServicesAvailabilityUseCase(settingsRepository)
-    }
-
-    @Provides
-    @Singleton
-    fun provideIsGoogleServicesAvailableUseCase(
-        settingsRepository: SettingsRepository,
-    ): IsGoogleServicesAvailableUseCase {
-        return IsGoogleServicesAvailableUseCase(settingsRepository)
-    }
-
-    @Provides
-    @Singleton
     fun provideSetGooglePayAvailabilityUseCase(
         settingsRepository: SettingsRepository,
     ): SetGooglePayAvailabilityUseCase {

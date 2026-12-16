@@ -65,10 +65,12 @@ object GoogleServicesHelper {
     }
 
     fun checkGoogleServicesAvailability(context: Context): Boolean {
-        val googleApiAvailability = GoogleApiAvailability.getInstance()
-        val status = googleApiAvailability.isGooglePlayServicesAvailable(context)
+        return getGoogleServicesStatus(context) == ConnectionResult.SUCCESS
+    }
 
-        return status == ConnectionResult.SUCCESS
+    /** Returns the [ConnectionResult] code of Google Play services on this device */
+    fun getGoogleServicesStatus(context: Context): Int {
+        return GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
     }
 
     suspend fun checkGooglePayAvailability(paymentsClient: PaymentsClient): Boolean {

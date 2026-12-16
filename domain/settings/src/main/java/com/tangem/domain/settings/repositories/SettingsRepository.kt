@@ -52,10 +52,6 @@ interface SettingsRepository {
 
     suspend fun fetchUserCountryCode()
 
-    suspend fun setGoogleServicesAvailability(value: Boolean)
-
-    suspend fun isGoogleServicesAvailability(): Boolean
-
     suspend fun setGooglePayAvailability(value: Boolean)
 
     suspend fun isGooglePayAvailability(): Boolean
