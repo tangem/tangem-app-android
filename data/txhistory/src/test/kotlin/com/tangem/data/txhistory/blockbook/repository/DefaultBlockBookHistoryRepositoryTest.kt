@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.BlockchainSdkError
 import com.tangem.blockchain.extensions.Result
+import com.tangem.blockchain.network.blockbook.network.responses.GetAddressResponse
 import com.tangem.blockchain.transactionhistory.blockchains.blockbook.BlockBookAddressHistoryProvider
 import com.tangem.blockchain.transactionhistory.blockchains.blockbook.BlockBookPage
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -14,10 +15,12 @@ import com.tangem.data.txhistory.blockbook.BlockBookFixtures.EXTRA
 import com.tangem.data.txhistory.blockbook.BlockBookFixtures.OTHER
 import com.tangem.data.txhistory.blockbook.converter.BlockBookTxRows
 import com.tangem.data.txhistory.blockbook.converter.toRows
+import com.tangem.data.txhistory.type.GaslessFees
 import com.tangem.domain.txhistory.models.BlockBookHistoryCursor
 import com.tangem.domain.txhistory.models.BlockBookHistoryQuery
 import com.tangem.domain.txhistory.models.BlockBookLoadState
 import com.tangem.domain.txhistory.models.BlockBookTransactionsPage
+import com.tangem.store.datasource.txhistory.SentTokenTransfer
 import com.tangem.store.datasource.txhistory.blockbook.db.BlockBookHistoryDatabase
 import com.tangem.store.datasource.txhistory.blockbook.db.dao.BlockBookHistoryDao
 import com.tangem.store.datasource.txhistory.blockbook.db.entity.BlockBookInputEntity
@@ -53,7 +56,12 @@ internal class DefaultBlockBookHistoryRepositoryTest {
 
     private val factory = MockCryptoCurrencyFactory()
     private val network = factory.ethereum.network
-    private val query = BlockBookHistoryQuery(coin = factory.ethereum, address = ADDRESS, tokens = emptySet())
+    private val query = BlockBookHistoryQuery(
+        coin = factory.ethereum,
+        address = ADDRESS,
+        tokens = emptySet(),
+        sentContracts = emptySet(),
+    )
 
     @BeforeEach
     fun setUp() {
@@ -426,12 +434,45 @@ internal class DefaultBlockBookHistoryRepositoryTest {
             assertThat(actual.map { it.txid }).containsExactly("0xusdc")
         }
 
+        @Test
+        fun `GIVEN a token the user removed but the address sent WHEN getTransactions THEN what came of it stays`() =
+            runTest {
+                // Arrange
+                stubRows(
+                    transactionOf("0xreceived", from = OTHER, token = SENT_CONTRACT),
+                    transactionOf("0xspam", from = OTHER, token = FAKE_CONTRACT),
+                )
+
+                // Act
+                val actual = repository.getTransactions(query.copy(sentContracts = setOf(SENT_CONTRACT.lowercase())))
+
+                // Assert
+                assertThat(actual.map { it.txid }).containsExactly("0xreceived")
+            }
+
+        @Test
+        fun `GIVEN a made-up token next to a zero transfer of a token of the user WHEN getTransactions THEN it is left out`() =
+            runTest {
+                // Arrange
+                val zeroUsdc = BlockBookFixtures.tokenTransfer(from = ADDRESS, to = OTHER, value = "0")
+                stubRows(
+                    transactionOf("0xspam", from = OTHER, token = FAKE_CONTRACT, otherTransfers = listOf(zeroUsdc)),
+                )
+
+                // Act
+                val actual = repository.getTransactions(tokenQuery)
+
+                // Assert
+                assertThat(actual).isEmpty()
+            }
+
         private fun transactionOf(
             txid: String,
             from: String,
             token: String,
             isSigned: Boolean = false,
             isCoinToUs: Boolean = false,
+            otherTransfers: List<GetAddressResponse.Transaction.TokenTransfer> = emptyList(),
         ): BlockBookTxRows = BlockBookFixtures.transaction(
             txid = txid,
             vin = listOf(BlockBookFixtures.vin(from, isOwn = isSigned.takeIf { it })),
@@ -442,7 +483,8 @@ internal class DefaultBlockBookHistoryRepositoryTest {
                     BlockBookFixtures.vout(OTHER, value = "0")
                 },
             ),
-            tokenTransfers = listOf(BlockBookFixtures.tokenTransfer(from = from, to = ADDRESS, contract = token)),
+            tokenTransfers = listOf(BlockBookFixtures.tokenTransfer(from = from, to = ADDRESS, contract = token)) +
+                otherTransfers,
         ).toRows(BLOCKCHAIN, ADDRESS)!!
 
         private fun stubRows(vararg rows: BlockBookTxRows) {
@@ -454,6 +496,54 @@ internal class DefaultBlockBookHistoryRepositoryTest {
             coEvery { dao.getInternalTransfers(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns emptyList()
             coEvery { dao.getTronVotes(BLOCKCHAIN, ADDRESS, 0L, Long.MAX_VALUE) } returns emptyList()
         }
+    }
+
+    @Nested
+    inner class GetSentContracts {
+
+        @Test
+        fun `GIVEN stored transfers of the address WHEN getSentContracts THEN the contracts of those it made`() =
+            runTest {
+                // Arrange
+                coEvery { dao.getSentTokenTransfers(BLOCKCHAIN, ADDRESS) } returns listOf(
+                    sentTransfer("0xsigned", contract = SENT_CONTRACT, isSigned = true),
+                    sentTransfer(
+                        hash = "0xgasless",
+                        contract = BlockBookFixtures.CONTRACT,
+                        methodId = "0x4b072692",
+                        to = OTHER,
+                    ),
+                    sentTransfer("0xspoof", contract = FAKE_CONTRACT),
+                )
+
+                // Act
+                val actual = repository.getSentContracts(
+                    network = factory.ethereum.network,
+                    address = ADDRESS,
+                    gaslessFees = GaslessFees(
+                        collectors = setOf(OTHER.lowercase()),
+                        userTokens = setOf(BlockBookFixtures.CONTRACT.lowercase()),
+                        loadServiceTokens = { emptySet() },
+                    ),
+                )
+
+                // Assert
+                assertThat(actual).containsExactly(SENT_CONTRACT.lowercase(), BlockBookFixtures.CONTRACT.lowercase())
+            }
+
+        private fun sentTransfer(
+            hash: String,
+            contract: String,
+            isSigned: Boolean = false,
+            methodId: String? = "0xa9059cbb",
+            to: String = BlockBookFixtures.EXTRA,
+        ) = SentTokenTransfer(
+            hash = hash,
+            contractAddress = contract,
+            toAddress = to,
+            methodId = methodId,
+            isSigned = isSigned,
+        )
     }
 
     private fun stubRead(fromBlock: Long, toBlock: Long, txids: List<String>) {
@@ -471,6 +561,7 @@ internal class DefaultBlockBookHistoryRepositoryTest {
     private companion object {
         val BLOCKCHAIN = Blockchain.Ethereum.id
         const val TIME_SECONDS = 1_700_000_000L
+        const val SENT_CONTRACT = "0x6982508145454Ce325dDbE47a25d4ec3d2311933"
         const val FAKE_CONTRACT = "0x31c17aC30eca01eCf61CbFdfFc7e65b8069f5a48"
     }
 }

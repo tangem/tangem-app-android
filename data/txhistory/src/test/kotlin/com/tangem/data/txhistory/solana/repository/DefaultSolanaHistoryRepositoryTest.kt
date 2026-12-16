@@ -7,8 +7,10 @@ import com.tangem.blockchain.common.BlockchainSdkError
 import com.tangem.blockchain.extensions.Result
 import com.tangem.blockchain.transactionhistory.blockchains.solana.SolanaAddressHistoryProvider
 import com.tangem.blockchain.transactionhistory.blockchains.solana.SolanaPage
+import com.tangem.blockchain.transactionhistory.blockchains.solana.network.SolanaAddressTransaction
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.data.txhistory.solana.SolanaFixtures
+import com.tangem.data.txhistory.solana.SolanaFixtures.OTHER
 import com.tangem.data.txhistory.solana.SolanaFixtures.TOKEN_ACCOUNT
 import com.tangem.data.txhistory.solana.SolanaFixtures.WALLET
 import com.tangem.data.txhistory.solana.converter.toRows
@@ -48,7 +50,7 @@ internal class DefaultSolanaHistoryRepositoryTest {
 
     private val coin = MockCryptoCurrencyFactory().createCoin(Blockchain.Solana)
     private val network = coin.network
-    private val query = SolanaHistoryQuery(coin = coin, address = WALLET)
+    private val query = SolanaHistoryQuery(coin = coin, address = WALLET, tokens = emptySet(), sentMints = emptySet())
 
     @BeforeEach
     fun setUp() {
@@ -328,6 +330,128 @@ internal class DefaultSolanaHistoryRepositoryTest {
     }
 
     @Nested
+    inner class TokensOfTheUser {
+
+        private val usdc = MockCryptoCurrencyFactory().createToken(Blockchain.Solana, contractAddress = USDC_MINT)
+
+        @Test
+        fun `GIVEN tokens somebody sent WHEN getTransactions THEN only those the user has or sent himself stay`() =
+            runTest {
+                // Arrange
+                stubTransactions(
+                    received(signature = "added", mint = USDC_MINT),
+                    received(signature = "sent-before", mint = SENT_MINT),
+                    received(signature = "spam", mint = SPAM_MINT),
+                )
+
+                // Act
+                val actual = repository.getTransactions(query.copy(tokens = setOf(usdc), sentMints = setOf(SENT_MINT)))
+
+                // Assert
+                assertThat(actual.map { it.signature }).containsExactly("added", "sent-before")
+            }
+
+        @Test
+        fun `GIVEN an unknown token in a transaction the wallet signed WHEN getTransactions THEN it stays whole`() =
+            runTest {
+                // Arrange
+                stubTransactions(received(signature = "signed", mint = SPAM_MINT, isSigner = true))
+
+                // Act
+                val actual = repository.getTransactions(query)
+
+                // Assert
+                assertThat(actual.single().postTokenBalances.map { it.mint }).containsExactly(SPAM_MINT)
+            }
+
+        @Test
+        fun `GIVEN an unknown token that came with SOL WHEN getTransactions THEN it stays`() = runTest {
+            // Arrange
+            stubTransactions(received(signature = "with-sol", mint = SPAM_MINT, solAfter = 2_000L))
+
+            // Act
+            val actual = repository.getTransactions(query)
+
+            // Assert
+            assertThat(actual.map { it.signature }).containsExactly("with-sol")
+        }
+
+        @Test
+        fun `GIVEN a transaction that changed nothing of the wallet WHEN getTransactions THEN it is not touched`() =
+            runTest {
+                // Arrange
+                stubTransactions(
+                    SolanaFixtures.transaction(
+                        signature = "named-only",
+                        accountKeys = listOf(SolanaFixtures.accountKey(OTHER, isSigner = true)),
+                        meta = SolanaFixtures.meta(preBalances = listOf(5L), postBalances = listOf(4L)),
+                    ),
+                )
+
+                // Act
+                val actual = repository.getTransactions(query)
+
+                // Assert
+                assertThat(actual.map { it.signature }).containsExactly("named-only")
+            }
+
+        private fun received(signature: String, mint: String, isSigner: Boolean = false, solAfter: Long = SOL_BEFORE,) =
+            SolanaFixtures.transaction(
+            signature = signature,
+            accountKeys = listOf(
+                SolanaFixtures.accountKey(OTHER, isSigner = true),
+                SolanaFixtures.accountKey(WALLET, isSigner = isSigner),
+                SolanaFixtures.accountKey(TOKEN_ACCOUNT),
+            ),
+            meta = SolanaFixtures.meta(
+                preBalances = listOf(9_000L, SOL_BEFORE, 0L),
+                postBalances = listOf(4_000L, solAfter, 0L),
+                postTokenBalances = listOf(SolanaFixtures.tokenBalance(accountIndex = 2, amount = "400", mint = mint)),
+            ),
+        )
+
+        private fun stubTransactions(vararg transactions: SolanaAddressTransaction) {
+            val rows = transactions.toList().toRows(blockchain = BLOCKCHAIN, address = WALLET)
+            coEvery { dao.getTransactions(BLOCKCHAIN, WALLET, 0L, Long.MAX_VALUE) } returns rows.map { it.tx }
+            coEvery { dao.getAccounts(BLOCKCHAIN, WALLET, 0L, Long.MAX_VALUE) } returns rows.flatMap { it.accounts }
+            coEvery { dao.getInstructions(BLOCKCHAIN, WALLET, 0L, Long.MAX_VALUE) } returns
+                rows.flatMap { it.instructions }
+            coEvery { dao.getTokenBalances(BLOCKCHAIN, WALLET, 0L, Long.MAX_VALUE) } returns
+                rows.flatMap { it.tokenBalances }
+        }
+    }
+
+    @Nested
+    inner class GetSentMints {
+
+        @Test
+        fun `GIVEN transactions the wallet signed WHEN getSentMints THEN the mints it had less of after any of them`() =
+            runTest {
+                // Arrange
+                coEvery { dao.getSignedTokenBalances(BLOCKCHAIN, WALLET) } returns
+                    balances(signature = "sent", mint = SENT_MINT, before = "1000", after = "400") +
+                    balances(signature = "received-back", mint = SENT_MINT, before = "400", after = "5000") +
+                    balances(signature = "bought", mint = USDC_MINT, before = "0", after = "7")
+
+                // Act
+                val actual = repository.getSentMints(network, WALLET)
+
+                // Assert
+                assertThat(actual).containsExactly(SENT_MINT)
+            }
+
+        private fun balances(signature: String, mint: String, before: String, after: String) = listOf(
+                SolanaFixtures.transaction(
+                    signature = signature,
+                    meta = SolanaFixtures.meta(
+                        preTokenBalances = listOf(SolanaFixtures.tokenBalance(1, amount = before, mint = mint)),
+                        postTokenBalances = listOf(SolanaFixtures.tokenBalance(1, amount = after, mint = mint)),
+                    ),
+                ),
+            ).toRows(blockchain = BLOCKCHAIN, address = WALLET).flatMap { it.tokenBalances }
+    }
+
+    @Nested
     inner class ClearAll {
 
         @Test
@@ -356,5 +480,9 @@ internal class DefaultSolanaHistoryRepositoryTest {
     private companion object {
         val BLOCKCHAIN = Blockchain.Solana.id
         const val FROM_SECONDS = 1_787_052_699L
+        const val SOL_BEFORE = 1_000L
+        const val USDC_MINT = SolanaFixtures.MINT
+        const val SENT_MINT = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn"
+        const val SPAM_MINT = "ZBCNpuD7YMXzTHB2fhGkGi78MNsHGLRXUhRewNRm9RU"
     }
 }

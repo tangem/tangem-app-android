@@ -86,12 +86,17 @@ internal object SolanaFixtures {
         rewards = rewards,
     )
 
-    fun tokenBalance(accountIndex: Int, amount: String, decimals: Int = 6, uiAmount: String? = null) =
-        SolanaAddressTransaction.TokenBalance(
-            accountIndex = accountIndex,
-            mint = MINT,
-            owner = WALLET,
-            programId = TOKEN_PROGRAM,
-            uiTokenAmount = SolanaAddressTransaction.TokenAmount(amount, decimals, uiAmount),
-        )
+    fun tokenBalance(
+        accountIndex: Int,
+        amount: String,
+        decimals: Int = 6,
+        uiAmount: String? = null,
+        mint: String = MINT,
+    ) = SolanaAddressTransaction.TokenBalance(
+        accountIndex = accountIndex,
+        mint = mint,
+        owner = WALLET,
+        programId = TOKEN_PROGRAM,
+        uiTokenAmount = SolanaAddressTransaction.TokenAmount(amount, decimals, uiAmount),
+    )
 }

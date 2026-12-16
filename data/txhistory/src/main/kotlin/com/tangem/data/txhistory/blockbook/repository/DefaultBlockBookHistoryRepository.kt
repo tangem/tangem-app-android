@@ -8,6 +8,8 @@ import com.tangem.data.txhistory.blockbook.converter.BlockBookTransactionConvert
 import com.tangem.data.txhistory.blockbook.converter.BlockBookTxRows
 import com.tangem.data.txhistory.blockbook.converter.toLoadState
 import com.tangem.data.txhistory.blockbook.converter.toRows
+import com.tangem.data.txhistory.type.GaslessFees
+import com.tangem.data.txhistory.type.toSentContracts
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.txhistory.models.BlockBookHistoryCursor
 import com.tangem.domain.txhistory.models.BlockBookHistoryQuery
@@ -17,6 +19,7 @@ import com.tangem.domain.txhistory.models.BlockBookTransactionsPage
 import com.tangem.store.datasource.txhistory.blockbook.db.BlockBookHistoryDatabase
 import com.tangem.store.datasource.txhistory.blockbook.db.dao.BlockBookHistoryDao
 import com.tangem.store.datasource.txhistory.blockbook.db.entity.BlockBookLoadStateEntity
+import com.tangem.store.datasource.txhistory.blockbook.db.entity.BlockBookTokenTransferEntity
 import javax.inject.Inject
 
 /**
@@ -106,6 +109,14 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
         database.clearAllTables()
     }
 
+    /**
+     * The contracts of the tokens [address] sent itself, read from the whole stored history, see [toSentContracts].
+     * Read it once for an address and not for a window: what the address sent in one window came to it in another.
+     */
+    suspend fun getSentContracts(network: Network, address: String, gaslessFees: GaslessFees): Set<String> {
+        return dao.getSentTokenTransfers(network.blockchainId(), address).toSentContracts(gaslessFees)
+    }
+
     /** The whole stored history of the [query] */
     suspend fun getTransactions(query: BlockBookHistoryQuery): List<BlockBookTransaction> {
         val target = query.toTarget()
@@ -171,7 +182,8 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
     private fun BlockBookHistoryQuery.toTarget() = Target(
         blockchain = coin.network.blockchainId(),
         address = address,
-        contractAddresses = tokens.mapTo(mutableSetOf()) { it.contractAddress.lowercase() },
+        contractAddresses = (tokens.map { it.contractAddress } + sentContracts)
+            .mapTo(mutableSetOf(), String::lowercase),
         converter = BlockBookTransactionConverter(address = address, coinDecimals = coin.decimals),
     )
 
@@ -224,6 +236,9 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
      * nobody asked for can bring a transaction in: whoever makes up a token can send it to any address. A transaction
      * whose only record of the address is a transfer of a token that is not in [contracts] is no part of the history
      * of the user and is dropped with all its parts.
+     *
+     * A transfer of zero does not count as one of a token in [contracts]: anybody can make it of a real token in the
+     * name of any address, and spam does so next to the transfer of its made-up token.
      */
     private fun BlockBookTransactionConverter.Rows.withoutForeignTokenTransactions(
         contracts: Set<String>,
@@ -233,7 +248,8 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
             outputs.filter { it.isOwn == true }.mapTo(this) { it.txid }
             internalTransfers.mapTo(this) { it.txid }
             votes.mapTo(this) { it.txid }
-            tokenTransfers.filter { it.contractAddress?.lowercase() in contracts }.mapTo(this) { it.txid }
+            tokenTransfers.filter { it.hasAmount() && it.contractAddress?.lowercase() in contracts }
+                .mapTo(this) { it.txid }
         }
         val foreignTxids = tokenTransfers.mapTo(mutableSetOf()) { it.txid } - ownTxids
         if (foreignTxids.isEmpty()) return this
@@ -248,7 +264,10 @@ internal class DefaultBlockBookHistoryRepository @Inject constructor(
         )
     }
 
+    private fun BlockBookTokenTransferEntity.hasAmount(): Boolean = !value.isNullOrEmpty() && value != ZERO_AMOUNT
+
     private companion object {
+        const val ZERO_AMOUNT = "0"
         const val FIRST_PAGE = 1
 
         /**

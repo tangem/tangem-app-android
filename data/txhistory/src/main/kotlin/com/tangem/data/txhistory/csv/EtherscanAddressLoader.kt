@@ -106,7 +106,16 @@ internal class EtherscanAddressLoader @AssistedInject constructor(
      * @param walletName the name of the wallet the address belongs to, a part of the Integration Name of the rows
      */
     override suspend fun writeBlockpitCsv(file: File, walletName: String) {
-        val query = EtherscanHistoryQuery(coin = dumped.coin, address = address, tokens = dumped.tokens.toSet())
+        val query = EtherscanHistoryQuery(
+            coin = dumped.coin,
+            address = address,
+            tokens = dumped.tokens.toSet(),
+            sentContracts = repository.getSentContracts(
+                network = network,
+                address = address,
+                gaslessFees = txTypeDetector.gaslessFees(dumped.tokens),
+            ),
+        )
 
         blockpitCsvWriter.append(
             file = file,

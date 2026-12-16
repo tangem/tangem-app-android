@@ -3,6 +3,7 @@ package com.tangem.store.datasource.txhistory.blockbook.db.dao
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import com.tangem.store.datasource.txhistory.SentTokenTransfer
 import com.tangem.store.datasource.txhistory.blockbook.db.entity.BlockBookInputEntity
 import com.tangem.store.datasource.txhistory.blockbook.db.entity.BlockBookInternalTransferEntity
 import com.tangem.store.datasource.txhistory.blockbook.db.entity.BlockBookLoadStateEntity
@@ -115,6 +116,29 @@ interface BlockBookHistoryDao {
         fromBlock: Long,
         toBlock: Long,
     ): List<BlockBookTokenTransferEntity>
+
+    /**
+     * Every transfer of an amount that names [address] as its sender, whatever the token. [address] signed the
+     * transaction when it is its input: an Ethereum-like or Tron transaction has exactly one, its sender.
+     */
+    @Query(
+        """
+        SELECT transfer.txid AS hash, transfer.contract_address, transfer.to_address, tx.method_id,
+          transfer.txid IN (
+            SELECT txid FROM blockbook_input
+            WHERE blockchain = :blockchain AND address = :address AND addresses = :address COLLATE NOCASE
+          ) AS is_signed
+        FROM blockbook_token_transfer AS transfer
+        INNER JOIN blockbook_tx AS tx
+          ON tx.blockchain = transfer.blockchain AND tx.address = transfer.address AND tx.txid = transfer.txid
+        WHERE transfer.blockchain = :blockchain
+          AND transfer.address = :address
+          AND transfer.from_address = :address COLLATE NOCASE
+          AND transfer.contract_address <> ''
+          AND transfer.value NOT IN ('', '0')
+        """,
+    )
+    suspend fun getSentTokenTransfers(blockchain: String, address: String): List<SentTokenTransfer>
 
     @Query(
         """

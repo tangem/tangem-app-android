@@ -13,6 +13,7 @@ import com.tangem.data.txhistory.csv.blockpit.BlockpitRow
 import com.tangem.data.txhistory.dump.DumpFixtures
 import com.tangem.data.txhistory.retry.LoadGaveUpException
 import com.tangem.data.txhistory.retry.LoadRetry
+import com.tangem.data.txhistory.type.GaslessFees
 import com.tangem.data.txhistory.type.TxTypeContext
 import com.tangem.data.txhistory.type.TxTypeDetector
 import com.tangem.data.txhistory.type.coinAmount
@@ -62,6 +63,11 @@ internal class BlockBookAddressLoaderTest {
 
     private val coin = DumpFixtures.coin(Blockchain.Ethereum)
     private val network = coin.network
+    private val gaslessFees = GaslessFees(
+        collectors = emptySet(),
+        userTokens = emptySet(),
+        loadServiceTokens = { emptySet() },
+    )
     private val loader = run {
         every { txTypeDetectorFactory.create(any()) } returns txTypeDetector
         createLoader(from = null)
@@ -71,6 +77,8 @@ internal class BlockBookAddressLoaderTest {
     fun resetMocks() {
         clearMocks(repository, provider, blockpitCsvWriter, txTypeDetector, txTypeDetectorFactory)
         every { txTypeDetectorFactory.create(any()) } returns txTypeDetector
+        coEvery { txTypeDetector.gaslessFees(any()) } returns gaslessFees
+        coEvery { repository.getSentContracts(network, ADDRESS, gaslessFees) } returns SENT_CONTRACTS
     }
 
     @Test
@@ -300,7 +308,12 @@ internal class BlockBookAddressLoaderTest {
             assertThat(actual).isEqualTo(BlockpitPage(transactions = listOf(tx), nextCursor = next))
             coVerify(exactly = 1) {
                 repository.getTransactionsPage(
-                    query = BlockBookHistoryQuery(coin = coin, address = ADDRESS, tokens = emptySet()),
+                    query = BlockBookHistoryQuery(
+                        coin = coin,
+                        address = ADDRESS,
+                        tokens = emptySet(),
+                        sentContracts = SENT_CONTRACTS,
+                    ),
                     cursor = cursor,
                     limit = any(),
                 )
@@ -332,11 +345,17 @@ internal class BlockBookAddressLoaderTest {
         // Assert
         coVerify(exactly = 1) {
             repository.getTransactionsPage(
-                query = BlockBookHistoryQuery(coin = coin, address = ADDRESS, tokens = setOf(usdc)),
+                query = BlockBookHistoryQuery(
+                    coin = coin,
+                    address = ADDRESS,
+                    tokens = setOf(usdc),
+                    sentContracts = SENT_CONTRACTS,
+                ),
                 cursor = null,
                 limit = any(),
             )
         }
+        coVerify(exactly = 1) { txTypeDetector.gaslessFees(userTokens = listOf(usdc)) }
     }
 
     @Test
@@ -430,6 +449,7 @@ internal class BlockBookAddressLoaderTest {
         const val ADDRESS = "0x35D71a34c30f618B333786Af4316c19161b261d2"
         const val OTHER = "0x91Df2cFD281f523CB2e95D3617C2705E5EA0aFD7"
         const val WALLET_NAME = "My wallet"
+        val SENT_CONTRACTS = setOf("0x6982508145454ce325ddbe47a25d4ec3d2311933")
         const val INTEGRATION_NAME = "My wallet / Main account / Ethereum"
         val USER_WALLET_ID = UserWalletId("0123456789abcdef")
     }

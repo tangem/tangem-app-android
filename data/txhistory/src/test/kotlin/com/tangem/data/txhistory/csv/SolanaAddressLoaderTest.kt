@@ -78,6 +78,7 @@ internal class SolanaAddressLoaderTest {
         every { txTypeDetectorFactory.create(any()) } returns txTypeDetector
         coEvery { provider.getAssociatedTokenAccounts(WALLET, any()) } returns Result.Success(emptyList())
         coEvery { repository.getLoadState(any(), any(), any()) } returns SolanaLoadState.NotStarted
+        coEvery { repository.getSentMints(network, WALLET) } returns emptySet()
     }
 
     @Test
@@ -125,6 +126,29 @@ internal class SolanaAddressLoaderTest {
         // Assert
         coVerify(exactly = 1) { provider.getAssociatedTokenAccounts(WALLET, listOf(USDC_MINT)) }
     }
+
+    @Test
+    fun `GIVEN tokens the wallet sent WHEN load THEN their accounts are asked for after the wallet with those of the dump`() =
+        runTest {
+            // Arrange
+            coEvery { repository.getSentMints(network, WALLET) } returns setOf(JITOSOL_MINT, USDC_MINT)
+            coEvery { provider.getAssociatedTokenAccounts(WALLET, listOf(USDC_MINT, JITOSOL_MINT)) } returns
+                Result.Success(listOf(tokenAccount(TOKEN_ACCOUNT), tokenAccount(OTHER_TOKEN_ACCOUNT)))
+            coEvery { repository.loadTransactionsPage(any(), any(), any(), any(), any(), any()) } returns
+                page(next = null)
+
+            // Act
+            loader.load()
+
+            // Assert
+            coVerifyOrder {
+                repository.loadTransactionsPage(provider, network, WALLET, WALLET, null, null)
+                repository.getSentMints(network, WALLET)
+                provider.getAssociatedTokenAccounts(WALLET, listOf(USDC_MINT, JITOSOL_MINT))
+                repository.loadTransactionsPage(provider, network, WALLET, TOKEN_ACCOUNT, null, null)
+                repository.loadTransactionsPage(provider, network, WALLET, OTHER_TOKEN_ACCOUNT, null, null)
+            }
+        }
 
     @Test
     fun `GIVEN no tokens in the dump WHEN load THEN the token accounts are not asked for and only the wallet is loaded`() =
@@ -405,18 +429,27 @@ internal class SolanaAddressLoaderTest {
                     readPage = capture(readPage),
                 )
             } returns Unit
+            coEvery { repository.getSentMints(network, WALLET) } returns setOf(JITOSOL_MINT)
             coEvery { repository.getTransactionsPage(any(), cursor, any()) } returns
                 SolanaTransactionsPage(transactions = listOf(tx), nextCursor = next)
 
             // Act
-            createLoader(from = Instant.ofEpochSecond(1_000L), tokens = emptyList()).writeBlockpitCsv(file, WALLET_NAME)
+            createLoader(
+                from = Instant.ofEpochSecond(1_000L),
+                tokens = listOf(usdc),
+            ).writeBlockpitCsv(file, WALLET_NAME)
             val actual = readPage.captured(cursor)
 
             // Assert
             assertThat(actual).isEqualTo(BlockpitPage(transactions = listOf(tx), nextCursor = next))
             coVerify(exactly = 1) {
                 repository.getTransactionsPage(
-                    query = SolanaHistoryQuery(coin = coin, address = WALLET),
+                    query = SolanaHistoryQuery(
+                        coin = coin,
+                        address = WALLET,
+                        tokens = setOf(usdc),
+                        sentMints = setOf(JITOSOL_MINT),
+                    ),
                     cursor = cursor,
                     limit = any(),
                 )

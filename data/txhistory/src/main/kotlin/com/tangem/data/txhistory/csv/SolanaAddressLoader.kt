@@ -31,8 +31,9 @@ import java.time.Instant
 /**
  * Loads the Solana history of one wallet and returns when it is loaded. The node lists the transactions of one account
  * at a time, and an incoming SPL transfer names the token accounts but not the wallet, so the history of the wallet is
- * the lists of the wallet and of the associated token account of each token the dump holds for it. The wallet is
- * loaded first. A transaction that two lists have is stored once.
+ * the lists of the wallet and of the associated token account of each token the dump holds for it, and of each token
+ * the wallet sent itself: the user may have removed such a token, and what came before it was sent would be missing.
+ * The wallet is loaded first, as its list tells what it sent. A transaction that two lists have is stored once.
  *
  * A list that was loaded before is not asked for again, and one that was interrupted goes on from the last page that
  * was stored. Every list goes from the newest transactions to the oldest until the node has no more. With [from] set
@@ -85,7 +86,12 @@ internal class SolanaAddressLoader @AssistedInject constructor(
      * row. The stored pages are read from the newest transaction down to the start of the period.
      */
     override suspend fun writeBlockpitCsv(file: File, walletName: String) {
-        val query = SolanaHistoryQuery(coin = dumped.coin, address = address)
+        val query = SolanaHistoryQuery(
+            coin = dumped.coin,
+            address = address,
+            tokens = dumped.tokens.toSet(),
+            sentMints = repository.getSentMints(network, address),
+        )
         val rowConverter = BlockpitRowConverter(
             coin = dumped.coin,
             integrationName = BlockpitIntegrationName.of(walletName, dumped.accountName, dumped.network.name),
@@ -133,7 +139,7 @@ internal class SolanaAddressLoader @AssistedInject constructor(
     }
 
     private suspend fun loadTokenAccounts(): List<SolanaAssociatedTokenAccount> {
-        val mints = dumped.tokens.map { it.contractAddress }.distinct()
+        val mints = (dumped.tokens.map { it.contractAddress } + repository.getSentMints(network, address)).distinct()
         if (mints.isEmpty()) return emptyList()
 
         return try {

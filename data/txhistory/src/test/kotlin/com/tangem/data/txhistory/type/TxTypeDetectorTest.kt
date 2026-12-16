@@ -4700,6 +4700,70 @@ internal class TxTypeDetectorTest {
                 coVerify(exactly = 2) { gaslessTransactionRepository.getGaslessFeeAddresses() }
             }
 
+        @Test
+        fun `GIVEN collectors and user tokens WHEN gaslessFees THEN they come in lower case and no request is made`() =
+            runTest {
+                // Arrange
+                coEvery { gaslessTransactionRepository.getGaslessFeeAddresses() } returns
+                    setOf(FEE_COLLECTOR.uppercase())
+                val userToken = feeToken(contract = USDC.uppercase())
+
+                // Act
+                val actual = retryingDetector().gaslessFees(userTokens = listOf(userToken))
+
+                // Assert
+                assertThat(actual.collectors).containsExactly(FEE_COLLECTOR)
+                assertThat(actual.userTokens).containsExactly(USDC.lowercase())
+                coVerify(exactly = 0) { gaslessTransactionRepository.getSupportedTokens(any()) }
+            }
+
+        @Test
+        fun `GIVEN gasless fee addresses that fail on every try WHEN gaslessFees THEN there are no collectors`() =
+            runTest {
+                // Arrange
+                coEvery { gaslessTransactionRepository.getGaslessFeeAddresses() } throws IllegalStateException("503")
+
+                // Act
+                val actual = retryingDetector().gaslessFees(userTokens = emptyList())
+
+                // Assert
+                assertThat(actual.collectors).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN the service names its tokens WHEN loadServiceTokens THEN their contracts come in lower case`() =
+            runTest {
+                // Arrange
+                coEvery { gaslessTransactionRepository.getSupportedTokens(ethereum.network) } returns
+                    setOf(feeToken(contract = USDC.uppercase()), ethereum)
+
+                // Act
+                val actual = retryingDetector().gaslessFees(userTokens = emptyList()).loadServiceTokens()
+
+                // Assert
+                assertThat(actual).containsExactly(USDC.lowercase())
+            }
+
+        @Test
+        fun `GIVEN a service that fails on every try WHEN loadServiceTokens THEN there are none`() = runTest {
+            // Arrange
+            coEvery { gaslessTransactionRepository.getSupportedTokens(any()) } throws IllegalStateException("503")
+
+            // Act
+            val actual = retryingDetector().gaslessFees(userTokens = emptyList()).loadServiceTokens()
+
+            // Assert
+            assertThat(actual).isEmpty()
+            coVerify(exactly = MAX_RETRIES + 1) { gaslessTransactionRepository.getSupportedTokens(any()) }
+        }
+
+        private fun feeToken(contract: String) = factory.createToken(
+            blockchain = Blockchain.Ethereum,
+            contractAddress = contract,
+            symbol = "USDC",
+            decimals = 6,
+        )
+
         private fun TestScope.retryingDetector() = TxTypeDetector(
             context = TxTypeContext(
                 address = ADDRESS,

@@ -113,6 +113,22 @@ interface SolanaHistoryDao {
         toSlot: Long,
     ): List<SolanaTokenBalanceEntity>
 
+    /** What the token accounts of the wallet [address] held before and after every transaction that [address] signed */
+    @Query(
+        """
+        SELECT * FROM solana_token_balance
+        WHERE blockchain = :blockchain
+          AND address = :address
+          AND owner = :address
+          AND signature IN (
+            SELECT signature FROM solana_account
+            WHERE blockchain = :blockchain AND address = :address AND pubkey = :address AND is_signer = 1
+          )
+        ORDER BY signature ASC, is_post ASC, account_index ASC
+        """,
+    )
+    suspend fun getSignedTokenBalances(blockchain: String, address: String): List<SolanaTokenBalanceEntity>
+
     /**
      * The next [limit] slots, newest first, that have a transaction at or below [toSlot]. The lowest of them is where a
      * chunk of [limit] slots ends: read the transactions between it and [toSlot].

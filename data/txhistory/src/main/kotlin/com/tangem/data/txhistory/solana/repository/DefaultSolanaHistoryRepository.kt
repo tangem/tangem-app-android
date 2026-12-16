@@ -8,6 +8,7 @@ import com.tangem.data.txhistory.solana.converter.SolanaTransactionConverter
 import com.tangem.data.txhistory.solana.converter.SolanaTxRows
 import com.tangem.data.txhistory.solana.converter.toLoadState
 import com.tangem.data.txhistory.solana.converter.toRows
+import com.tangem.data.txhistory.solana.converter.tokenChangesOf
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.txhistory.models.SolanaHistoryCursor
 import com.tangem.domain.txhistory.models.SolanaHistoryQuery
@@ -16,7 +17,9 @@ import com.tangem.domain.txhistory.models.SolanaTransaction
 import com.tangem.domain.txhistory.models.SolanaTransactionsPage
 import com.tangem.store.datasource.txhistory.solana.db.SolanaHistoryDatabase
 import com.tangem.store.datasource.txhistory.solana.db.dao.SolanaHistoryDao
+import com.tangem.store.datasource.txhistory.solana.db.entity.SolanaAccountEntity
 import com.tangem.store.datasource.txhistory.solana.db.entity.SolanaLoadStateEntity
+import com.tangem.store.datasource.txhistory.solana.db.entity.SolanaTokenBalanceEntity
 import javax.inject.Inject
 
 /**
@@ -96,6 +99,20 @@ internal class DefaultSolanaHistoryRepository @Inject constructor(
      */
     fun clearAll() {
         database.clearAllTables()
+    }
+
+    /**
+     * The mints of the tokens [address] sent itself: those it had less of after a transaction it signed. A token it got
+     * and then sent on is no spam, even when the user has removed it from the app. Every transaction the wallet signed
+     * names it, so the list of the wallet alone is enough for the answer to be whole.
+     */
+    suspend fun getSentMints(network: Network, address: String): Set<String> {
+        return dao.getSignedTokenBalances(network.blockchainId(), address)
+            .groupBy(SolanaTokenBalanceEntity::signature)
+            .values
+            .flatMapTo(linkedSetOf()) { balances ->
+                balances.tokenChangesOf(address).filterValues { it.signum() < 0 }.keys
+            }
     }
 
     /** The whole stored history of the [query] */
@@ -193,8 +210,43 @@ internal class DefaultSolanaHistoryRepository @Inject constructor(
                 fromSlot = fromSlot,
                 toSlot = toSlot,
             ),
+        ).withoutForeignTokenTransactions(
+            wallet = address,
+            mints = query.tokens.mapTo(mutableSetOf()) { it.contractAddress } + query.sentMints,
         )
     }
+
+    /**
+     * Anybody can make up a token and send it to a wallet. A transaction that did nothing to [wallet] but change the
+     * amount of tokens that are not in [mints] is no part of the history of the user and is dropped with all its parts.
+     */
+    private fun SolanaTransactionConverter.Rows.withoutForeignTokenTransactions(
+        wallet: String,
+        mints: Set<String>,
+    ): SolanaTransactionConverter.Rows {
+        val ownSignatures = accounts
+            .filter { it.pubkey == wallet && it.isParty() }
+            .mapTo(mutableSetOf(), SolanaAccountEntity::signature)
+        val foreignSignatures = tokenBalances
+            .filterNot { it.signature in ownSignatures }
+            .groupBy(SolanaTokenBalanceEntity::signature)
+            .filterValues { balances ->
+                val changedMints = balances.tokenChangesOf(wallet).keys
+
+                changedMints.isNotEmpty() && changedMints.none(mints::contains)
+            }
+            .keys
+        if (foreignSignatures.isEmpty()) return this
+
+        return SolanaTransactionConverter.Rows(
+            transactions = transactions.filterNot { it.signature in foreignSignatures },
+            accounts = accounts.filterNot { it.signature in foreignSignatures },
+            instructions = instructions.filterNot { it.signature in foreignSignatures },
+            tokenBalances = tokenBalances.filterNot { it.signature in foreignSignatures },
+        )
+    }
+
+    private fun SolanaAccountEntity.isParty(): Boolean = isSigner == true || preBalance != postBalance
 
     private companion object {
         const val FIRST_SLOT = 0L

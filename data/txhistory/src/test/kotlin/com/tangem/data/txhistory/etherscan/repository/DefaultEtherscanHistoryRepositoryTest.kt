@@ -10,11 +10,13 @@ import com.tangem.blockchain.transactionhistory.blockchains.etherscan.EtherscanP
 import com.tangem.blockchain.transactionhistory.blockchains.polygon.network.EtherscanInternalTransaction
 import com.tangem.blockchain.transactionhistory.blockchains.polygon.network.PolygonTransaction
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.data.txhistory.type.GaslessFees
 import com.tangem.domain.txhistory.models.EtherscanHistoryCursor
 import com.tangem.domain.txhistory.models.EtherscanHistoryQuery
 import com.tangem.domain.txhistory.models.EtherscanLoadState
 import com.tangem.domain.txhistory.models.EtherscanLoadStates
 import com.tangem.domain.txhistory.models.EtherscanTransactionsPage
+import com.tangem.store.datasource.txhistory.SentTokenTransfer
 import com.tangem.store.datasource.txhistory.etherscan.db.EtherscanHistoryDatabase
 import com.tangem.store.datasource.txhistory.etherscan.db.dao.EtherscanHistoryDao
 import com.tangem.store.datasource.txhistory.etherscan.db.entity.EtherscanInternalTxEntity
@@ -57,6 +59,7 @@ internal class DefaultEtherscanHistoryRepositoryTest {
         coin = factory.ethereum,
         address = ADDRESS,
         tokens = setOf(factory.createToken(Blockchain.Ethereum, contractAddress = USDC)),
+        sentContracts = emptySet(),
     )
 
     @BeforeEach
@@ -369,6 +372,77 @@ internal class DefaultEtherscanHistoryRepositoryTest {
     }
 
     @Nested
+    inner class GetSentContracts {
+
+        @Test
+        fun `GIVEN stored transfers of the address WHEN getSentContracts THEN the contracts of those it made`() =
+            runTest {
+                // Arrange
+                coEvery { dao.getSentTokenTransfers(CHAIN_ID, ADDRESS) } returns listOf(
+                    sentTransfer(HASH_1, contract = PEPE, isSigned = true),
+                    sentTransfer(HASH_2, contract = USDC, isSigned = false),
+                )
+
+                // Act
+                val actual = repository.getSentContracts(network, ADDRESS, gaslessFees())
+
+                // Assert
+                assertThat(actual).containsExactly(PEPE)
+            }
+
+        @Test
+        fun `GIVEN a gasless fee and a spoofed one WHEN getSentContracts THEN only the real token counts`() =
+            runTest {
+                // Arrange
+                coEvery { dao.getSentTokenTransfers(CHAIN_ID, ADDRESS) } returns listOf(
+                    sentTransfer(HASH_1, contract = USDC, isSigned = false, methodId = "0x4b072692", to = OTHER),
+                    sentTransfer(HASH_2, contract = PEPE, isSigned = false, methodId = "0x4b072692", to = OTHER),
+                )
+
+                // Act
+                val actual = repository.getSentContracts(
+                    network = network,
+                    address = ADDRESS,
+                    gaslessFees = gaslessFees(collectors = setOf(OTHER), userTokens = setOf(USDC)),
+                )
+
+                // Assert
+                assertThat(actual).containsExactly(USDC)
+            }
+
+        @Test
+        fun `GIVEN a network without chain id WHEN getSentContracts THEN empty and nothing is read`() = runTest {
+            // Act
+            val actual = repository.getSentContracts(factory.bitcoin.network, ADDRESS, gaslessFees())
+
+            // Assert
+            assertThat(actual).isEmpty()
+            coVerify(exactly = 0) { dao.getSentTokenTransfers(any(), any()) }
+        }
+
+        private fun gaslessFees(collectors: Set<String> = emptySet(), userTokens: Set<String> = emptySet()) =
+            GaslessFees(
+                collectors = collectors,
+                userTokens = userTokens,
+                loadServiceTokens = { emptySet() },
+            )
+
+        private fun sentTransfer(
+            hash: String,
+            contract: String,
+            isSigned: Boolean,
+            methodId: String? = "0xa9059cbb",
+            to: String = OTHER,
+        ) = SentTokenTransfer(
+            hash = hash,
+            contractAddress = contract,
+            toAddress = to,
+            methodId = methodId,
+            isSigned = isSigned,
+        )
+    }
+
+    @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class GetTransactions {
 
@@ -405,6 +479,22 @@ internal class DefaultEtherscanHistoryRepositoryTest {
             assertThat(actual).isEmpty()
             coVerify(exactly = 1) { dao.getTokenTxs(CHAIN_ID, ADDRESS, emptySet(), 0L, Long.MAX_VALUE) }
         }
+
+        @Test
+        fun `GIVEN tokens the address sent WHEN getTransactions THEN they are asked for with the tokens of the user once each`() =
+            runTest {
+                // Arrange
+                val withSent = query.copy(sentContracts = setOf(USDC.uppercase(), PEPE))
+                coEvery { dao.getNormalTxs(any(), any(), any(), any()) } returns emptyList()
+                coEvery { dao.getTokenTxs(any(), any(), any(), any(), any()) } returns emptyList()
+                coEvery { dao.getInternalTxs(any(), any(), any(), any()) } returns emptyList()
+
+                // Act
+                repository.getTransactions(withSent)
+
+                // Assert
+                coVerify(exactly = 1) { dao.getTokenTxs(CHAIN_ID, ADDRESS, setOf(USDC, PEPE), 0L, Long.MAX_VALUE) }
+            }
 
         @Test
         fun `GIVEN a network without chain id WHEN getTransactions THEN empty and nothing is read`() = runTest {
@@ -649,6 +739,7 @@ internal class DefaultEtherscanHistoryRepositoryTest {
         const val ADDRESS = "0x4cd2b9a4197dd56e8bde666691a18b2bfa9d3c74"
         const val OTHER = "0x2c6e7c809ac1adf71c6dd0d67d488d2938eff69a"
         const val USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        const val PEPE = "0x6982508145454ce325ddbe47a25d4ec3d2311933"
         const val HASH_1 = "0x0000000000000000000000000000000000000000000000000000000000000001"
         const val HASH_2 = "0x0000000000000000000000000000000000000000000000000000000000000002"
         val EMPTY_LAST_PAGE = EtherscanTransactionsPage(transactions = emptyList(), nextCursor = null)

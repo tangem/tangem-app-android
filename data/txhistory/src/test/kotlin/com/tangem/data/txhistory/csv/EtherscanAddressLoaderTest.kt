@@ -10,8 +10,10 @@ import com.tangem.data.txhistory.retry.LoadRetry
 import com.tangem.data.txhistory.etherscan.repository.DefaultEtherscanHistoryRepository
 import com.tangem.data.txhistory.etherscan.repository.EtherscanLoadedPage
 import com.tangem.data.txhistory.etherscan.repository.EtherscanLoadedTransaction
+import com.tangem.data.txhistory.type.GaslessFees
 import com.tangem.data.txhistory.type.TxTypeContext
 import com.tangem.data.txhistory.type.TxTypeDetector
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.models.EtherscanHistoryCursor
 import com.tangem.domain.txhistory.models.EtherscanHistoryQuery
@@ -53,6 +55,11 @@ internal class EtherscanAddressLoaderTest {
 
     private val coin = DumpFixtures.coin(Blockchain.Ethereum)
     private val network = coin.network
+    private val gaslessFees = GaslessFees(
+        collectors = emptySet(),
+        userTokens = emptySet(),
+        loadServiceTokens = { emptySet() },
+    )
     private val loader = run {
         every { txTypeDetectorFactory.create(any()) } returns txTypeDetector
         createLoader(from = null)
@@ -60,8 +67,10 @@ internal class EtherscanAddressLoaderTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(repository, provider, blockpitCsvWriter, txTypeDetectorFactory)
+        clearMocks(repository, provider, blockpitCsvWriter, txTypeDetector, txTypeDetectorFactory)
         every { txTypeDetectorFactory.create(any()) } returns txTypeDetector
+        coEvery { txTypeDetector.gaslessFees(any()) } returns gaslessFees
+        coEvery { repository.getSentContracts(network, ADDRESS, gaslessFees) } returns SENT_CONTRACTS
     }
 
     @Test
@@ -325,7 +334,12 @@ internal class EtherscanAddressLoaderTest {
             assertThat(actual).isEqualTo(storedPage)
             coVerify(exactly = 1) {
                 repository.getTransactionsPage(
-                    query = EtherscanHistoryQuery(coin = coin, address = ADDRESS, tokens = emptySet()),
+                    query = EtherscanHistoryQuery(
+                        coin = coin,
+                        address = ADDRESS,
+                        tokens = emptySet(),
+                        sentContracts = SENT_CONTRACTS,
+                    ),
                     cursor = cursor,
                     limit = any(),
                 )
@@ -347,10 +361,26 @@ internal class EtherscanAddressLoaderTest {
         }
     }
 
-    private fun createLoader(from: Instant?) = EtherscanAddressLoader(
+    @Test
+    fun `GIVEN tokens of the user WHEN writeBlockpitCsv THEN they vouch for the token of a gasless fee`() = runTest {
+        // Arrange
+        val usdc = DumpFixtures.token(network = network, contractAddress = USDC, symbol = "USDC", decimals = 6)
+        coEvery { blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), any()) } returns Unit
+
+        // Act
+        createLoader(from = null, tokens = listOf(usdc)).writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+
+        // Assert
+        coVerify(exactly = 1) { txTypeDetector.gaslessFees(userTokens = listOf(usdc)) }
+    }
+
+    private fun createLoader(
+        from: Instant?,
+        tokens: List<CryptoCurrency.Token> = emptyList(),
+    ) = EtherscanAddressLoader(
         provider = provider,
         address = ADDRESS,
-        dumped = DumpFixtures.dumpedAddress(coin),
+        dumped = DumpFixtures.dumpedAddress(coin, tokens),
         userWalletId = USER_WALLET_ID,
         scope = detectorScope,
         from = from,
@@ -379,9 +409,11 @@ internal class EtherscanAddressLoaderTest {
     private companion object {
         const val MAX_RETRIES = 3
         const val ADDRESS = "0x4cd2b9a4197dd56e8bde666691a18b2bfa9d3c74"
+        const val USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
         const val WALLET_NAME = "My wallet"
         const val INTEGRATION_NAME = "My wallet / Main account / Ethereum"
         val USER_WALLET_ID = UserWalletId("0123456789abcdef")
+        val SENT_CONTRACTS = setOf("0x6982508145454ce325ddbe47a25d4ec3d2311933")
         val NOT_STARTED = EtherscanLoadState.NotStarted
         val COMPLETED = EtherscanLoadState.Completed
     }

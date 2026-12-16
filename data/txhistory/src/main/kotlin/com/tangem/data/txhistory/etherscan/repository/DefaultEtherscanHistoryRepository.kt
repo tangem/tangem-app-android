@@ -6,6 +6,8 @@ import com.tangem.blockchain.transactionhistory.blockchains.etherscan.EtherscanA
 import com.tangem.blockchain.transactionhistory.blockchains.etherscan.EtherscanPage
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.data.txhistory.etherscan.converter.*
+import com.tangem.data.txhistory.type.GaslessFees
+import com.tangem.data.txhistory.type.toSentContracts
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.txhistory.models.*
 import com.tangem.store.datasource.txhistory.etherscan.db.EtherscanHistoryDatabase
@@ -22,7 +24,8 @@ import javax.inject.Inject
  *
  * The three `load…Page` methods fill the storage, one list each, and keep how far each list has come, so that an
  * interrupted loading goes on from there ([getLoadStates]). The explorer cannot be asked for a set of tokens, so the
- * lists are stored whole and the reading methods pick the tokens the user has.
+ * lists are stored whole and the reading methods pick the tokens the user has and those the address sent itself
+ * ([getSentContracts]).
  *
  * Every read is one database transaction: the three lists of a window are read from one state even while a page of
  * the history is being written. A page is written together with the state of its list in one transaction, so a loading
@@ -123,6 +126,17 @@ internal class DefaultEtherscanHistoryRepository @Inject constructor(
         database.clearAllTables()
     }
 
+    /**
+     * The contracts of the tokens [address] sent itself, read from the whole stored history, see [toSentContracts].
+     * Read it once for an address and not for a window: what the address sent in one window came to it in another. A
+     * network without a chain id has nothing stored: empty.
+     */
+    suspend fun getSentContracts(network: Network, address: String, gaslessFees: GaslessFees): Set<String> {
+        val chainId = network.chainId() ?: return emptySet()
+
+        return dao.getSentTokenTransfers(chainId, address).toSentContracts(gaslessFees)
+    }
+
     /** The whole stored history of the [query]. A network without a chain id has nothing stored: empty */
     suspend fun getTransactions(query: EtherscanHistoryQuery): List<EtherscanTransaction> {
         val target = query.toTarget() ?: return emptyList()
@@ -211,7 +225,9 @@ internal class DefaultEtherscanHistoryRepository @Inject constructor(
         return Target(
             chainId = chainId,
             address = address,
-            contractAddresses = tokens.mapTo(mutableSetOf()) { it.contractAddress },
+            contractAddresses = (tokens.map { it.contractAddress } + sentContracts)
+                .distinctBy(String::lowercase)
+                .toSet(),
             converter = EtherscanTransactionConverter(address = address, coinDecimals = coin.decimals),
         )
     }

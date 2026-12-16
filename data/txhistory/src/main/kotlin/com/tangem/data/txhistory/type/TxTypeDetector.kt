@@ -52,7 +52,7 @@ import kotlinx.coroutines.flow.stateIn
 @Suppress("LongParameterList")
 internal class TxTypeDetector @AssistedInject constructor(
     @Assisted private val context: TxTypeContext,
-    gaslessTransactionRepository: GaslessTransactionRepository,
+    private val gaslessTransactionRepository: GaslessTransactionRepository,
     jointRefundReceiverProvider: JointRefundReceiverProvider,
     yieldModuleAddressProvider: YieldModuleAddressProvider,
     private val tokenInfoRepository: TokenInfoRepository,
@@ -140,6 +140,28 @@ internal class TxTypeDetector @AssistedInject constructor(
 
         return rules.detect(transaction)
     }
+
+    /**
+     * What tells the fee of a gasless transaction on the network. There are no collectors when they could not be read:
+     * no type can be told then either, and [detect] is what reports it.
+     *
+     * @param userTokens the tokens the user has in the app on the network
+     */
+    suspend fun gaslessFees(userTokens: List<CryptoCurrency.Token>): GaslessFees = GaslessFees(
+        collectors = reference.await().getOrNull()?.gaslessFeeCollectors.orEmpty(),
+        userTokens = userTokens.mapTo(hashSetOf()) { it.contractAddress.lowercase() },
+        loadServiceTokens = ::loadGaslessFeeTokens,
+    )
+
+    /** A service that did not answer does not hold the report back: a fee in a token it alone knows is not told */
+    private suspend fun loadGaslessFeeTokens(): Set<String> = runSuspendCatching {
+        retry.run(description = "the tokens of the gasless fee") {
+            gaslessTransactionRepository.getSupportedTokens(context.coin.network)
+        }
+    }
+        .getOrDefault(emptySet())
+        .filterIsInstance<CryptoCurrency.Token>()
+        .mapTo(hashSetOf()) { it.contractAddress.lowercase() }
 
     /** @throws LoadGaveUpException when the data could not be read on every try: the types cannot be told without it */
     private suspend fun awaitReference(): Reference = reference.await().getOrThrow()
