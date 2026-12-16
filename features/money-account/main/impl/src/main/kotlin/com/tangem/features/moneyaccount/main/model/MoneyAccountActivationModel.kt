@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import com.tangem.features.moneyaccount.main.impl.R as ImplR
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 @Stable
@@ -121,7 +121,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
     private fun createHeader(): MoneyAccountActivationUM.HeaderUM = when (params.currency) {
         MoneyAccountCurrency.USD -> MoneyAccountActivationUM.HeaderUM(
             icon = if (moneyAccountFeatureToggles.isEurEnabled) {
-                MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_usa_40)
+                MoneyAccountActivationUM.IconUM.Flag(res = CoreUiR.drawable.img_flag_usa_40)
             } else {
                 MoneyAccountActivationUM.IconUM.MoneyAvatar
             },
@@ -129,7 +129,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
             description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
         )
         MoneyAccountCurrency.EUR -> MoneyAccountActivationUM.HeaderUM(
-            icon = MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_eu_40),
+            icon = MoneyAccountActivationUM.IconUM.Flag(res = CoreUiR.drawable.img_flag_eu_40),
             title = resourceReference(R.string.money_account_eur_main_name),
             description = resourceReference(R.string.money_account_eur_main_status_dialog_not_started_description),
         )

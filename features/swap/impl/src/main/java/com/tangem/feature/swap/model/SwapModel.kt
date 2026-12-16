@@ -3751,6 +3751,7 @@ internal class SwapModel @Inject constructor(
         } else {
             dataState.toSwapCurrencyStatus?.status?.value?.amount
         },
+        moneyAccountCurrency = (dataState.toSwapCurrencyStatus?.account as? Account.Money)?.currency,
     )
 
     // Mode-based detection (accountFlow is Withdraw) covers the Tangem Pay withdraw-via-swap entry

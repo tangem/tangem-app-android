@@ -209,8 +209,8 @@ internal class ExpressTxToDetailsUMConverter(
             name = account.accountName.toUM().value,
         )
         is ResolvedOwner.OwnMoneyAccount -> TxHistoryDetailsUM.AssetOwnerUM.Account(
-            name = moneyAccountOwnerName,
-            icon = AccountIconUM.Money,
+            name = account.ownerName,
+            icon = AccountIconUM.Money(account.currency),
         )
         is ResolvedOwner.OwnWallet -> TxHistoryDetailsUM.AssetOwnerUM.Wallet(
             name = stringReference(walletInfo.name),

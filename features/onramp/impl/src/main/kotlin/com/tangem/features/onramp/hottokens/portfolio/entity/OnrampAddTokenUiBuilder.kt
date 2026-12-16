@@ -51,7 +51,7 @@ internal class OnrampAddTokenUiBuilder @Inject constructor(
                 accountIcon = when (accountStatus) {
                     is AccountStatus.CryptoPortfolio -> CryptoPortfolioIconConverter.convert(accountStatus.account.icon)
                     is AccountStatus.Payment -> AccountIconUM.Payment
-                    is AccountStatus.Money -> AccountIconUM.Money
+                    is AccountStatus.Money -> AccountIconUM.Money(accountStatus.account.currency)
                     is AccountStatus.Prediction -> AccountIconUM.Prediction
                     is AccountStatus.Collectibles -> AccountIconUM.Collectibles
                 }

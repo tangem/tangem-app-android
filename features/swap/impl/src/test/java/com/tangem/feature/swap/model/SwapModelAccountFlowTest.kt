@@ -110,6 +110,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
@@ -1036,6 +1037,59 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         }
 
     @ParameterizedTest
+    @EnumSource(MoneyAccountCurrency::class)
+    fun `GIVEN a money top-up WHEN the state is built THEN the receive card shows the money account icon`(
+        currency: MoneyAccountCurrency,
+    ) = runTest {
+        // Arrange
+        val (_, destination) = stubResolvedAccountPair(toAccount = Account.Money(userWalletId, currency))
+
+        // Act
+        val model = createModel(accountFlow = AccountFlow.MoneyTopUp)
+        advanceUntilIdle()
+
+        // Assert
+        val receiveCard = model.uiState.receiveCardData as SwapCardState.SwapCardData
+        assertThat(receiveCard.currencyIconState).isEqualTo(CurrencyIconState.MoneyAccount(currency))
+        assertThat(receiveCard.isSelectionLocked).isTrue()
+        assertThat(receiveCard.fiatSymbolOverride).isNull()
+        assertThat(receiveCard.tokenSymbol).isEqualTo(stringReference(destination.currency.symbol))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a money top-up WHEN the destination is not a money account THEN the receive card keeps its token icon`() =
+        runTest {
+            // Arrange
+            stubResolvedAccountPair(toAccount = Account.Personal.createMainAccount(userWalletId))
+
+            // Act
+            val model = createModel(accountFlow = AccountFlow.MoneyTopUp)
+            advanceUntilIdle()
+
+            // Assert
+            val receiveCard = model.uiState.receiveCardData as SwapCardState.SwapCardData
+            assertThat(receiveCard.currencyIconState).isNotInstanceOf(CurrencyIconState.MoneyAccount::class.java)
+            assertThat(receiveCard.isSelectionLocked).isTrue()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN a money top-up WHEN the destination is unresolved THEN the empty receive card is still locked`() =
+        runTest {
+            // Arrange
+            stubUnresolvedDestination()
+
+            // Act
+            val model = createModel(accountFlow = AccountFlow.MoneyTopUp)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat((model.uiState.receiveCardData as SwapCardState.Empty).isSelectionLocked).isTrue()
+            model.onDestroy()
+        }
+
+    @ParameterizedTest
     @MethodSource("provideMoneyWithdrawTitles")
     fun `GIVEN a money withdraw WHEN the state is built THEN the account is a locked source titled Withdraw`(
         title: MoneyWithdrawTitle,
@@ -1057,7 +1111,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             AccountTitleUM.Account(
                 prefixText = resourceReference(R.string.swapping_from_account_title),
                 name = resourceReference(title.nameId),
-                icon = AccountIconUM.Money,
+                icon = AccountIconUM.Money(title.currency),
             ),
         )
         assertThat(model.uiState.titleId).isEqualTo(R.string.tangempay_card_details_withdraw)
@@ -3109,10 +3163,18 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             AccountTopUp(
                 accountFlow = AccountFlow.MoneyTopUp,
                 nameId = R.string.money_account_main_name,
-                icon = AccountIconUM.Money,
+                icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
                 collectiblesReads = 0,
                 moneyReads = 1,
                 createAccount = { userWalletId -> Account.Money(userWalletId) },
+            ),
+            AccountTopUp(
+                accountFlow = AccountFlow.MoneyTopUp,
+                nameId = R.string.money_account_eur_main_name,
+                icon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
+                collectiblesReads = 0,
+                moneyReads = 1,
+                createAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
             ),
         )
 

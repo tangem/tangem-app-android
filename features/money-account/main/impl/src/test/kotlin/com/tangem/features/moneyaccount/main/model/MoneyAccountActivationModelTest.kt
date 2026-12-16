@@ -43,7 +43,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
-import com.tangem.features.moneyaccount.main.impl.R as ImplR
+import com.tangem.core.ui.R as CoreUiR
 
 internal class MoneyAccountActivationModelTest {
 
@@ -141,7 +141,7 @@ internal class MoneyAccountActivationModelTest {
                 currency = MoneyAccountCurrency.USD,
                 isEurEnabled = true,
                 expectedHeader = MoneyAccountActivationUM.HeaderUM(
-                    icon = MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_usa_40),
+                    icon = MoneyAccountActivationUM.IconUM.Flag(res = CoreUiR.drawable.img_flag_usa_40),
                     title = resourceReference(R.string.money_account_main_name),
                     description = resourceReference(R.string.money_account_main_status_dialog_not_started_description),
                 ),
@@ -152,7 +152,7 @@ internal class MoneyAccountActivationModelTest {
                 currency = MoneyAccountCurrency.EUR,
                 isEurEnabled = true,
                 expectedHeader = MoneyAccountActivationUM.HeaderUM(
-                    icon = MoneyAccountActivationUM.IconUM.Flag(res = ImplR.drawable.img_flag_eu_40),
+                    icon = MoneyAccountActivationUM.IconUM.Flag(res = CoreUiR.drawable.img_flag_eu_40),
                     title = resourceReference(R.string.money_account_eur_main_name),
                     description = resourceReference(
                         R.string.money_account_eur_main_status_dialog_not_started_description,

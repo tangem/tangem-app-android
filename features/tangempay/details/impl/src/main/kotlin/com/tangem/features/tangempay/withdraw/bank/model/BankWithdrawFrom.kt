@@ -24,7 +24,7 @@ internal object BankWithdrawFromFactory {
             } else {
                 resourceReference(R.string.money_account_main_name)
             },
-            icon = AccountIconUM.Money,
+            icon = AccountIconUM.Money(account.currency),
         )
     }
 }

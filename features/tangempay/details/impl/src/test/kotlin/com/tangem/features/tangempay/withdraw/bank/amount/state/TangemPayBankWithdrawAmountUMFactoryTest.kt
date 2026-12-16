@@ -47,7 +47,7 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
     )
     private val moneyAccountFrom = BankWithdrawFromUM(
         title = resourceReference(R.string.money_account_main_name),
-        icon = AccountIconUM.Money,
+        icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
     )
     private val onBackClick: () -> Unit = {}
     private val onCloseClick: () -> Unit = {}
@@ -112,7 +112,7 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
             ),
             expectedFrom = BankWithdrawFromUM(
                 title = resourceReference(R.string.money_account_eur_main_name),
-                icon = AccountIconUM.Money,
+                icon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
             ),
             expectedSourceClick = null,
         ),

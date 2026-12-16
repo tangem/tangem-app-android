@@ -7,7 +7,7 @@ import com.tangem.core.ui.test.MoneyAccountTestTags
 import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
 import com.tangem.utils.converter.Converter
-import com.tangem.features.moneyaccount.main.impl.R as ImplR
+import com.tangem.core.ui.R as CoreUiR
 
 internal class MoneyAccountCurrencyAppearanceConverter :
     Converter<MoneyAccountCurrency, MoneyAccountCurrencyRowUM.AppearanceUM> {
@@ -16,13 +16,13 @@ internal class MoneyAccountCurrencyAppearanceConverter :
         MoneyAccountCurrency.USD -> MoneyAccountCurrencyRowUM.AppearanceUM(
             title = resourceReference(R.string.money_account_main_name),
             subtitle = resourceReference(value.transferRailRes()),
-            flagRes = ImplR.drawable.img_flag_usa_40,
+            flagRes = CoreUiR.drawable.img_flag_usa_40,
             testTag = MoneyAccountTestTags.MAIN_ROW,
         )
         MoneyAccountCurrency.EUR -> MoneyAccountCurrencyRowUM.AppearanceUM(
             title = resourceReference(R.string.money_account_eur_main_name),
             subtitle = resourceReference(value.transferRailRes()),
-            flagRes = ImplR.drawable.img_flag_eu_40,
+            flagRes = CoreUiR.drawable.img_flag_eu_40,
             testTag = MoneyAccountTestTags.MAIN_ROW_EUR,
         )
     }

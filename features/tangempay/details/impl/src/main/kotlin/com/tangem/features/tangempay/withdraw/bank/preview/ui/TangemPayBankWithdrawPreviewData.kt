@@ -6,6 +6,7 @@ import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromUM
@@ -127,7 +128,7 @@ internal object TangemPayBankWithdrawPreviewData {
             amount = transfer.amount.copy(
                 from = BankWithdrawFromUM(
                     title = resourceReference(R.string.money_account_main_name),
-                    icon = AccountIconUM.Money,
+                    icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
                 ),
             ),
             route = transfer.route.copy(fee = "~$1.03"),
@@ -238,7 +239,7 @@ internal object TangemPayBankWithdrawPreviewData {
             amount = transfer.amount.copy(
                 from = BankWithdrawFromUM(
                     title = resourceReference(R.string.money_account_eur_main_name),
-                    icon = AccountIconUM.Money,
+                    icon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
                 ),
                 balance = "€1,250.00",
                 amount = "€500.00",

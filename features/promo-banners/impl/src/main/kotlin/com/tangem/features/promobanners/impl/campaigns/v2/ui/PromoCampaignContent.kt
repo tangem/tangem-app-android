@@ -241,6 +241,7 @@ private fun PromoSelectedTokenItem(
                     is CurrencyIconState.PaymentAccount -> PaymentAccountIcon(size = icon.size)
                     is CurrencyIconState.PredictionAccount -> PredictionAccountResIcon(size = icon.size)
                     is CurrencyIconState.CollectiblesAccount -> CollectiblesAccountResIcon(size = icon.size)
+                    is CurrencyIconState.MoneyAccount -> MoneyAccountIcon(currency = icon.currency, size = icon.size)
                     is CurrencyIconState.CryptoPortfolio.Icon -> AccountResIcon(
                         imageVector = icon.imageVector(),
                         color = icon.color,

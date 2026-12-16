@@ -27,8 +27,8 @@ internal fun ResolvedOwner.toSubtitle(direction: ContentSubtitle.Direction): Con
     )
     is ResolvedOwner.OwnMoneyAccount -> ContentSubtitle.OwnAccount(
         direction = direction,
-        accountName = moneyAccountOwnerName,
-        avatar = moneyAccountOwnerIcon.toPortfolioAvatar(name = moneyAccountOwnerName),
+        accountName = account.ownerName,
+        avatar = account.ownerAvatar,
     )
     is ResolvedOwner.OwnWallet -> ContentSubtitle.OwnWallet(
         direction = direction,

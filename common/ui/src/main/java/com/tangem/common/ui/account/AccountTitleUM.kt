@@ -56,7 +56,7 @@ sealed interface AccountTitleUM {
                         MoneyAccountCurrency.USD -> resourceReference(R.string.money_account_main_name)
                         MoneyAccountCurrency.EUR -> resourceReference(R.string.money_account_eur_main_name)
                     },
-                    icon = AccountIconUM.Money,
+                    icon = AccountIconUM.Money(currency),
                 )
             }
         }

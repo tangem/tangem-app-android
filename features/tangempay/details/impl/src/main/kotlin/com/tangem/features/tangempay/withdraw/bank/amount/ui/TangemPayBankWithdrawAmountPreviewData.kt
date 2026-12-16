@@ -5,6 +5,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM
 import com.tangem.features.tangempay.withdraw.bank.amount.state.TangemPayBankWithdrawAmountUM.AmountFieldUM
@@ -55,7 +56,7 @@ internal object TangemPayBankWithdrawAmountPreviewData {
 
     private val moneyAccountFrom = BankWithdrawFromUM(
         title = resourceReference(R.string.money_account_main_name),
-        icon = AccountIconUM.Money,
+        icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
     )
 
     val empty = TangemPayBankWithdrawAmountUM.Content(
@@ -99,7 +100,7 @@ internal object TangemPayBankWithdrawAmountPreviewData {
 
     private val eurAccountFrom = BankWithdrawFromUM(
         title = resourceReference(R.string.money_account_eur_main_name),
-        icon = AccountIconUM.Money,
+        icon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
     )
 
     val eurAccount = content.copy(

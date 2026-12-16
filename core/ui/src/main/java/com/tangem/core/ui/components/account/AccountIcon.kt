@@ -34,6 +34,7 @@ import com.tangem.core.ui.res.generated.assets.il_account_gacha
 import com.tangem.core.ui.res.generated.assets.il_account_predictions
 import com.tangem.core.ui.res.generated.assets.il_account_safe
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.domain.models.account.MoneyAccountCurrency
 
 enum class AccountIconSize {
     Default,
@@ -264,12 +265,43 @@ fun CollectiblesAccountResIcon(size: AccountIconSize, modifier: Modifier = Modif
 }
 
 @Composable
+fun MoneyAccountIcon(currency: MoneyAccountCurrency, size: AccountIconSize, modifier: Modifier = Modifier) {
+    when (currency) {
+        MoneyAccountCurrency.USD -> MoneyAccountResIcon(
+            color = MoneyAccountUsdColor,
+            size = size,
+            modifier = modifier,
+        )
+        MoneyAccountCurrency.EUR -> AccountFlagIcon(
+            resId = R.drawable.img_flag_eu_40,
+            size = size,
+            modifier = modifier,
+        )
+    }
+}
+
+private val MoneyAccountUsdColor = Color(color = 0xFF15865B)
+
+@Composable
 fun MoneyAccountResIcon(color: Color, size: AccountIconSize, modifier: Modifier = Modifier) {
     AccountIllustrationIcon(
         imageVector = Icons.il_account_safe,
         color = color,
         size = size,
         modifier = modifier,
+    )
+}
+
+@Composable
+private fun AccountFlagIcon(@DrawableRes resId: Int, size: AccountIconSize, modifier: Modifier = Modifier) {
+    val boxSize by animateDpAsState(
+        targetValue = size.toBoxSize(),
+        animationSpec = animation(),
+    )
+    Image(
+        painter = painterResource(id = resId),
+        contentDescription = null,
+        modifier = modifier.size(boxSize),
     )
 }
 

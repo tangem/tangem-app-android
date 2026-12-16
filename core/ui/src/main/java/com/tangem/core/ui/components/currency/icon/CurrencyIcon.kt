@@ -44,6 +44,7 @@ fun TangemCurrencyIcon(state: CurrencyIconState, modifier: Modifier = Modifier, 
             is CurrencyIconState.PaymentAccount,
             is CurrencyIconState.PredictionAccount,
             is CurrencyIconState.CollectiblesAccount,
+            is CurrencyIconState.MoneyAccount,
             is CurrencyIconState.CryptoPortfolio.Icon,
             is CurrencyIconState.CryptoPortfolio.Letter,
             -> {
@@ -102,6 +103,7 @@ fun CurrencyIcon(
             is CurrencyIconState.PaymentAccount,
             is CurrencyIconState.PredictionAccount,
             is CurrencyIconState.CollectiblesAccount,
+            is CurrencyIconState.MoneyAccount,
             is CurrencyIconState.CryptoPortfolio.Icon,
             is CurrencyIconState.CryptoPortfolio.Letter,
             -> {

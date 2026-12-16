@@ -33,7 +33,7 @@ internal fun accountCardTitle(account: Account?, isAccountsMode: Boolean, isFrom
 private fun Account.toIconUM(): AccountIconUM = when (this) {
     is Account.CryptoPortfolio -> CryptoPortfolioIconConverter.convert(icon)
     is Account.Payment -> AccountIconUM.Payment
-    is Account.Money -> AccountIconUM.Money
+    is Account.Money -> AccountIconUM.Money(currency)
     is Account.Prediction -> AccountIconUM.Prediction
     is Account.Collectibles -> AccountIconUM.Collectibles
 }

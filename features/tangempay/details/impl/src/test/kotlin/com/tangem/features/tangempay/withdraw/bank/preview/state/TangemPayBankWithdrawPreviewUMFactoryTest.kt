@@ -659,7 +659,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             ),
             expected = BankWithdrawFromUM(
                 title = resourceReference(R.string.money_account_main_name),
-                icon = AccountIconUM.Money,
+                icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
             ),
         ),
     )

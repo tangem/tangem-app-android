@@ -28,6 +28,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -1070,7 +1071,12 @@ internal class SwapTransferStateBuilderTest {
         TargetAccountTitleModel(
             account = Account.Money(toCurrencyStatus.userWalletId),
             nameId = R.string.money_account_main_name,
-            icon = AccountIconUM.Money,
+            icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
+        ),
+        TargetAccountTitleModel(
+            account = Account.Money(toCurrencyStatus.userWalletId, MoneyAccountCurrency.EUR),
+            nameId = R.string.money_account_eur_main_name,
+            icon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
         ),
     )
 

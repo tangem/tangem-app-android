@@ -12,6 +12,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TxIcon
 import com.tangem.core.ui.ds.image.DeviceIconUM
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -29,7 +30,9 @@ import com.tangem.core.ui.res.generated.icons.ic_globe_24
 import com.tangem.core.ui.res.generated.icons.ic_lightning_20
 import com.tangem.core.ui.res.generated.icons.ic_success_20
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.CryptoPortfolioIcon
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.SdkAmountType
 import com.tangem.domain.models.network.TxInfo
@@ -942,11 +945,15 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         assertThat(counterparty?.onCopyClick).isNull()
     }
 
-    @Test
-    fun `GIVEN Transfer to own money account WHEN convert THEN counterparty named after the money account`() {
+    @ParameterizedTest
+    @MethodSource("provideMoneyAccounts")
+    fun `GIVEN Transfer to own money account WHEN convert THEN counterparty named after the money account`(
+        model: MoneyAccountModel,
+    ) {
         // Arrange
+        val moneyAccount = Account.Money(MockAccounts.userWalletId, model.currency)
         val ownConverter = onChainConverter(
-            lookup = lookupOf(currency.network.id.rawId to mapOf(USER_ADDRESS to ownMoneyAccount)),
+            lookup = lookupOf(currency.network.id.rawId to mapOf(USER_ADDRESS to moneyAccount)),
         )
         val tx = txInfo(
             type = TransactionType.Transfer,
@@ -958,16 +965,37 @@ internal class OnChainTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val counterparty = ownConverter.convert(tx).counterparty
 
         // Assert
-        val moneyAccountName = resourceReference(R.string.money_account_main_name)
-        assertThat(counterparty?.title).isEqualTo(TxHistoryDetailsUM.CounterpartyTitle.Name(moneyAccountName))
-        assertThat(counterparty?.avatar).isEqualTo(
-            TxHistoryDetailsUM.CounterpartyAvatar.Account(
-                name = moneyAccountName,
-                icon = AccountIconUM.Money,
+        assertThat(counterparty).isEqualTo(
+            TxHistoryDetailsUM.CounterpartyUM(
+                label = resourceReference(R.string.send_recipient),
+                title = TxHistoryDetailsUM.CounterpartyTitle.Name(model.expectedName),
+                avatar = TxHistoryDetailsUM.CounterpartyAvatar.Account(
+                    name = model.expectedName,
+                    icon = model.expectedIcon,
+                ),
+                onCopyClick = null,
             ),
         )
-        assertThat(counterparty?.onCopyClick).isNull()
     }
+
+    private fun provideMoneyAccounts() = listOf(
+        MoneyAccountModel(
+            currency = MoneyAccountCurrency.USD,
+            expectedName = resourceReference(R.string.money_account_main_name),
+            expectedIcon = AccountIconUM.Money(MoneyAccountCurrency.USD),
+        ),
+        MoneyAccountModel(
+            currency = MoneyAccountCurrency.EUR,
+            expectedName = resourceReference(R.string.money_account_eur_main_name),
+            expectedIcon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
+        ),
+    )
+
+    internal data class MoneyAccountModel(
+        val currency: MoneyAccountCurrency,
+        val expectedName: TextReference,
+        val expectedIcon: AccountIconUM,
+    )
 
     @Test
     fun `GIVEN Transfer to own Payment account WHEN convert THEN payment counterparty card is not tappable`() {

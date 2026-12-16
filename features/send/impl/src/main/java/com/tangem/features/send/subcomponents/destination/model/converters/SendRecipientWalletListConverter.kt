@@ -64,7 +64,7 @@ internal class SendRecipientWalletListConverter(
                                                 account.icon,
                                             )
                                             is Account.Payment -> AccountIconUM.Payment
-                                            is Account.Money -> AccountIconUM.Money
+                                            is Account.Money -> AccountIconUM.Money(account.currency)
                                             is Account.Prediction -> AccountIconUM.Prediction
                                             is Account.Collectibles -> AccountIconUM.Collectibles
                                         },

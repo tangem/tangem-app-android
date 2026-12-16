@@ -50,8 +50,8 @@ import com.tangem.features.txhistory.converter.YieldWithdrawSpec
 import com.tangem.features.txhistory.converter.displayedAmount
 import com.tangem.features.txhistory.converter.displaySymbol
 import com.tangem.features.txhistory.converter.isFeeOnlyOperation
-import com.tangem.features.txhistory.converter.moneyAccountOwnerIcon
-import com.tangem.features.txhistory.converter.moneyAccountOwnerName
+import com.tangem.features.txhistory.converter.ownerAvatar
+import com.tangem.features.txhistory.converter.ownerName
 import com.tangem.features.txhistory.converter.toContactAvatar
 import com.tangem.features.txhistory.converter.toPortfolioAvatar
 import com.tangem.features.txhistory.converter.toSubtitle
@@ -385,8 +385,8 @@ internal class TxHistoryInfoFieldConverter(
             name = account.accountName.toUM().value,
         )
         is ResolvedOwner.OwnMoneyAccount -> ContentSubtitle.AssetOwner.Account(
-            name = moneyAccountOwnerName,
-            avatar = moneyAccountOwnerIcon.toPortfolioAvatar(name = moneyAccountOwnerName),
+            name = account.ownerName,
+            avatar = account.ownerAvatar,
         )
         is ResolvedOwner.OwnWallet -> ContentSubtitle.AssetOwner.Wallet(
             name = walletInfo.name,

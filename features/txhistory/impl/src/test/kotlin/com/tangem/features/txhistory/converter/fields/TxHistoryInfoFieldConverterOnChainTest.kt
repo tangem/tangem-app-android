@@ -25,6 +25,7 @@ import com.tangem.domain.addressbook.model.ContactAddressLookup
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.Account.Personal.Companion.createMainAccount
 import com.tangem.domain.models.account.CryptoPortfolioIcon
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.SdkAmount
@@ -655,14 +656,17 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
         assertThat(subtitle.accountName).isEqualTo(ownPaymentAccount.accountName.toUM().value)
     }
 
-    @Test
-    fun `GIVEN Transfer to own money account in accounts mode WHEN convert THEN money account subtitle`() {
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN Transfer to own money account in accounts mode WHEN convert THEN money account subtitle`(
+        model: MoneyAccountModel,
+    ) {
+        // Arrange
+        val moneyAccount = Account.Money(UserWalletId(stringValue = "00"), model.currency)
         val converter = converterOf(
             currency = coin,
             lookup = TxHistoryLookupContext(
-                ownAccountByNetwork = mapOf(
-                    coin.network.id.rawId to mapOf(USER_ADDRESS to Account.Money(UserWalletId(stringValue = "00"))),
-                ),
+                ownAccountByNetwork = mapOf(coin.network.id.rawId to mapOf(USER_ADDRESS to moneyAccount)),
                 isAccountsModeEnabled = true,
                 walletInfoById = emptyMap(),
             ),
@@ -673,21 +677,40 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
             interactionAddressType = TxInfo.InteractionAddressType.User(USER_ADDRESS),
         )
 
+        // Act
         val result = converter.convert(tx) as TransactionItemUM.Content
 
-        val moneyAccountName = resRef(R.string.money_account_main_name)
+        // Assert
         assertThat(result.title).isEqualTo(resRef(R.string.common_transferred))
-        assertThat(result.subtitle).isEqualTo(
-            ContentSubtitle.OwnAccount(
+        assertThat(result.subtitle).isEqualTo(model.expectedSubtitle)
+    }
+
+    private fun provideTestModels() = listOf(
+        MoneyAccountModel(
+            currency = MoneyAccountCurrency.USD,
+            expectedSubtitle = ContentSubtitle.OwnAccount(
                 direction = ContentSubtitle.Direction.TO,
-                accountName = moneyAccountName,
+                accountName = resRef(R.string.money_account_main_name),
                 avatar = ContentSubtitle.PortfolioAvatar.Resource(
                     resId = CryptoPortfolioIcon.Icon.Safe.getResId(),
                     color = CryptoPortfolioIcon.Color.VitalGreen.getUiColor(),
                 ),
             ),
-        )
-    }
+        ),
+        MoneyAccountModel(
+            currency = MoneyAccountCurrency.EUR,
+            expectedSubtitle = ContentSubtitle.OwnAccount(
+                direction = ContentSubtitle.Direction.TO,
+                accountName = resRef(R.string.money_account_eur_main_name),
+                avatar = ContentSubtitle.PortfolioAvatar.Image(resId = CoreUiR.drawable.img_flag_eu_40),
+            ),
+        ),
+    )
+
+    internal data class MoneyAccountModel(
+        val currency: MoneyAccountCurrency,
+        val expectedSubtitle: ContentSubtitle,
+    )
 
     @Test
     fun `GIVEN Transfer with own account in wallets mode WHEN convert THEN OwnWallet subtitle`() {

@@ -98,6 +98,13 @@ private fun PreviewAccountTitle() {
                 ),
                 modifier = Modifier.padding(4.dp),
             )
+            AccountTitle(
+                accountTitleUM = AccountTitleUM.Account.moneyAccount(
+                    currency = MoneyAccountCurrency.EUR,
+                    prefixText = stringReference(StringsSigns.DOT),
+                ),
+                modifier = Modifier.padding(4.dp),
+            )
         }
     }
 }

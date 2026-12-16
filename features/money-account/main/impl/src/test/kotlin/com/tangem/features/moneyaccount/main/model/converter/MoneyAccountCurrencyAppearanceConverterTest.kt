@@ -8,7 +8,7 @@ import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountCurrencyRowUM
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import com.tangem.features.moneyaccount.main.impl.R as ImplR
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MoneyAccountCurrencyAppearanceConverterTest {
@@ -31,7 +31,7 @@ internal class MoneyAccountCurrencyAppearanceConverterTest {
             expected = MoneyAccountCurrencyRowUM.AppearanceUM(
                 title = resourceReference(R.string.money_account_main_name),
                 subtitle = resourceReference(R.string.money_account_main_status_active_v2),
-                flagRes = ImplR.drawable.img_flag_usa_40,
+                flagRes = CoreUiR.drawable.img_flag_usa_40,
                 testTag = "MONEY_ACCOUNT_MAIN_ROW",
             ),
         ),
@@ -40,7 +40,7 @@ internal class MoneyAccountCurrencyAppearanceConverterTest {
             expected = MoneyAccountCurrencyRowUM.AppearanceUM(
                 title = resourceReference(R.string.money_account_eur_main_name),
                 subtitle = resourceReference(R.string.money_account_eur_main_status_active),
-                flagRes = ImplR.drawable.img_flag_eu_40,
+                flagRes = CoreUiR.drawable.img_flag_eu_40,
                 testTag = "MONEY_ACCOUNT_MAIN_ROW_EUR",
             ),
         ),
