@@ -360,11 +360,11 @@ internal class XrpAddressLoaderTest {
             assertThat(row.feeAmount).isEqualTo("0.005061")
             assertThat(row.address).isEqualTo(ADDRESS)
             assertThat(row.comment.lines().take(5)).containsExactly(
-                "1. Тип: Transfer (обычный перевод)",
-                "2. Комиссия: сети, 0.005061 XRP",
-                "3. Снятие из yield: нет",
-                "4. Провайдер: XRP Ledger (rippled)",
-                "5. тип Payment, результат tesSUCCESS, объектов адреса: аккаунт 1, trust line 0, оффер 0",
+                "1. Type: Transfer (a plain transfer)",
+                "2. Fee: network, 0.005061 XRP",
+                "3. Yield withdrawal: none",
+                "4. Provider: XRP Ledger (rippled)",
+                "5. type Payment, result tesSUCCESS, objects of the address: account 1, trust line 0, offer 0",
             ).inOrder()
         }
 

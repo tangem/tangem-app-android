@@ -395,11 +395,11 @@ internal class BlockBookAddressLoaderTest {
             assertThat(row.feeAmount).isEqualTo("0.0001")
             assertThat(row.address).isEqualTo(ADDRESS)
             assertThat(row.comment.lines().take(5)).containsExactly(
-                "1. Тип: Transfer (обычный перевод)",
-                "2. Комиссия: сети, 0.0001 ETH",
-                "3. Снятие из yield: нет",
-                "4. Провайдер: BlockBook",
-                "5. call: есть, internal: 0, token: 0",
+                "1. Type: Transfer (a plain transfer)",
+                "2. Fee: network, 0.0001 ETH",
+                "3. Yield withdrawal: none",
+                "4. Provider: BlockBook",
+                "5. call: present, internal: 0, token: 0",
             ).inOrder()
         }
 

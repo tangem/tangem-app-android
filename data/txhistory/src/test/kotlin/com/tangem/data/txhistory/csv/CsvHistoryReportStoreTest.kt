@@ -117,7 +117,7 @@ internal class CsvHistoryReportStoreTest {
             NameModel(walletName = "Main/Savings", expectedFileName = "Main_Savings_$DATE.csv"),
             NameModel(walletName = """a\b:c*d?e"f<g>h|i""", expectedFileName = "a_b_c_d_e_f_g_h_i_$DATE.csv"),
             NameModel(walletName = "Line\nbreak", expectedFileName = "Line_break_$DATE.csv"),
-            NameModel(walletName = "Кошелёк 1", expectedFileName = "Кошелёк 1_$DATE.csv"),
+            NameModel(walletName = "財布 1", expectedFileName = "財布 1_$DATE.csv"),
             NameModel(walletName = "  padded  ", expectedFileName = "padded_$DATE.csv"),
             NameModel(walletName = "", expectedFileName = "wallet_$DATE.csv"),
             NameModel(walletName = "   ", expectedFileName = "wallet_$DATE.csv"),

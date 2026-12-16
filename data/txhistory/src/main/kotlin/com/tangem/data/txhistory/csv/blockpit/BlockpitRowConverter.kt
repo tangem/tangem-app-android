@@ -1,5 +1,6 @@
 package com.tangem.data.txhistory.csv.blockpit
 
+import com.tangem.data.txhistory.BuildConfig
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.txhistory.models.EtherscanTransaction
 import com.tangem.domain.txhistory.models.type.TxFeeType
@@ -15,16 +16,19 @@ import java.util.Locale
  * by its type, the way its fee was paid and whether a withdrawal from yield came with it.
  *
  * The comment is read from the top: the type, the fee, the yield withdrawal, the provider, how the provider's answer is
- * built, the method, the lines the provider adds, and the remarks.
+ * built, the method, the lines the provider adds, and the remarks. It is written for those who check the export, so a
+ * production build leaves it empty; the column stays, it is a part of the Blockpit template.
  *
  * @param integrationName what the Integration Name column says for every row, see [BlockpitIntegrationName]
  * @param address the address of the account the rows are written for, the last column
+ * @param isCommentEnabled whether the Comment column is filled
  */
 internal class BlockpitRowConverter(
     private val coin: CryptoCurrency.Coin,
     private val integrationName: String,
     private val address: String,
     private val remarks: BlockpitRemarks = BlockpitRemarks(),
+    private val isCommentEnabled: Boolean = isCommentEnabledFor(BuildConfig.BUILD_TYPE),
 ) {
 
     fun convert(
@@ -55,7 +59,7 @@ internal class BlockpitRowConverter(
             incomingAmount = incoming?.amount?.let(BlockpitCsv::formatAmount).orEmpty(),
             feeAsset = facts.feeAsset.orEmpty(),
             feeAmount = facts.feeAmount?.let(BlockpitCsv::formatAmount).orEmpty(),
-            comment = buildComment(facts, source),
+            comment = if (isCommentEnabled) buildComment(facts, source) else "",
             trxId = info.hash,
             address = address,
         )
@@ -78,7 +82,7 @@ internal class BlockpitRowConverter(
             incomingAmount = BlockpitCsv.formatAmount(withdrawn.amount),
             feeAsset = "",
             feeAmount = "",
-            comment = buildYieldWithdrawalComment(facts, source),
+            comment = if (isCommentEnabled) buildYieldWithdrawalComment(facts, source) else "",
             trxId = info.hash,
             address = address,
         )
@@ -124,5 +128,12 @@ internal class BlockpitRowConverter(
             source.provider,
             facts.methodName ?: BlockpitRemarkTexts.NO_VALUE,
         )
+    }
+
+    companion object {
+
+        private val COMMENTED_BUILD_TYPES = setOf("debug", "internal")
+
+        fun isCommentEnabledFor(buildType: String): Boolean = buildType in COMMENTED_BUILD_TYPES
     }
 }

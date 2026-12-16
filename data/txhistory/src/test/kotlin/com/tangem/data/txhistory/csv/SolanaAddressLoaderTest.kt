@@ -470,11 +470,11 @@ internal class SolanaAddressLoaderTest {
             assertThat(row.address).isEqualTo(WALLET)
             assertThat(row.trxId).isEqualTo("sig")
             assertThat(row.comment.lines().take(5)).containsExactly(
-                "1. Тип: Transfer (обычный перевод)",
-                "2. Комиссия: сети, 0.000005 SOL",
-                "3. Снятие из yield: нет",
-                "4. Провайдер: Alchemy",
-                "5. инструкций 1, вложенных вызовов 0, токенов с изменением баланса 0",
+                "1. Type: Transfer (a plain transfer)",
+                "2. Fee: network, 0.000005 SOL",
+                "3. Yield withdrawal: none",
+                "4. Provider: Alchemy",
+                "5. instructions 1, inner calls 0, tokens with a balance change 0",
             ).inOrder()
         }
 

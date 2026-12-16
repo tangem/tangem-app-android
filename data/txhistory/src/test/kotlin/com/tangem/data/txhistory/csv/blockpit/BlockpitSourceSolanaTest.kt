@@ -25,12 +25,12 @@ internal class BlockpitSourceSolanaTest {
 
         // Assert
         assertThat(actual.provider).isEqualTo("Alchemy")
-        assertThat(actual.structureLine).isEqualTo("инструкций 1, вложенных вызовов 0, токенов с изменением баланса 0")
+        assertThat(actual.structureLine).isEqualTo("instructions 1, inner calls 0, tokens with a balance change 0")
         assertThat(actual.hasMethods).isFalse()
         assertThat(actual.extraLines).isEmpty()
         assertThat(actual.remarks.map { it.certainty to it.text }).containsExactly(
-            Assumed to "суммы в колонках = изменение баланса адреса без комиссии; " +
-                "кто отправитель и получатель, Solana не говорит",
+            Assumed to "the amounts in the columns = the balance change of the address without the fee; Solana does " +
+                "not tell who the sender and the recipient are",
         )
     }
 
@@ -49,8 +49,8 @@ internal class BlockpitSourceSolanaTest {
         val actual = BlockpitSource.solana(tx, WALLET)
 
         // Assert
-        assertThat(actual.extraLines).containsExactly("программы: T1TANp…XvGT, Jupiter")
-        assertThat(actual.structureLine).isEqualTo("инструкций 2, вложенных вызовов 1, токенов с изменением баланса 0")
+        assertThat(actual.extraLines).containsExactly("programs: T1TANp…XvGT, Jupiter")
+        assertThat(actual.structureLine).isEqualTo("instructions 2, inner calls 1, tokens with a balance change 0")
     }
 
     @Test
@@ -65,7 +65,7 @@ internal class BlockpitSourceSolanaTest {
         val actual = BlockpitSource.solana(tx, WALLET)
 
         // Assert
-        assertThat(actual.extraLines).containsExactly("инструкции стейкинга: deactivate, split")
+        assertThat(actual.extraLines).containsExactly("staking instructions: deactivate, split")
     }
 
     @Test
@@ -85,8 +85,8 @@ internal class BlockpitSourceSolanaTest {
 
         // Assert
         assertThat(actual.remarks.map { it.text }).containsExactly(
-            "аренда токен-аккаунтов 0.00203928 SOL (открытие или закрытие) в сумму не входит: " +
-                "это депозит на своём аккаунте",
+            "the rent of token accounts 0.00203928 SOL (opened or closed) is not in the amount: it is a deposit on " +
+                "an own account",
         )
     }
 }

@@ -171,7 +171,7 @@ internal data class BlockpitSource(
         private fun callStructure(transaction: BlockBookTransaction, address: String): String = String.format(
             Locale.ROOT,
             Texts.STRUCTURE_LINE,
-            if (transaction.isPartyOf(address)) "есть" else Texts.NO_VALUE,
+            if (transaction.isPartyOf(address)) Texts.CALL_PRESENT else Texts.NO_VALUE,
             transaction.internalTransfers.size,
             transaction.tokenTransfers.size,
         )
@@ -179,7 +179,7 @@ internal data class BlockpitSource(
         private fun callStructure(transaction: EtherscanTransaction): String = String.format(
             Locale.ROOT,
             Texts.STRUCTURE_LINE,
-            if (transaction.call == null) Texts.NO_VALUE else "есть",
+            if (transaction.call == null) Texts.NO_VALUE else Texts.CALL_PRESENT,
             transaction.internalTransfers.size,
             transaction.tokenTransfers.size,
         )

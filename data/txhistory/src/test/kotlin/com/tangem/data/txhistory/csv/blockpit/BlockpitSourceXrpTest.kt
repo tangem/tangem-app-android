@@ -19,8 +19,9 @@ internal class BlockpitSourceXrpTest {
 
     private val flowRemark = BlockpitRemark(
         Assumed,
-        "суммы в колонках = изменение баланса адреса без комиссии: XRP по аккаунту, валюты по trust line; " +
-            "кто отправитель и получатель, считано из платежа, а для обмена в реестре их нет",
+        "the amounts in the columns = the balance change of the address without the fee: XRP by the account, " +
+            "currencies by the trust line; the sender and the recipient are read from the payment, and the ledger " +
+            "names none for an exchange",
     )
 
     @Test
@@ -31,7 +32,7 @@ internal class BlockpitSourceXrpTest {
         // Assert
         assertThat(actual.provider).isEqualTo("XRP Ledger (rippled)")
         assertThat(actual.structureLine)
-            .isEqualTo("тип Payment, результат tesSUCCESS, объектов адреса: аккаунт 1, trust line 0, оффер 0")
+            .isEqualTo("type Payment, result tesSUCCESS, objects of the address: account 1, trust line 0, offer 0")
         assertThat(actual.hasMethods).isFalse()
         assertThat(actual.extraLines).isEmpty()
         assertThat(actual.remarks).containsExactly(flowRemark)
@@ -48,9 +49,9 @@ internal class BlockpitSourceXrpTest {
 
         // Assert
         assertThat(actual.extraLines).containsExactly(
-            "тег назначения 268636234",
-            "тег отправителя 7",
-            "часть Batch 74F13C…0AC5",
+            "destination tag 268636234",
+            "source tag 7",
+            "part of Batch 74F13C…0AC5",
         ).inOrder()
     }
 
@@ -70,8 +71,8 @@ internal class BlockpitSourceXrpTest {
             flowRemark,
             BlockpitRemark(
                 Understood,
-                "сеть заблокировала часть суммы в резерв аккаунта: в колонках сумма платежа полностью, " +
-                    "резерв остаётся на балансе",
+                "the network locked a part of the amount as the account reserve: the columns hold the whole payment, " +
+                    "the reserve stays on the balance",
             ),
         ).inOrder()
     }
@@ -92,8 +93,8 @@ internal class BlockpitSourceXrpTest {
 
         // Assert
         assertThat(actual.remarks.map { it.text }).contains(
-            "платёж с конвертацией: отправлено в одной валюте, получатель получил другую, " +
-                "в колонках только то, что ушло с адреса",
+            "a payment with a conversion: sent in one currency, received in another, the columns hold only what left " +
+                "the address",
         )
     }
 
@@ -114,7 +115,7 @@ internal class BlockpitSourceXrpTest {
 
         // Assert
         assertThat(actual.remarks).containsExactly(
-            BlockpitRemark(Understood, "результат tecPATH_DRY: транзакция в реестре, потрачена только комиссия"),
+            BlockpitRemark(Understood, "result tecPATH_DRY: the transaction is in the ledger, only the fee was spent"),
         )
     }
 
@@ -137,6 +138,6 @@ internal class BlockpitSourceXrpTest {
 
         // Assert
         assertThat(actual.structureLine)
-            .isEqualTo("тип OfferCreate, результат tesSUCCESS, объектов адреса: аккаунт 1, trust line 1, оффер 1")
+            .isEqualTo("type OfferCreate, result tesSUCCESS, objects of the address: account 1, trust line 1, offer 1")
     }
 }

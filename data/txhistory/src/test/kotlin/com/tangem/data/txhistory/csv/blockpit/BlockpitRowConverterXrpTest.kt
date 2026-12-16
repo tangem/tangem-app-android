@@ -73,10 +73,10 @@ internal class BlockpitRowConverterXrpTest {
         assertThat(row.incomingAmount).isEqualTo("30.687088")
         assertThat(row.feeAmount).isEmpty()
         assertThat(row.comment.lines().take(2)).containsExactly(
-            "1. Тип: AccountActivation (первое пополнение создало аккаунт)",
-            "2. Комиссия: нет",
+            "1. Type: AccountActivation (the first payment created the account)",
+            "2. Fee: none",
         ).inOrder()
-        assertThat(row.comment.lines()).contains("5. Понимаю: поступление XRP от rKZwz6…4hmq")
+        assertThat(row.comment.lines()).contains("5. Understood: XRP is received from rKZwz6…4hmq")
     }
 
     @Test
@@ -89,7 +89,7 @@ internal class BlockpitRowConverterXrpTest {
 
         // Assert
         assertThat(row.outgoingAmount).isEqualTo("28")
-        assertThat(row.comment.lines()).contains("6. тег назначения 1537833070")
+        assertThat(row.comment.lines()).contains("6. destination tag 1537833070")
     }
 
     @Test
@@ -112,7 +112,7 @@ internal class BlockpitRowConverterXrpTest {
         assertThat(row.incomingAsset).isEmpty()
         assertThat(row.feeAmount).isEmpty()
         assertThat(row.comment.lines().first()).isEqualTo(
-            "1. Тип: ContractCall (вызов контракта без известного смысла, метод нет, имя TrustSet)",
+            "1. Type: ContractCall (a contract call with no known meaning, method none, name TrustSet)",
         )
     }
 
@@ -139,7 +139,7 @@ internal class BlockpitRowConverterXrpTest {
         assertThat(row.incomingAsset).isEqualTo("USDC")
         assertThat(row.incomingAmount).isEqualTo("1.619002")
         assertThat(row.feeAmount).isEmpty()
-        assertThat(row.comment).doesNotContain("подделку")
+        assertThat(row.comment).doesNotContain("spoofed")
     }
 
     @Test
@@ -158,7 +158,7 @@ internal class BlockpitRowConverterXrpTest {
         // Assert
         assertThat(row.outgoingAsset).isEqualTo("RLUSD")
         assertThat(row.outgoingAmount).isEqualTo("0.505374")
-        assertThat(row.comment).doesNotContain("подделку")
+        assertThat(row.comment).doesNotContain("spoofed")
     }
 
     @Test
@@ -179,7 +179,7 @@ internal class BlockpitRowConverterXrpTest {
         assertThat(row.incomingAsset).isEqualTo("USD")
         assertThat(row.incomingAmount).isEqualTo("1.2")
         assertThat(row.feeAmount).isEqualTo("0.00001")
-        assertThat(row.comment.lines().first()).isEqualTo("1. Тип: Swap (уходит 1 XRP, приходит 1.2 USD)")
+        assertThat(row.comment.lines().first()).isEqualTo("1. Type: Swap (out 1 XRP, in 1.2 USD)")
     }
 
     private fun row(tx: XrpTransaction): BlockpitRow {

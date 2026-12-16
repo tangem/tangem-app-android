@@ -45,35 +45,35 @@ internal class BlockpitTypeLinesTest {
         private fun provideTestModels() = listOf(
             TypeModel(
                 transferType(coin("1"), isOutgoing = true, counterparty = SPENDER),
-                "Тип: Transfer (обычный перевод)",
+                "Type: Transfer (a plain transfer)",
             ),
             TypeModel(
                 transferType(usdc("5"), isOutgoing = false, counterparty = null),
-                "Тип: Transfer (обычный перевод)",
+                "Type: Transfer (a plain transfer)",
             ),
             TypeModel(
                 TxType.Approve(SPENDER, TOKEN, allowance = usdc("5")),
-                "Тип: Approve (spender 0x1111…1111, токен 0xa0b8…eb48, лимит 5 USDC)",
+                "Type: Approve (spender 0x1111…1111, token 0xa0b8…eb48, limit 5 USDC)",
             ),
             TypeModel(
                 TxType.Approve(SPENDER, TOKEN, allowance = usdc(value = null)),
-                "Тип: Approve (spender 0x1111…1111, токен 0xa0b8…eb48, лимит без ограничения)",
+                "Type: Approve (spender 0x1111…1111, token 0xa0b8…eb48, limit unlimited)",
             ),
             TypeModel(
                 TxType.Approve(SPENDER, TOKEN, allowance = usdc("0")),
-                "Тип: Approve (spender 0x1111…1111, токен 0xa0b8…eb48, лимит 0, отзыв)",
+                "Type: Approve (spender 0x1111…1111, token 0xa0b8…eb48, limit 0, revoked)",
             ),
             TypeModel(
                 TxType.Approve(SPENDER, TOKEN, allowance = null),
-                "Тип: Approve (spender 0x1111…1111, токен 0xa0b8…eb48, лимит токен неизвестен, сумму не прочитать)",
+                "Type: Approve (spender 0x1111…1111, token 0xa0b8…eb48, limit unreadable, the token is unknown)",
             ),
             TypeModel(
                 TxType.Swap(from = coin("1"), to = usdc("2000")),
-                "Тип: Swap (уходит 1 ETH, приходит 2000 USDC)",
+                "Type: Swap (out 1 ETH, in 2000 USDC)",
             ),
             TypeModel(
                 TxType.Swap(from = coin("1"), to = null),
-                "Тип: Swap (уходит 1 ETH, приходит не определено)",
+                "Type: Swap (out 1 ETH, in unknown)",
             ),
             TypeModel(
                 TxType.Swap(
@@ -81,39 +81,42 @@ internal class BlockpitTypeLinesTest {
                     to = usdc("2000"),
                     heuristic = TxType.Swap.Heuristic(methodId = "0x07ed2379", methodName = "swap"),
                 ),
-                "Тип: Swap, ЭВРИСТИКА: догадка по имени метода и ногам (метод 0x07ed2379, имя swap), " +
-                    "уходит 1 ETH, приходит 2000 USDC",
+                "Type: Swap, HEURISTIC: a guess by the method name and the legs (method 0x07ed2379, name swap), out " +
+                    "1 ETH, in 2000 USDC",
             ),
-            TypeModel(TxType.FeePayment, "Тип: FeePayment (в транзакции видна только оплата комиссии)"),
-            TypeModel(incentiveClaimType(), "Тип: IncentiveClaim (получение наград Merkl)"),
-            TypeModel(incentiveClaimType(usdc("3")), "Тип: IncentiveClaim (получение наград Merkl)"),
-            TypeModel(accountActivationType(), "Тип: AccountActivation (первое пополнение создало аккаунт)"),
+            TypeModel(
+                TxType.FeePayment,
+                "Type: FeePayment (only the payment of the fee is visible in the transaction)",
+            ),
+            TypeModel(incentiveClaimType(), "Type: IncentiveClaim (Merkl rewards received)"),
+            TypeModel(incentiveClaimType(usdc("3")), "Type: IncentiveClaim (Merkl rewards received)"),
+            TypeModel(accountActivationType(), "Type: AccountActivation (the first payment created the account)"),
             TypeModel(
                 accountActivationType(received = coin("30"), sender = SPENDER, reserve = coin("1")),
-                "Тип: AccountActivation (первое пополнение создало аккаунт)",
+                "Type: AccountActivation (the first payment created the account)",
             ),
             TypeModel(
                 TxType.ContractCall(methodId = "0xdeadbeef", methodName = "mint"),
-                "Тип: ContractCall (вызов контракта без известного смысла, метод 0xdeadbeef, имя mint)",
+                "Type: ContractCall (a contract call with no known meaning, method 0xdeadbeef, name mint)",
             ),
             TypeModel(
                 TxType.ContractCall(methodId = null, methodName = null),
-                "Тип: ContractCall (вызов контракта без известного смысла, метод нет, имя нет)",
+                "Type: ContractCall (a contract call with no known meaning, method none, name none)",
             ),
-            TypeModel(stakeType(), "Тип: Staking.Stake (вклад в стейкинг)"),
-            TypeModel(stakeType(coin("1"), SPENDER), "Тип: Staking.Stake (вклад в стейкинг)"),
+            TypeModel(stakeType(), "Type: Staking.Stake (a deposit to staking)"),
+            TypeModel(stakeType(coin("1"), SPENDER), "Type: Staking.Stake (a deposit to staking)"),
             TypeModel(
                 unstakeType(validatorAddress = SPENDER),
-                "Тип: Staking.Unstake (запуск вывода из стейкинга)",
+                "Type: Staking.Unstake (a withdrawal from staking is started)",
             ),
             TypeModel(
                 stakeWithdrawType(coin("1"), SPENDER),
-                "Тип: Staking.Withdraw (вывод из стейкинга)",
+                "Type: Staking.Withdraw (a withdrawal from staking)",
             ),
-            TypeModel(claimRewardsType(usdc("3")), "Тип: Staking.ClaimRewards (награды стейкинга)"),
+            TypeModel(claimRewardsType(usdc("3")), "Type: Staking.ClaimRewards (staking rewards)"),
             TypeModel(
                 restakeType(validatorAddress = SPENDER),
-                "Тип: Staking.Restake (перенос стейка на другого валидатора)",
+                "Type: Staking.Restake (the stake is moved to another validator)",
             ),
             TypeModel(
                 voteType(
@@ -122,53 +125,53 @@ internal class BlockpitTypeLinesTest {
                         TxType.Staking.Vote.Ballot(validatorAddress = TOKEN, count = 5),
                     ),
                 ),
-                "Тип: Staking.Vote (голос за валидатора 0x1111…1111)",
+                "Type: Staking.Vote (a vote for validator 0x1111…1111)",
             ),
             TypeModel(
                 voteType(listOf(TxType.Staking.Vote.Ballot(validatorAddress = TOKEN, count = null))),
-                "Тип: Staking.Vote (голос за валидатора 0xa0b8…eb48)",
+                "Type: Staking.Vote (a vote for validator 0xa0b8…eb48)",
             ),
-            TypeModel(voteType(), "Тип: Staking.Vote (голос за валидатора )"),
+            TypeModel(voteType(), "Type: Staking.Vote (a vote for validator )"),
             TypeModel(
                 yieldDepositType(tokenContract = TOKEN),
-                "Тип: Yield.Deposit (вклад в yield: 0xa0b8…eb48)",
+                "Type: Yield.Deposit (a deposit to yield: 0xa0b8…eb48)",
             ),
             TypeModel(
                 yieldDepositType(tokenContract = null),
-                "Тип: Yield.Deposit (вклад в yield: монета сети)",
+                "Type: Yield.Deposit (a deposit to yield: network coin)",
             ),
-            TypeModel(yieldTopUpType(), "Тип: Yield.TopUp (пополнение вклада в yield)"),
+            TypeModel(yieldTopUpType(), "Type: Yield.TopUp (a top-up of the yield deposit)"),
             TypeModel(
                 yieldTopUpType(amount = usdc("5"), moduleAddress = SPENDER),
-                "Тип: Yield.TopUp (пополнение вклада в yield)",
+                "Type: Yield.TopUp (a top-up of the yield deposit)",
             ),
             TypeModel(
                 yieldExitType(tokenContract = TOKEN),
-                "Тип: Yield.Exit (выход из yield, весь вклад: 0xa0b8…eb48)",
+                "Type: Yield.Exit (an exit from yield, the whole deposit: 0xa0b8…eb48)",
             ),
             TypeModel(
                 yieldExitType(tokenContract = null, amount = usdc("5"), moduleAddress = SPENDER),
-                "Тип: Yield.Exit (выход из yield, весь вклад: монета сети)",
+                "Type: Yield.Exit (an exit from yield, the whole deposit: network coin)",
             ),
             TypeModel(
                 yieldWithdrawType(tokenContract = null, requestedAmount = BigDecimal("0.5")),
-                "Тип: Yield.Withdraw (вывод из yield: монета сети, часть, запрошено 0.5)",
+                "Type: Yield.Withdraw (a withdrawal from yield: network coin, a part, requested 0.5)",
             ),
             TypeModel(
                 yieldWithdrawType(tokenContract = TOKEN),
-                "Тип: Yield.Withdraw (вывод из yield: 0xa0b8…eb48, часть)",
+                "Type: Yield.Withdraw (a withdrawal from yield: 0xa0b8…eb48, a part)",
             ),
             TypeModel(
                 TxType.Yield.DeployModule(moduleAddress = SPENDER),
-                "Тип: Yield.DeployModule (создание модуля yield 0x1111…1111)",
+                "Type: Yield.DeployModule (yield module 0x1111…1111 is created)",
             ),
             TypeModel(
                 TxType.Yield.InitToken(tokenContract = TOKEN),
-                "Тип: Yield.InitToken (подключение токена 0xa0b8…eb48 к модулю yield)",
+                "Type: Yield.InitToken (token 0xa0b8…eb48 is connected to the yield module)",
             ),
             TypeModel(
                 TxType.Yield.ReactivateToken(tokenContract = TOKEN),
-                "Тип: Yield.ReactivateToken (возобновление токена 0xa0b8…eb48 в модуле yield)",
+                "Type: Yield.ReactivateToken (token 0xa0b8…eb48 is resumed in the yield module)",
             ),
             TypeModel(
                 TxType.Joint.Transfer(
@@ -177,13 +180,13 @@ internal class BlockpitTypeLinesTest {
                     signaturesCount = 2,
                     refundCap = coin("0.06"),
                 ),
-                "Тип: Joint.Transfer (перевод 1 USDC получателю 0x1111…1111, подписей 2, " +
-                    "максимум возврата релейеру 0.06 ETH)",
+                "Type: Joint.Transfer (a transfer of 1 USDC to 0x1111…1111, signatures 2, maximum refund to the " +
+                    "relayer 0.06 ETH)",
             ),
             TypeModel(
                 TxType.Joint.Transfer(recipient = SPENDER, amount = usdc("1"), signaturesCount = 2, refundCap = null),
-                "Тип: Joint.Transfer (перевод 1 USDC получателю 0x1111…1111, подписей 2, " +
-                    "максимум возврата релейеру не определено)",
+                "Type: Joint.Transfer (a transfer of 1 USDC to 0x1111…1111, signatures 2, maximum refund to the " +
+                    "relayer unknown)",
             ),
         )
     }
@@ -203,9 +206,9 @@ internal class BlockpitTypeLinesTest {
         }
 
         private fun provideTestModels() = listOf(
-            FeeModel(TxFeeType.Network(fee = coin("0.001")), "Комиссия: сети, 0.001 ETH"),
-            FeeModel(TxFeeType.Gasless(fee = usdc("0.5")), "Комиссия: газлесс, 0.5 USDC"),
-            FeeModel(TxFeeType.None, "Комиссия: нет"),
+            FeeModel(TxFeeType.Network(fee = coin("0.001")), "Fee: network, 0.001 ETH"),
+            FeeModel(TxFeeType.Gasless(fee = usdc("0.5")), "Fee: gasless, 0.5 USDC"),
+            FeeModel(TxFeeType.None, "Fee: none"),
         )
     }
 
@@ -227,17 +230,17 @@ internal class BlockpitTypeLinesTest {
             WithdrawalModel(
                 type = transferType(usdc("5"), isOutgoing = true, counterparty = SPENDER),
                 isRow = false,
-                expected = "Снятие из yield: нет",
+                expected = "Yield withdrawal: none",
             ),
             WithdrawalModel(
                 type = TxType.Swap(from = usdc("5"), to = coin("1")),
                 isRow = false,
-                expected = "Снятие из yield: нет",
+                expected = "Yield withdrawal: none",
             ),
             WithdrawalModel(
                 type = TxType.ContractCall(methodId = null, methodName = null),
                 isRow = false,
-                expected = "Снятие из yield: нет",
+                expected = "Yield withdrawal: none",
             ),
             WithdrawalModel(
                 type = transferType(
@@ -247,8 +250,8 @@ internal class BlockpitTypeLinesTest {
                     yieldWithdrawal = yieldWithdrawType(TOKEN, amount = usdc("4"), moduleAddress = SPENDER),
                 ),
                 isRow = true,
-                expected = "Снятие из yield: есть, 4 USDC (токен 0xa0b8…eb48, модуль 0x1111…1111), " +
-                    "записано второй строкой Deposit",
+                expected = "Yield withdrawal: present, 4 USDC (token 0xa0b8…eb48, module 0x1111…1111), written as a " +
+                    "second row, Deposit",
             ),
             WithdrawalModel(
                 type = TxType.Swap(
@@ -257,7 +260,8 @@ internal class BlockpitTypeLinesTest {
                     yieldWithdrawal = yieldWithdrawType(tokenContract = null, amount = coin("2"), moduleAddress = null),
                 ),
                 isRow = false,
-                expected = "Снятие из yield: есть, 2 ETH (токен монета сети, модуль нет), второй строкой не записано",
+                expected = "Yield withdrawal: present, 2 ETH (token network coin, module none), not written as a " +
+                    "second row",
             ),
             WithdrawalModel(
                 type = TxType.Approve(SPENDER, TOKEN, allowance = usdc("5")),
@@ -287,16 +291,18 @@ internal class BlockpitTypeLinesTest {
         private fun provideTestModels() = listOf(
             TypeModel(
                 type = transferType(usdc("5"), isOutgoing = true, counterparty = SPENDER),
-                expected = "Тип: Yield.Withdraw, вторая строка транзакции (основная: Transfer): снятие из yield перед ней",
+                expected = "Type: Yield.Withdraw, the second row of the transaction (the main one: Transfer): a " +
+                    "withdrawal from yield before it",
             ),
             TypeModel(
                 type = TxType.Swap(from = usdc("5"), to = coin("1")),
-                expected = "Тип: Yield.Withdraw, вторая строка транзакции (основная: Swap): снятие из yield перед ней",
+                expected = "Type: Yield.Withdraw, the second row of the transaction (the main one: Swap): a " +
+                    "withdrawal from yield before it",
             ),
             TypeModel(
                 type = TxType.ContractCall(methodId = null, methodName = null),
-                expected = "Тип: Yield.Withdraw, вторая строка транзакции (основная: ContractCall): " +
-                    "снятие из yield перед ней",
+                expected = "Type: Yield.Withdraw, the second row of the transaction (the main one: ContractCall): a " +
+                    "withdrawal from yield before it",
             ),
         )
     }

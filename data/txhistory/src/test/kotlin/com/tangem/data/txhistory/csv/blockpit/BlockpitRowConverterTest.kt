@@ -54,14 +54,14 @@ internal class BlockpitRowConverterTest {
                 feeAsset = "ETH",
                 feeAmount = "0.00021",
                 comment = """
-                    1. Тип: Transfer (обычный перевод)
-                    2. Комиссия: сети, 0.00021 ETH
-                    3. Снятие из yield: нет
-                    4. Провайдер: Etherscan
-                    5. call: есть, internal: 0, token: 0
-                    6. метода нет
-                    7. Понимаю: перевод монеты ETH на 0x1111…1111
-                    8. Предполагаю: платёж или вывод; если адрес свой, это перенос без налога
+                    1. Type: Transfer (a plain transfer)
+                    2. Fee: network, 0.00021 ETH
+                    3. Yield withdrawal: none
+                    4. Provider: Etherscan
+                    5. call: present, internal: 0, token: 0
+                    6. no method
+                    7. Understood: a transfer of coin ETH to 0x1111…1111
+                    8. Assumed: a payment or a withdrawal; if the address is your own, it is a move without tax
                 """.trimIndent(),
                 trxId = HASH,
                 address = ADDRESS,
@@ -91,14 +91,14 @@ internal class BlockpitRowConverterTest {
                 feeAsset = "",
                 feeAmount = "",
                 comment = """
-                    1. Тип: Transfer (обычный перевод)
-                    2. Комиссия: нет
-                    3. Снятие из yield: нет
-                    4. Провайдер: Etherscan
-                    5. call: есть, internal: 0, token: 0
-                    6. метода нет
-                    7. Понимаю: поступление ETH от 0x2222…2222
-                    8. Предполагаю: перенос со своего адреса или дохода, решает отправитель
+                    1. Type: Transfer (a plain transfer)
+                    2. Fee: none
+                    3. Yield withdrawal: none
+                    4. Provider: Etherscan
+                    5. call: present, internal: 0, token: 0
+                    6. no method
+                    7. Understood: ETH is received from 0x2222…2222
+                    8. Assumed: a move from your own address or an income, the sender decides
                 """.trimIndent(),
                 trxId = HASH,
                 address = ADDRESS,
@@ -138,13 +138,13 @@ internal class BlockpitRowConverterTest {
                 feeAsset = "ETH",
                 feeAmount = "0.001",
                 comment = """
-                    1. Тип: Transfer (обычный перевод)
-                    2. Комиссия: сети, 0.001 ETH
-                    3. Снятие из yield: нет
-                    4. Провайдер: Etherscan
-                    5. call: есть, internal: 0, token: 1
-                    6. метод 0xa9059cbb, Etherscan: transfer
-                    7. Понимаю: перевод токена USDC наружу
+                    1. Type: Transfer (a plain transfer)
+                    2. Fee: network, 0.001 ETH
+                    3. Yield withdrawal: none
+                    4. Provider: Etherscan
+                    5. call: present, internal: 0, token: 1
+                    6. method 0xa9059cbb, Etherscan: transfer
+                    7. Understood: token USDC is transferred out
                 """.trimIndent(),
                 trxId = HASH,
                 address = ADDRESS,
@@ -172,12 +172,12 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.incomingAmount).isEqualTo("2000")
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: Swap (уходит 1 ETH, приходит 2000 USDC)
-                2. Комиссия: сети, 0.004 ETH
-                3. Снятие из yield: нет
-                4. Провайдер: Etherscan
-                5. call: есть, internal: 0, token: 1
-                6. метод 0x12aa3caf, Etherscan: нет
+                1. Type: Swap (out 1 ETH, in 2000 USDC)
+                2. Fee: network, 0.004 ETH
+                3. Yield withdrawal: none
+                4. Provider: Etherscan
+                5. call: present, internal: 0, token: 1
+                6. method 0x12aa3caf, Etherscan: none
             """.trimIndent(),
         )
     }
@@ -209,14 +209,14 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.outgoingAsset).isEqualTo("ETH")
         assertThat(actual.incomingAsset).isEqualTo("USDC")
         assertThat(actual.comment.lines()).containsExactly(
-            "1. Тип: Swap, ЭВРИСТИКА: догадка по имени метода и ногам (метод 0x07ed2379, имя swap), " +
-                "уходит 1 ETH, приходит 2000 USDC",
-            "2. Комиссия: сети, 0.004 ETH",
-            "3. Снятие из yield: нет",
-            "4. Провайдер: Etherscan",
-            "5. call: есть, internal: 0, token: 1",
-            "6. метод 0x07ed2379, Etherscan: swap",
-            "7. Предполагаю: колонки активов заполнены по догадке о свапе: проверить по ногам",
+            "1. Type: Swap, HEURISTIC: a guess by the method name and the legs (method 0x07ed2379, name swap), out 1 " +
+                "ETH, in 2000 USDC",
+            "2. Fee: network, 0.004 ETH",
+            "3. Yield withdrawal: none",
+            "4. Provider: Etherscan",
+            "5. call: present, internal: 0, token: 1",
+            "6. method 0x07ed2379, Etherscan: swap",
+            "7. Assumed: the asset columns are filled from a guess about a swap: check them by the legs",
         ).inOrder()
     }
 
@@ -245,14 +245,14 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.feeAmount).isEmpty()
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: Transfer (обычный перевод)
-                2. Комиссия: сети, 0.002 ETH
-                3. Снятие из yield: нет
-                4. Провайдер: Etherscan
-                5. call: есть, internal: 0, token: 0
-                6. метода нет
-                7. Понимаю: не прошла: активы не двигались, потрачена только комиссия
-                8. Понимаю: записано строкой Fee: комиссия в исходящих колонках, колонки комиссии пусты, чтобы не считать её дважды
+                1. Type: Transfer (a plain transfer)
+                2. Fee: network, 0.002 ETH
+                3. Yield withdrawal: none
+                4. Provider: Etherscan
+                5. call: present, internal: 0, token: 0
+                6. no method
+                7. Understood: failed: no assets moved, only the fee was spent
+                8. Understood: written as a Fee row: the fee is in the outgoing columns, the fee columns are empty so it is not counted twice
             """.trimIndent(),
         )
     }
@@ -277,15 +277,15 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.feeAmount).isEmpty()
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: ContractCall (вызов контракта без известного смысла, метод 0x12345678, имя нет)
-                2. Комиссия: сети, 0.001 ETH
-                3. Снятие из yield: нет
-                4. Провайдер: Etherscan
-                5. call: есть, internal: 1, token: 0
-                6. метод 0x12345678, Etherscan: нет
-                7. Не понимаю: ног: уходит 1, приходит 1, в колонки не разложено: -1 ETH → 0x4444…4444 (call), +0.1 ETH ← 0x4444…4444 (internal)
-                8. Не понимаю: метод 0x12345678 неизвестен ни Etherscan, ни приложению
-                9. Понимаю: записано строкой Fee: комиссия в исходящих колонках, колонки комиссии пусты, чтобы не считать её дважды
+                1. Type: ContractCall (a contract call with no known meaning, method 0x12345678, name none)
+                2. Fee: network, 0.001 ETH
+                3. Yield withdrawal: none
+                4. Provider: Etherscan
+                5. call: present, internal: 1, token: 0
+                6. method 0x12345678, Etherscan: none
+                7. Unclear: legs: 1 out, 1 in, not put in the columns: -1 ETH → 0x4444…4444 (call), +0.1 ETH ← 0x4444…4444 (internal)
+                8. Unclear: method 0x12345678 is known neither to Etherscan nor to the app
+                9. Understood: written as a Fee row: the fee is in the outgoing columns, the fee columns are empty so it is not counted twice
             """.trimIndent(),
         )
     }
@@ -327,16 +327,16 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.incomingAmount).isEqualTo("1000")
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: Transfer (обычный перевод)
-                2. Комиссия: нет
-                3. Снятие из yield: нет
-                4. Провайдер: Etherscan
-                5. call: нет, internal: 0, token: 1
-                6. метода нет
-                7. Понимаю: строки call нет: подписал не наш адрес (чужая транзакция), комиссии у нас нет
-                8. Понимаю: поступление SPAM от 0x3333…3333
-                9. Предполагаю: перенос со своего адреса или дохода, решает отправитель
-                10. Предполагаю: токен SPAM, репутация Unsafe в Etherscan: возможен спам
+                1. Type: Transfer (a plain transfer)
+                2. Fee: none
+                3. Yield withdrawal: none
+                4. Provider: Etherscan
+                5. call: none, internal: 0, token: 1
+                6. no method
+                7. Understood: there is no call record: another address signed it (a foreign transaction), we paid no fee
+                8. Understood: SPAM is received from 0x3333…3333
+                9. Assumed: a move from your own address or an income, the sender decides
+                10. Assumed: token SPAM, reputation Unsafe in Etherscan: may be spam
             """.trimIndent(),
         )
     }
@@ -355,13 +355,13 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.incomingAsset).isEmpty()
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: Swap (уходит 1 ETH, приходит не определено)
-                2. Комиссия: сети, 0.004 ETH
-                3. Снятие из yield: нет
-                4. Провайдер: Etherscan
-                5. call: есть, internal: 0, token: 0
-                6. метод 0x12aa3caf, Etherscan: нет
-                7. Предполагаю: обмен виден одним активом: второй, вероятно, токен, которого нет в кошельке
+                1. Type: Swap (out 1 ETH, in unknown)
+                2. Fee: network, 0.004 ETH
+                3. Yield withdrawal: none
+                4. Provider: Etherscan
+                5. call: present, internal: 0, token: 0
+                6. method 0x12aa3caf, Etherscan: none
+                7. Assumed: only one asset of the swap is visible: the other is probably a token that is not in the wallet
             """.trimIndent(),
         )
     }
@@ -426,7 +426,7 @@ internal class BlockpitRowConverterTest {
         // Assert
         assertThat(actual.feeAsset).isEmpty()
         assertThat(actual.feeAmount).isEmpty()
-        assertThat(actual.comment.lines()[1]).isEqualTo("2. Комиссия: сети, 0 ETH")
+        assertThat(actual.comment.lines()[1]).isEqualTo("2. Fee: network, 0 ETH")
     }
 
     @Test
@@ -455,13 +455,13 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.feeAmount).isEmpty()
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: Approve (spender 0x1111…1111, токен 0xa0b8…eb48, лимит 5 USDC)
-                2. Комиссия: сети, 0.0005 ETH
-                3. Провайдер: Etherscan
-                4. call: есть, internal: 0, token: 0
-                5. метод 0x095ea7b3, Etherscan: approve
-                6. Понимаю: approve: активы не двигались, только комиссия
-                7. Понимаю: записано строкой Fee: комиссия в исходящих колонках, колонки комиссии пусты, чтобы не считать её дважды
+                1. Type: Approve (spender 0x1111…1111, token 0xa0b8…eb48, limit 5 USDC)
+                2. Fee: network, 0.0005 ETH
+                3. Provider: Etherscan
+                4. call: present, internal: 0, token: 0
+                5. method 0x095ea7b3, Etherscan: approve
+                6. Understood: approve: no assets moved, only the fee
+                7. Understood: written as a Fee row: the fee is in the outgoing columns, the fee columns are empty so it is not counted twice
             """.trimIndent(),
         )
     }
@@ -487,15 +487,15 @@ internal class BlockpitRowConverterTest {
         // Assert
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: ContractCall (вызов контракта без известного смысла, метод 0xdeadbeef, имя mint)
-                2. Комиссия: сети, 0.003 ETH
-                3. Снятие из yield: нет
-                4. Провайдер: Etherscan
-                5. call: есть, internal: 0, token: 0
-                6. метод 0xdeadbeef, Etherscan: mint
-                7. Предполагаю: вызов контракта без движения активов, только комиссия
-                8. Предполагаю: метод mint известен Etherscan, но приложению его смысл неизвестен: по ногам
-                9. Понимаю: записано строкой Fee: комиссия в исходящих колонках, колонки комиссии пусты, чтобы не считать её дважды
+                1. Type: ContractCall (a contract call with no known meaning, method 0xdeadbeef, name mint)
+                2. Fee: network, 0.003 ETH
+                3. Yield withdrawal: none
+                4. Provider: Etherscan
+                5. call: present, internal: 0, token: 0
+                6. method 0xdeadbeef, Etherscan: mint
+                7. Assumed: a contract call that moved no assets, only the fee
+                8. Assumed: method mint is known to Etherscan, but the app does not know what it does: told by the legs
+                9. Understood: written as a Fee row: the fee is in the outgoing columns, the fee columns are empty so it is not counted twice
             """.trimIndent(),
         )
     }
@@ -528,13 +528,13 @@ internal class BlockpitRowConverterTest {
                 feeAsset = "USDC",
                 feeAmount = "0.1",
                 comment = """
-                    1. Тип: Transfer (обычный перевод)
-                    2. Комиссия: газлесс, 0.1 USDC
-                    3. Снятие из yield: нет
-                    4. Провайдер: Etherscan
-                    5. call: нет, internal: 0, token: 2
-                    6. метод 0xf9b181bf, Etherscan: gaslessTransaction
-                    7. Понимаю: перевод токена USDC наружу
+                    1. Type: Transfer (a plain transfer)
+                    2. Fee: gasless, 0.1 USDC
+                    3. Yield withdrawal: none
+                    4. Provider: Etherscan
+                    5. call: none, internal: 0, token: 2
+                    6. method 0xf9b181bf, Etherscan: gaslessTransaction
+                    7. Understood: token USDC is transferred out
                 """.trimIndent(),
                 trxId = HASH,
                 address = ADDRESS,
@@ -564,12 +564,12 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.feeAmount).isEmpty()
         assertThat(actual.comment).isEqualTo(
             """
-                1. Тип: FeePayment (в транзакции видна только оплата комиссии)
-                2. Комиссия: газлесс, 0.5 USDC
-                3. Провайдер: Etherscan
-                4. call: нет, internal: 0, token: 1
-                5. метод 0xf9b181bf, Etherscan: нет
-                6. Понимаю: записано строкой Fee: комиссия в исходящих колонках, колонки комиссии пусты, чтобы не считать её дважды
+                1. Type: FeePayment (only the payment of the fee is visible in the transaction)
+                2. Fee: gasless, 0.5 USDC
+                3. Provider: Etherscan
+                4. call: none, internal: 0, token: 1
+                5. method 0xf9b181bf, Etherscan: none
+                6. Understood: written as a Fee row: the fee is in the outgoing columns, the fee columns are empty so it is not counted twice
             """.trimIndent(),
         )
     }
@@ -597,8 +597,8 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.incomingAmount).isEqualTo("3")
         assertThat(actual.feeAmount).isEqualTo("0.1")
         assertThat(actual.comment.lines().drop(6)).containsExactly(
-            "7. Понимаю: ног 3: -10 USDC → 0x1111…1111 (token), +3 DAI ← 0x3333…3333 (token), " +
-                "-0.1 USDC → 0xaf72…c8e5 (token, комиссия газлесс)",
+            "7. Understood: 3 legs: -10 USDC → 0x1111…1111 (token), +3 DAI ← 0x3333…3333 (token), -0.1 USDC → " +
+                "0xaf72…c8e5 (token, gasless fee)",
         )
     }
 
@@ -622,8 +622,8 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.outgoingAsset).isEqualTo("USDC")
         assertThat(actual.outgoingAmount).isEqualTo("10")
         assertThat(actual.feeAmount).isEqualTo("0.5")
-        assertThat(actual.comment).contains("Понимаю: ног 3:")
-        assertThat(actual.comment).doesNotContain("в колонки не разложено")
+        assertThat(actual.comment).contains("Understood: 3 legs:")
+        assertThat(actual.comment).doesNotContain("not put in the columns")
     }
 
     @Test
@@ -640,9 +640,9 @@ internal class BlockpitRowConverterTest {
         val actual = converted(tx, type, network("0.001"))
 
         // Assert
-        val remark = actual.comment.lines().first { "ног: уходит" in it }
+        val remark = actual.comment.lines().first { "legs: " in it }
         assertThat(remark).startsWith(
-            "7. Не понимаю: ног: уходит 5, приходит 4, в колонки не разложено: -1 A → 0x1111…1111 (token), ",
+            "7. Unclear: legs: 5 out, 4 in, not put in the columns: -1 A → 0x1111…1111 (token), ",
         )
         assertThat(remark).contains("+2 H ← 0x3333…3333 (token), …")
         assertThat(remark).doesNotContain("+2 I")
@@ -667,8 +667,8 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.incomingAsset).isEqualTo("USDC")
         assertThat(actual.incomingAmount).isEqualTo("2000")
         assertThat(actual.comment.lines().drop(6)).containsExactly(
-            "7. Понимаю: ног 3: -1 ETH → 0x4444…4444 (call), -0.2 ETH → 0x5555…5555 (internal), " +
-                "+2000 USDC ← 0x3333…3333 (token)",
+            "7. Understood: 3 legs: -1 ETH → 0x4444…4444 (call), -0.2 ETH → 0x5555…5555 (internal), +2000 USDC ← " +
+                "0x3333…3333 (token)",
         )
     }
 
@@ -720,10 +720,11 @@ internal class BlockpitRowConverterTest {
         assertThat(main.incomingAsset).isEmpty()
         assertThat(main.feeAmount).isEqualTo("0.001")
         assertThat(main.comment.lines().take(3)).containsExactly(
-            "1. Тип: Transfer со снятием из yield (обычный перевод, перед которым средства сняты из yield-модуля)",
-            "2. Комиссия: сети, 0.001 ETH",
-            "3. Снятие из yield: есть, 7.9 USDC (токен 0xa0b8…eb48, модуль 0x4545…4545), " +
-                "записано второй строкой Deposit",
+            "1. Type: Transfer with a withdrawal from yield (a plain transfer, the funds for it left the yield " +
+                "module first)",
+            "2. Fee: network, 0.001 ETH",
+            "3. Yield withdrawal: present, 7.9 USDC (token 0xa0b8…eb48, module 0x4545…4545), written as a second " +
+                "row, Deposit",
         ).inOrder()
         assertThat(withdrawal).isEqualTo(
             BlockpitRow(
@@ -737,14 +738,14 @@ internal class BlockpitRowConverterTest {
                 feeAsset = "",
                 feeAmount = "",
                 comment = """
-                    1. Тип: Yield.Withdraw, вторая строка транзакции (основная: Transfer): снятие из yield перед ней
-                    2. Комиссия: на основной строке с тем же Trx. ID
-                    3. Провайдер: Etherscan
-                    4. call: есть, internal: 0, token: 2
-                    5. метода нет
-                    6. Понимаю: вторая строка транзакции: вклад в yield записан как Withdrawal, поэтому снятие записано как Deposit
-                    7. Предполагаю: yield-модуль: актив уходит в протокол или возвращается, не продажа
-                    8. Предполагаю: в шаблоне Blockpit нет метки DeFi Transfer: после импорта заменить метку строки и ту же поставить на выходе
+                    1. Type: Yield.Withdraw, the second row of the transaction (the main one: Transfer): a withdrawal from yield before it
+                    2. Fee: on the main row with the same Trx. ID
+                    3. Provider: Etherscan
+                    4. call: present, internal: 0, token: 2
+                    5. no method
+                    6. Understood: the second row of the transaction: a deposit to yield is written as Withdrawal, so a withdrawal from it is written as Deposit
+                    7. Assumed: yield module: the asset goes to the protocol or comes back, not a sale
+                    8. Assumed: the Blockpit template has no DeFi Transfer label: after the import change the label of the row and set the same one on the way out
                 """.trimIndent(),
                 trxId = HASH,
                 address = ADDRESS,
@@ -779,7 +780,8 @@ internal class BlockpitRowConverterTest {
         assertThat(trade.incomingAsset).isEqualTo("DAI")
         assertThat(trade.incomingAmount).isEqualTo("3")
         assertThat(trade.comment.lines()[2]).isEqualTo(
-            "3. Снятие из yield: есть, 8 USDC (токен 0xa0b8…eb48, модуль 0x4545…4545), записано второй строкой Deposit",
+            "3. Yield withdrawal: present, 8 USDC (token 0xa0b8…eb48, module 0x4545…4545), written as a second row, " +
+                "Deposit",
         )
         assertThat(withdrawal.label).isEqualTo("Deposit")
         assertThat(withdrawal.incomingAsset).isEqualTo("USDC")
@@ -810,7 +812,7 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.outgoingAsset).isEqualTo("POL")
         assertThat(actual.outgoingAmount).isEqualTo("1")
         assertThat(actual.incomingAsset).isEmpty()
-        assertThat(actual.comment).doesNotContain("в колонки не разложено")
+        assertThat(actual.comment).doesNotContain("not put in the columns")
     }
 
     @Test
@@ -846,7 +848,7 @@ internal class BlockpitRowConverterTest {
         // Assert
         assertThat(actual.outgoingAsset).isEqualTo("USDC")
         assertThat(actual.outgoingAmount).isEqualTo("10")
-        assertThat(actual.comment).doesNotContain("подделку события")
+        assertThat(actual.comment).doesNotContain("spoofed event")
     }
 
     @Test
@@ -882,6 +884,58 @@ internal class BlockpitRowConverterTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CommentByBuildType {
+
+        @Test
+        fun `GIVEN the comment is disabled WHEN convert THEN only the Comment column of every row is empty`() {
+            // Arrange
+            val silentConverter = BlockpitRowConverter(coin, INTEGRATION_NAME, ADDRESS, isCommentEnabled = false)
+            val tx = tx(
+                call = call(to = RECIPIENT, value = "0", isOutgoing = true, fee = "0.001"),
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "8", isOutgoing = false, counterparty = MODULE),
+                    tokenTransfer(amount = "8", isOutgoing = true),
+                ),
+            )
+            val type = transferType(
+                amount = usdcAmount("8"),
+                isOutgoing = true,
+                counterparty = RECIPIENT,
+                yieldWithdrawal = yieldWithdrawType(USDC_CONTRACT, amount = usdcAmount("7.9"), moduleAddress = MODULE),
+            )
+            val commented = converter.convert(tx, type, network("0.001"))
+
+            // Act
+            val actual = silentConverter.convert(tx, type, network("0.001"))
+
+            // Assert
+            assertThat(actual).hasSize(2)
+            assertThat(actual).isEqualTo(commented.map { it.copy(comment = "") })
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a build type WHEN isCommentEnabledFor THEN only the builds for testing have the comment`(
+            model: BuildTypeModel,
+        ) {
+            // Act
+            val actual = BlockpitRowConverter.isCommentEnabledFor(model.buildType)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            BuildTypeModel(buildType = "debug", expected = true),
+            BuildTypeModel(buildType = "internal", expected = true),
+            BuildTypeModel(buildType = "mocked", expected = false),
+            BuildTypeModel(buildType = "external", expected = false),
+            BuildTypeModel(buildType = "release", expected = false),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Labels {
 
         @ParameterizedTest
@@ -905,7 +959,7 @@ internal class BlockpitRowConverterTest {
 
             // Assert
             assertThat(actual.label).isEqualTo("Withdrawal")
-            assertThat(actual.comment).contains("Предполагаю: в шаблоне Blockpit нет метки Stake Transfer")
+            assertThat(actual.comment).contains("Assumed: the Blockpit template has no Stake Transfer label")
             assertThat(actual.comment).doesNotContain("DeFi Transfer")
         }
 
@@ -923,7 +977,7 @@ internal class BlockpitRowConverterTest {
 
             // Assert
             assertThat(actual.label).isEqualTo("Withdrawal")
-            assertThat(actual.comment).contains("Предполагаю: в шаблоне Blockpit нет метки DeFi Transfer")
+            assertThat(actual.comment).contains("Assumed: the Blockpit template has no DeFi Transfer label")
             assertThat(actual.comment).doesNotContain("Stake Transfer")
         }
 
@@ -945,7 +999,8 @@ internal class BlockpitRowConverterTest {
             // Assert
             assertThat(actual.map(BlockpitRow::label)).containsExactly("Fee")
             assertThat(actual.single().comment.lines()[2]).isEqualTo(
-                "3. Снятие из yield: есть, 8 USDC (токен 0xa0b8…eb48, модуль 0x4545…4545), второй строкой не записано",
+                "3. Yield withdrawal: present, 8 USDC (token 0xa0b8…eb48, module 0x4545…4545), not written as a " +
+                    "second row",
             )
         }
 
@@ -1031,7 +1086,7 @@ internal class BlockpitRowConverterTest {
             val actual = converted(tx, type, network("0.001"))
 
             // Assert
-            assertThat(actual.comment).doesNotContain("Transfer в Blockpit")
+            assertThat(actual.comment).doesNotContain("the Blockpit template has no")
             assertThat(actual.comment).doesNotContain("Stake Transfer")
             assertThat(actual.comment).doesNotContain("DeFi Transfer")
         }
@@ -1161,6 +1216,8 @@ internal class BlockpitRowConverterTest {
             ),
         )
     }
+
+    data class BuildTypeModel(val buildType: String, val expected: Boolean)
 
     data class LabelModel(
         val tx: EtherscanTransaction,

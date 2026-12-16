@@ -59,13 +59,13 @@ internal class BlockpitCsvTest {
         @Test
         fun `GIVEN a row of plain cells WHEN toCsvLine THEN cells are joined with commas`() {
             // Arrange
-            val row = row(outgoingAsset = "ETH", outgoingAmount = "0.5", comment = "1. call: есть")
+            val row = row(outgoingAsset = "ETH", outgoingAmount = "0.5", comment = "1. call: present")
 
             // Act
             val actual = row.toCsvLine()
 
             // Assert
-            assertThat(actual).isEqualTo("02.06.2021 08:30:32,Tangem,,ETH,0.5,,,,,1. call: есть,0xhash,0xaddress")
+            assertThat(actual).isEqualTo("02.06.2021 08:30:32,Tangem,,ETH,0.5,,,,,1. call: present,0xhash,0xaddress")
         }
 
         @Test

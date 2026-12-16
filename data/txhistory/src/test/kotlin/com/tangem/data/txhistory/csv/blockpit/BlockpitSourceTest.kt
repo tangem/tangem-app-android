@@ -32,7 +32,7 @@ internal class BlockpitSourceTest {
 
         // Assert
         assertThat(actual).isEqualTo(
-            BlockpitSource(provider = "BlockBook", structureLine = "call: есть, internal: 0, token: 1"),
+            BlockpitSource(provider = "BlockBook", structureLine = "call: present, internal: 0, token: 1"),
         )
     }
 
@@ -53,9 +53,10 @@ internal class BlockpitSourceTest {
 
         // Assert
         assertThat(actual.provider).isEqualTo("BlockBook")
-        assertThat(actual.structureLine).isEqualTo("входов 1 (своих 1), выходов 2 (своих 1)")
+        assertThat(actual.structureLine).isEqualTo("inputs 1 (own 1), outputs 2 (own 1)")
         assertThat(actual.hasMethods).isFalse()
-        assertThat(actual.extraLines).containsExactly("поток адреса: входы 1, выходы 0.6999, комиссия сети 0.0001")
+        assertThat(actual.extraLines)
+            .containsExactly("flow of the address: inputs 1, outputs 0.6999, network fee 0.0001")
         assertThat(actual.remarks).containsExactly(
             BlockpitRemark(BlockpitCertainty.Assumed, BlockpitRemarkTexts.UTXO_FLOW_REMARK),
         )
@@ -117,12 +118,12 @@ internal class BlockpitSourceTest {
         val actual = source(transaction, TRON_ADDRESS)
 
         // Assert
-        assertThat(actual.structureLine).isEqualTo("call: есть, internal: 0, token: 0")
+        assertThat(actual.structureLine).isEqualTo("call: present, internal: 0, token: 0")
         assertThat(actual.hasMethods).isTrue()
         assertThat(actual.extraLines).containsExactly(
-            "контракт Tron VoteWitnessContract, операция vote",
-            "ресурсы Tron: bandwidth 283, energy нет, комиссия сети 0.271",
-            "голоса: TTmJPS…S1t8 → 160",
+            "Tron contract VoteWitnessContract, operation vote",
+            "Tron resources: bandwidth 283, energy none, network fee 0.271",
+            "votes: TTmJPS…S1t8 → 160",
         ).inOrder()
     }
 
@@ -141,7 +142,7 @@ internal class BlockpitSourceTest {
         val actual = source(transaction, TRON_ADDRESS)
 
         // Assert
-        assertThat(actual.extraLines).contains("суммы Tron: разморожено 2, награда за голоса 0.173534")
+        assertThat(actual.extraLines).contains("Tron amounts: unfrozen 2, reward for votes 0.173534")
     }
 
     @Test
@@ -151,7 +152,7 @@ internal class BlockpitSourceTest {
 
         // Assert
         assertThat(actual.provider).isEqualTo("Etherscan")
-        assertThat(actual.structureLine).isEqualTo("call: есть, internal: 0, token: 0")
+        assertThat(actual.structureLine).isEqualTo("call: present, internal: 0, token: 0")
     }
 
     private fun source(transaction: BlockBookTransaction, address: String): BlockpitSource =
