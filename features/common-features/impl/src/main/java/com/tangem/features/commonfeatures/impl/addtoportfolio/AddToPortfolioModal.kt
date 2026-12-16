@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +31,7 @@ import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.excludeExitingFromModalHeight
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -107,6 +109,9 @@ private fun AddToPortfolioModalContent(
     SideEffect { headerHazeState.blurEnabled = outerHazeState.blurEnabled }
     var headerHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
+    val scrollState = rememberScrollState()
+    // Token actions centre their header in a weighted slot, which collapses to zero inside a vertical scroll
+    val isFullHeightRoute = shownStack.active.configuration is AddToPortfolioRoutes.TokenActions
 
     Box {
         Column {
@@ -115,7 +120,7 @@ private fun AddToPortfolioModalContent(
                     .weight(weight = 1f, fill = false)
                     .hazeSourceTangem(state = headerHazeState)
                     .background(TangemTheme.colors3.bg.primary)
-                    .verticalScroll(rememberScrollState()),
+                    .then(if (isFullHeightRoute) Modifier else Modifier.verticalScroll(scrollState)),
             ) {
                 AnimatedContent(
                     targetState = shownStack,
@@ -126,8 +131,17 @@ private fun AddToPortfolioModalContent(
                     },
                     label = "AddToPortfolioModalRoute",
                 ) { animatedStack ->
-                    Box(modifier = Modifier.excludeExitingFromModalHeight(scope = this)) {
-                        RouteContent(stack = animatedStack, topPadding = headerHeight + 8.dp)
+                    val isFullHeight = animatedStack.active.configuration is AddToPortfolioRoutes.TokenActions
+                    Box(
+                        modifier = Modifier
+                            .excludeExitingFromModalHeight(scope = this)
+                            .then(if (isFullHeight) Modifier.modalHeightFromMeasure(isFullHeight = true) else Modifier),
+                    ) {
+                        RouteContent(
+                            stack = animatedStack,
+                            topPadding = if (isFullHeight) headerHeight else headerHeight + 8.dp,
+                            isFullHeight = isFullHeight,
+                        )
                     }
                 }
             }
@@ -160,17 +174,25 @@ private fun AddToPortfolioModalContent(
 }
 
 @Composable
-private fun RouteContent(stack: ChildStack<AddToPortfolioRoutes, ComposableContentComponent>, topPadding: Dp) {
+private fun RouteContent(
+    stack: ChildStack<AddToPortfolioRoutes, ComposableContentComponent>,
+    topPadding: Dp,
+    isFullHeight: Boolean,
+) {
     val spec = stack.active.configuration.uiSpec()
     val horizontalPadding = if (spec.shouldApplyHorizontalPadding) 16.dp else 0.dp
+    // Token actions end on their button's own 16dp spacer, so 8dp more keeps the 24dp the other steps leave
+    val bottomPadding = if (isFullHeight) 8.dp else 24.dp
 
     stack.active.instance.Content(
-        modifier = Modifier.padding(
-            start = horizontalPadding,
-            end = horizontalPadding,
-            top = topPadding,
-            bottom = 24.dp,
-        ),
+        modifier = Modifier
+            .then(if (isFullHeight) Modifier.fillMaxSize() else Modifier)
+            .padding(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = topPadding,
+                bottom = bottomPadding,
+            ),
     )
 }
 
