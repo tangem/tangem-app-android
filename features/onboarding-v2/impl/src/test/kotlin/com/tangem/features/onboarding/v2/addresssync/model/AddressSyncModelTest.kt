@@ -1540,7 +1540,17 @@ internal class AddressSyncModelTest {
             SyncCountsModel(
                 derivation = tapped(DerivationOutcome.DERIVED, isTangemPaySynced = false),
                 missingKeysAfter = listOf(0, 0),
-                expected = syncFinished(SyncFinished.Result.Failed, taps = 1, tokens = 5, isTangemPaySynced = false),
+                expected = syncFinished(SyncFinished.Result.Partial, taps = 1, tokens = 5, isTangemPaySynced = false),
+            ),
+            SyncCountsModel(
+                derivation = tapped(DerivationOutcome.NOTHING_MISSING, isTangemPaySynced = false),
+                missingKeysAfter = listOf(0, 0),
+                expected = syncFinished(SyncFinished.Result.Partial, taps = 1, tokens = 5, isTangemPaySynced = false),
+            ),
+            SyncCountsModel(
+                derivation = tapped(DerivationOutcome.NOTHING_DERIVED, isTangemPaySynced = false),
+                missingKeysAfter = listOf(3, 2),
+                expected = syncFinished(SyncFinished.Result.Failed, taps = 1, failedAccounts = 2, isTangemPaySynced = false),
             ),
             SyncCountsModel(
                 derivation = Either.Left(IllegalStateException()),

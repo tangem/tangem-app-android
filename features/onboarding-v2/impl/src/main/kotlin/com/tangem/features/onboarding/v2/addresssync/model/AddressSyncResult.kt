@@ -6,5 +6,7 @@ internal sealed interface AddressSyncResult {
 
     data object Cancelled : AddressSyncResult
 
+    data object TangemPayFailed : AddressSyncResult
+
     data class Failed(val errorCode: Int? = null) : AddressSyncResult
 }

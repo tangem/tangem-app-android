@@ -339,7 +339,7 @@ internal class AddressSyncModel @Inject constructor(
                     }
                     outcome.isTangemPaySynced == false -> {
                         showSyncFailed(message = "Unable to sync Tangem Pay")
-                        AddressSyncResult.Failed()
+                        AddressSyncResult.TangemPayFailed
                     }
                     else -> ensureLinked(outcome, attempt)
                 }
@@ -486,7 +486,7 @@ private fun syncFinishedEvent(
     val failedAccountsCount = missingKeysAfter.count { it > 0 }
     val eventResult = when {
         result is AddressSyncResult.Failed -> SyncFinished.Result.Failed
-        failedAccountsCount > 0 -> SyncFinished.Result.Partial
+        failedAccountsCount > 0 || result == AddressSyncResult.TangemPayFailed -> SyncFinished.Result.Partial
         else -> SyncFinished.Result.Success
     }
     return SyncFinished(
