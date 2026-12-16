@@ -16,6 +16,7 @@ import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.ToastMessage
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
@@ -48,10 +49,15 @@ import com.tangem.features.tangempay.ui.state.TangemPayAccountsBlockUM
 import com.tangem.features.tangempay.ui.state.TangemPayGroupUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
@@ -65,6 +71,7 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
     private val expandedAccountsHolder: MainExpandedAccountsHolder,
+    private val userWalletsListRepository: UserWalletsListRepository,
     private val onboardingRepository: OnboardingRepository,
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
@@ -83,34 +90,11 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     val paySupportSlotNavigation = SlotNavigation<PaySupportAddressComponent.Params>()
     val kycStatusSlotNavigation = SlotNavigation<TangemPayKycStatusComponent.Params>()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun state(userWalletId: UserWalletId): StateFlow<TangemPayAccountsBlockUM> = states.getOrPut(userWalletId) {
-        combine(
-            flow = singleAccountStatusListSupplier(userWalletId)
-                .map { accountList -> accountList.accountStatuses.toPayAccounts() }
-                .distinctUntilChanged(),
-            flow2 = expandedAccountsHolder.expandedAccounts(userWalletId),
-            transform = ::Pair,
-        )
-            .scan(EMPTY_STATE) { prevState, (payAccounts, expandedAccounts) ->
-                val payment = payAccounts.payment
-                    ?.let(TangemPayMainBlockConverter(tangemPayClickIntents = this)::convert)
-                    ?: prevState.payment
-                TangemPayAccountsBlockUM(
-                    group = groupState(
-                        paymentStatus = payAccounts.payment,
-                        moneyStatuses = payAccounts.money,
-                        payment = payment,
-                        expandedAccounts = expandedAccounts,
-                    ),
-                    payment = payment,
-                    moneyAccountCurrencies = payAccounts.money.toMainCurrencies(),
-                )
-            }
-            .stateIn(
-                scope = modelScope,
-                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-                initialValue = EMPTY_STATE,
-            )
+        isWalletExisting(userWalletId)
+            .flatMapLatest { isExisting -> if (isExisting) blockState(userWalletId) else emptyFlow() }
+            .stateIn(scope = modelScope, started = SharingStarted.Lazily, initialValue = EMPTY_STATE)
     }
 
     override fun openDetails(status: AccountStatus.Payment) {
@@ -189,6 +173,38 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
 
     override fun onBottomSheetShown() {
         params.callback.onBottomSheetShown()
+    }
+
+    private fun isWalletExisting(userWalletId: UserWalletId): Flow<Boolean> {
+        return userWalletsListRepository.userWallets
+            .filterNotNull()
+            .map { userWallets -> userWallets.any { it.walletId == userWalletId } }
+            .distinctUntilChanged()
+    }
+
+    private fun blockState(userWalletId: UserWalletId): Flow<TangemPayAccountsBlockUM> {
+        return combine(
+            flow = singleAccountStatusListSupplier(userWalletId)
+                .map { accountList -> accountList.accountStatuses.toPayAccounts() }
+                .distinctUntilChanged(),
+            flow2 = expandedAccountsHolder.expandedAccounts(userWalletId),
+            transform = ::Pair,
+        )
+            .scan(EMPTY_STATE) { prevState, (payAccounts, expandedAccounts) ->
+                val payment = payAccounts.payment
+                    ?.let(TangemPayMainBlockConverter(tangemPayClickIntents = this)::convert)
+                    ?: prevState.payment
+                TangemPayAccountsBlockUM(
+                    group = groupState(
+                        paymentStatus = payAccounts.payment,
+                        moneyStatuses = payAccounts.money,
+                        payment = payment,
+                        expandedAccounts = expandedAccounts,
+                    ),
+                    payment = payment,
+                    moneyAccountCurrencies = payAccounts.money.toMainCurrencies(),
+                )
+            }
     }
 
     private fun List<AccountStatus>.toPayAccounts(): PayAccounts = PayAccounts(
@@ -279,8 +295,6 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     )
 
     private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
-
         val EMPTY_STATE = TangemPayAccountsBlockUM(
             group = TangemPayGroupUM.Hidden,
             payment = TangemPayMainUM.Empty,

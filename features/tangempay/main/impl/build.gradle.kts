@@ -23,6 +23,7 @@ dependencies {
 
     /** Domain */
     implementation(projects.domain.account.status)
+    implementation(projects.domain.common)
     implementation(projects.domain.feedback)
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
