@@ -27,7 +27,6 @@ import com.tangem.common.ui.markets.action.QuickActionUM
 import com.tangem.common.ui.markets.action.QuickActions
 import com.tangem.common.ui.tokenaction.TokenActionRow
 import com.tangem.core.ui.R
-import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH16
 import com.tangem.core.ui.components.SpacerH24
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
@@ -74,11 +73,7 @@ private fun CompactLayout(state: TokenActionsUM, modifier: Modifier = Modifier) 
 
 @Composable
 private fun FullLayout(state: TokenActionsUM, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .navigationBarsPadding(),
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -92,8 +87,8 @@ private fun FullLayout(state: TokenActionsUM, modifier: Modifier = Modifier) {
             )
         }
         RegionRestrictionBanner(state.regionRestriction)
-        QuickActionsList(state)
-        SpacerH24()
+        QuickActionsList(state = state, modifier = Modifier.padding(vertical = 8.dp))
+        SpacerH16()
         BottomActionButton(state.bottomActionText, state.onBottomActionClick)
     }
 }
@@ -156,42 +151,21 @@ private fun TokenHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 32.dp),
+            .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(40.dp),
     ) {
-        CurrencyIcon(
-            state = addedToken.iconState,
-            iconSize = 70.dp,
-            networkBadgeSize = 24.dp,
-        )
-
-        SpacerH(20.dp)
-
-        when (val fiat = addedToken.fiatAmountState) {
-            is TokenItemState.FiatAmountState.AnnotatedContent -> {
-                Text(
-                    text = fiat.text.orMaskWithStars(isBalanceHidden).resolveAnnotatedReference(),
-                    style = TangemTheme.typography2.titleRegular44,
-                    color = TangemTheme.colors3.text.primary,
-                )
-                SpacerH(8.dp)
-            }
-            else -> Unit
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            CurrencyIcon(
+                state = addedToken.iconState,
+                iconSize = 70.dp,
+                networkBadgeSize = 24.dp,
+            )
+            TokenAmounts(addedToken = addedToken, isBalanceHidden = isBalanceHidden)
         }
-
-        when (val cryptoAmount = addedToken.subtitle2State) {
-            is TokenItemState.Subtitle2State.TextContent -> {
-                Text(
-                    text = cryptoAmount.text.orMaskWithStars(isBalanceHidden),
-                    style = TangemTheme.typography2.bodyMedium16,
-                    color = TangemTheme.colors3.text.secondary,
-                )
-                SpacerH(8.dp)
-            }
-            else -> Unit
-        }
-
-        SpacerH(28.dp)
 
         when (portfolioBadge) {
             is PortfolioBadgeUM.None -> Unit
@@ -203,6 +177,37 @@ private fun TokenHeader(
                 name = portfolioBadge.name,
                 deviceIcon = portfolioBadge.deviceIcon,
             )
+        }
+    }
+}
+
+@Composable
+private fun TokenAmounts(addedToken: TokenItemState, isBalanceHidden: Boolean) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val fiat = addedToken.fiatAmountState
+        if (fiat is TokenItemState.FiatAmountState.AnnotatedContent) {
+            Text(
+                text = fiat.text.orMaskWithStars(isBalanceHidden).resolveAnnotatedReference(),
+                style = TangemTheme.typography2.titleRegular44,
+                color = TangemTheme.colors3.text.primary,
+            )
+        }
+
+        val cryptoAmount = addedToken.subtitle2State
+        if (cryptoAmount is TokenItemState.Subtitle2State.TextContent) {
+            Box(
+                modifier = Modifier.heightIn(min = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = cryptoAmount.text.orMaskWithStars(isBalanceHidden),
+                    style = TangemTheme.typography2.bodyMedium16,
+                    color = TangemTheme.colors3.text.secondary,
+                )
+            }
         }
     }
 }
