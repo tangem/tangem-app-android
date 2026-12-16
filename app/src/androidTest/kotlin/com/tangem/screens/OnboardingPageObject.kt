@@ -1,6 +1,7 @@
 package com.tangem.screens
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.hasClickAction as withClickAction
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseButtonTestTags
@@ -10,8 +11,9 @@ import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
+import androidx.compose.ui.test.hasText as withText
 
-class OnboardingPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
+class OnboardingPageObject(private val semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<OnboardingPageObject>(semanticsProvider = semanticsProvider) {
 
     val topBarBackButton: KNode = child {
@@ -31,12 +33,6 @@ class OnboardingPageObject(semanticsProvider: SemanticsNodeInteractionsProvider)
         useUnmergedTree = true
     }
 
-    val createWalletTopBarTitle: KNode = child {
-        hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(R.string.onboarding_create_wallet_header))
-        useUnmergedTree = true
-    }
-
     val createWalletTitle: KNode = child {
         hasTestTag(StoriesScreenTestTags.TITLE)
         hasText(getResourceString(R.string.onboarding_create_wallet_header))
@@ -46,18 +42,6 @@ class OnboardingPageObject(semanticsProvider: SemanticsNodeInteractionsProvider)
     val createWalletText: KNode = child {
         hasTestTag(StoriesScreenTestTags.TEXT)
         hasText(getResourceString(R.string.onboarding_create_wallet_body))
-        useUnmergedTree = true
-    }
-
-    val gettingStartedTobBarTitle: KNode = child {
-        hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(R.string.onboarding_getting_started))
-        useUnmergedTree = true
-    }
-
-    val creatingBackupTobBarTitle: KNode = child {
-        hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(R.string.onboarding_navbar_title_creating_backup))
         useUnmergedTree = true
     }
 
@@ -146,6 +130,17 @@ class OnboardingPageObject(semanticsProvider: SemanticsNodeInteractionsProvider)
         hasText(getResourceString(R.string.onboarding_button_skip_backup))
         useUnmergedTree = true
     }
+
+    val addressSyncFinishButton: KNode = child {
+        hasText(getResourceString(R.string.common_finish))
+        hasClickAction()
+    }
+
+    // Raw poll on purpose: a Kakao check on a missing node waits out the flaky-safety retry on every scan.
+    fun isAddressSyncFinishButtonShown(): Boolean =
+        semanticsProvider.onAllNodes(withText(getResourceString(R.string.common_finish)).and(withClickAction()))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
 }
 
 internal fun BaseTestCase.onOnboardingScreen(function: OnboardingPageObject.() -> Unit) =

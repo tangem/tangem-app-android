@@ -43,7 +43,7 @@ class TangemPayVirtualAccountMxnTest : BaseTestCase() {
     @DisplayName("Tangem Pay: the payment account bank details have no MXN tab and show the minimum deposit")
     @Test
     fun paymentAccountBankDetailsHaveNoMxnTabTest() {
-        val twoAccountsLabel = getQuantityString(CoreResR.plurals.tangempay_main_group_subtitle, 2, 2)
+        val threeAccountsLabel = getQuantityString(CoreResR.plurals.tangempay_main_group_subtitle, 3, 3)
 
         setupHooks().run {
             step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {
@@ -67,7 +67,7 @@ class TangemPayVirtualAccountMxnTest : BaseTestCase() {
             val credentialsRequestsBefore = countTangemPayBankCredentialsRequests()
             val railsBefore = findTangemPayBankCredentialsRails()
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Click on Tangem Pay card row") { clickTangemPayTileUntilPaymentAccountOpens() }
             step("Open 'Add funds' sheet") { openTangemPayAddFunds() }
             step("Assert 'From a bank account' description mentions ACH only") {

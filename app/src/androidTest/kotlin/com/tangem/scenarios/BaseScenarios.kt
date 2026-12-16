@@ -4,8 +4,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.MainScreenTestTags
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
@@ -281,11 +279,11 @@ fun BaseTestCase.openWalletConnectScreen() {
 
 @OptIn(ExperimentalTestApi::class)
 fun BaseTestCase.finishAddressSyncIfShown(or_: SemanticsMatcher) {
-    step("Finish address sync onboarding if its success screen is shown") {
+    step("Click on 'Finish' button if address sync success screen is displayed") {
         val finishText = getResourceString(CommonR.string.common_finish)
         composeTestRule.waitUntilAtLeastOneExists(hasText(finishText) or or_, timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG)
-        if (composeTestRule.onAllNodes(hasText(finishText)).fetchSemanticsNodes().isNotEmpty()) {
-            composeTestRule.onNodeWithText(finishText).performClick()
+        onOnboardingScreen {
+            if (isAddressSyncFinishButtonShown()) addressSyncFinishButton.performClick()
         }
     }
 }

@@ -491,8 +491,15 @@ fun BaseTestCase.chooseIdenticalReceiveToken(tokenName: String, receiveAccountNa
     step("Click on 'Choose token' button") {
         onSwapTokenScreen { chooseTokenButton.performClick() }
     }
-    step("Expand account '$receiveAccountName' in receive selector") {
-        onSwapSelectTokenScreen { tokenWithName(receiveAccountName).performClick() }
+    step("Expand account '$receiveAccountName' in receive selector unless '$tokenName' is displayed") {
+        awaitSuccess {
+            onSwapSelectTokenScreen {
+                if (!tokenWithName(tokenName).isDisplayedSafely()) tokenWithName(receiveAccountName).assertIsDisplayed()
+            }
+        }
+        var isTokenShown = false
+        onSwapSelectTokenScreen { isTokenShown = tokenWithName(tokenName).isDisplayedSafely() }
+        if (!isTokenShown) onSwapSelectTokenScreen { tokenWithName(receiveAccountName).performClick() }
         awaitSuccess { onSwapSelectTokenScreen { tokenWithName(tokenName).assertIsDisplayed() } }
     }
     step("Click on token with name '$tokenName'") {

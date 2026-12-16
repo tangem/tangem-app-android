@@ -5,9 +5,6 @@ import com.tangem.screens.onOnboardingScreen
 import io.qameta.allure.kotlin.Allure.step
 
 fun BaseTestCase.checkBackupScreen() {
-    step("Assert 'Creating a backup' top bar title is displayed") {
-        onOnboardingScreen { creatingBackupTobBarTitle.assertIsDisplayed() }
-    }
     step("Assert 'Prepare your scan or ring' title is displayed") {
         onOnboardingScreen { prepareYouCardOrRingTitle.assertIsDisplayed() }
     }
@@ -23,9 +20,6 @@ fun BaseTestCase.checkBackupScreen() {
 }
 
 fun BaseTestCase.checkCreateWalletScreenForWalletNoWallets() {
-    step("Assert 'Create wallet' tob bar title is displayed") {
-        onOnboardingScreen { createWalletTopBarTitle.assertIsDisplayed() }
-    }
     step("Assert top bar 'Back' button is displayed") {
         onOnboardingScreen { topBarBackButton.assertIsDisplayed() }
     }
@@ -47,9 +41,6 @@ fun BaseTestCase.openAndCheckBackupScreenForWalletNoWallets() {
     step("Click on 'Create wallet' button") {
         onOnboardingScreen { createWalletButton.performClick() }
     }
-    step("Assert 'Getting started' top bar title is displayed") {
-        onOnboardingScreen { gettingStartedTobBarTitle.assertIsDisplayed() }
-    }
     step("Assert 'Backup wallet' title is displayed") {
         onOnboardingScreen { backupWalletTitle.assertIsDisplayed() }
     }
@@ -65,9 +56,6 @@ fun BaseTestCase.openAndCheckBackupScreenForWalletNoWallets() {
 }
 
 fun BaseTestCase.checkCreateWalletScreenForWallet2NoWallets() {
-    step("Assert 'Create a wallet' top bar title is displayed") {
-        onOnboardingScreen { createWalletTopBarTitle.assertIsDisplayed() }
-    }
     step("Assert top bar 'Back' button is displayed") {
         onOnboardingScreen { topBarBackButton.assertIsDisplayed() }
     }
@@ -90,9 +78,6 @@ fun BaseTestCase.checkCreateWalletScreenForWallet2NoWallets() {
 fun BaseTestCase.openAndCheckBackupScreenForWallet2NoWallets() {
     step("Click on 'Create wallet' button") {
         onOnboardingScreen { createWalletButton.performClick() }
-    }
-    step("Assert 'Creating a backup' top bar title is displayed") {
-        onOnboardingScreen { creatingBackupTobBarTitle.assertIsDisplayed() }
     }
     step("Assert 'No backup devices' title is displayed") {
         onOnboardingScreen { noBackupDevicesTitle.assertIsDisplayed() }

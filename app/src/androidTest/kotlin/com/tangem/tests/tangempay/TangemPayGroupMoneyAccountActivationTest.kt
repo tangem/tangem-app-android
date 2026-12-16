@@ -37,7 +37,7 @@ class TangemPayGroupMoneyAccountActivationTest : BaseTestCase() {
     private val accountIssuingState = "AccountIssuing"
 
     private val moneyAccountName = getResourceString(CoreResR.string.money_account_main_name)
-    private val twoAccountsLabel = getQuantityString(CoreResR.plurals.tangempay_main_group_subtitle, 2, 2)
+    private val threeAccountsLabel = getQuantityString(CoreResR.plurals.tangempay_main_group_subtitle, 3, 3)
 
     @AllureId("14112")
     @DisplayName("Pay group: Details on a not-started USD account opens the consent dialog")
@@ -51,7 +51,7 @@ class TangemPayGroupMoneyAccountActivationTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountNotStartedState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Click on 'Details' button") { onTangemPayGroup { moneyAccountDetailsButton.performClick() } }
             step("Assert consent dialog title '$moneyAccountName' is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
@@ -90,7 +90,7 @@ class TangemPayGroupMoneyAccountActivationTest : BaseTestCase() {
             step("Open 'Main' screen of the wallet with Tangem Pay") {
                 openMainWithMoneyAccountWallet(accessCode = TANGEM_PAY_ACCESS_CODE)
             }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Click on 'Details' button") { onTangemPayGroup { moneyAccountDetailsButton.performClick() } }
             step("Assert 'Activate' button is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) { onMoneyAccountActivationSheet { activateButton.assertIsDisplayed() } }
@@ -129,7 +129,7 @@ class TangemPayGroupMoneyAccountActivationTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountNotStartedState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Click on 'Details' button") { onTangemPayGroup { moneyAccountDetailsButton.performClick() } }
             step("Assert 'Later' button is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) { onMoneyAccountActivationSheet { laterButton.assertIsDisplayed() } }
@@ -170,7 +170,7 @@ class TangemPayGroupMoneyAccountActivationTest : BaseTestCase() {
             step("Open 'Main' screen of the wallet with Tangem Pay") {
                 openMainWithMoneyAccountWallet(accessCode = TANGEM_PAY_ACCESS_CODE)
             }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Click on 'Details' button") { onTangemPayGroup { moneyAccountDetailsButton.performClick() } }
             step("Assert 'Activate' button is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) { onMoneyAccountActivationSheet { activateButton.assertIsDisplayed() } }

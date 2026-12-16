@@ -51,6 +51,10 @@ class TangemPayGroupPageObject(private val semanticsProvider: SemanticsNodeInter
         hasTestTag(MoneyAccountTestTags.MAIN_ROW)
     }
 
+    val eurAccountRow: KNode = child {
+        hasTestTag(MoneyAccountTestTags.MAIN_ROW_EUR)
+    }
+
     fun moneyAccountRowWithText(text: String, substring: Boolean = false): KNode = child {
         hasTestTag(MoneyAccountTestTags.MAIN_ROW)
         hasText(text = text, substring = substring)

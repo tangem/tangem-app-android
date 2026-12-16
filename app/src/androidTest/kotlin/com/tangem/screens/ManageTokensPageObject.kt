@@ -1,21 +1,22 @@
 package com.tangem.screens
 
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.BaseSearchBarTestTags
 import com.tangem.core.ui.test.ManageTokensScreenTestTags
 import com.tangem.core.ui.test.SearchBarTestTags
-import com.tangem.core.ui.test.SwitchTestTags
-import com.tangem.core.ui.test.TopAppBarTestTags
+import com.tangem.core.ui.test.TopNavigationTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
+import androidx.compose.ui.test.hasContentDescription as withContentDescription
 import androidx.compose.ui.test.hasTestTag as withTestTag
+import androidx.compose.ui.test.isToggleable as withToggleable
 import androidx.compose.ui.test.hasText as withText
 import androidx.compose.ui.test.hasAnySibling as withAnySibling
-import androidx.compose.ui.test.hasAnyDescendant as withAnyDescendant
 import androidx.compose.ui.test.hasAnyAncestor as withAnyAncestor
 import com.tangem.core.res.R as CoreResR
 
@@ -23,12 +24,12 @@ class ManageTokensPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
     ComposeScreen<ManageTokensPageObject>(semanticsProvider = semanticsProvider) {
 
     val topAppBarBackButton: KNode = child {
-        hasTestTag(TopAppBarTestTags.CLOSE_BUTTON)
+        hasTestTag(TopNavigationTestTags.CLOSE_BUTTON)
     }
 
     val topAppBarTitle: KNode = child {
-        hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(com.tangem.core.res.R.string.add_tokens_title))
+        hasTestTag(TopNavigationTestTags.TITLE)
+        hasText(getResourceString(CoreResR.string.main_manage_tokens))
         useUnmergedTree = true
     }
 
@@ -41,7 +42,8 @@ class ManageTokensPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
     }
 
     val addCustomTokenButton: KNode = child {
-        hasTestTag(TopAppBarTestTags.MORE_BUTTON)
+        hasText(getResourceString(CoreResR.string.add_custom_token_title))
+        hasClickAction()
     }
 
     fun tokenItem(tokenName: String): KNode = child {
@@ -53,20 +55,15 @@ class ManageTokensPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
         useUnmergedTree = true
         addSemanticsMatcher(
             withText(standard).and(
-                withAnyAncestor(
-                    withTestTag(ManageTokensScreenTestTags.NETWORK_NAME)
-                        .and(withAnyDescendant(withText(networkName, ignoreCase = true))),
-                ),
+                withAnySibling(networkNameMatcher(networkName))
+                    .or(withAnyAncestor(withAnySibling(networkNameMatcher(networkName)))),
             ),
         )
     }
 
     fun networkName(networkName: String): KNode = child {
         useUnmergedTree = true
-        addSemanticsMatcher(
-            withTestTag(ManageTokensScreenTestTags.NETWORK_NAME)
-                .and(withAnyDescendant(withText(networkName))),
-        )
+        addSemanticsMatcher(networkNameMatcher(networkName))
     }
 
     val contractAddressCopiedMessage: KNode = child {
@@ -75,17 +72,7 @@ class ManageTokensPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
 
     fun networkSwitch(networkName: String): KNode = child {
         useUnmergedTree = true
-        addSemanticsMatcher(
-            withTestTag(SwitchTestTags.SWITCH)
-                .and(
-                    withAnyAncestor(
-                        withAnySibling(
-                            withTestTag(ManageTokensScreenTestTags.NETWORK_NAME)
-                                .and(withAnyDescendant(withText(networkName)))
-                        )
-                    )
-                )
-        )
+        addSemanticsMatcher(withToggleable().and(withContentDescription(networkName, ignoreCase = true)))
     }
 
     val saveButton: KNode = child {
@@ -97,3 +84,6 @@ class ManageTokensPageObject(semanticsProvider: SemanticsNodeInteractionsProvide
 
 internal fun BaseTestCase.onManageTokensScreen(function: ManageTokensPageObject.() -> Unit) =
     onComposeScreen(composeTestRule, function)
+
+private fun networkNameMatcher(networkName: String): SemanticsMatcher =
+    withTestTag(ManageTokensScreenTestTags.NETWORK_NAME).and(withText(networkName, ignoreCase = true))

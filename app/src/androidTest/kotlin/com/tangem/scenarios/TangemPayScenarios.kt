@@ -938,9 +938,16 @@ fun BaseTestCase.openWithdrawSourceTokenSelector() {
     step("Click on the source token in the 'From' block") {
         onSwapTokenScreen { swapSelectTokenIcon.clickWithAssertion() }
     }
-    step("Click on the '$PAY_ACCOUNT_ROW_NAME' account") {
+    step("Assert '$PAY_ACCOUNT_ROW_NAME' account is displayed") {
         awaitSuccess { onSwapSelectTokenScreen { tokenWithName(PAY_ACCOUNT_ROW_NAME).assertIsDisplayed() } }
-        onSwapSelectTokenScreen { tokenWithName(PAY_ACCOUNT_ROW_NAME).performClick() }
+    }
+    var isExpanded = false
+    onSwapSelectTokenScreen { isExpanded = isAccountExpanded(PAY_ACCOUNT_ROW_NAME) }
+    // The selector opens the account expanded when the 'Pay' group on Main was expanded before.
+    if (!isExpanded) {
+        step("Click on the '$PAY_ACCOUNT_ROW_NAME' account") {
+            onSwapSelectTokenScreen { tokenWithName(PAY_ACCOUNT_ROW_NAME).performClick() }
+        }
     }
 }
 

@@ -16,6 +16,7 @@ import com.tangem.common.extensions.hasLazyListItemPosition
 import com.tangem.common.utils.LazyListItemNode
 import com.tangem.core.ui.test.*
 import com.tangem.core.ui.utils.LazyListItemPositionSemantics
+import com.tangem.screens.tangempay.expandTangemPayGroupIfCollapsed
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
@@ -254,6 +255,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     }
 
     fun clickOnScreenTangemPayTile() {
+        semanticsProvider.expandTangemPayGroupIfCollapsed()
         checkNotNull(onScreenPageChild(withTestTag(TangemPayTestTags.MAIN_SCREEN_TILE))) {
             "Tangem Pay tile is not on the on-screen wallet page"
         }.performClick()

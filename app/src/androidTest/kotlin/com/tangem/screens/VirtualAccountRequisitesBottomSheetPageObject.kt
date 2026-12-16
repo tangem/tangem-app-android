@@ -57,6 +57,16 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
         useUnmergedTree = true
     }
 
+    val loadErrorMessage: KNode = child {
+        hasText(getResourceString(CoreResR.string.tangempay_va_banking_details_error_title))
+        useUnmergedTree = true
+    }
+
+    val reloadButton: KNode = child {
+        hasContentDescription(getResourceString(CoreResR.string.warning_button_refresh))
+        hasClickAction()
+    }
+
     val swiftWarning: KNode = child {
         hasText(getResourceString(CoreResR.string.tangempay_bank_transfer_swift_warning))
         useUnmergedTree = true

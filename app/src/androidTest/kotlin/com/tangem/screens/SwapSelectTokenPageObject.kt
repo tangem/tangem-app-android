@@ -13,7 +13,7 @@ import androidx.compose.ui.test.hasAnyDescendant as withAnyDescendant
 import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
 
-class SwapSelectTokenPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
+class SwapSelectTokenPageObject(private val semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<SwapSelectTokenPageObject>(semanticsProvider = semanticsProvider) {
 
     val title: KNode = child {
@@ -108,6 +108,14 @@ class SwapSelectTokenPageObject(semanticsProvider: SemanticsNodeInteractionsProv
         addSemanticsMatcher(tokenTitle or accountRow)
         useUnmergedTree = true
     }
+
+    // An instant check on purpose: a collapsed account composes no token rows, and a KNode check would wait them out.
+    fun isAccountExpanded(accountName: String): Boolean = semanticsProvider.onAllNodes(
+        matcher = withTestTag(BuyTokenScreenTestTags.LAZY_LIST_ITEM) and
+            withAnyDescendant(withTestTag(TokenElementsTestTags.TOKEN_TITLE)) and
+            !withAnyDescendant(withText(accountName)),
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
     /**
      * Picks a token row by name **and** network.

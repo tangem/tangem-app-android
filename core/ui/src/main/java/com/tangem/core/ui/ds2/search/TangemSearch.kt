@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.test.BaseSearchBarTestTags
+import com.tangem.core.ui.test.SearchBarTestTags
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -268,7 +269,9 @@ private fun QueryTextField(
 @Composable
 private fun ClearButton(onClick: () -> Unit) {
     TangemButton(
-        modifier = Modifier.padding(end = 4.dp),
+        modifier = Modifier
+            .padding(end = 4.dp)
+            .testTag(SearchBarTestTags.CLEAR_BUTTON),
         size = TangemButton.Size.X9,
         variant = TangemButton.Variant.Ghost,
         iconStart = TangemIconUM.Icon(Icons.ic_cross_circle_20_filled),
