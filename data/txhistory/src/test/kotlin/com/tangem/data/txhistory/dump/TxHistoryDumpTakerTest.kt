@@ -101,6 +101,21 @@ internal class TxHistoryDumpTakerTest {
     }
 
     @Test
+    fun `GIVEN the one account of a single-currency wallet WHEN take THEN its coin is dumped`() {
+        // Arrange
+        val bitcoin = DumpFixtures.coin(Blockchain.Bitcoin)
+        val accountList = AccountList.empty(userWalletId = userWalletId, cryptoCurrencies = listOf(bitcoin))
+
+        // Act
+        val actual = taker.take(accountList)
+
+        // Assert
+        assertThat(actual.networks).containsExactly(
+            DumpedNetwork(bitcoin.network, listOf(DumpFixtures.dumpedAddress(bitcoin))),
+        )
+    }
+
+    @Test
     fun `GIVEN a joint account WHEN take THEN its networks are left out`() {
         // Arrange
         val joint = MockAccounts.createJointAccount(userWalletId = userWalletId, cryptoCurrencies = listOf(polygon))

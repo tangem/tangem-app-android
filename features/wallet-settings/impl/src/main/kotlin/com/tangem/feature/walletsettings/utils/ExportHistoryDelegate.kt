@@ -4,11 +4,9 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.share.ShareManager
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
 import com.tangem.domain.txhistory.models.CsvExportSource
-import com.tangem.domain.wallets.extension.isAccountsSupported
 import com.tangem.feature.walletsettings.analytics.ExportHistoryAnalyticsEvent
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM
@@ -34,9 +32,9 @@ internal class ExportHistoryDelegate @Inject constructor(
 
     private val userWalletId = paramsContainer.require<WalletSettingsComponent.Params>().userWalletId
 
-    /** `null` while the export is off or the wallet has no accounts to export */
-    fun exportItemFlow(wallet: UserWallet): Flow<WalletSettingsItemUM.ExportHistory?> {
-        if (!txHistoryFeatureToggles.isCsvExportEnabled || !wallet.isAccountsSupported) return flowOf(null)
+    /** `null` while the export is off. Any wallet can be exported: a single-currency one has an account as well */
+    fun exportItemFlow(): Flow<WalletSettingsItemUM.ExportHistory?> {
+        if (!txHistoryFeatureToggles.isCsvExportEnabled) return flowOf(null)
 
         return csvHistoryLoadManager.state.map { loadState ->
             itemBuilder.build(

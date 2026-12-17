@@ -309,6 +309,23 @@ internal class BlockpitRowConverterTest {
     }
 
     @Test
+    fun `GIVEN a swap with one side the explorer calls another way WHEN convert THEN the asset has the app's name`() {
+        // Arrange
+        val tx = tx(
+            call = call(to = ROUTER, value = "0", fee = "0.001"),
+            tokenTransfers = listOf(tokenTransfer(amount = "1", isOutgoing = true, symbol = "USDt")),
+        )
+        val type = TxType.Swap(from = usdcAmount("1", symbol = "USDT"), to = null)
+
+        // Act
+        val actual = converter.convert(tx, type, network("0.001"), symbolOf = { "USDT" }).single()
+
+        // Assert
+        assertThat(actual.outgoingAsset).isEqualTo("USDT")
+        assertThat(actual.outgoingAmount).isEqualTo("1")
+    }
+
+    @Test
     fun `GIVEN an unsafe token received WHEN convert THEN it is written as received with a spam remark`() {
         // Arrange
         val tx = tx(

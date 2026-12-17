@@ -175,7 +175,7 @@ internal class WalletSettingsModel @Inject constructor(
             ),
             flow4 = isWalletBackedUpUseCase.flow(wallet),
             flow5 = isSocialWalletFlow(wallet),
-            flow6 = exportHistoryDelegate.exportItemFlow(wallet),
+            flow6 = exportHistoryDelegate.exportItemFlow(),
         ) { nftEnabled, cardItem, accountList, isWalletBackedUp, isSocialWallet, exportHistoryItem ->
             state.update { value ->
                 value.copy(

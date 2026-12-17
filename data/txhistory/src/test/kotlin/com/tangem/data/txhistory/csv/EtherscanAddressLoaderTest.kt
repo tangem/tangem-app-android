@@ -74,15 +74,22 @@ internal class EtherscanAddressLoaderTest {
     }
 
     @Test
-    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin and wallet`() {
+    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin wallet and tokens`() {
         // Act
-        val created = createLoader(from = null)
+        val usdc = DumpFixtures.token(network = network, contractAddress = USDC, symbol = "USDC", decimals = 6)
+        val created = createLoader(from = null, tokens = listOf(usdc))
 
         // Assert
         assertThat(created.txTypeDetector).isSameInstanceAs(txTypeDetector)
         verify(exactly = 1) {
             txTypeDetectorFactory.create(
-                TxTypeContext(address = ADDRESS, coin = coin, userWalletId = USER_WALLET_ID, scope = detectorScope),
+                TxTypeContext(
+                    address = ADDRESS,
+                    coin = coin,
+                    userWalletId = USER_WALLET_ID,
+                    scope = detectorScope,
+                    tokens = listOf(usdc),
+                ),
             )
         }
     }
@@ -322,7 +329,16 @@ internal class EtherscanAddressLoaderTest {
             val storedPage = EtherscanTransactionsPage(transactions = emptyList(), nextCursor = null)
             val cursor = EtherscanHistoryCursor(toBlock = 500L)
             coEvery {
-                blockpitCsvWriter.append(file, coin, 1_000L, INTEGRATION_NAME, ADDRESS, any(), capture(readPage))
+                blockpitCsvWriter.append(
+                    file = file,
+                    coin = coin,
+                    fromSeconds = 1_000L,
+                    integrationName = INTEGRATION_NAME,
+                    address = ADDRESS,
+                    detectType = any(),
+                    symbolOf = any(),
+                    readPage = capture(readPage),
+                )
             } returns Unit
             coEvery { repository.getTransactionsPage(any(), cursor, any()) } returns storedPage
 
@@ -350,22 +366,41 @@ internal class EtherscanAddressLoaderTest {
     fun `GIVEN no period WHEN writeBlockpitCsv THEN the writer gets no period start`() = runTest {
         // Arrange
         val file = File("report.csv")
-        coEvery { blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any()) } returns Unit
+        coEvery {
+            blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any(), any())
+        } returns Unit
 
         // Act
         loader.writeBlockpitCsv(file, WALLET_NAME)
 
         // Assert
         coVerify(exactly = 1) {
-            blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any())
+            blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any(), any())
         }
+    }
+
+    @Test
+    fun `GIVEN a token the app knows WHEN writeBlockpitCsv THEN the writer names it as the detector does`() = runTest {
+        // Arrange
+        val symbolOf = slot<(String) -> String?>()
+        coEvery {
+            blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), capture(symbolOf), any())
+        } returns Unit
+        every { txTypeDetector.symbolOf(USDC) } returns "USDC"
+
+        // Act
+        loader.writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+        val actual = symbolOf.captured(USDC)
+
+        // Assert
+        assertThat(actual).isEqualTo("USDC")
     }
 
     @Test
     fun `GIVEN tokens of the user WHEN writeBlockpitCsv THEN they vouch for the token of a gasless fee`() = runTest {
         // Arrange
         val usdc = DumpFixtures.token(network = network, contractAddress = USDC, symbol = "USDC", decimals = 6)
-        coEvery { blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), any()) } returns Unit
+        coEvery { blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), any(), any()) } returns Unit
 
         // Act
         createLoader(from = null, tokens = listOf(usdc)).writeBlockpitCsv(File("report.csv"), WALLET_NAME)

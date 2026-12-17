@@ -54,6 +54,37 @@ internal class BlockpitInfoBlockBookTest {
         }
 
         @Test
+        fun `GIVEN a token the app knows WHEN of THEN the app's name goes before the one of the provider`() {
+            // Arrange
+            val transaction = tokenSent(symbol = "USDt")
+
+            // Act
+            val known = BlockpitInfo.of(transaction, ETH_ADDRESS, ethereum) { "USDT" }
+            val unknown = BlockpitInfo.of(transaction, ETH_ADDRESS, ethereum) { null }
+            val unnamed = BlockpitInfo.of(transaction, ETH_ADDRESS, ethereum) { " " }
+
+            // Assert
+            assertThat(known.movements.last().asset).isEqualTo("USDT")
+            assertThat(unknown.movements.last().asset).isEqualTo("USDt")
+            assertThat(unnamed.movements.last().asset).isEqualTo("USDt")
+        }
+
+        private fun tokenSent(symbol: String) = BlockBookModelFixtures.transaction(
+            inputs = listOf(BlockBookModelFixtures.input(ETH_ADDRESS)),
+            outputs = listOf(BlockBookModelFixtures.output(ETH_OTHER, value = "0")),
+            tokenTransfers = listOf(
+                BlockBookModelFixtures.tokenTransfer(
+                    from = ETH_ADDRESS,
+                    to = ETH_OTHER,
+                    amount = "1",
+                    address = ETH_ADDRESS,
+                    symbol = symbol,
+                ),
+            ),
+            call = BlockBookModelFixtures.call(),
+        )
+
+        @Test
         fun `GIVEN coin received WHEN of THEN the coin comes from the sender`() {
             // Arrange
             val transaction = BlockBookModelFixtures.transaction(

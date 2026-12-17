@@ -68,7 +68,13 @@ internal class SolanaAddressLoader @AssistedInject constructor(
      * with the loader and lives as long as the loader's [scope].
      */
     internal val txTypeDetector: TxTypeDetector = txTypeDetectorFactory.create(
-        TxTypeContext(address = address, coin = dumped.coin, userWalletId = userWalletId, scope = scope),
+        TxTypeContext(
+            address = address,
+            coin = dumped.coin,
+            userWalletId = userWalletId,
+            scope = scope,
+            tokens = dumped.tokens,
+        ),
     )
 
     override suspend fun load() {
@@ -97,7 +103,6 @@ internal class SolanaAddressLoader @AssistedInject constructor(
             integrationName = BlockpitIntegrationName.of(walletName, dumped.accountName, dumped.network.name),
             address = address,
         )
-        val ownSymbols = dumped.tokens.associate { it.contractAddress to it.symbol }
 
         blockpitCsvWriter.appendRows(
             file = file,
@@ -109,7 +114,7 @@ internal class SolanaAddressLoader @AssistedInject constructor(
                     tx = transaction,
                     address = address,
                     coin = dumped.coin,
-                    symbolOf = { mint -> ownSymbols[mint] ?: txTypeDetector.cachedSymbolOf(mint) },
+                    symbolOf = { mint -> txTypeDetector.symbolOf(mint, isCaseSensitive = true) },
                 )
 
                 rowConverter.convert(

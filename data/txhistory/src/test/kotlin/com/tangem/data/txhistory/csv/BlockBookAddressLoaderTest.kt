@@ -18,6 +18,7 @@ import com.tangem.data.txhistory.type.TxTypeContext
 import com.tangem.data.txhistory.type.TxTypeDetector
 import com.tangem.data.txhistory.type.coinAmount
 import com.tangem.data.txhistory.type.result
+import com.tangem.data.txhistory.type.tokenAmount
 import com.tangem.data.txhistory.type.transferType
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -26,6 +27,7 @@ import com.tangem.domain.txhistory.models.BlockBookHistoryQuery
 import com.tangem.domain.txhistory.models.BlockBookTransaction
 import com.tangem.domain.txhistory.models.BlockBookTransactionsPage
 import com.tangem.domain.txhistory.models.type.TxFeeType
+import com.tangem.domain.txhistory.models.type.TxType
 import com.tangem.domain.txhistory.models.BlockBookLoadState
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -63,6 +65,7 @@ internal class BlockBookAddressLoaderTest {
 
     private val coin = DumpFixtures.coin(Blockchain.Ethereum)
     private val network = coin.network
+    private val usdt = DumpFixtures.token(network, contractAddress = USDT, symbol = "USDT", decimals = 6)
     private val gaslessFees = GaslessFees(
         collectors = emptySet(),
         userTokens = emptySet(),
@@ -82,15 +85,21 @@ internal class BlockBookAddressLoaderTest {
     }
 
     @Test
-    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin and wallet`() {
+    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin wallet and tokens`() {
         // Act
-        val created = createLoader(from = null)
+        val created = createLoader(from = null, tokens = listOf(usdt))
 
         // Assert
         assertThat(created.txTypeDetector).isSameInstanceAs(txTypeDetector)
         verify(exactly = 1) {
             txTypeDetectorFactory.create(
-                TxTypeContext(address = ADDRESS, coin = coin, userWalletId = USER_WALLET_ID, scope = detectorScope),
+                TxTypeContext(
+                    address = ADDRESS,
+                    coin = coin,
+                    userWalletId = USER_WALLET_ID,
+                    scope = detectorScope,
+                    tokens = listOf(usdt),
+                ),
             )
         }
     }
@@ -422,6 +431,51 @@ internal class BlockBookAddressLoaderTest {
             ).inOrder()
         }
 
+    @Test
+    fun `GIVEN a swap with one side the provider calls another way WHEN its row is made THEN the asset has the app's name`() =
+        runTest {
+            // Arrange
+            val toRows = slot<suspend (BlockBookTransaction) -> List<BlockpitRow>>()
+            coEvery {
+                blockpitCsvWriter.appendRows<BlockBookTransaction, BlockBookHistoryCursor>(
+                    file = any(),
+                    fromSeconds = any(),
+                    timestampMillisOf = any(),
+                    toRows = capture(toRows),
+                    readPage = any(),
+                )
+            } returns Unit
+            val tx = BlockBookModelFixtures.transaction(
+                fee = "0.0014",
+                inputs = listOf(BlockBookModelFixtures.input(ADDRESS)),
+                outputs = listOf(BlockBookModelFixtures.output(OTHER, value = "0")),
+                tokenTransfers = listOf(
+                    BlockBookModelFixtures.tokenTransfer(
+                        from = ADDRESS,
+                        to = OTHER,
+                        amount = "1",
+                        address = ADDRESS,
+                        symbol = "USDt",
+                        contract = USDT,
+                    ),
+                ),
+                call = BlockBookModelFixtures.call(methodId = "0x07ed2379"),
+            )
+            val type = TxType.Swap(from = tokenAmount(usdt, BigDecimal.ONE), to = null)
+            val fee = coinAmount(coin, BigDecimal("0.0014"))
+            coEvery { txTypeDetector.detect(tx) } returns result(type, TxFeeType.Network(fee))
+            every { txTypeDetector.symbolOf(USDT) } returns "USDT"
+
+            // Act
+            loader.writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+            val row = toRows.captured(tx).single()
+
+            // Assert
+            assertThat(row.label).isEqualTo("Withdrawal")
+            assertThat(row.outgoingAsset).isEqualTo("USDT")
+            assertThat(row.outgoingAmount).isEqualTo("1")
+        }
+
     private fun createLoader(from: Instant?, tokens: List<CryptoCurrency.Token> = emptyList()) = BlockBookAddressLoader(
         provider = provider,
         address = ADDRESS,
@@ -448,6 +502,7 @@ internal class BlockBookAddressLoaderTest {
         const val MAX_RETRIES = 3
         const val ADDRESS = "0x35D71a34c30f618B333786Af4316c19161b261d2"
         const val OTHER = "0x91Df2cFD281f523CB2e95D3617C2705E5EA0aFD7"
+        const val USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7"
         const val WALLET_NAME = "My wallet"
         val SENT_CONTRACTS = setOf("0x6982508145454ce325ddbe47a25d4ec3d2311933")
         const val INTEGRATION_NAME = "My wallet / Main account / Ethereum"

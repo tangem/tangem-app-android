@@ -18,12 +18,14 @@ import com.tangem.data.txhistory.type.TxTypeDetector
 import com.tangem.data.txhistory.type.coinAmount
 import com.tangem.data.txhistory.type.result
 import com.tangem.data.txhistory.type.transferType
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.models.XrpHistoryCursor
 import com.tangem.domain.txhistory.models.XrpHistoryQuery
 import com.tangem.domain.txhistory.models.XrpTransaction
 import com.tangem.domain.txhistory.models.XrpTransactionsPage
 import com.tangem.domain.txhistory.models.type.TxFeeType
+import com.tangem.domain.txhistory.models.type.TxType
 import com.tangem.domain.txhistory.models.XrpLoadState
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -73,15 +75,22 @@ internal class XrpAddressLoaderTest {
     }
 
     @Test
-    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin and wallet`() {
+    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin wallet and tokens`() {
         // Act
-        val created = createLoader(from = null)
+        val rlusd = DumpFixtures.token(network = network, contractAddress = RLUSD, symbol = "RLUSD", decimals = 15)
+        val created = createLoader(from = null, tokens = listOf(rlusd))
 
         // Assert
         assertThat(created.txTypeDetector).isSameInstanceAs(txTypeDetector)
         verify(exactly = 1) {
             txTypeDetectorFactory.create(
-                TxTypeContext(address = ADDRESS, coin = coin, userWalletId = USER_WALLET_ID, scope = detectorScope),
+                TxTypeContext(
+                    address = ADDRESS,
+                    coin = coin,
+                    userWalletId = USER_WALLET_ID,
+                    scope = detectorScope,
+                    tokens = listOf(rlusd),
+                ),
             )
         }
     }
@@ -368,10 +377,39 @@ internal class XrpAddressLoaderTest {
             ).inOrder()
         }
 
-    private fun createLoader(from: Instant?) = XrpAddressLoader(
+    @Test
+    fun `GIVEN an issued currency the app knows WHEN its row is made THEN the asset has the app's name`() = runTest {
+        // Arrange
+        val toRows = slot<suspend (XrpTransaction) -> List<BlockpitRow>>()
+        coEvery {
+            blockpitCsvWriter.appendRows<XrpTransaction, XrpHistoryCursor>(
+                file = any(),
+                fromSeconds = any(),
+                timestampMillisOf = any(),
+                toRows = capture(toRows),
+                readPage = any(),
+            )
+        } returns Unit
+        val tx = XrpModelFixtures.transaction(
+            nodes = listOf(XrpModelFixtures.line(CODE, before = "0", after = "126.99")),
+        )
+        coEvery { txTypeDetector.detect(tx) } returns
+            result(TxType.ContractCall(methodId = null, methodName = null), TxFeeType.None)
+        every { txTypeDetector.symbolOf(RLUSD, isCaseSensitive = true) } returns "RLUSD-APP"
+
+        // Act
+        loader.writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+        val row = toRows.captured(tx).single()
+
+        // Assert
+        assertThat(row.incomingAsset).isEqualTo("RLUSD-APP")
+        assertThat(row.incomingAmount).isEqualTo("126.99")
+    }
+
+    private fun createLoader(from: Instant?, tokens: List<CryptoCurrency.Token> = emptyList()) = XrpAddressLoader(
         provider = provider,
         address = ADDRESS,
-        dumped = DumpFixtures.dumpedAddress(coin),
+        dumped = DumpFixtures.dumpedAddress(coin, tokens),
         userWalletId = USER_WALLET_ID,
         scope = detectorScope,
         from = from,
@@ -393,6 +431,8 @@ internal class XrpAddressLoaderTest {
     private companion object {
         const val MAX_RETRIES = 3
         const val ADDRESS = "rJi7H7dvvMJgWFAfGS1DvDXV631oAPr7Wp"
+        const val CODE = "524C555344000000000000000000000000000000"
+        const val RLUSD = "$CODE.${XrpModelFixtures.ISSUER}"
         const val WALLET_NAME = "My wallet"
         const val INTEGRATION_NAME = "My wallet / Main account / XRP Ledger"
         val USER_WALLET_ID = UserWalletId("0123456789abcdef")

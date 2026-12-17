@@ -103,7 +103,7 @@ internal fun currencyResolver(
     isCaseSensitive: Boolean = false,
 ) = CurrencyResolver(
     coin = coin,
-    cachedTokens = cachedTokens,
+    knownTokens = cachedTokens,
     requestToken = requestToken,
     factory = currencyFactory,
     isCaseSensitive = isCaseSensitive,

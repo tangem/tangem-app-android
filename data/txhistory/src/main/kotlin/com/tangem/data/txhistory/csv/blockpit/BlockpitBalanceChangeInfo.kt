@@ -44,10 +44,17 @@ internal fun solanaInfo(
  * The XRP Ledger: a payment names its sender and recipient, an exchange does not, so what moved is how the balances of
  * the account changed, see [XrpWalletFlow]: its XRP and each issued currency it holds a trust line for, without the
  * fee. A failed transaction moved nothing.
+ *
+ * @param symbolOf what the app calls the issued currency of a contract, `null` leaves it to its own code
  */
-internal fun xrpInfo(tx: XrpTransaction, address: String, coin: CryptoCurrency.Coin): BlockpitInfo {
+internal fun xrpInfo(
+    tx: XrpTransaction,
+    address: String,
+    coin: CryptoCurrency.Coin,
+    symbolOf: (contract: String) -> String?,
+): BlockpitInfo {
     val flow = XrpWalletFlow.of(tx, address)
-    val movements = if (flow.isFailed) emptyList() else xrpMovements(flow, coin)
+    val movements = if (flow.isFailed) emptyList() else xrpMovements(flow, coin, symbolOf)
     val isSelfPayment = tx.transactionType == XRP_PAYMENT && tx.account == address && tx.destination == address
 
     return BlockpitInfo(
@@ -66,7 +73,11 @@ internal fun xrpInfo(tx: XrpTransaction, address: String, coin: CryptoCurrency.C
     )
 }
 
-private fun xrpMovements(flow: XrpWalletFlow, coin: CryptoCurrency.Coin): List<BlockpitMovement> = buildList {
+private fun xrpMovements(
+    flow: XrpWalletFlow,
+    coin: CryptoCurrency.Coin,
+    symbolOf: (String) -> String?,
+): List<BlockpitMovement> = buildList {
     val xrp = flow.xrpChange
     if (xrp.signum() != 0) {
         add(
@@ -82,7 +93,7 @@ private fun xrpMovements(flow: XrpWalletFlow, coin: CryptoCurrency.Coin): List<B
     flow.issuedChanges.forEach { change ->
         add(
             BlockpitMovement(
-                asset = change.symbol,
+                asset = symbolOf(change.contract)?.takeIf(String::isNotBlank) ?: change.symbol,
                 assetKey = change.contract,
                 amount = change.amount.abs(),
                 isOutgoing = change.amount.signum() < 0,

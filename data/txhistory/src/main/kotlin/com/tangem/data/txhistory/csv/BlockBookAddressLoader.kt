@@ -61,7 +61,13 @@ internal class BlockBookAddressLoader @AssistedInject constructor(
      * with the loader and starts loading what it needs at once; it lives as long as the loader's [scope].
      */
     internal val txTypeDetector: TxTypeDetector = txTypeDetectorFactory.create(
-        TxTypeContext(address = address, coin = dumped.coin, userWalletId = userWalletId, scope = scope),
+        TxTypeContext(
+            address = address,
+            coin = dumped.coin,
+            userWalletId = userWalletId,
+            scope = scope,
+            tokens = dumped.tokens,
+        ),
     )
 
     override suspend fun load() {
@@ -103,7 +109,12 @@ internal class BlockBookAddressLoader @AssistedInject constructor(
             timestampMillisOf = BlockBookTransaction::timestampMillis,
             toRows = { transaction ->
                 val (type, feeType) = txTypeDetector.detect(transaction)
-                val info = BlockpitInfo.of(transaction, address, dumped.coin)
+                val info = BlockpitInfo.of(
+                    tx = transaction,
+                    address = address,
+                    coin = dumped.coin,
+                    symbolOf = { contract -> txTypeDetector.symbolOf(contract) },
+                )
 
                 rowConverter.convert(
                     info = info,

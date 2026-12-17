@@ -36,7 +36,13 @@ internal class BlockpitRowConverter(
         type: TxType,
         feeType: TxFeeType,
         source: BlockpitSource = BlockpitSource.etherscan(tx),
-    ): List<BlockpitRow> = convert(info = BlockpitInfo.of(tx, coin), type = type, feeType = feeType, source = source)
+        symbolOf: (contract: String) -> String? = { null },
+    ): List<BlockpitRow> = convert(
+        info = BlockpitInfo.of(tx, coin, symbolOf),
+        type = type,
+        feeType = feeType,
+        source = source,
+    )
 
     fun convert(info: BlockpitInfo, type: TxType, feeType: TxFeeType, source: BlockpitSource): List<BlockpitRow> {
         val facts = BlockpitFacts(info = info, type = type, feeType = feeType)

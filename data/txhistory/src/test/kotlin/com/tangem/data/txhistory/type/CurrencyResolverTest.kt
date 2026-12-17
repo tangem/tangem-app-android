@@ -63,6 +63,18 @@ internal class CurrencyResolverTest {
         }
 
         @Test
+        fun `GIVEN two tokens of one contract WHEN tokenOf THEN the first of them`() {
+            // Arrange
+            val own = cached(symbol = "OWN")
+
+            // Act
+            val actual = resolver(setOf(own, cached())).tokenOf(USDC_RECORD)
+
+            // Assert
+            assertThat(actual).isEqualTo(own)
+        }
+
+        @Test
         fun `GIVEN a token nobody cached WHEN tokenOf THEN a custom token of the record on the network of the coin`() {
             // Act
             val actual = resolver().tokenOf(USDC_RECORD)

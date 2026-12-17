@@ -397,15 +397,21 @@ internal class SolanaAddressLoaderTest {
     data class PeriodModel(val from: Instant?, val expectedSeconds: Long?)
 
     @Test
-    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin and wallet`() {
+    fun `GIVEN loader of an address WHEN created THEN it owns the detector of that address coin wallet and tokens`() {
         // Act
-        val created = createLoader(from = null, tokens = emptyList())
+        val created = createLoader(from = null, tokens = listOf(usdc))
 
         // Assert
         assertThat(created.txTypeDetector).isSameInstanceAs(txTypeDetector)
         verify(exactly = 1) {
             txTypeDetectorFactory.create(
-                TxTypeContext(address = WALLET, coin = coin, userWalletId = USER_WALLET_ID, scope = detectorScope),
+                TxTypeContext(
+                    address = WALLET,
+                    coin = coin,
+                    userWalletId = USER_WALLET_ID,
+                    scope = detectorScope,
+                    tokens = listOf(usdc),
+                ),
             )
         }
     }
@@ -512,13 +518,13 @@ internal class SolanaAddressLoaderTest {
         }
 
     @Test
-    fun `GIVEN a token of the dump and a token only the cache knows WHEN rows are made THEN each asset has its symbol`() =
+    fun `GIVEN tokens the app knows and one it does not WHEN rows are made THEN each asset has its name or its mint`() =
         runTest {
             // Arrange
             val toRows = slot<suspend (SolanaTransaction) -> List<BlockpitRow>>()
             stubWriter(slot<(SolanaTransaction) -> Long?>(), toRows)
-            every { txTypeDetector.cachedSymbolOf(any()) } returns null
-            every { txTypeDetector.cachedSymbolOf(SolanaModelFixtures.BSOL_MINT) } returns "bSOL"
+            every { txTypeDetector.symbolOf(any(), isCaseSensitive = true) } returns null
+            every { txTypeDetector.symbolOf(SolanaModelFixtures.USDC_MINT, isCaseSensitive = true) } returns "USDC"
             coEvery { txTypeDetector.detect(any<SolanaTransaction>()) } returns
                 result(TxType.ContractCall(methodId = null, methodName = null), TxFeeType.None)
             val sentUsdc = tokenSent(SolanaModelFixtures.USDC_MINT)
@@ -531,7 +537,7 @@ internal class SolanaAddressLoaderTest {
 
             // Assert
             assertThat(usdcRow.outgoingAsset).isEqualTo("USDC")
-            assertThat(bsolRow.outgoingAsset).isEqualTo("bSOL")
+            assertThat(bsolRow.outgoingAsset).isEqualTo(SolanaModelFixtures.BSOL_MINT)
             assertThat(usdcRow.outgoingAmount).isEqualTo("6")
         }
 

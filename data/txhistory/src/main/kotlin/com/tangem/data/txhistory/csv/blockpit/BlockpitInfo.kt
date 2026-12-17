@@ -9,6 +9,7 @@ import com.tangem.data.txhistory.blockbook.converter.isSentBy
 import com.tangem.data.txhistory.blockbook.converter.recipient
 import com.tangem.data.txhistory.blockbook.converter.sender
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.network.SdkToken
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.txhistory.models.BlockBookTransaction
 import com.tangem.domain.txhistory.models.EtherscanTransaction
@@ -55,6 +56,10 @@ internal fun coinMovement(
     source = source,
 )
 
+/** What the app calls the token goes before what its record says; a token nobody names goes by its contract */
+private fun assetOf(token: SdkToken, symbolOf: (contract: String) -> String?): String =
+    symbolOf(token.contractAddress)?.takeIf(String::isNotBlank) ?: token.symbol.ifBlank { token.contractAddress }
+
 /**
  * What the report needs to know of a transaction, whichever provider it comes from: who signed it, how it ended, what
  * method it called and what moved. Each provider's model is read into it by its own `of`, as that provider says it.
@@ -84,7 +89,12 @@ internal data class BlockpitInfo(
 
     companion object {
 
-        fun of(tx: EtherscanTransaction, coin: CryptoCurrency.Coin): BlockpitInfo {
+        /** @param symbolOf what the app calls the token at a contract, `null` leaves it to the record */
+        fun of(
+            tx: EtherscanTransaction,
+            coin: CryptoCurrency.Coin,
+            symbolOf: (contract: String) -> String? = { null },
+        ): BlockpitInfo {
             val call = tx.call
             val isFailed = call?.status == TxInfo.TransactionStatus.Failed
             val isSelfTransfer = call?.let { it.to.equals(it.from, ignoreCase = true) } == true
@@ -104,6 +114,7 @@ internal data class BlockpitInfo(
                     coin = coin,
                     isFailed = isFailed,
                     isSelfTransfer = isSelfTransfer,
+                    symbolOf = symbolOf,
                 ),
                 sender = call?.takeIf { !it.isOutgoing }?.from
                     ?: tx.tokenTransfers.firstOrNull { !it.isOutgoing }?.from
@@ -114,11 +125,17 @@ internal data class BlockpitInfo(
             )
         }
 
-        fun of(tx: BlockBookTransaction, address: String, coin: CryptoCurrency.Coin): BlockpitInfo {
+        /** @param symbolOf what the app calls the token at a contract, `null` leaves it to the record */
+        fun of(
+            tx: BlockBookTransaction,
+            address: String,
+            coin: CryptoCurrency.Coin,
+            symbolOf: (contract: String) -> String? = { null },
+        ): BlockpitInfo {
             val call = tx.call
 
             return if (call != null) {
-                accountInfo(tx = tx, call = call, address = address, coin = coin)
+                accountInfo(tx = tx, call = call, address = address, coin = coin, symbolOf = symbolOf)
             } else {
                 utxoInfo(tx, address, coin)
             }
@@ -131,14 +148,20 @@ internal data class BlockpitInfo(
             symbolOf: (mint: String) -> String?,
         ): BlockpitInfo = solanaInfo(tx = tx, address = address, coin = coin, symbolOf = symbolOf)
 
-        fun of(tx: XrpTransaction, address: String, coin: CryptoCurrency.Coin): BlockpitInfo =
-            xrpInfo(tx = tx, address = address, coin = coin)
+        /** @param symbolOf what the app calls the issued currency of a contract, `null` leaves it to its own code */
+        fun of(
+            tx: XrpTransaction,
+            address: String,
+            coin: CryptoCurrency.Coin,
+            symbolOf: (contract: String) -> String? = { null },
+        ): BlockpitInfo = xrpInfo(tx = tx, address = address, coin = coin, symbolOf = symbolOf)
 
         private fun etherscanMovements(
             tx: EtherscanTransaction,
             coin: CryptoCurrency.Coin,
             isFailed: Boolean,
             isSelfTransfer: Boolean,
+            symbolOf: (String) -> String?,
         ): List<BlockpitMovement> = buildList {
             val call = tx.call
             if (call != null && !isFailed && !isSelfTransfer) {
@@ -170,7 +193,7 @@ internal data class BlockpitInfo(
             tx.tokenTransfers.forEach { transfer ->
                 add(
                     BlockpitMovement(
-                        asset = transfer.token.symbol.ifBlank { transfer.token.contractAddress },
+                        asset = assetOf(transfer.token, symbolOf),
                         assetKey = transfer.token.contractAddress.lowercase(),
                         amount = transfer.amount,
                         isOutgoing = transfer.isOutgoing,
@@ -193,6 +216,7 @@ internal data class BlockpitInfo(
             call: BlockBookTransaction.Call,
             address: String,
             coin: CryptoCurrency.Coin,
+            symbolOf: (String) -> String?,
         ): BlockpitInfo {
             val sender = tx.sender()
             val recipient = tx.recipient()
@@ -227,7 +251,14 @@ internal data class BlockpitInfo(
                             ),
                         )
                     }
-                    addAll(accountSideMovements(tx, coin, claimsReward = isSignedByUs && !isFailed))
+                    addAll(
+                        accountSideMovements(
+                            tx = tx,
+                            coin = coin,
+                            claimsReward = isSignedByUs && !isFailed,
+                            symbolOf = symbolOf,
+                        ),
+                    )
                 },
                 sender = sender?.takeIf { isParty && !isSignedByUs }
                     ?: tx.tokenTransfers.firstOrNull { !it.isOutgoing }?.from
@@ -240,6 +271,7 @@ internal data class BlockpitInfo(
             tx: BlockBookTransaction,
             coin: CryptoCurrency.Coin,
             claimsReward: Boolean,
+            symbolOf: (String) -> String?,
         ): List<BlockpitMovement> = buildList {
             tx.internalTransfers.forEach { transfer ->
                 val counterparty = counterparty(transfer.isOutgoing, transfer.from, transfer.to)
@@ -267,7 +299,7 @@ internal data class BlockpitInfo(
             tx.tokenTransfers.filter { it.isFungible }.forEach { transfer ->
                 add(
                     BlockpitMovement(
-                        asset = transfer.token.symbol.ifBlank { transfer.token.contractAddress },
+                        asset = assetOf(transfer.token, symbolOf),
                         assetKey = transfer.token.contractAddress.lowercase(),
                         amount = transfer.amount,
                         isOutgoing = transfer.isOutgoing,

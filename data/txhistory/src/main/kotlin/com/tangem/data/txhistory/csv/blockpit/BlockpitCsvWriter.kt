@@ -41,6 +41,7 @@ internal class BlockpitCsvWriter @Inject constructor(
      * @param integrationName the Integration Name column of every row
      * @param address the address the transactions belong to, the Address column of every row
      * @param detectType names what a transaction did and how it was paid for
+     * @param symbolOf what the app calls the token at a contract, `null` leaves it to the record of the transaction
      * @param readPage one page of the stored history, starting at the cursor
      */
     @Suppress("LongParameterList")
@@ -51,6 +52,7 @@ internal class BlockpitCsvWriter @Inject constructor(
         integrationName: String,
         address: String,
         detectType: suspend (EtherscanTransaction) -> TxTypeResult,
+        symbolOf: (contract: String) -> String? = { null },
         readPage: suspend (cursor: EtherscanHistoryCursor?) -> EtherscanTransactionsPage,
     ) {
         val converter = BlockpitRowConverter(coin, integrationName, address)
@@ -61,7 +63,7 @@ internal class BlockpitCsvWriter @Inject constructor(
             timestampMillisOf = EtherscanTransaction::timestampMillis,
             toRows = { tx ->
                 val (type, feeType) = detectType(tx)
-                converter.convert(tx, type, feeType)
+                converter.convert(tx = tx, type = type, feeType = feeType, symbolOf = symbolOf)
             },
         ) { cursor: EtherscanHistoryCursor? ->
             val page = readPage(cursor)

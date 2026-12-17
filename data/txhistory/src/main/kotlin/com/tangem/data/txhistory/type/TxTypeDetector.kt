@@ -26,6 +26,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -41,13 +42,13 @@ import kotlinx.coroutines.flow.stateIn
  *   the addresses that collect the fee of a gasless transaction, the account's own yield module, the relayer a Safe
  *   refunds, the reserve of the XRP Ledger. Nothing tells the detector that any of them has changed;
  * - followed: the tokens the app has cached for the network. They are not the account's tokens but what is known of
- *   the tokens of the network in general.
+ *   the tokens of the network in general, so a token of the account itself goes before the cached one.
  *
  * [detect] of an Ethereum network, Tron or the XRP Ledger waits for the data that is read once, the first time. A read
  * that fails is made again, up to three times, see [LoadRetry]; when it fails on every try [detect] throws
- * [LoadGaveUpException], as the types cannot be told without it. The followed tokens start empty and do not hold it
- * back: a transaction detected before the cache has answered sees no cached token. The state lives as long as that
- * scope does.
+ * [LoadGaveUpException], as the types cannot be told without it. The followed tokens do not hold it back: a
+ * transaction detected before the cache has answered sees the tokens of the account only. The state lives as
+ * long as that scope does.
  */
 @Suppress("LongParameterList")
 internal class TxTypeDetector @AssistedInject constructor(
@@ -81,9 +82,13 @@ internal class TxTypeDetector @AssistedInject constructor(
         CompletableDeferred(Result.success(Reference.NONE))
     }
 
-    private val cachedTokens: StateFlow<Set<CryptoCurrency.Token>> = tokenInfoRepository
+    private val ownTokens: Set<CryptoCurrency.Token> = context.tokens.toSet()
+
+    /** The tokens of the account, then the cached ones: the first token of a contract is the one that names it */
+    private val knownTokens: StateFlow<Set<CryptoCurrency.Token>> = tokenInfoRepository
         .observeCachedTokensForNetwork(context.userWalletId, context.coin.network.rawId)
-        .stateIn(context.scope, SharingStarted.Eagerly, initialValue = emptySet())
+        .map { cachedTokens -> ownTokens + cachedTokens }
+        .stateIn(context.scope, SharingStarted.Eagerly, initialValue = ownTokens)
 
     /**
      * The type of an Etherscan [transaction], how its fee was paid and how it ended, whichever of its lists says it. The transaction
@@ -168,21 +173,23 @@ internal class TxTypeDetector @AssistedInject constructor(
 
     private fun currencies(isCaseSensitive: Boolean = false) = CurrencyResolver(
         coin = context.coin,
-        cachedTokens = cachedTokens.value,
+        knownTokens = knownTokens.value,
         requestToken = ::requestMissingToken,
         factory = currencyFactory,
         isCaseSensitive = isCaseSensitive,
     )
 
     /**
-     * The symbol of the token at [contract] if the app has cached the token for the network, the way a provider that
-     * names tokens by their address only (Solana) gets it. `null` for a token nobody has cached yet.
+     * What the app calls the token at [contract]: the same symbol the types of the transactions have for it. `null`
+     * for a token that is neither in the account nor cached: then only the provider can name it.
+     *
+     * @param isCaseSensitive as for the types of the network: Solana and the XRP Ledger, see [CurrencyResolver]
      */
-    fun cachedSymbolOf(contract: String): String? =
-        cachedTokens.value.firstOrNull { it.contractAddress == contract }?.symbol
+    fun symbolOf(contract: String, isCaseSensitive: Boolean = false): String? =
+        currencies(isCaseSensitive).symbolOf(contract)
 
     /**
-     * Asks for the token to be cached: it reaches [cachedTokens] when it is there. What the cache already holds is not
+     * Asks for the token to be cached: it reaches [knownTokens] when it is there. What the cache already holds is not
      * fetched again, the repository decides.
      */
     private fun requestMissingToken(contract: String) {

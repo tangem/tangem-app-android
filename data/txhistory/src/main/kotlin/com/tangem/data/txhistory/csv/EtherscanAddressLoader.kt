@@ -59,7 +59,13 @@ internal class EtherscanAddressLoader @AssistedInject constructor(
      * with the loader and starts loading what it needs at once; it lives as long as the loader's [scope].
      */
     internal val txTypeDetector: TxTypeDetector = txTypeDetectorFactory.create(
-        TxTypeContext(address = address, coin = dumped.coin, userWalletId = userWalletId, scope = scope),
+        TxTypeContext(
+            address = address,
+            coin = dumped.coin,
+            userWalletId = userWalletId,
+            scope = scope,
+            tokens = dumped.tokens,
+        ),
     )
 
     override suspend fun load() {
@@ -124,6 +130,7 @@ internal class EtherscanAddressLoader @AssistedInject constructor(
             integrationName = BlockpitIntegrationName.of(walletName, dumped.accountName, dumped.network.name),
             address = address,
             detectType = txTypeDetector::detect,
+            symbolOf = { contract -> txTypeDetector.symbolOf(contract) },
         ) { cursor ->
             repository.getTransactionsPage(query, cursor, PAGE_BLOCKS)
         }

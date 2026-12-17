@@ -5,7 +5,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.ui.utils.DateTimeFormatters
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.csv.CsvHistoryLoadManager
@@ -37,7 +36,6 @@ internal class ExportHistoryDelegateTest {
     private val toggles: TxHistoryFeatureToggles = mockk()
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
-    private val wallet: UserWallet.Hot = mockk()
 
     private val walletId = UserWalletId("0102030405060708")
     private val reportFile = File("wallet.csv")
@@ -65,7 +63,7 @@ internal class ExportHistoryDelegateTest {
         val delegate = createDelegate()
 
         // Act
-        val actual = delegate.exportItemFlow(wallet).first()
+        val actual = delegate.exportItemFlow().first()
 
         // Assert
         assertThat(actual).isNull()
@@ -76,7 +74,7 @@ internal class ExportHistoryDelegateTest {
     fun `GIVEN nothing started WHEN the export is clicked THEN the loading of this wallet starts`() = runTest {
         // Arrange
         val delegate = createDelegate()
-        val available = delegate.exportItemFlow(wallet).first()?.state as State.Available
+        val available = delegate.exportItemFlow().first()?.state as State.Available
 
         // Act
         available.onClick()
@@ -90,7 +88,7 @@ internal class ExportHistoryDelegateTest {
         // Arrange
         loadState.value = CsvHistoryLoadState.Failed(walletId)
         val delegate = createDelegate()
-        val failed = delegate.exportItemFlow(wallet).first()?.state as State.Failed
+        val failed = delegate.exportItemFlow().first()?.state as State.Failed
 
         // Act
         failed.onRetryClick()
@@ -104,7 +102,7 @@ internal class ExportHistoryDelegateTest {
         // Arrange
         loadState.value = CsvHistoryLoadState.Completed(walletId, reportFile, completedAtMillis = 1L)
         val delegate = createDelegate()
-        val exported = delegate.exportItemFlow(wallet).first()?.state as State.Exported
+        val exported = delegate.exportItemFlow().first()?.state as State.Exported
 
         // Act
         exported.onExportAgainClick()
@@ -118,7 +116,7 @@ internal class ExportHistoryDelegateTest {
         // Arrange
         loadState.value = CsvHistoryLoadState.Completed(walletId, reportFile, completedAtMillis = 1L)
         val delegate = createDelegate()
-        val exported = delegate.exportItemFlow(wallet).first()?.state as State.Exported
+        val exported = delegate.exportItemFlow().first()?.state as State.Exported
 
         // Act
         exported.onShareClick()
@@ -135,7 +133,7 @@ internal class ExportHistoryDelegateTest {
         val delegate = createDelegate()
 
         // Act
-        val actual = delegate.exportItemFlow(wallet).first()?.state
+        val actual = delegate.exportItemFlow().first()?.state
 
         // Assert
         assertThat(actual).isInstanceOf(State.Unavailable::class.java)

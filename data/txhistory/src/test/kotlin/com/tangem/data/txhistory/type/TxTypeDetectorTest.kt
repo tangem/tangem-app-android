@@ -34,6 +34,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -67,12 +68,16 @@ internal class TxTypeDetectorTest {
         every { tokenInfoRepository.observeCachedTokensForNetwork(any(), any()) } returns cachedTokens
     }
 
-    private fun TestScope.detector(coin: CryptoCurrency.Coin = this@TxTypeDetectorTest.coin) = TxTypeDetector(
+    private fun TestScope.detector(
+        coin: CryptoCurrency.Coin = this@TxTypeDetectorTest.coin,
+        tokens: List<CryptoCurrency.Token> = emptyList(),
+    ) = TxTypeDetector(
         context = TxTypeContext(
             address = ADDRESS,
             coin = coin,
             userWalletId = USER_WALLET_ID,
             scope = backgroundScope,
+            tokens = tokens,
         ),
         gaslessTransactionRepository = gaslessTransactionRepository,
         jointRefundReceiverProvider = refundReceiverProvider(RELAYER),
@@ -96,6 +101,88 @@ internal class TxTypeDetectorTest {
         transaction: EtherscanTransaction,
         coin: CryptoCurrency.Coin = this@TxTypeDetectorTest.coin,
     ) = detect(transaction, coin).first
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class TokenNames {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN tokens of the account and cached ones WHEN symbolOf THEN the account names the token first`(
+            model: SymbolModel,
+        ) = runTest {
+            // Arrange
+            cachedTokens.value = setOfNotNull(model.cachedSymbol?.let { named(it) })
+            val detector = detector(tokens = listOfNotNull(model.ownSymbol?.let { named(it) }))
+            runCurrent()
+
+            // Act
+            val actual = detector.symbolOf(model.contract, isCaseSensitive = model.isCaseSensitive)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            SymbolModel(ownSymbol = "OWN", cachedSymbol = "CACHED", expected = "OWN"),
+            SymbolModel(ownSymbol = "OWN", cachedSymbol = null, expected = "OWN"),
+            SymbolModel(ownSymbol = null, cachedSymbol = "CACHED", expected = "CACHED"),
+            SymbolModel(ownSymbol = null, cachedSymbol = null, expected = null),
+            SymbolModel(ownSymbol = "OWN", cachedSymbol = null, contract = USDC.uppercase(), expected = "OWN"),
+            SymbolModel(
+                ownSymbol = "OWN",
+                cachedSymbol = "CACHED",
+                contract = USDC.uppercase(),
+                isCaseSensitive = true,
+                expected = null,
+            ),
+        )
+
+        @Test
+        fun `GIVEN the cache has not answered WHEN symbolOf THEN the tokens of the account are known already`() =
+            runTest {
+                // Arrange
+                cachedTokens.value = setOf(named("CACHED"))
+
+                // Act
+                val actual = detector(tokens = listOf(named("OWN"))).symbolOf(USDC)
+
+                // Assert
+                assertThat(actual).isEqualTo("OWN")
+            }
+
+        @Test
+        fun `GIVEN a record, the cache and the account name a token apart WHEN detect THEN the token of the account`() =
+            runTest {
+                // Arrange
+                val own = named("OWN")
+                cachedTokens.value = setOf(named("CACHED"))
+                val transaction = transaction(
+                    tokenTransfers = listOf(tokenTransfer(methodId = TRANSFER, name = "transfer")),
+                )
+
+                // Act
+                val actual = detector(tokens = listOf(own)).detect(transaction).type as TxType.Transfer
+
+                // Assert
+                assertThat(actual.amount.currency).isEqualTo(own)
+            }
+
+        private fun named(symbol: String) = cachedToken(
+            network = coin.network,
+            id = "usd-coin",
+            contractAddress = USDC,
+            symbol = symbol,
+        )
+    }
+
+    data class SymbolModel(
+        val ownSymbol: String?,
+        val cachedSymbol: String?,
+        val contract: String = USDC,
+        val isCaseSensitive: Boolean = false,
+        val expected: String?,
+    )
 
     @Nested
     inner class NotAContractCall {
