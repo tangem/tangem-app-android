@@ -24,6 +24,7 @@ import com.tangem.domain.transaction.models.isGasless
 import com.tangem.domain.transaction.models.paidIn
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
+import com.tangem.features.earn.product.api.analytics.EarnScreenAnalytics
 import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.analytics.EarnTxOperation
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
@@ -52,12 +53,15 @@ import com.tangem.features.earn.vault.impl.product.VAULT_TIMEOUT
 import com.tangem.features.earn.vault.impl.product.VaultMinDeposit
 import com.tangem.features.earn.vault.impl.product.VaultTexts
 import com.tangem.features.earn.vault.impl.product.depositBlockOf
+import com.tangem.features.earn.vault.impl.product.isHeld
 import com.tangem.features.earn.vault.impl.product.toRejection
+import com.tangem.features.earn.vault.impl.product.totalBalance
 import com.tangem.features.earn.vault.impl.product.unwrapBlockOf
 import com.tangem.features.earn.vault.impl.product.vaultHowItWorks
 import com.tangem.features.earn.vault.impl.product.vaultMarketKey
 import com.tangem.features.earn.vault.impl.product.vaultName
 import com.tangem.features.earn.vault.impl.product.withdrawBlockOf
+import com.tangem.features.earn.vault.impl.rate.displayedRate
 import com.tangem.features.earn.vault.impl.supplier.VaultDepositLocks
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
@@ -85,7 +89,7 @@ import java.math.BigDecimal
 import java.math.BigInteger
 import java.util.concurrent.ConcurrentHashMap
 
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LargeClass")
 internal class VaultSession @AssistedInject constructor(
     @Assisted private val params: EarnProduct.Params,
     private val vaultSupplier: VaultSupplier,
@@ -261,6 +265,15 @@ internal class VaultSession @AssistedInject constructor(
         )
         val statuses = txTracking.track(target)
         emitAll(if (ref.id in finalResultHashes) statuses.map { it.copy(result = null) } else statuses)
+    }
+
+    override suspend fun screenAnalytics(action: EarnFlowAction): EarnScreenAnalytics {
+        val state = currentState() ?: return EarnScreenAnalytics()
+        return EarnScreenAnalytics(
+            rate = state.market.displayedRate(),
+            performanceFee = state.market.performanceFee,
+            position = state.position.lastKnown()?.takeIf { it.isHeld }?.totalBalance,
+        )
     }
 
     override suspend fun howItWorks(): EarnHowItWorks? = currentState()?.market?.let(::vaultHowItWorks)

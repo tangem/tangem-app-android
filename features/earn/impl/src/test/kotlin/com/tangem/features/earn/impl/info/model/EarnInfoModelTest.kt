@@ -71,6 +71,7 @@ import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.session.EarnAction
@@ -1262,6 +1263,67 @@ internal class EarnInfoModelTest {
         }
 
         @Test
+        fun `GIVEN a details row with info WHEN its info is opened THEN Detail Row with the row kind`() = runTest {
+            // Arrange
+            val info = EarnRowInfo.Text(title = stringReference("Risk"), text = stringReference("How risky"))
+            val row = EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info, EarnRowKind.Risk)
+            product.stateFlow.value = product.readyState().copy(details = listOf(row))
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            requireNotNull(requireNotNull(model.uiState.value).details.single().onInfoClick).invoke()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(EarnPickerAnalyticsEvent.DetailRow("Lending", EarnRowKind.Risk))
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a details link row WHEN its link is opened THEN Detail Row with the row kind`() = runTest {
+            // Arrange
+            val link = EarnRow(
+                label = stringReference("Curator"),
+                value = EarnValue.Link(stringReference("Gauntlet"), "https://gauntlet.xyz"),
+                kind = EarnRowKind.Protocol,
+            )
+            product.stateFlow.value = product.readyState().copy(details = listOf(link))
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            requireNotNull(requireNotNull(model.uiState.value).details.single().onValueClick).invoke()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(EarnPickerAnalyticsEvent.DetailRow("Lending", EarnRowKind.Protocol))
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a my funds row with info WHEN its info is opened THEN no Detail Row`() = runTest {
+            // Arrange
+            val info = EarnRowInfo.Text(title = stringReference("Risk"), text = stringReference("How risky"))
+            val row = EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info, EarnRowKind.Risk)
+            val known = knownState()
+            product.stateFlow.value = known.copy(
+                position = EarnPositionState.Known(known.knownPosition().copy(rows = listOf(row))),
+            )
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            requireNotNull(requireNotNull(model.uiState.value).myFunds.rows.single().onInfoClick).invoke()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<EarnPickerAnalyticsEvent.DetailRow>()) }
+            model.onDestroy()
+        }
+
+        @Test
         fun `GIVEN shown WHEN onInputChange MonthlyTopUp THEN Calculator Input with the product name`() = runTest {
             // Arrange
             val model = createModel()
@@ -1870,6 +1932,7 @@ internal class EarnInfoModelTest {
             onBlocked = {},
             onInfoClick = {},
             onLinkClick = {},
+            onDetailRowClick = {},
             onHowItWorksClick = {},
             onClose = NoOp,
         )

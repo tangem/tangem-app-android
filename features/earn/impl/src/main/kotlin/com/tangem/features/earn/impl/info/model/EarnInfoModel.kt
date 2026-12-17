@@ -56,6 +56,7 @@ import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProjection
 import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.toUM
 import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -180,6 +181,7 @@ internal class EarnInfoModel @Inject constructor(
         onBlocked = uiMessageSender::showReason,
         onInfoClick = ::onInfoClick,
         onLinkClick = urlOpener::openUrl,
+        onDetailRowClick = ::onDetailRowClick,
         onHowItWorksClick = ::onHowItWorksClick,
         onClose = ::onClose,
     )
@@ -427,6 +429,10 @@ internal class EarnInfoModel @Inject constructor(
 
     private fun onInfoClick(info: EarnRowInfo) {
         rowInfo.value = info.toUM()
+    }
+
+    private fun onDetailRowClick(row: EarnRowKind?) {
+        sendProductEvent { name -> EarnPickerAnalyticsEvent.DetailRow(product = name, row = row) }
     }
 
     fun onRowInfoDismiss() {

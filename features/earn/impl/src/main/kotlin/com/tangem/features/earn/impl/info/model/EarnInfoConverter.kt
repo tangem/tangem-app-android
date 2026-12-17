@@ -29,7 +29,9 @@ import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnRewards
+import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.toUM
 import com.tangem.features.earn.product.api.session.EarnAction
@@ -88,11 +90,7 @@ internal class EarnInfoConverter @Inject constructor(
                     ?.let { { callbacks.onHowItWorksClick(it) } },
             ),
             benefits = ready.benefits.map { it.toBenefitUM() }.toImmutableList(),
-            details = ready.details.map { row ->
-                row.toUM(callbacks.onInfoClick, callbacks.onLinkClick) { amount ->
-                    cryptoText(amount, status.currency, isBalanceHidden = false)
-                }
-            }.toImmutableList(),
+            details = ready.details.map { row -> detailRowUM(row, status.currency, callbacks) }.toImmutableList(),
             secondary = ready.secondary.map { item ->
                 button(
                     item = item,
@@ -184,11 +182,24 @@ internal class EarnInfoConverter @Inject constructor(
     private fun cryptoText(amount: BigDecimal, currency: CryptoCurrency, isBalanceHidden: Boolean): TextReference =
         stringReference(amount.format { crypto(currency) }.orMaskWithStars(isBalanceHidden))
 
+    private fun detailRowUM(row: EarnRow, currency: CryptoCurrency, callbacks: Callbacks) = row.toUM(
+        onInfoClick = { info ->
+            callbacks.onDetailRowClick(row.kind)
+            callbacks.onInfoClick(info)
+        },
+        onLinkClick = { url ->
+            callbacks.onDetailRowClick(row.kind)
+            callbacks.onLinkClick(url)
+        },
+        amountText = { amount -> cryptoText(amount, currency, isBalanceHidden = false) },
+    )
+
     data class Callbacks(
         val onActionClick: (EarnAction) -> Unit,
         val onBlocked: (EarnBlock) -> Unit,
         val onInfoClick: (EarnRowInfo) -> Unit,
         val onLinkClick: (String) -> Unit,
+        val onDetailRowClick: (EarnRowKind?) -> Unit,
         val onHowItWorksClick: (EarnHowItWorks) -> Unit,
         val onClose: () -> Unit,
     )

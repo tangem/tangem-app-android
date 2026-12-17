@@ -44,6 +44,7 @@ import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.session.Deposit
@@ -79,6 +80,7 @@ internal class EarnInfoConverterTest {
         onBlocked = { calls += Call.Blocked(it) },
         onInfoClick = { calls += Call.Info(it) },
         onLinkClick = { calls += Call.Link(it) },
+        onDetailRowClick = { calls += Call.DetailRow(it) },
         onHowItWorksClick = { calls += Call.HowItWorks(it) },
         onClose = { calls += Call.Close },
     )
@@ -181,12 +183,16 @@ internal class EarnInfoConverterTest {
         }
 
         @Test
-        fun `GIVEN details with info and link WHEN row clicks THEN callbacks receive the info and the url`() {
+        fun `GIVEN details with info and link WHEN row clicks THEN callbacks receive the row kind, the info and the url`() {
             // Arrange
             val info = EarnRowInfo.Text(title = stringReference("Risk"), text = stringReference("How risky"))
             val rows = listOf(
-                EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info),
-                EarnRow(stringReference("Protocol"), EarnValue.Link(stringReference("Aave"), "https://aave.com")),
+                EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info, EarnRowKind.Risk),
+                EarnRow(
+                    label = stringReference("Protocol"),
+                    value = EarnValue.Link(stringReference("Aave"), "https://aave.com"),
+                    kind = EarnRowKind.Protocol,
+                ),
             )
             val actual = requireNotNull(convert(ready = ready.copy(details = rows)))
 
@@ -195,7 +201,12 @@ internal class EarnInfoConverterTest {
             actual.details[1].onValueClick?.invoke()
 
             // Assert
-            assertThat(calls).containsExactly(Call.Info(info), Call.Link("https://aave.com")).inOrder()
+            assertThat(calls).containsExactly(
+                Call.DetailRow(EarnRowKind.Risk),
+                Call.Info(info),
+                Call.DetailRow(EarnRowKind.Protocol),
+                Call.Link("https://aave.com"),
+            ).inOrder()
         }
 
         @Test
@@ -1019,6 +1030,7 @@ internal class EarnInfoConverterTest {
         data class Blocked(val block: EarnBlock) : Call
         data class Info(val info: EarnRowInfo) : Call
         data class Link(val url: String) : Call
+        data class DetailRow(val row: EarnRowKind?) : Call
         data class HowItWorks(val howItWorks: EarnHowItWorks) : Call
         data object Close : Call
     }
