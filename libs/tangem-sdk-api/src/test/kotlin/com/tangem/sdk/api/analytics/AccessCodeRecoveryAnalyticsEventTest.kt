@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.sdk.api.analytics.AccessCodeRecoveryAnalyticsEvent.FlowStep
+import com.tangem.sdk.api.analytics.AccessCodeRecoveryAnalyticsEvent.Reason
 import com.tangem.sdk.api.analytics.AccessCodeRecoveryAnalyticsEvent.ScanStep
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
@@ -122,6 +123,22 @@ internal class AccessCodeRecoveryAnalyticsEventTest {
             expected = EventSpec(
                 id = "[Access Code Recovery] Flow Canceled",
                 params = mapOf("Step" to "Target Again"),
+            ),
+        ),
+        EventModel(
+            name = "restore unavailable without backup",
+            event = AccessCodeRecoveryAnalyticsEvent.RestoreUnavailable(Reason.NoBackup),
+            expected = EventSpec(
+                id = "[Access Code Recovery] Restore Unavailable",
+                params = mapOf("Reason" to "no_backup"),
+            ),
+        ),
+        EventModel(
+            name = "restore unavailable with recovery disabled",
+            event = AccessCodeRecoveryAnalyticsEvent.RestoreUnavailable(Reason.RecoveryDisabled),
+            expected = EventSpec(
+                id = "[Access Code Recovery] Restore Unavailable",
+                params = mapOf("Reason" to "recovery_disabled"),
             ),
         ),
     )

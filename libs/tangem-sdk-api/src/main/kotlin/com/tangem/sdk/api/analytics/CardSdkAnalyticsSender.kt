@@ -6,6 +6,7 @@ import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ButtonTapped
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ScreenOpened
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
 import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested.SaveResult
@@ -92,6 +93,9 @@ class CardSdkAnalyticsSender @Inject constructor(
             is CardSdkAnalyticsEvent.ResetCodesCanceled -> {
                 event.screen.toFlowStep()?.let(AccessCodeRecoveryAnalyticsEvent::FlowCanceled)
             }
+            is CardSdkAnalyticsEvent.ResetCodesUnavailable -> {
+                AccessCodeRecoveryAnalyticsEvent.RestoreUnavailable(event.reason.toReason())
+            }
             else -> null
         }
 
@@ -121,6 +125,11 @@ class CardSdkAnalyticsSender @Inject constructor(
     private fun CardSdkAnalyticsEvent.InputMethod.toInputMethod(): AccessCodeAnalyticsEvent.InputMethod = when (this) {
         CardSdkAnalyticsEvent.InputMethod.Typed -> AccessCodeAnalyticsEvent.InputMethod.Typed
         CardSdkAnalyticsEvent.InputMethod.Autofill -> AccessCodeAnalyticsEvent.InputMethod.Autofill
+    }
+
+    private fun ResetUnavailableReason.toReason(): AccessCodeRecoveryAnalyticsEvent.Reason = when (this) {
+        ResetUnavailableReason.NoBackup -> AccessCodeRecoveryAnalyticsEvent.Reason.NoBackup
+        ResetUnavailableReason.RecoveryDisabled -> AccessCodeRecoveryAnalyticsEvent.Reason.RecoveryDisabled
     }
 
     private fun Screen.toScanStep(): AccessCodeRecoveryAnalyticsEvent.ScanStep? = when (this) {

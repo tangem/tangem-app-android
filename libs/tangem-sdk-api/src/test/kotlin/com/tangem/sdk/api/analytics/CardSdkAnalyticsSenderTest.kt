@@ -7,6 +7,7 @@ import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.InputMethod
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordTrigger
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
 import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested.SaveResult
@@ -284,6 +285,16 @@ internal class CardSdkAnalyticsSenderTest {
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ResetCodesScanFailed(Screen.EnterAccessCode, errorCode = 50002),
             expected = null,
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesUnavailable(ResetUnavailableReason.NoBackup),
+            expected = AccessCodeRecoveryAnalyticsEvent.RestoreUnavailable(AccessCodeRecoveryAnalyticsEvent.Reason.NoBackup),
+        ),
+        MappingModel(
+            sdkEvent = CardSdkAnalyticsEvent.ResetCodesUnavailable(ResetUnavailableReason.RecoveryDisabled),
+            expected = AccessCodeRecoveryAnalyticsEvent.RestoreUnavailable(
+                AccessCodeRecoveryAnalyticsEvent.Reason.RecoveryDisabled,
+            ),
         ),
         MappingModel(
             sdkEvent = CardSdkAnalyticsEvent.ResetCodesCanceled(Screen.ResetCodesIntro),

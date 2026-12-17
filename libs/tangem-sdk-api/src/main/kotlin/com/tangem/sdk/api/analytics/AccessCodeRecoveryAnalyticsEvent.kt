@@ -47,6 +47,18 @@ internal sealed class AccessCodeRecoveryAnalyticsEvent(
         params = mapOf(STEP to step.value),
     )
 
+    class RestoreUnavailable(
+        reason: Reason,
+    ) : AccessCodeRecoveryAnalyticsEvent(
+        event = "Restore Unavailable",
+        params = mapOf(REASON to reason.value),
+    )
+
+    enum class Reason(val value: String) {
+        NoBackup("no_backup"),
+        RecoveryDisabled("recovery_disabled"),
+    }
+
     enum class ScanStep(val value: String) {
         Target("Target"),
         Backup("Backup"),
@@ -65,3 +77,4 @@ internal sealed class AccessCodeRecoveryAnalyticsEvent(
 private const val SOURCE = "Source"
 private const val STEP = "Step"
 private const val ERROR_CODE = "Error Code"
+private const val REASON = "Reason"
