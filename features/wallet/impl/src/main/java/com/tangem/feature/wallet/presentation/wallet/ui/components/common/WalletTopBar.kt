@@ -68,6 +68,8 @@ internal fun WalletTopBar(
     }
     var isAccessoryExpanded by remember { mutableStateOf(false) }
     val isWrappedBalanceShown = isScrolledPastBalance && !(accessory != null && isAccessoryExpanded)
+    // Once All Services replaces the Tangem logo, the trailing buttons keep their pill before scrolling too
+    val isEndButtonsGroupBackgroundAlwaysShown = topBarConfig.onAllServicesClick != null
 
     val wrappedBalance = remember(walletBalance, isWrappedBalanceShown, isBalanceHidden) {
         walletBalance?.orMaskWithStars(isBalanceHidden).takeIf { isWrappedBalanceShown }
@@ -77,10 +79,7 @@ internal fun WalletTopBar(
         modifier = Modifier.testTag(MainScreenTestTags.TOP_BAR),
         contentAlign = TangemTopNavigation.ContentAlign.Center,
         startButton = {
-            WalletTopBarStartButton(
-                onAllServicesClick = topBarConfig.onAllServicesClick,
-                isMaterial = wrappedBalance != null,
-            )
+            WalletTopBarStartButton(onAllServicesClick = topBarConfig.onAllServicesClick)
         },
         endAccessory = accessory?.takeIf { !isWrappedBalanceShown }?.let { content ->
             { content { isAccessoryExpanded = it } }
@@ -102,7 +101,7 @@ internal fun WalletTopBar(
         } else {
             null
         },
-        isEndButtonsGroupBackgroundShown = isWrappedBalanceShown,
+        isEndButtonsGroupBackgroundShown = isEndButtonsGroupBackgroundAlwaysShown || isWrappedBalanceShown,
         fadeEnabled = isWrappedBalanceShown,
         contentColumn = {
             AnimatedVisibility(visible = wrappedBalance != null) {
@@ -115,7 +114,7 @@ internal fun WalletTopBar(
 }
 
 @Composable
-private fun WalletTopBarStartButton(onAllServicesClick: (() -> Unit)?, isMaterial: Boolean) {
+private fun WalletTopBarStartButton(onAllServicesClick: (() -> Unit)?) {
     if (onAllServicesClick == null) {
         // Non-clickable brand mark, sized to align with the trailing action buttons.
         Box(modifier = Modifier.size(TangemTopNavigation.ButtonSlotSize), contentAlignment = Alignment.Center) {
@@ -131,7 +130,7 @@ private fun WalletTopBarStartButton(onAllServicesClick: (() -> Unit)?, isMateria
     val hapticManager = LocalHapticManager.current
     TangemButton(
         modifier = Modifier.testTag(MainScreenTestTags.ALL_SERVICES_BUTTON),
-        variant = if (isMaterial) TangemButton.Variant.Material else TangemButton.Variant.Ghost,
+        variant = TangemButton.Variant.Material,
         size = TangemButton.Size.X11,
         iconStart = TangemIconUM.Icon(imageVector = Icons.ic_sign_plus_24),
         contentDescription = stringResourceSafe(CoreResR.string.all_services_title),

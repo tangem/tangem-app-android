@@ -69,7 +69,7 @@ internal fun ReferralMainButton(
     val hapticManager = LocalHapticManager.current
     TangemButton(
         modifier = modifier.animateContentSize(animationSpec = tween(RESIZE_DURATION_MILLIS)),
-        variant = TangemButton.Variant.Ghost,
+        variant = TangemButton.Variant.Material,
         size = TangemButton.Size.X11,
         iconStart = if (expandedText == null) TangemIconUM.Icon(imageVector = Icons.ic_gift_24) else null,
         text = expandedText,
