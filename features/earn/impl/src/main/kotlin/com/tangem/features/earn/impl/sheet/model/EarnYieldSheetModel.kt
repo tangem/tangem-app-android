@@ -16,7 +16,7 @@ import com.tangem.features.earn.impl.HostEarnNavigator
 import com.tangem.features.earn.impl.analytics.EarnBannerAnalyticsEvent
 import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
-import com.tangem.features.earn.impl.sheet.EarnYieldSheetComponent
+import com.tangem.features.earn.api.EarnYieldSheetComponent
 import com.tangem.features.earn.impl.sheet.ui.state.EarnYieldSheetUM
 import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.product.EarnActionHandler

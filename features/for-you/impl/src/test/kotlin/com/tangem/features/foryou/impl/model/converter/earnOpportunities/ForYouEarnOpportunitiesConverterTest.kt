@@ -407,7 +407,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN Earn owns the currency WHEN row clicked THEN Earn type carries the route only when active`(
+        fun `GIVEN Earn owns the currency WHEN row clicked THEN Earn type carries the active route or the sheet`(
             model: ActiveRouteModel,
         ) {
             // Arrange — the winner always has a route: with nothing active it is the old staking screen, which must
@@ -423,6 +423,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
                         currency = currency,
                         isActive = model.isActive,
                         route = TestRoute,
+                        productCount = model.productCount,
                     ),
                 ),
                 onTokenClick = { _, _, type -> clickedType = type },
@@ -436,13 +437,19 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
             // Assert
             assertThat(clickedType).isEqualTo(
-                ForYouEarnOpportunitiesType.Earn(activeRoute = model.expectedRoute, rewardType = EarnRewardType.APY),
+                ForYouEarnOpportunitiesType.Earn(
+                    activeRoute = model.expectedRoute,
+                    shouldOpenYieldSheet = model.shouldOpenYieldSheet,
+                    rewardType = EarnRewardType.APY,
+                ),
             )
         }
 
         private fun provideTestModels() = listOf(
-            ActiveRouteModel(isActive = false, expectedRoute = null),
-            ActiveRouteModel(isActive = true, expectedRoute = TestRoute),
+            ActiveRouteModel(isActive = false, productCount = 1, expectedRoute = null, shouldOpenYieldSheet = false),
+            ActiveRouteModel(isActive = true, productCount = 1, expectedRoute = TestRoute, shouldOpenYieldSheet = false),
+            ActiveRouteModel(isActive = false, productCount = 3, expectedRoute = null, shouldOpenYieldSheet = false),
+            ActiveRouteModel(isActive = true, productCount = 3, expectedRoute = TestRoute, shouldOpenYieldSheet = true),
         )
 
         @Test
@@ -511,7 +518,12 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
     private object TestRoute : Route
 
-    data class ActiveRouteModel(val isActive: Boolean, val expectedRoute: Route?)
+    data class ActiveRouteModel(
+        val isActive: Boolean,
+        val productCount: Int,
+        val expectedRoute: Route?,
+        val shouldOpenYieldSheet: Boolean,
+    )
 
     private fun createConverter(
         yieldSupplyAvailability: Map<String, BigDecimal> = emptyMap(),

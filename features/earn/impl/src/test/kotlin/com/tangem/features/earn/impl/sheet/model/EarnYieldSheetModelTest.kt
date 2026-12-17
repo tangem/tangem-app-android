@@ -35,7 +35,7 @@ import com.tangem.features.earn.impl.overview.EarnProductsRegistry
 import com.tangem.features.earn.impl.overview.TestAction
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID
 import com.tangem.features.earn.impl.overview.createSummary
-import com.tangem.features.earn.impl.sheet.EarnYieldSheetComponent
+import com.tangem.features.earn.api.EarnYieldSheetComponent
 import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.navigation.EarnNavigator

@@ -1488,6 +1488,38 @@ internal class ForYouModelTest {
         }
 
         @Test
+        fun `GIVEN active Earn product among several WHEN earn row clicked THEN the yield sheet opens`() = runTest {
+            // Arrange — a token that is not earning yet keeps the rows on screen
+            val currency = createCoin(rawCurrencyId = "eth", symbol = "ETH")
+            every { earnOverviewSupplier(WALLET_ID) } returns flowOf(
+                createEarnOverviews(
+                    currency = currency,
+                    isActive = true,
+                    route = stakingRoute(currency),
+                    productCount = 3,
+                ),
+            )
+            val idleToken = createYieldToken()
+            every { yieldSupplyApyFlowUseCase() } returns flowOf(mapOf(idleToken.yieldSupplyKey() to BigDecimal("5.5")))
+            stubSelectedWallet(
+                currencies = listOf(
+                    createStatus(currency, loadedValue(BigDecimal("100"))),
+                    createStatus(idleToken, loadedValue(BigDecimal("100"))),
+                ),
+            )
+            val model = createModel(testScope = this)
+            val slotHost = FakeSlotHost(model.bottomSheetNavigation)
+            advanceUntilIdle()
+
+            // Act
+            model.clickEarnRow(currency.id.value)
+
+            // Assert
+            assertThat(slotHost.configuration).isEqualTo(ForYouBottomSheetConfig.EarnYieldSheet(WALLET_ID, currency))
+            verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+        }
+
+        @Test
         fun `GIVEN unheld suggestion WHEN earn row clicked THEN add sheet loads multi-currency wallets without joint`() =
             runTest {
                 // Arrange

@@ -14,7 +14,7 @@ import com.tangem.core.ui.res.LocalIsInDarkTheme
 import com.tangem.features.earn.api.EarnBannerComponent
 import com.tangem.features.earn.impl.banner.model.EarnBannerModel
 import com.tangem.features.earn.impl.banner.ui.EarnBannerContent
-import com.tangem.features.earn.impl.sheet.EarnYieldSheetComponent
+import com.tangem.features.earn.api.EarnYieldSheetComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

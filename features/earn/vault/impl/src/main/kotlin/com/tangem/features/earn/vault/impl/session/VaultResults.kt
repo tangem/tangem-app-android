@@ -71,17 +71,7 @@ internal fun vaultDepositingResult(amount: BigDecimal, currency: CryptoCurrency,
 
 internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency, info: VaultWithdrawalInfo?) =
     EarnResult(
-        title = resourceReference(
-            id = R.string.earn_withdrawal_result_in_progress,
-            formatArgs = wrappedList(
-                withdrawnAmountText(
-                    amount = amount,
-                    currency = currency,
-                    isQueued = info?.isQueued == true,
-                    isInProgress = true,
-                ),
-            ),
-        ),
+        title = withdrawalInProgress(amount = amount, currency = currency, isQueued = info?.isQueued == true),
         subtitle = null,
         chip = null,
         rows = info?.let { withdrawalRows(period = periodValue(it), fee = it.fee) }.orEmpty(),
@@ -232,6 +222,14 @@ private fun withdrawDoneResult(
     asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
     isExplorerShown = true,
 )
+
+internal fun withdrawalInProgress(amount: BigDecimal, currency: CryptoCurrency, isQueued: Boolean): TextReference =
+    resourceReference(
+        id = R.string.earn_withdrawal_result_in_progress,
+        formatArgs = wrappedList(
+            withdrawnAmountText(amount = amount, currency = currency, isQueued = isQueued, isInProgress = true),
+        ),
+    )
 
 /**
  * A queued withdrawal of a coin is settled in its wrapped token, and its amount is known only at the settlement. A

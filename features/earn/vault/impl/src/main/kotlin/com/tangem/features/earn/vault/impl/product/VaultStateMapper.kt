@@ -20,6 +20,7 @@ import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.features.earn.vault.impl.apy.VaultApyPeriods
 import com.tangem.features.earn.vault.impl.rate.displayedRate
 import com.tangem.features.earn.vault.impl.rate.projection
+import com.tangem.features.earn.vault.impl.session.withdrawalInProgress
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
 import com.tangem.features.earn.vault.impl.supplier.lastKnown
@@ -133,8 +134,13 @@ internal fun depositBlockOf(state: VaultMarketState): EarnBlock? = when {
 
 internal fun withdrawBlockOf(state: VaultMarketState, now: Instant): EarnBlock? {
     val lockedUntil = state.unitsLockedUntil?.takeIf { it > now }
+    val queued = state.position.lastKnown()?.takeIf { it.balance.signum() <= 0 }?.pendingWithdraw
     return when {
         state.hasPendingTx -> PENDING_BLOCK
+        // The backend refuses to prepare a withdrawal of a position that is entirely queued already
+        queued != null && queued.signum() > 0 -> EarnBlock(
+            reason = withdrawalInProgress(amount = queued, currency = state.currency, isQueued = true),
+        )
         !state.market.isWithdrawalsEnabled -> WITHDRAWALS_PAUSED_BLOCK
         lockedUntil != null -> EarnBlock(reason = VaultTexts.unitsLocked, until = lockedUntil)
         else -> null

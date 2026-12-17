@@ -47,9 +47,11 @@ internal sealed interface ForYouEarnOpportunitiesType {
      * Rate and destination come from Earn's headline.
      *
      * @property activeRoute `null` opens Earn in `Auto` start
+     * @property shouldOpenYieldSheet an active product next to others opens the yield sheet
      */
     data class Earn(
         val activeRoute: Route?,
+        val shouldOpenYieldSheet: Boolean,
         override val rewardType: EarnRewardType,
     ) : ForYouEarnOpportunitiesType {
         override val analyticsValue: String = "Staking"

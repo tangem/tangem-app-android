@@ -4,6 +4,7 @@ import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.features.earn.api.EarnBannerComponent
 import com.tangem.features.earn.api.EarnEntryComponent
 import com.tangem.features.earn.api.EarnFeatureToggles
+import com.tangem.features.earn.api.EarnYieldSheetComponent
 import com.tangem.features.earn.api.overview.EarnOverviewFetcher
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.impl.DefaultEarnEntryComponent
@@ -13,6 +14,7 @@ import com.tangem.features.earn.impl.overview.DefaultEarnOverviewFetcher
 import com.tangem.features.earn.impl.overview.DefaultEarnOverviewSupplier
 import com.tangem.features.earn.impl.overview.DefaultEarnProductSummaryProducer
 import com.tangem.features.earn.impl.overview.EarnProductSummaryProducer
+import com.tangem.features.earn.impl.sheet.DefaultEarnYieldSheetComponent
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -30,6 +32,9 @@ internal interface EarnComponentModule {
 
     @Binds
     fun bindBannerComponentFactory(impl: DefaultEarnBannerComponent.Factory): EarnBannerComponent.Factory
+
+    @Binds
+    fun bindYieldSheetComponentFactory(impl: DefaultEarnYieldSheetComponent.Factory): EarnYieldSheetComponent.Factory
 
     @Binds
     fun bindSummaryProducerFactory(impl: DefaultEarnProductSummaryProducer.Factory): EarnProductSummaryProducer.Factory

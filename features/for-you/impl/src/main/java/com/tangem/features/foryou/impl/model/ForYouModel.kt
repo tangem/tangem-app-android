@@ -45,6 +45,7 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelecto
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.earn.api.EarnFeatureEntry
+import com.tangem.features.earn.api.EarnYieldSheetComponent
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.foryou.ForYouComponent
@@ -126,6 +127,12 @@ internal class ForYouModel @Inject constructor(
     val portfolioSelectorCallback = object : PortfolioSelectorComponent.BottomSheetCallback {
         override val onDismiss: () -> Unit = { bottomSheetNavigation.dismiss() }
         override val onBack: () -> Unit = { bottomSheetNavigation.dismiss() }
+    }
+
+    val earnYieldSheetCallback = object : EarnYieldSheetComponent.ModelCallback {
+        override fun onDismiss() {
+            bottomSheetNavigation.dismiss()
+        }
     }
 
     private val availableAccountStatuses: SharedFlow<Map<UserWalletId, AccountStatusList>> = combine(
@@ -810,6 +817,11 @@ internal class ForYouModel @Inject constructor(
                 type = type.analyticsValue,
             ),
         )
+
+        if (type is ForYouEarnOpportunitiesType.Earn && type.shouldOpenYieldSheet) {
+            bottomSheetNavigation.activate(ForYouBottomSheetConfig.EarnYieldSheet(userWalletId, currency))
+            return
+        }
 
         router.push(
             when (type) {

@@ -18,4 +18,9 @@ internal sealed interface ForYouBottomSheetConfig {
     data class AddFunds(
         val userWalletId: UserWalletId,
     ) : ForYouBottomSheetConfig
+
+    data class EarnYieldSheet(
+        val userWalletId: UserWalletId,
+        val currency: CryptoCurrency,
+    ) : ForYouBottomSheetConfig
 }

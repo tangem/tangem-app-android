@@ -2,6 +2,8 @@ package com.tangem.features.earn.vault.impl.product
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
+import com.tangem.core.ui.format.bigdecimal.crypto
+import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
@@ -333,7 +335,7 @@ internal class VaultStateMapperTest {
     inner class Position {
 
         @Test
-        fun `GIVEN pending withdrawal only WHEN map THEN position counts it without rows`() {
+        fun `GIVEN pending withdrawal only WHEN map THEN position counts it and withdraw is blocked`() {
             // Arrange
             val market = baseMarket()
             val position = basePosition(balance = BigDecimal.ZERO, pendingWithdraw = BigDecimal("0.1"))
@@ -343,10 +345,21 @@ internal class VaultStateMapperTest {
             val actual = mapper.map(state = state)
 
             // Assert
+            val queued = BigDecimal("0.1").format { crypto("WETH", state.currency.decimals) }
             assertThat(actual).isEqualTo(
                 expectedReady(
                     primary = addFunds(),
-                    secondary = listOf(EarnActionItem(Withdraw(isGaslessAllowed = true))),
+                    secondary = listOf(
+                        EarnActionItem(
+                            action = Withdraw(isGaslessAllowed = true),
+                            block = EarnBlock(
+                                resourceReference(
+                                    id = R.string.earn_withdrawal_result_in_progress,
+                                    formatArgs = wrappedList("≈ $queued"),
+                                ),
+                            ),
+                        ),
+                    ),
                     position = expectedPosition(
                         position = position,
                         totalBalance = BigDecimal("0.1"),
@@ -356,7 +369,7 @@ internal class VaultStateMapperTest {
         }
 
         @Test
-        fun `GIVEN balance and pending withdrawal WHEN map THEN total balance includes the pending withdrawal`() {
+        fun `GIVEN balance and pending withdrawal WHEN map THEN total includes the pending withdrawal and withdraw is open`() {
             // Arrange
             val market = baseMarket()
             val position = basePosition(balance = BigDecimal("1.5"), pendingWithdraw = BigDecimal("0.1"))

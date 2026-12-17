@@ -39,6 +39,8 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     var transactions: List<EarnVaultTransaction> = emptyList()
     var findError: EarnVaultError? = null
     var getResults: ArrayDeque<Either<EarnVaultError, EarnVaultTransaction>> = ArrayDeque()
+    var transactionRequests: Int = 0
+        private set
 
     val marketUpdates = mutableListOf<Unit>()
     val positionUpdates = mutableListOf<PositionsUpdate>()
@@ -116,14 +118,17 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
         vaultId: String,
         txHash: String,
     ): Either<EarnVaultError, EarnVaultTransaction?> {
+        transactionRequests++
         findError?.let { return it.left() }
         return transactions
             .firstOrNull { it.txHash.equals(txHash, ignoreCase = true) }
             .right()
     }
 
-    override suspend fun getTransaction(id: String): Either<EarnVaultError, EarnVaultTransaction> =
-        getResults.removeFirstOrNull() ?: EarnVaultError.UnknownTransaction.left()
+    override suspend fun getTransaction(id: String): Either<EarnVaultError, EarnVaultTransaction> {
+        transactionRequests++
+        return getResults.removeFirstOrNull() ?: EarnVaultError.UnknownTransaction.left()
+    }
 
     fun storePositions(networkId: String, address: String, value: EarnVaultPositions) {
         positions.value += key(networkId, address) to StoredRead(value)

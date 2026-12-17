@@ -45,7 +45,8 @@ internal class ForYouEarnApyResolver(
      * Staking and Yield Mode rates, which keep their own rows.
      */
     private fun resolveEarnOverviewApy(status: CryptoCurrencyStatus, overviews: EarnOverviews?): EarnApyInfo? {
-        val overview = overviews?.get(status.currency.id)?.takeIf { it.banner != null } ?: return null
+        val overview = overviews?.get(status.currency.id) ?: return null
+        val banner = overview.banner ?: return null
         val headline = overview.headline ?: return null
         val rate = headline.rate ?: return null
 
@@ -55,6 +56,7 @@ internal class ForYouEarnApyResolver(
             potentialRewards = status.value.fiatAmount?.multiply(rate.fraction),
             type = ForYouEarnOpportunitiesType.Earn(
                 activeRoute = headline.route.takeIf { headline.isActive },
+                shouldOpenYieldSheet = headline.isActive && banner.productCount > 1,
                 rewardType = rate.type.toEarnRewardType(),
             ),
         )
