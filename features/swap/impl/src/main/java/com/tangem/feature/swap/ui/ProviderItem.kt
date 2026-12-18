@@ -27,7 +27,7 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.extensions.resolveReference
@@ -39,6 +39,7 @@ import com.tangem.core.ui.test.SwapTokenScreenTestTags
 import com.tangem.core.ui.utils.getGreyScaleColorFilter
 import com.tangem.feature.swap.models.states.PercentDifference
 import com.tangem.feature.swap.models.states.ProviderState
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * UI Item for swap provider wrapped with rounded corners
@@ -215,7 +216,7 @@ private fun ProviderContentState(
             if (state.approvalSettings is ProviderState.ApprovalSettings.Content) {
                 SpacerWMax()
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_filter_default_24),
+                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_filter_default_24),
                     contentDescription = null,
                     tint = TangemTheme.colors3.icon.secondary,
                     modifier = Modifier
@@ -339,7 +340,7 @@ private fun ProviderLoadingState(modifier: Modifier = Modifier) {
         }
 
         Icon(
-            painter = painterResource(id = R.drawable.ic_chevron_right_24),
+            painter = painterResource(id = CoreUiR.drawable.ic_chevron_right_24),
             contentDescription = null,
             modifier = Modifier
                 .align(alignment = Alignment.CenterEnd)
@@ -356,7 +357,7 @@ private fun BoxScope.ProviderChevron(selectionType: ProviderState.SelectionType,
         }
         ProviderState.SelectionType.CLICK -> {
             Icon(
-                painter = painterResource(id = R.drawable.ic_chevron_right_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_chevron_right_24),
                 contentDescription = null,
                 modifier = Modifier
                     .align(alignment = Alignment.CenterEnd)
@@ -367,7 +368,7 @@ private fun BoxScope.ProviderChevron(selectionType: ProviderState.SelectionType,
         ProviderState.SelectionType.SELECT -> {
             if (isSelected) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_check_24),
+                    painter = painterResource(id = CoreUiR.drawable.ic_check_24),
                     contentDescription = null,
                     modifier = Modifier
                         .align(alignment = Alignment.CenterEnd)
@@ -390,7 +391,7 @@ private fun ErrorProviderIcon(modifier: Modifier = Modifier) {
     ) {
         Icon(
             modifier = Modifier.matchParentSize(),
-            painter = painterResource(id = R.drawable.ic_custom_token_44),
+            painter = painterResource(id = CoreUiR.drawable.ic_custom_token_44),
             contentDescription = null,
         )
     }

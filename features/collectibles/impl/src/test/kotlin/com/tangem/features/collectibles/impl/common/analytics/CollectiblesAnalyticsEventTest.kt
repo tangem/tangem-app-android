@@ -108,6 +108,16 @@ internal class CollectiblesAnalyticsEventTest {
             expectedParams = mapOf("Source" to "Deeplink"),
         ),
         EventModel(
+            event = CollectiblesAnalyticsEvent.OnboardingScreenOpened(CollectiblesEntrySource.AllServices),
+            expectedId = "[Collectibles Onboarding] Screen Opened - Onboarding",
+            expectedParams = mapOf("Source" to "All Services"),
+        ),
+        EventModel(
+            event = CollectiblesAnalyticsEvent.PacksOnboardingScreenOpened(CollectiblesEntrySource.AllServices),
+            expectedId = "[Packs] Onboarding Screen Opened",
+            expectedParams = mapOf("Source" to "All Services"),
+        ),
+        EventModel(
             event = CollectiblesAnalyticsEvent.CreatePacksAccountClicked(),
             expectedId = "[Collectibles Onboarding] Button - Create Packs Account",
             expectedParams = emptyMap(),
@@ -243,6 +253,16 @@ internal class CollectiblesAnalyticsEventTest {
         EventModel(
             event = CollectiblesAnalyticsEvent.CardTapped(EMPTY_CARD),
             expectedId = "[Collectibles Card] Tap - Card",
+            expectedParams = emptyMap(),
+        ),
+        EventModel(
+            event = CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked(CARD),
+            expectedId = "[Collectibles Inventory] Button - Get Physical Delivery",
+            expectedParams = CARD_PARAMS,
+        ),
+        EventModel(
+            event = CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked(EMPTY_CARD),
+            expectedId = "[Collectibles Inventory] Button - Get Physical Delivery",
             expectedParams = emptyMap(),
         ),
         EventModel(

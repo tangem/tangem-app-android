@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -28,8 +29,8 @@ dependencies {
     implementation(projects.core.decompose)
     api(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.utils)
     implementation(projects.core.abTests)
 
@@ -53,7 +54,7 @@ dependencies {
     implementation(deps.androidx.appCompat)
     implementation(deps.decompose)
     implementation(deps.kotlin.coroutines)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Test */
     testImplementation(projects.test.core)

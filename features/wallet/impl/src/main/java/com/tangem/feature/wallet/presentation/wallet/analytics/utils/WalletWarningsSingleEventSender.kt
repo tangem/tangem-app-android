@@ -1,5 +1,6 @@
 package com.tangem.feature.wallet.presentation.wallet.analytics.utils
 
+import com.tangem.core.res.R
 import com.tangem.features.hotwallet.HotWalletFeatureEntry.WalletBackup
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.Router
@@ -11,7 +12,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.wallet.child.wallet.model.WalletActivationBannerType
-import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletNotification
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletNotificationUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletState
@@ -19,6 +19,7 @@ import com.tangem.feature.wallet.presentation.wallet.state.model.WalletUM
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @ModelScoped
 internal class WalletWarningsSingleEventSender @Inject constructor(
@@ -96,7 +97,7 @@ internal class WalletWarningsSingleEventSender @Inject constructor(
 
         val message = bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.img_knight_shield_32) {
+                icon(CoreUiR.drawable.img_knight_shield_32) {
                     type = MessageBottomSheetUM.Icon.Type.Warning
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }

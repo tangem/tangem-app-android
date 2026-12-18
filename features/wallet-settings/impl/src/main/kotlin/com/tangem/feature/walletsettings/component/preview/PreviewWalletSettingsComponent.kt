@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import com.tangem.common.ui.account.AccountIconPreviewData
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM.ImageState
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -16,11 +17,11 @@ import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM.Footer.AddAccountUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsItemUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsUM
-import com.tangem.feature.walletsettings.impl.R
 import com.tangem.feature.walletsettings.ui.WalletSettingsScreen
 import com.tangem.feature.walletsettings.utils.ItemsBuilder
 import com.tangem.hot.sdk.model.HotWalletId
 import java.util.UUID
+import com.tangem.core.ui.R as CoreUiR
 
 internal class PreviewWalletSettingsComponent : WalletSettingsComponent {
 
@@ -71,8 +72,6 @@ internal class PreviewWalletSettingsComponent : WalletSettingsComponent {
             onLogOutClick = {},
             onDeleteWalletClick = {},
         ),
-        hasRequestPushNotificationsPermission = false,
-        onPushNotificationPermissionGranted = {},
         accountReorderUM = AccountReorderUM(
             isDragEnabled = true,
             onMove = { _, _ -> },
@@ -95,7 +94,7 @@ internal class PreviewWalletSettingsComponent : WalletSettingsComponent {
             ),
             archivedAccounts = BlockUM(
                 text = resourceReference(R.string.account_archived_accounts),
-                iconRes = R.drawable.ic_archive_24,
+                iconRes = CoreUiR.drawable.ic_archive_24,
                 onClick = {},
             ),
             shouldShowDescription = true,

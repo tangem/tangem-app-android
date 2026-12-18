@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnTopToken
 import com.tangem.domain.models.wallet.UserWalletId

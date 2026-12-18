@@ -12,6 +12,7 @@ internal class PhoneMaskFormatterTest {
     private val uaMask = "+380 (##) ###-####"
     private val kzMask = "+7 (###) ###-##-##"
     private val preprintedDigitMask = "+7 (7##) ###-##-##"
+    private val nzMask = "+64 ## ### ####"
 
     @ParameterizedTest
     @MethodSource("applyCases")
@@ -62,8 +63,14 @@ internal class PhoneMaskFormatterTest {
     }
 
     @ParameterizedTest
-    @MethodSource("sanitizeCapsAtMaskLengthCases")
-    fun sanitizeCapsAtMaskLength(model: MaskModel) {
+    @MethodSource("sanitizeKeepsDigitsBeyondMaskCases")
+    fun sanitizeKeepsDigitsBeyondMask(model: MaskModel) {
+        assertThat(PhoneMaskFormatter.sanitize(model.raw, model.mask)).isEqualTo(model.expected)
+    }
+
+    @ParameterizedTest
+    @MethodSource("sanitizeCapsAtE164LengthCases")
+    fun sanitizeCapsAtE164Length(model: MaskModel) {
         assertThat(PhoneMaskFormatter.sanitize(model.raw, model.mask)).isEqualTo(model.expected)
     }
 
@@ -92,6 +99,8 @@ internal class PhoneMaskFormatterTest {
         MaskModel(raw = "50", mask = uaMask, expected = "+380 (50) "),
         MaskModel(raw = "7012345678", mask = kzMask, expected = "+7 (701) 234-56-78"),
         MaskModel(raw = "012345678", mask = preprintedDigitMask, expected = "+7 (701) 234-56-78"),
+        MaskModel(raw = "2112345678", mask = nzMask, expected = "+64 21 123 45678"),
+        MaskModel(raw = "23456789012", mask = usMask, expected = "+1 (234) 567-89012"),
     )
 
     private fun applyWithHintCases() = listOf(
@@ -102,6 +111,8 @@ internal class PhoneMaskFormatterTest {
         MaskModel(raw = "", mask = uaMask, expected = "+380 (__) ___-____"),
         MaskModel(raw = "50", mask = uaMask, expected = "+380 (50) ___-____"),
         MaskModel(raw = "7012345678", mask = kzMask, expected = "+7 (701) 234-56-78"),
+        MaskModel(raw = "21", mask = nzMask, expected = "+64 21 ___ ____"),
+        MaskModel(raw = "2112345678", mask = nzMask, expected = "+64 21 123 45678"),
     )
 
     private fun e164Cases() = listOf(
@@ -110,6 +121,8 @@ internal class PhoneMaskFormatterTest {
         MaskModel(raw = "501234567", mask = uaMask, expected = "+380501234567"),
         MaskModel(raw = "50", mask = uaMask, expected = "+38050"),
         MaskModel(raw = "7012345678", mask = kzMask, expected = "+77012345678"),
+        MaskModel(raw = "211234567", mask = nzMask, expected = "+64211234567"),
+        MaskModel(raw = "2112345678", mask = nzMask, expected = "+642112345678"),
     )
 
     private fun completeCases() = listOf(
@@ -124,6 +137,12 @@ internal class PhoneMaskFormatterTest {
         CompleteModel(raw = "1234567890123456", mask = "", expected = false),
         CompleteModel(raw = "", mask = "", expected = false),
         CompleteModel(raw = "1234567", mask = "(XXX) XXX", expected = true),
+        CompleteModel(raw = "21123456", mask = nzMask, expected = false),
+        CompleteModel(raw = "211234567", mask = nzMask, expected = true),
+        CompleteModel(raw = "2112345678", mask = nzMask, expected = true),
+        CompleteModel(raw = "2112345678901", mask = nzMask, expected = true),
+        CompleteModel(raw = "21123456789012", mask = nzMask, expected = false),
+        CompleteModel(raw = "01234567890123", mask = preprintedDigitMask, expected = false),
     )
 
     private fun usableCases() = listOf(
@@ -147,6 +166,7 @@ internal class PhoneMaskFormatterTest {
         MaskModel(raw = "+1 (234) 567-8901", mask = usMask, expected = "2345678901"),
         MaskModel(raw = "+380 (50) 123-4567", mask = uaMask, expected = "501234567"),
         MaskModel(raw = "+77012345678", mask = preprintedDigitMask, expected = "012345678"),
+        MaskModel(raw = "+64 21 1234 5678", mask = nzMask, expected = "2112345678"),
     )
 
     private fun sanitizeKeepsNationalInputCases() = listOf(
@@ -158,10 +178,15 @@ internal class PhoneMaskFormatterTest {
         MaskModel(raw = "２３４", mask = usMask, expected = "234"),
     )
 
-    private fun sanitizeCapsAtMaskLengthCases() = listOf(
-        MaskModel(raw = "12345678901", mask = usMask, expected = "1234567890"),
-        MaskModel(raw = "23456789012345", mask = usMask, expected = "2345678901"),
-        MaskModel(raw = "70123456789", mask = kzMask, expected = "7012345678"),
+    private fun sanitizeKeepsDigitsBeyondMaskCases() = listOf(
+        MaskModel(raw = "2112345678", mask = nzMask, expected = "2112345678"),
+        MaskModel(raw = "(234) 567-89012", mask = usMask, expected = "23456789012"),
+    )
+
+    private fun sanitizeCapsAtE164LengthCases() = listOf(
+        MaskModel(raw = "234567890123456", mask = usMask, expected = "23456789012345"),
+        MaskModel(raw = "21123456789012345", mask = nzMask, expected = "2112345678901"),
+        MaskModel(raw = "0123456789012345", mask = preprintedDigitMask, expected = "0123456789012"),
         MaskModel(raw = "1234567890123456789", mask = "", expected = "123456789012345"),
     )
 
@@ -172,5 +197,6 @@ internal class PhoneMaskFormatterTest {
         MaskModel(raw = "", mask = "###-###", expected = ""),
         MaskModel(raw = "", mask = uaMask, expected = "+380 "),
         MaskModel(raw = "50", mask = uaMask, expected = "+380 (50) "),
+        MaskModel(raw = "2112345678", mask = nzMask, expected = "+64 21 123 45678"),
     )
 }

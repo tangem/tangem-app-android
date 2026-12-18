@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -29,9 +30,9 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
+    implementation(projects.core.decompose.ui)
     implementation(projects.core.local)
     implementation(projects.core.media)
     implementation(projects.core.media.ui)
@@ -78,14 +79,19 @@ dependencies {
 
     /** Other */
     implementation(deps.androidx.annotation)
+    // Opting in to media3's `@UnstableApi` takes androidx's own `OptIn`.
+    implementation(deps.androidx.annotation.experimental)
+    implementation(deps.androidx.media3.common)
+    implementation(deps.androidx.media3.datasource)
     implementation(deps.decompose)
     implementation(deps.decompose.ext.compose)
     implementation(deps.haze)
+    implementation(deps.jodatime)
     implementation(deps.lifecycle.compose)
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.common.test)

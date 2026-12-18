@@ -50,9 +50,10 @@ import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefres
 import com.tangem.core.ui.components.containers.pullToRefresh.getPullToRefreshIndicatorOffset
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.components.rememberIsKeyboardVisible
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingAppBarBehavior
-import com.tangem.core.ui.ds.topbar.collapsing.TangemCollapsingTopBar
-import com.tangem.core.ui.ds.topbar.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
+import com.tangem.core.ui.ds2.topnavigation.collapsing.TangemCollapsingAppBarBehavior
+import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.ds2.topnavigation.collapsing.Collapsing
+import com.tangem.core.ui.ds2.topnavigation.collapsing.rememberTangemExitUntilCollapsedScrollBehavior
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.ds2.shtorka.TangemShtorka
 import com.tangem.core.ui.ds2.shtorka.TangemShtorkaState
@@ -74,6 +75,7 @@ import com.tangem.feature.wallet.presentation.wallet.ui.components.common.Wallet
 import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletListContent
 import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletPagerIndicator
 import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletTopBar
+import com.tangem.feature.wallet.presentation.wallet.ui.components.common.WalletTopBarAccessory
 import com.tangem.feature.wallet.presentation.wallet.ui.utils.lazyListStateMapSaver
 import com.tangem.features.feed.v2.FeedV2Component
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
@@ -93,7 +95,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @OptIn(ExperimentalDecomposeApi::class)
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LongMethod")
 @Composable
 internal fun WalletScreen(
     state: WalletScreenState,
@@ -102,6 +104,7 @@ internal fun WalletScreen(
     tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     modifier: Modifier = Modifier,
+    topBarAccessory: WalletTopBarAccessory? = null,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     shtorkaAutoOpen: ShtorkaAutoOpenController? = null,
@@ -169,6 +172,7 @@ internal fun WalletScreen(
         tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
         polymarketComponent = polymarketComponent,
         behavior = behavior,
+        topBarAccessory = topBarAccessory,
         isShtorkaBlurEnabled = isShtorkaBlurEnabled,
         isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
         shtorkaAutoOpen = shtorkaAutoOpen,
@@ -204,6 +208,7 @@ private fun WalletContent(
     behavior: TangemCollapsingAppBarBehavior,
     listStates: ImmutableMap<Int, LazyListState>,
     modifier: Modifier = Modifier,
+    topBarAccessory: WalletTopBarAccessory? = null,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     shtorkaAutoOpen: ShtorkaAutoOpenController? = null,
@@ -235,6 +240,7 @@ private fun WalletContent(
                 walletBalance = walletBalance,
                 isBalanceHidden = state.isHidingMode,
                 behavior = behavior,
+                accessory = topBarAccessory,
             )
         },
     ) { paddingValues, sheet ->
@@ -373,7 +379,7 @@ private fun WalletContent(
                                 behavior.state.partialHeightLimit.toDp()
                             },
                         ) {
-                            TangemCollapsingTopBar(
+                            TangemTopNavigation.Collapsing(
                                 state = behavior.state,
                                 collapsingPart = {
                                     val balanceBlockHeight = with(LocalDensity.current) {
@@ -588,7 +594,8 @@ private fun ShtorkaScaffoldWithMarkets(
 
             TangemShtorka(
                 state = shtorkaState,
-                isMaterial = isBlurEnabled(),
+                // Feed screens opt out of the glass only at raised detents: the collapsed pill stays glass
+                isMaterial = isBlurEnabled() || sheetExpansion.value == ShtorkaExpansion.PILL,
                 color = backgroundColor,
                 // hasFocus, not isFocused: the focused node is the search field somewhere below,
                 // this modifier only sees it as a descendant

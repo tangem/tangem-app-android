@@ -2,8 +2,9 @@ package com.tangem.screens
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
+import com.tangem.core.ui.test.TopNavigationTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
@@ -21,7 +22,7 @@ class GetTokenBottomSheetPageObject(semanticsProvider: SemanticsNodeInteractions
     }
 
     val closeButton: KNode = child {
-        hasTestTag(BaseBottomSheetTestTags.CLOSE_BUTTON)
+        hasTestTag(TopNavigationTestTags.CLOSE_BUTTON)
     }
 
     // The "Get token" sheet action rows use combinedClickable; the row's testTag lands on a

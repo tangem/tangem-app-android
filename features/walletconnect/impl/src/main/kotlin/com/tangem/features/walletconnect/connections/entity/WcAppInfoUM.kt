@@ -3,10 +3,10 @@ package com.tangem.features.walletconnect.connections.entity
 import androidx.compose.runtime.Immutable
 import com.tangem.common.ui.account.PortfolioSelectUM
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.walletconnect.impl.R
 import kotlinx.collections.immutable.ImmutableList
 
 @Immutable

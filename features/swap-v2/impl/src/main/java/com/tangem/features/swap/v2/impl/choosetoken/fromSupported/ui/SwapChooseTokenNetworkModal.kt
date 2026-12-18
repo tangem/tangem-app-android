@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -42,13 +43,13 @@ import com.tangem.core.ui.test.ChooseNetworkBottomSheetTestTags
 import com.tangem.domain.managetokens.model.NetworkRank
 import com.tangem.features.managetokens.entity.NetworkLabel
 import com.tangem.features.managetokens.entity.toNetworkLabelUM
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseNetworkUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkContentUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory
 import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun SwapChooseTokenNetworkModal(config: TangemBottomSheetConfig) {
@@ -197,7 +198,7 @@ private class SwapChooseTokenNetworkModalPreviewProvider : PreviewParameterProvi
     private fun previewNetwork(name: String, rank: NetworkRank, networkId: String) = SwapChooseNetworkUM(
         title = stringReference(name),
         subtitle = stringReference(""),
-        iconResId = R.drawable.img_eth_22,
+        iconResId = CoreUiR.drawable.img_eth_22,
         hasFixedRate = false,
         isMainNetwork = rank == NetworkRank.MAIN || rank == NetworkRank.MAIN_L2,
         onNetworkClick = {},

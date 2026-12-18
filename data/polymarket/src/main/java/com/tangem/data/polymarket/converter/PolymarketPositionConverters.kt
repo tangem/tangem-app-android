@@ -49,6 +49,7 @@ internal object PolymarketOpenPositionConverter : Converter<PolymarketOpenPositi
             PolymarketPositionResult.entries.firstOrNull { it.name == status } ?: PolymarketPositionResult.UNKNOWN
         },
         version = value.version?.let(PolymarketMarketVersionConverter::convert),
+        eventType = value.eventType?.takeIf(String::isNotBlank),
     )
 }
 

@@ -16,7 +16,7 @@ import com.tangem.common.extensions.hasLazyListItemPosition
 import com.tangem.common.utils.LazyListItemNode
 import com.tangem.core.ui.test.*
 import com.tangem.core.ui.utils.LazyListItemPositionSemantics
-import com.tangem.feature.wallet.impl.R
+import com.tangem.screens.tangempay.expandTangemPayGroupIfCollapsed
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
@@ -26,7 +26,6 @@ import kotlin.math.abs
 import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
 import com.tangem.core.res.R as CoreResR
-import com.tangem.core.ui.R as CoreUiR
 
 class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<MainScreenPageObject>(semanticsProvider = semanticsProvider) {
@@ -50,42 +49,42 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     }
 
     val synchronizeAddressesButton: KNode = lazyList.child {
-        hasText(getResourceString(R.string.common_generate_addresses))
+        hasText(getResourceString(CoreResR.string.common_generate_addresses))
     }
 
     val buyButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_buy)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_buy)))
         useUnmergedTree = true
     }
 
     val addFundsButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_add_funds)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_add_funds)))
         useUnmergedTree = true
     }
 
     val sendButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_send)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_send)))
         useUnmergedTree = true
     }
 
     val receiveButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_receive)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_receive)))
         useUnmergedTree = true
     }
 
     val transferButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_transfer)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_transfer)))
         useUnmergedTree = true
     }
 
     val swapButton: KNode = child {
         hasTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_swap)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_swap)))
         useUnmergedTree = true
     }
 
@@ -118,7 +117,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     /**
      * Collapses the collapsing header via a touch-based swipe so that items near the bottom
      * of the lazy list fall within screen bounds before programmatic childWith scroll.
-     * Required because TangemCollapsingTopBar places the body at y=collapsingHeight, which
+     * Required because TangemTopNavigation.Collapsing places the body at y=collapsingHeight, which
      * pushes lower list items off-screen when the header is expanded.
      */
     fun collapseHeader() {
@@ -132,6 +131,19 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
         screenContainer {
             performTouchInput { swipeDown(startY = visibleSize.height * 0.3f, endY = visibleSize.height * 0.8f) }
         }
+    }
+
+    /** Not a drag: once collapsed, the header does not reopen from a drag on a wallet whose list is too short to scroll. */
+    fun expandHeaderOf(walletName: String) {
+        walletHeader(walletName).invoke {
+            performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, HEADER_EXPAND_DELTA_PX) }
+        }
+    }
+
+    private fun walletHeader(walletName: String): KNode = child {
+        hasTestTag(MainScreenTestTags.WALLET_LIST_ITEM)
+        hasAnyDescendant(withText(walletName))
+        useUnmergedTree = true
     }
 
     private fun isActionButtonsRowDisplayed(): Boolean = runCatching {
@@ -163,7 +175,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     fun scrollToSynchronizeAddressesButton() {
         collapseHeader()
         semanticsProvider.onNode(withTestTag(MainScreenTestTags.SCREEN_CONTAINER))
-            .performScrollToNode(withText(getResourceString(R.string.common_generate_addresses)))
+            .performScrollToNode(withText(getResourceString(CoreResR.string.common_generate_addresses)))
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -256,6 +268,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     }
 
     fun clickOnScreenTangemPayTile() {
+        semanticsProvider.expandTangemPayGroupIfCollapsed()
         checkNotNull(onScreenPageChild(withTestTag(TangemPayTestTags.MAIN_SCREEN_TILE))) {
             "Tangem Pay tile is not on the on-screen wallet page"
         }.performClick()
@@ -365,13 +378,13 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
 
     val transactionsTitle: KNode = child {
         hasTestTag(TransactionHistoryBlockTestTags.TITLE_TEXT)
-        hasText(getResourceString(R.string.common_transactions))
+        hasText(getResourceString(CoreResR.string.common_transactions))
         useUnmergedTree = true
     }
 
     val transactionsExplorerText: KNode = child {
         hasTestTag(TransactionHistoryBlockTestTags.EXPLORER_TEXT)
-        hasText(getResourceString(R.string.common_explorer))
+        hasText(getResourceString(CoreResR.string.common_explorer))
         useUnmergedTree = true
     }
 
@@ -431,32 +444,32 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     }
 
     val devCardNotificationIcon: KNode = child {
-        hasAnySibling(withText(getResourceString(R.string.warning_developer_card_title)))
+        hasAnySibling(withText(getResourceString(CoreResR.string.warning_developer_card_title)))
         hasTestTag(NotificationTestTags.ICON)
         useUnmergedTree = true
     }
 
     val devCardNotificationTitle: KNode = child {
         hasTestTag(NotificationTestTags.TITLE)
-        hasText(getResourceString(R.string.warning_developer_card_title))
+        hasText(getResourceString(CoreResR.string.warning_developer_card_title))
         useUnmergedTree = true
     }
 
     val devCardNotificationMessage: KNode = child {
         hasTestTag(NotificationTestTags.MESSAGE)
-        hasText(getResourceString(R.string.warning_developer_card_message))
+        hasText(getResourceString(CoreResR.string.warning_developer_card_message))
         useUnmergedTree = true
     }
 
     val missingAddressNotificationIcon: KNode = child {
-        hasAnySibling(withText(getResourceString(R.string.warning_missing_derivation_title)))
+        hasAnySibling(withText(getResourceString(CoreResR.string.warning_missing_derivation_title)))
         hasTestTag(NotificationTestTags.ICON)
         useUnmergedTree = true
     }
 
     val missingAddressNotificationTitle: KNode = child {
         hasTestTag(NotificationTestTags.TITLE)
-        hasText(getResourceString(R.string.warning_missing_derivation_title))
+        hasText(getResourceString(CoreResR.string.warning_missing_derivation_title))
         useUnmergedTree = true
     }
 
@@ -467,7 +480,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
             withTestTag(NotificationTestTags.CONTAINER)
                 .and(
                     androidx.compose.ui.test.hasAnyDescendant(
-                        withText(getResourceString(R.string.warning_missing_derivation_title))
+                        withText(getResourceString(CoreResR.string.warning_missing_derivation_title))
                     )
                 )
         )
@@ -476,37 +489,37 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
 
     val lowSignaturesNotificationTitle: KNode = child {
         hasTestTag(NotificationTestTags.TITLE)
-        hasText(getResourceString(R.string.warning_low_signatures_title))
+        hasText(getResourceString(CoreResR.string.warning_low_signatures_title))
         useUnmergedTree = true
     }
 
     fun lowSignaturesNotificationMessage(remainingSignatures: Int): KNode = child {
         hasTestTag(NotificationTestTags.MESSAGE)
-        hasText(getResourceString(R.string.warning_low_signatures_message, remainingSignatures.toString()))
+        hasText(getResourceString(CoreResR.string.warning_low_signatures_message, remainingSignatures.toString()))
         useUnmergedTree = true
     }
 
     val rateAppNotificationTitle: KNode = child {
         hasTestTag(NotificationTestTags.TITLE)
-        hasText(getResourceString(R.string.warning_rate_app_title))
+        hasText(getResourceString(CoreResR.string.warning_rate_app_title))
         useUnmergedTree = true
     }
 
     val rateAppNotificationMessage: KNode = child {
         hasTestTag(NotificationTestTags.MESSAGE)
-        hasText(getResourceString(R.string.warning_rate_app_message))
+        hasText(getResourceString(CoreResR.string.warning_rate_app_message))
         useUnmergedTree = true
     }
 
     val rateAppCouldBeBetterButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.warning_button_could_be_better))
+        hasText(getResourceString(CoreResR.string.warning_button_could_be_better))
         useUnmergedTree = true
     }
 
     val rateAppLikeItButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.warning_button_like_it))
+        hasText(getResourceString(CoreResR.string.warning_button_like_it))
         useUnmergedTree = true
     }
 
@@ -521,12 +534,12 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
 
     val totalBalanceMenuRenameWallet: KNode = child {
         hasTestTag(MainScreenTestTags.TOTAL_BALANCE_MENU_ITEM)
-        hasText(getResourceString(R.string.common_rename))
+        hasText(getResourceString(CoreResR.string.common_rename))
     }
 
     val totalBalanceMenuDeleteWallet: KNode = child {
         hasTestTag(MainScreenTestTags.TOTAL_BALANCE_MENU_ITEM)
-        hasText(getResourceString(R.string.common_delete))
+        hasText(getResourceString(CoreResR.string.common_delete))
     }
 
     val totalBalanceText: KNode = child {
@@ -536,18 +549,18 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
 
     val notificationYesButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.common_yes))
+        hasText(getResourceString(CoreResR.string.common_yes))
         useUnmergedTree = true
     }
 
     val notificationNoButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.common_no))
+        hasText(getResourceString(CoreResR.string.common_no))
         useUnmergedTree = true
     }
 
     val snackbarCopiedAddressMessage: KNode = child {
-        hasText(getResourceString(CoreUiR.string.wallet_notification_address_copied))
+        hasText(getResourceString(CoreResR.string.wallet_notification_address_copied))
     }
 
     val addAndManageButtonNode: KNode = child {
@@ -574,7 +587,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     /**
      * Main account header on the main screen. Click to expand/collapse its tokens list.
      */
-    fun mainAccount(): LazyListItemNode = accountWithName(getResourceString(CoreUiR.string.account_main_account_title))
+    fun mainAccount(): LazyListItemNode = accountWithName(getResourceString(CoreResR.string.account_main_account_title))
 
     /**
      * Account header on the main screen, located by its visible name. Click to expand/collapse its tokens list.
@@ -712,7 +725,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
     }
 
     val searchThroughMarketPlaceholder: KNode = child {
-        hasText(getResourceString(R.string.markets_search_title_placeholder))
+        hasText(getResourceString(CoreResR.string.markets_search_title_placeholder))
         useUnmergedTree = true
     }
 
@@ -921,7 +934,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
 
     fun KNode.assertIsUnreachable() {
         this {
-            hasAnyAncestor(withText(getResourceString(R.string.common_unreachable)))
+            hasAnyAncestor(withText(getResourceString(CoreResR.string.common_unreachable)))
             assertIsDisplayed()
         }
     }
@@ -1021,6 +1034,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
 
     private companion object {
         const val WALLET_SWITCH_ATTEMPTS = 4
+        const val HEADER_EXPAND_DELTA_PX = 10_000f
     }
 }
 

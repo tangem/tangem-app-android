@@ -16,6 +16,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.inner.InnerRouter
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableModularContentComponent
 import com.tangem.core.ui.decompose.EmptyComposableBottomSheetComponent
 import com.tangem.core.ui.extensions.resourceReference
@@ -34,7 +35,6 @@ import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockCo
 import com.tangem.features.send.common.CommonSendRoute
 import com.tangem.features.send.common.ui.SendModularContent
 import com.tangem.features.send.common.ui.state.ConfirmUM
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.send.confirm.SendConfirmComponent
 import com.tangem.features.send.send.model.SendModel
 import com.tangem.features.send.send.success.SendConfirmSuccessComponent

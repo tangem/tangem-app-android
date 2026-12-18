@@ -8,7 +8,7 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.extensions.extractText
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.scenarios.openTokenDetailsFromTokenList
 import com.tangem.scenarios.checkQrCodeBottomSheetScenario
 import com.tangem.scenarios.goToQrCodeBottomSheet

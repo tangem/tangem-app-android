@@ -17,6 +17,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
+import com.tangem.features.tangempay.withdraw.bank.model.ResumeState
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
 import com.tangem.features.tangempay.withdraw.bank.preview.model.TangemPayBankWithdrawPreviewModel
 import com.tangem.features.tangempay.withdraw.bank.preview.ui.TangemPayBankWithdrawPreviewScreen
@@ -45,6 +46,7 @@ internal class TangemPayBankWithdrawPreviewComponent(
     data class Params(
         val sourceAccount: BankWithdrawSourceAccount,
         val draft: StateFlow<BankWithdrawDraft>,
+        val resumeState: StateFlow<ResumeState>,
         val isSuccessShown: StateFlow<Boolean>,
         val onOrderCreated: (BankOfframpOrderResult) -> Unit,
         val onTransferSent: (BankOfframpTransfer) -> Unit,

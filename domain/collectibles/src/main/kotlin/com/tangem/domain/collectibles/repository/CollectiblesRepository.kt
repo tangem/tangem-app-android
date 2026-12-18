@@ -75,4 +75,6 @@ interface CollectiblesRepository {
      * @param skipCache asks the backend even when a verdict is known; a failed request keeps the known one
      */
     suspend fun getRegionStatus(userWalletId: UserWalletId, skipCache: Boolean = false): CollectiblesRegionStatus
+
+    suspend fun getCachedRegionStatus(): CollectiblesRegionStatus?
 }

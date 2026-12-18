@@ -63,8 +63,9 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Assert '${achRoute.title}' route with fee '${achRoute.fee}' is displayed on 'Confirm transfer'") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRoute).assertIsDisplayed() } }
+            val achRouteOnConfirm = achRoute.withEstimatedFee()
+            step("Assert '${achRoute.title}' route with fee '${achRouteOnConfirm.fee}' is displayed on 'Confirm transfer'") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRouteOnConfirm).assertIsDisplayed() } }
             }
             step("Assert '$feesFooter' footer is displayed") {
                 onTangemPayBankWithdrawPreviewScreen { detailValue(feesFooter).assertIsDisplayed() }
@@ -136,9 +137,10 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
             step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
-            step("Assert '${higherFeeRoute.title}' route with the new fee '${higherFeeRoute.fee}' is displayed") {
+            val higherFeeRouteOnConfirm = higherFeeRoute.withEstimatedFee()
+            step("Assert '${higherFeeRoute.title}' route with the new fee '${higherFeeRouteOnConfirm.fee}' is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
-                    onTangemPayBankWithdrawPreviewScreen { routeRow(higherFeeRoute).assertIsDisplayed() }
+                    onTangemPayBankWithdrawPreviewScreen { routeRow(higherFeeRouteOnConfirm).assertIsDisplayed() }
                 }
             }
             step("Assert 'Send $higherFeeSendTotal' button is enabled") {
@@ -220,8 +222,9 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Open recent recipient '${JOHN.shortName}'") { openTangemPayRecentRecipient(JOHN) }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Assert '${achRoute.title}' route with fee '${achRoute.fee}' is displayed on 'Confirm transfer'") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRoute).assertIsDisplayed() } }
+            val achRouteOnConfirm = achRoute.withEstimatedFee()
+            step("Assert '${achRoute.title}' route with fee '${achRouteOnConfirm.fee}' is displayed on 'Confirm transfer'") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRouteOnConfirm).assertIsDisplayed() } }
             }
             step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Unable to perform the operation' screen is displayed") {
@@ -291,8 +294,9 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Assert '${plusAchRoute.title}' route with fee '${plusAchRoute.fee}' is displayed on 'Confirm transfer'") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(plusAchRoute).assertIsDisplayed() } }
+            val plusAchRouteOnConfirm = plusAchRoute.withEstimatedFee()
+            step("Assert '${plusAchRoute.title}' route with fee '${plusAchRouteOnConfirm.fee}' is displayed on 'Confirm transfer'") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(plusAchRouteOnConfirm).assertIsDisplayed() } }
             }
             step("Assert '$zeroFee' is not displayed") {
                 onTangemPayBankWithdrawPreviewScreen { detailValue(zeroFee).assertDoesNotExist() }

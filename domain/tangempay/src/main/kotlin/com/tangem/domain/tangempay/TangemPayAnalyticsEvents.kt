@@ -240,7 +240,7 @@ sealed class TangemPayAnalyticsEvents(
         event = "Errors",
         params = mapOf(
             AnalyticsParam.ERROR_DESCRIPTION to "Unknown Transaction Type",
-            AnalyticsParam.Key.TYPE to (type ?: MISSING_WIRE_TYPE),
+            TYPE to (type ?: MISSING_WIRE_TYPE),
         ),
     )
 
@@ -371,6 +371,7 @@ sealed class TangemPayAnalyticsEvents(
         failureReason: ActivationFailureReason?,
         sinceOrder: Duration,
         plan: TangemPayTariffPlan?,
+        isEurAccount: Boolean = false,
     ) : TangemPayAnalyticsEvents(
         categoryName = "Visa Onboarding",
         event = "Product Activation Finished",
@@ -380,6 +381,7 @@ sealed class TangemPayAnalyticsEvents(
             failureReason?.let { put("failure_reason", it.value) }
             put("minutes_since_order", sinceOrder.toMinutesBand())
             plan?.let { put("plan", it.toPlanValue()) }
+            if (isEurAccount) put("currency", "eur")
         },
     )
 
@@ -445,7 +447,7 @@ sealed class TangemPayAnalyticsEvents(
     class CloseCardPopupDismissed(action: Action) : TangemPayAnalyticsEvents(
         categoryName = "Visa Card Management",
         event = "Visa Close Card Popup Dismissed",
-        params = mapOf(AnalyticsParam.ACTION to action.value),
+        params = mapOf(ACTION to action.value),
     ) {
         enum class Action(val value: String) {
             KeepCard("keep_card"),
@@ -468,7 +470,7 @@ sealed class TangemPayAnalyticsEvents(
     class CloseCardUnavailableShown : TangemPayAnalyticsEvents(
         categoryName = "Visa Card Management",
         event = "Visa Close Card Unavailable Shown",
-        params = mapOf(AnalyticsParam.REASON to "last_card"),
+        params = mapOf(REASON to "last_card"),
     )
 
     class CloseCardErrorDismissed : TangemPayAnalyticsEvents(
@@ -1108,7 +1110,7 @@ sealed class TangemPayAnalyticsEvents(
         data class RecipientDetailsFieldFilled(val field: String) : TangemPayAnalyticsEvents(
             categoryName = CATEGORY,
             event = "Recipient Details Field Filled",
-            params = mapOf(AnalyticsParam.Key.FIELD to field),
+            params = mapOf(FIELD to field),
         )
 
         class RecipientDetailsContinueClicked : TangemPayAnalyticsEvents(
@@ -1124,7 +1126,7 @@ sealed class TangemPayAnalyticsEvents(
         data class RecipientBankDetailsFieldFilled(val field: String) : TangemPayAnalyticsEvents(
             categoryName = CATEGORY,
             event = "Recipient Bank Details Field Filled",
-            params = mapOf(AnalyticsParam.Key.FIELD to field),
+            params = mapOf(FIELD to field),
         )
 
         class RecipientBankDetailsContinueClicked : TangemPayAnalyticsEvents(
@@ -1184,17 +1186,17 @@ sealed class TangemPayAnalyticsEvents(
         )
 
         private fun transferTypeParams(isThirdParty: Boolean): Map<String, String> = mapOf(
-            AnalyticsParam.Key.TYPE to if (isThirdParty) THIRD_PARTY else FIRST_PARTY,
+            TYPE to if (isThirdParty) THIRD_PARTY else FIRST_PARTY,
         )
 
         private fun railParams(rail: BankRail?): Map<String, String> {
             val railName = when (rail) {
                 BankRail.ACH -> RAIL_ACH
                 BankRail.WIRE -> RAIL_WIRE
-                BankRail.SPEI, null -> return emptyMap()
+                BankRail.SPEI, BankRail.SEPA, null -> return emptyMap()
             }
 
-            return mapOf(AnalyticsParam.Key.TYPE to railName)
+            return mapOf(TYPE to railName)
         }
     }
 
@@ -1256,6 +1258,8 @@ sealed class TangemPayAnalyticsEvents(
     enum class ActivationFailureReason(val value: String) {
         ISSUER_REJECTED("issuer_rejected"),
         PLUS_DEPOSIT_TIMEOUT("plus_deposit_timeout"),
+        PROVIDER_DECLINED("provider_declined"),
+        UNAVAILABLE("unavailable"),
         OTHER("other"),
     }
 
@@ -1345,3 +1349,8 @@ private fun TangemPayApiError.toOrderErrorCode(): String = when (this) {
     -> "network"
     else -> "other"
 }
+
+private const val FIELD = "Field"
+private const val TYPE = "Type"
+private const val ACTION = "Action"
+private const val REASON = "Reason"

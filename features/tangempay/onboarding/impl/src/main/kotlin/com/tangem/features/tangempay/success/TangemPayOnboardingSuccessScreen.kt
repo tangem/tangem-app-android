@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
@@ -31,11 +31,23 @@ internal fun TangemPayOnboardingSuccessScreen(
             TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
                 resourceReference(R.string.tangempay_onboarding_success_title)
             }
-            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD -> {
                 resourceReference(R.string.money_account_onboarding_success_title)
             }
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_EUR -> {
+                resourceReference(R.string.money_account_eur_onboarding_success_title)
+            }
         },
-        description = resourceReference(R.string.tangempay_onboarding_success_description),
+        description = when (product) {
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
+                resourceReference(R.string.tangempay_onboarding_success_description)
+            }
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_USD,
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT_EUR,
+            -> {
+                resourceReference(R.string.money_account_main_status_dialog_activating_description)
+            }
+        },
         animated = animated,
         modifier = modifier,
         asset = {

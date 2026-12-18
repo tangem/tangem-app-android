@@ -10,10 +10,11 @@ import com.arkivanov.decompose.router.slot.childSlot
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.ui.res.LocalIsInDarkTheme
 import com.tangem.features.earn.api.EarnBannerComponent
 import com.tangem.features.earn.impl.banner.model.EarnBannerModel
 import com.tangem.features.earn.impl.banner.ui.EarnBannerContent
-import com.tangem.features.earn.impl.sheet.EarnYieldSheetComponent
+import com.tangem.features.earn.api.EarnYieldSheetComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -46,8 +47,10 @@ internal class DefaultEarnBannerComponent @AssistedInject constructor(
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
+        val isDarkTheme = LocalIsInDarkTheme.current
 
         LaunchedEffect(state::class) { model.onShown() }
+        LaunchedEffect(isDarkTheme) { model.onThemeChanged(isDarkTheme) }
 
         EarnBannerContent(state = state, modifier = modifier)
     }

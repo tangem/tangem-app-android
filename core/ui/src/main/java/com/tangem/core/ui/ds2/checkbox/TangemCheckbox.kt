@@ -176,12 +176,12 @@ fun TangemCheckbox(
                 ToggleableState.On -> Icon(
                     imageVector = Icons.ic_control_checkmark_24,
                     contentDescription = null,
-                    tint = TangemTheme.colors3.icon.inverse,
+                    tint = TangemTheme.colors3.icon.inverse.primary,
                 )
                 ToggleableState.Indeterminate -> Icon(
                     imageVector = Icons.ic_control_indeterminate_24,
                     contentDescription = null,
-                    tint = TangemTheme.colors3.icon.inverse,
+                    tint = TangemTheme.colors3.icon.inverse.primary,
                 )
                 ToggleableState.Off -> Box(Modifier.size(24.dp))
             }

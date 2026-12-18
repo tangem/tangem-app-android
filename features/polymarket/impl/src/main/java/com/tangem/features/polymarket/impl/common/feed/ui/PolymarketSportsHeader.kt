@@ -84,7 +84,7 @@ private fun MatchStatus(state: PolymarketSportsUM, modifier: Modifier = Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (state.isLive) {
+        if (state.isLiveBadgeShown) {
             PolymarketLiveBadge()
         }
         state.period?.let { period ->
@@ -124,7 +124,7 @@ private fun PolymarketSportsHeaderPreview() {
         homeScore = "2",
         awayScore = "1",
         period = "1/2",
-        isLive = true,
+        isLiveBadgeShown = true,
     )
     TangemThemePreviewRedesign {
         Column(
@@ -135,10 +135,10 @@ private fun PolymarketSportsHeaderPreview() {
         ) {
             PolymarketSportsHeader(live, Modifier.padding(16.dp))
             PolymarketSportsHeader(
-                live.copy(homeScore = null, awayScore = null, period = null, isLive = false),
+                live.copy(homeScore = null, awayScore = null, period = null, isLiveBadgeShown = false),
                 Modifier.padding(16.dp),
             )
-            PolymarketSportsHeader(live.copy(period = "FT", isLive = false), Modifier.padding(16.dp))
+            PolymarketSportsHeader(live.copy(period = "FT", isLiveBadgeShown = false), Modifier.padding(16.dp))
         }
     }
 }

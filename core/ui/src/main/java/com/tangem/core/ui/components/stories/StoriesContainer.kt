@@ -87,7 +87,7 @@ inline fun <reified T : StoryConfig> StoriesContainer(
                 painter = rememberVectorPainter(
                     image = ImageVector.vectorResource(R.drawable.ic_close_24),
                 ),
-                tint = TangemTheme.colors3.icon.staticDark,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
                 contentDescription = null,
                 modifier = Modifier
                     .align(Alignment.End)

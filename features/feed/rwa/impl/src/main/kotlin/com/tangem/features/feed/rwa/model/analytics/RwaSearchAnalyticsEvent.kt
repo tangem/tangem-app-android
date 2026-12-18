@@ -2,7 +2,6 @@ package com.tangem.features.feed.rwa.model.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_MESSAGE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.IS_NOT_HTTP_ERROR
 
@@ -57,3 +56,5 @@ internal sealed class RwaSearchAnalyticsEvent(
         ),
     )
 }
+
+private const val ERROR_MESSAGE = "Error Message"

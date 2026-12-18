@@ -11,6 +11,7 @@ import com.tangem.common.ui.amountScreen.models.AmountFieldModel
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -30,7 +31,6 @@ import com.tangem.feature.swap.model.SwapProcessDataState
 import com.tangem.feature.swap.models.*
 import com.tangem.feature.swap.models.SwapButton.Mode
 import com.tangem.feature.swap.models.states.SwapNotificationUM
-import com.tangem.feature.swap.presentation.R
 import com.tangem.feature.swap.ui.accountCardTitle
 import com.tangem.feature.swap.ui.SwapAmountScreenClickIntents
 import com.tangem.feature.swap.ui.swapSuccessNavigation
@@ -441,9 +441,9 @@ internal class SwapTransferStateBuilder @Inject constructor(
         } else {
             resourceReference(
                 id = if (isFeeConvertibleToFiat) {
-                    com.tangem.features.send.impl.R.string.send_summary_transaction_description
+                    com.tangem.core.res.R.string.send_summary_transaction_description
                 } else {
-                    com.tangem.features.send.impl.R.string.send_summary_transaction_description_no_fiat_fee
+                    com.tangem.core.res.R.string.send_summary_transaction_description_no_fiat_fee
                 },
                 formatArgs = wrappedList(fiatSending, fiatFee),
             )

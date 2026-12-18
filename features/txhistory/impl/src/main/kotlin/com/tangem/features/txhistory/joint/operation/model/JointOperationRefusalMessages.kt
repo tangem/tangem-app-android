@@ -4,7 +4,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.jointaccount.model.JointOperationRejectError
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 /**
  * The initiator cancels the operation for everyone, any other member only declines it — two different questions
@@ -17,15 +17,15 @@ internal class JointOperationRefusalMessages(
     fun confirmation(isInitiator: Boolean): DialogMessage {
         val (title, message, action) = if (isInitiator) {
             Triple(
-                CoreUiR.string.joint_operation_cancel_alert_title,
-                CoreUiR.string.joint_operation_delete_alert_message,
-                CoreUiR.string.common_confirm,
+                CoreResR.string.joint_operation_cancel_alert_title,
+                CoreResR.string.joint_operation_delete_alert_message,
+                CoreResR.string.common_confirm,
             )
         } else {
             Triple(
-                CoreUiR.string.joint_operation_decline_alert_title,
-                CoreUiR.string.joint_operation_decline_alert_message,
-                CoreUiR.string.common_decline,
+                CoreResR.string.joint_operation_decline_alert_title,
+                CoreResR.string.joint_operation_decline_alert_message,
+                CoreResR.string.common_decline,
             )
         }
 
@@ -42,17 +42,17 @@ internal class JointOperationRefusalMessages(
     fun error(error: JointOperationRejectError): DialogMessage? = when (error) {
         JointOperationRejectError.OperationNotFound -> null
         JointOperationRejectError.ThresholdReached -> DialogMessage(
-            title = resourceReference(CoreUiR.string.joint_operation_threshold_reached_title),
-            message = resourceReference(CoreUiR.string.joint_operation_threshold_reached_subtitle),
+            title = resourceReference(CoreResR.string.joint_operation_threshold_reached_title),
+            message = resourceReference(CoreResR.string.joint_operation_threshold_reached_subtitle),
             firstActionBuilder = {
-                EventMessageAction(title = resourceReference(CoreUiR.string.common_got_it), onClick = {})
+                EventMessageAction(title = resourceReference(CoreResR.string.common_got_it), onClick = {})
             },
         )
         JointOperationRejectError.NotAMember,
         is JointOperationRejectError.Failed,
         -> DialogMessage(
-            title = resourceReference(CoreUiR.string.common_error),
-            message = resourceReference(CoreUiR.string.common_something_went_wrong),
+            title = resourceReference(CoreResR.string.common_error),
+            message = resourceReference(CoreResR.string.common_something_went_wrong),
         )
     }
 }

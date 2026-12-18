@@ -2,6 +2,7 @@ package com.tangem.data.moneyaccount.converter
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -10,15 +11,18 @@ import com.tangem.spend.datasource.tangempay.entity.MoneyAccountStatusValueDM
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MoneyAccountStatusValueDMConverterTest {
 
     private val cryptoCurrency: CryptoCurrency.Token = mockk()
     private val moneyAccountCurrencyFactory: MoneyAccountCurrencyFactory = mockk {
-        every { create(USER_WALLET_ID) } returns cryptoCurrency
+        every { create(USER_WALLET_ID, MoneyAccountCurrency.USD) } returns cryptoCurrency
     }
 
     private val converter = MoneyAccountStatusValueDMConverter(
@@ -36,6 +40,7 @@ internal class MoneyAccountStatusValueDMConverterTest {
                 depositAddress = "0xdeposit",
                 currencyCode = "USD",
                 fiatRate = BigDecimal.ONE,
+                fiatRateUSD = BigDecimal.TEN,
             ),
             customerId = "customer-1",
             productInstanceId = "instance-1",
@@ -45,7 +50,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         )
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = converter.convert(active))
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = converter.convert(active),
+        )
 
         // Assert
         assertThat(restored).isEqualTo(active.copy(source = StatusSource.CACHE, isBankOfframpAvailable = null))
@@ -57,7 +66,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val cached = MoneyAccountStatusValueDM.ActiveAccount(customerId = "customer-1", balance = null)
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(restored).isEqualTo(MoneyAccountStatusValue.Error.Unavailable)
@@ -74,7 +87,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(failed)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(cached).isEqualTo(
@@ -92,7 +109,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val cached = MoneyAccountStatusValueDM.Failed(customerId = "customer-1", reason = null)
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         val expected = MoneyAccountStatusValue.Onboarding.Failed(
@@ -103,29 +124,82 @@ internal class MoneyAccountStatusValueDMConverterTest {
         assertThat(restored).isEqualTo(expected)
     }
 
-    @Test
-    fun `GIVEN action required onboarding WHEN cached and restored THEN action required from cache`() {
+    @ParameterizedTest
+    @MethodSource("provideActionRequiredModels")
+    fun `GIVEN action required onboarding WHEN cached and restored THEN action required from cache`(
+        model: ActionRequiredModel,
+    ) {
         // Arrange
         val actionRequired = MoneyAccountStatusValue.Onboarding.ActionRequired(
             source = StatusSource.ACTUAL,
             customerId = "customer-1",
             orderId = "order-1",
-            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SIGN_WALLET_MESSAGE,
+            action = model.action,
         )
 
         // Act
         val cached = converter.convert(actionRequired)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(cached).isEqualTo(
             MoneyAccountStatusValueDM.ActionRequired(
                 customerId = "customer-1",
                 orderId = "order-1",
-                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SIGN_WALLET_MESSAGE,
+                action = model.actionDM,
             ),
         )
         assertThat(restored).isEqualTo(actionRequired.copy(source = StatusSource.CACHE))
+    }
+
+    private fun provideActionRequiredModels() = listOf(
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(
+                termsDocuments = listOf(
+                    MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://example.com/terms",
+                    ),
+                ),
+            ),
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.AcceptTerms(
+                termsDocuments = listOf(
+                    MoneyAccountStatusValueDM.ActionRequired.TermsDocumentDM(
+                        id = "doc-1",
+                        displayName = "Terms and Conditions",
+                        url = "https://example.com/terms",
+                    ),
+                ),
+            ),
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification(
+                verificationUrl = "https://example.com/verify",
+            ),
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification(
+                verificationUrl = "https://example.com/verify",
+            ),
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SignWalletMessage,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
+            actionDM = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteAdditionalKyc,
+        ),
+    )
+
+    data class ActionRequiredModel(
+        val action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
+        val actionDM: MoneyAccountStatusValueDM.ActionRequired.ActionDM,
+    ) {
+        override fun toString(): String = action::class.java.simpleName
     }
 
     @Test
@@ -138,7 +212,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(notStarted)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(cached).isEqualTo(MoneyAccountStatusValueDM.Empty)
@@ -159,7 +237,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
 
         // Act
         val cached = converter.convert(activating)
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = cached)
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = cached,
+        )
 
         // Assert
         assertThat(restored).isEqualTo(activating.copy(source = StatusSource.CACHE))
@@ -179,7 +261,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         )
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = converter.convert(active))
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = converter.convert(active),
+        )
 
         // Assert
         assertThat(restored).isEqualTo(active.copy(source = StatusSource.CACHE, error = null))
@@ -191,7 +277,11 @@ internal class MoneyAccountStatusValueDMConverterTest {
         val active = activeWithKycAdditionalInfoRequired()
 
         // Act
-        val restored = converter.convertBack(userWalletId = USER_WALLET_ID, value = converter.convert(active))
+        val restored = converter.convertBack(
+            userWalletId = USER_WALLET_ID,
+            currency = MoneyAccountCurrency.USD,
+            value = converter.convert(active),
+        )
 
         // Assert
         assertThat(restored).isEqualTo(active.copy(source = StatusSource.CACHE))

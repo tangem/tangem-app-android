@@ -13,7 +13,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
@@ -23,6 +23,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_plus_20
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun AddressBookEmptyScreen(
@@ -86,7 +87,7 @@ private fun ContactImage() {
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_address_book_24),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_address_book_24),
             contentDescription = stringResourceSafe(R.string.address_book_no_contacts),
             modifier = Modifier.size(28.dp),
         )

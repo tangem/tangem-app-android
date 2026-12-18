@@ -20,24 +20,24 @@ sealed class Settings(
     class ButtonConnections : Settings(event = "Button - Connections")
 
     class ButtonAddHardwareWallet(
-        walletsType: AnalyticsParam.WalletsType?,
+        walletsType: WalletsType?,
     ) : Settings(
         event = "Button - Add Hardware Wallet",
-        params = mapOf(AnalyticsParam.WALLETS to walletsType.paramValue()),
+        params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class ButtonAddMobileWallet(
-        walletsType: AnalyticsParam.WalletsType?,
+        walletsType: WalletsType?,
     ) : Settings(
         event = "Button - Add Mobile Wallet",
-        params = mapOf(AnalyticsParam.WALLETS to walletsType.paramValue()),
+        params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class NoticeMoreMobileWallets(
-        walletsType: AnalyticsParam.WalletsType?,
+        walletsType: WalletsType?,
     ) : Settings(
         event = "Notice - More Mobile Wallets",
-        params = mapOf(AnalyticsParam.WALLETS to walletsType.paramValue()),
+        params = mapOf(WALLETS to walletsType.paramValue()),
     )
 
     class NoticeMobileWalletLimit(
@@ -46,8 +46,8 @@ sealed class Settings(
     ) : Settings(
         event = "Notice - Mobile Wallet Limit",
         params = mapOf(
-            AnalyticsParam.TYPE to type.value,
-            AnalyticsParam.LIMIT to limit.value,
+            TYPE to type.value,
+            LIMIT to limit.value,
         ),
     ) {
         enum class Type(val value: String) {
@@ -70,6 +70,16 @@ sealed class Settings(
     ), OneTimeAnalyticsEvent, AppsFlyerIncludedEvent {
         override val oneTimeEventId: String = id
     }
+
+    enum class WalletsType(val value: String) {
+        Mobile("Mobile"),
+        Cold("Cold"),
+        Multiple("Multiple"),
+    }
 }
 
-private fun AnalyticsParam.WalletsType?.paramValue(): String = this?.value ?: "Unknown"
+private fun Settings.WalletsType?.paramValue(): String = this?.value ?: "Unknown"
+
+private const val LIMIT = "Limit"
+private const val WALLETS = "Wallets"
+private const val TYPE = "Type"

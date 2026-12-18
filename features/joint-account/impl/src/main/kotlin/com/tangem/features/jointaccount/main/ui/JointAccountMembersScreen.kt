@@ -50,7 +50,7 @@ import com.tangem.features.jointaccount.main.JointAccountMembersUM.SlotActionUM
 import com.tangem.features.jointaccount.main.JointAccountMembersUM.SlotStatusUM
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.toImmutableList
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun JointAccountMembersScreen(state: JointAccountMembersUM, modifier: Modifier = Modifier) {
@@ -104,7 +104,7 @@ private fun ConfirmFooter(state: JointAccountMembersUM.FooterUM.Confirm, modifie
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.joint_account_confirm_shared_address),
+            text = resourceReference(CoreResR.string.joint_account_confirm_shared_address),
             isEnabled = state.button.isEnabled,
             onClick = state.button.onClick,
         )
@@ -244,7 +244,7 @@ private fun SummaryCard(state: JointAccountMembersUM.SummaryCardUM, modifier: Mo
             onClick = state.onApprovalsInfoClick,
             titleSlot = {
                 TangemRowText(
-                    text = resourceReference(CoreUiR.string.joint_account_invite_members_required_approvals),
+                    text = resourceReference(CoreResR.string.joint_account_invite_members_required_approvals),
                     role = TangemRowTextRole.Title,
                 )
             },
@@ -318,13 +318,13 @@ private fun JoinedMemberRow(member: MemberUM.Joined, modifier: Modifier = Modifi
 private fun memberRole(member: MemberUM.Joined): TextReference {
     val role = stringResourceSafe(
         if (member.isCreator) {
-            CoreUiR.string.joint_account_invite_members_creator
+            CoreResR.string.joint_account_invite_members_creator
         } else {
-            CoreUiR.string.joint_account_invite_members_member
+            CoreResR.string.joint_account_invite_members_member
         },
     )
     return if (member.isYou) {
-        val you = stringResourceSafe(CoreUiR.string.joint_account_members_role_you)
+        val you = stringResourceSafe(CoreResR.string.joint_account_members_role_you)
         stringReference("$role ${StringsSigns.DOT} $you")
     } else {
         stringReference(role)
@@ -365,17 +365,17 @@ private fun FreeSlotRow(slot: MemberUM.FreeSlot, modifier: Modifier = Modifier) 
 private fun FreeSlotStatus(status: SlotStatusUM) {
     when (status) {
         is SlotStatusUM.NotInvited -> TangemRowText(
-            text = resourceReference(CoreUiR.string.joint_account_invite_members_not_invited),
+            text = resourceReference(CoreResR.string.joint_account_invite_members_not_invited),
             role = TangemRowTextRole.Subtitle,
         )
         is SlotStatusUM.WaitingToJoin -> TangemRowText(
-            text = resourceReference(CoreUiR.string.joint_account_invite_members_waiting_to_join),
+            text = resourceReference(CoreResR.string.joint_account_invite_members_waiting_to_join),
             role = TangemRowTextRole.Subtitle,
         )
         is SlotStatusUM.Invited -> TangemRowText(text = status.label, role = TangemRowTextRole.Subtitle)
         is SlotStatusUM.Expired -> Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResourceSafe(CoreUiR.string.joint_account_invite_members_invite_expired),
+                text = stringResourceSafe(CoreResR.string.joint_account_invite_members_invite_expired),
                 style = TangemTheme.typography3.caption.medium,
                 color = TangemTheme.colors3.text.status.warning,
                 maxLines = 1,
@@ -397,12 +397,12 @@ private fun FreeSlotStatus(status: SlotStatusUM) {
 private fun SlotAction(action: SlotActionUM) {
     when (action) {
         is SlotActionUM.Invite -> SlotActionButton(
-            textRes = CoreUiR.string.joint_account_invite_members_invite,
+            textRes = CoreResR.string.joint_account_invite_members_invite,
             isLoading = action.isLoading,
             onClick = action.onClick,
         )
         is SlotActionUM.ReInvite -> SlotActionButton(
-            textRes = CoreUiR.string.joint_account_invite_members_re_invite,
+            textRes = CoreResR.string.joint_account_invite_members_re_invite,
             isLoading = action.isLoading,
             onClick = action.onClick,
         )

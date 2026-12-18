@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds2.surface.TangemSurface
@@ -31,7 +32,6 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.components.state.*
 import com.tangem.features.foryou.impl.ui.components.AiInsightContent
 import kotlinx.collections.immutable.persistentListOf
@@ -78,7 +78,7 @@ internal fun MarketChart(marketChart: MarketChartUM, modifier: Modifier = Modifi
 
 @Suppress("LongMethod")
 @Composable
-private fun ColumnScope.DonutChartBlock(donutChartUM: DonutChartUM, cardBoundsInWindow: Rect) {
+internal fun ColumnScope.DonutChartBlock(donutChartUM: DonutChartUM, cardBoundsInWindow: Rect) {
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     val segments = donutChartUM.donutSegmentList
     val scope = rememberCoroutineScope()
@@ -128,7 +128,7 @@ private fun ColumnScope.DonutChartBlock(donutChartUM: DonutChartUM, cardBoundsIn
             when (donutChartUM) {
                 is DonutChartUM.Loaded -> {
                     Text(
-                        text = donutChartUM.totalAmount,
+                        text = donutChartUM.totalAmount.resolveReference(),
                         color = TangemTheme.colors3.text.primary,
                         style = TangemTheme.typography3.body.medium,
                         maxLines = 1,
@@ -138,7 +138,7 @@ private fun ColumnScope.DonutChartBlock(donutChartUM: DonutChartUM, cardBoundsIn
                         ),
                     )
                     Text(
-                        text = stringResourceSafe(R.string.market_chart_bubble_total_value),
+                        text = donutChartUM.caption.resolveReference(),
                         color = TangemTheme.colors3.text.secondary,
                         style = TangemTheme.typography3.caption.medium,
                         maxLines = 1,
@@ -310,7 +310,7 @@ private fun previewMarketChartState(scenario: MarketChartPreviewScenario): Marke
         topHoldingPercent = resourceReference(R.string.market_chart_top_holding, wrappedList("41%")),
         aiInsight = AiInsightUM.Hide,
         donutChart = DonutChartUM.Loaded(
-            totalAmount = "$10,12345678912.1333",
+            totalAmount = stringReference("$10,12345678912.1333"),
             donutSegmentList = persistentListOf(
                 DonutSegmentUM(
                     weight = BigDecimal(0.55),
@@ -337,7 +337,7 @@ private fun previewMarketChartState(scenario: MarketChartPreviewScenario): Marke
 @Suppress("MagicNumber")
 @Composable
 private fun previewLoadedDonut(): DonutChartUM.Loaded = DonutChartUM.Loaded(
-    totalAmount = "$10,123456.1333",
+    totalAmount = stringReference("$10,123456.1333"),
     donutSegmentList = persistentListOf(
         DonutSegmentUM(
             weight = BigDecimal(0.90),

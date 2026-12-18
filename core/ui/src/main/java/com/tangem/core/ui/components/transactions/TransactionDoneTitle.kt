@@ -24,6 +24,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.TransactionSuccessScreenTestTags
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Common transaction done screen title
@@ -71,7 +72,7 @@ fun TransactionDoneTitle(title: TextReference, subtitle: TextReference, modifier
 private fun TransactionDoneTitlePreview() {
     TangemThemePreview {
         TransactionDoneTitle(
-            title = resourceReference(R.string.sent_transaction_sent_title),
+            title = resourceReference(CoreResR.string.sent_transaction_sent_title),
             subtitle = stringReference("0"),
             modifier = Modifier
                 .background(TangemTheme.colors3.bg.primary)

@@ -7,12 +7,12 @@ import arrow.core.raise.either
 import arrow.fx.coroutines.onCancel
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.error.SaveWalletError
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.HotUserWalletBuilder
@@ -22,7 +22,9 @@ import com.tangem.domain.wallets.usecase.DiscardUnsavedHotWalletUseCase
 import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
+import com.tangem.features.hotwallet.restoresync.HotWalletRestoreSyncer
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
@@ -57,7 +59,7 @@ internal sealed interface HotWalletImportError {
  * Extracted verbatim from the seed-import flow so the recovery-phrase import and the cloud-backup
  * restore converge on the exact same save/sync/analytics sequence: import via the Hot SDK, build the
  * wallet, persist it, kick off the remote sync + assets discovery, and send the onboarding analytics
- * ([AnalyticsParam.WalletCreationType.SeedImport] unless the caller passes another type). Callers own only
+ * ([WalletCreationType.SeedImport] unless the caller passes another type). Callers own only
  * their progress UI, the navigation callback and the seed-phrase backup state they import with. A caller
  * that must keep the wallet out of the list until something else succeeds runs [materialize] and [save]
  * on its own and reports the creation itself.
@@ -67,13 +69,15 @@ internal class HotWalletImporter @Inject constructor(
     private val tangemHotSdk: TangemHotSdk,
     private val hotUserWalletBuilderFactory: HotUserWalletBuilder.Factory,
     private val saveUserWalletUseCase: SaveWalletUseCase,
-    private val syncWalletWithRemoteUseCase: SyncWalletWithRemoteUseCase,
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase,
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase,
     private val discardUnsavedHotWalletUseCase: DiscardUnsavedHotWalletUseCase,
+    private val hotWalletRestoreSyncer: HotWalletRestoreSyncer,
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
@@ -88,7 +92,7 @@ internal class HotWalletImporter @Inject constructor(
         passphrase: CharArray?,
         name: String? = null,
         isSeedPhraseBackedUp: Boolean,
-        creationType: AnalyticsParam.WalletCreationType = AnalyticsParam.WalletCreationType.SeedImport,
+        creationType: WalletCreationType = WalletCreationType.SeedImport,
         analyticsSource: AnalyticsParam.ScreensSources = AnalyticsParam.ScreensSources.ImportWallet,
     ): Either<HotWalletImportError, UserWalletId> = either {
         val userWallet = materialize(mnemonic, passphrase, name).bind()
@@ -100,6 +104,7 @@ internal class HotWalletImporter @Inject constructor(
         currentCoroutineContext().ensureActive()
         saveResult.bind()
         sendWalletCreatedEvents(
+            userWalletId = userWallet.walletId,
             mnemonic = mnemonic,
             passphrase = passphrase,
             creationType = creationType,
@@ -200,25 +205,26 @@ internal class HotWalletImporter @Inject constructor(
     }
 
     private fun startRemoteSync(scope: CoroutineScope, userWalletId: UserWalletId) {
+        val remoteSync = hotWalletRestoreSyncer.syncWithRemote(userWalletId)
         scope.launch(dispatchers.main + NonCancellable) {
-            val syncResult = syncWalletWithRemoteUseCase(userWalletId)
-            if (syncResult == WalletSyncResult.Created) {
+            if (remoteSync.await() == WalletSyncResult.Created) {
                 startAssetsDiscoveryUseCase(userWalletId)
             }
         }
     }
 
     private suspend fun sendWalletCreatedEvents(
+        userWalletId: UserWalletId,
         mnemonic: Mnemonic,
         passphrase: CharArray?,
-        creationType: AnalyticsParam.WalletCreationType,
+        creationType: WalletCreationType,
         analyticsSource: AnalyticsParam.ScreensSources,
     ) {
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Onboarding.Finished(source = analyticsSource),
+            event = onboardingAnalyticsEvents.onboardingFinished(source = analyticsSource),
         )
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+            event = onboardingAnalyticsEvents.walletCreatedSuccessfully(
                 source = analyticsSource,
                 creationType = creationType,
                 seedPhraseLength = mnemonic.mnemonicComponents.size,
@@ -228,6 +234,7 @@ internal class HotWalletImporter @Inject constructor(
                     AnalyticsParam.EmptyFull.Empty
                 },
                 referralId = appsFlyerRepository.getConversionData()?.refcode,
+                isFirstMobileWallet = isFirstMobileWalletUseCase(userWalletId),
             ),
         )
     }

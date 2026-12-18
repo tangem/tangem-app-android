@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -182,6 +183,25 @@ internal class DefaultCollectiblesAccountStatusProducerTest {
     }
 
     @Test
+    fun `GIVEN no document yet WHEN one without the record comes THEN loading is followed by no account`() = runTest {
+        // Arrange
+        arrangeQuotes(rate = null)
+        val store = createStore(testScope = this)
+        val documents = MutableSharedFlow<GetWalletAccountsResponse>()
+        coEvery { walletAccountsFetcher.getSaved(WALLET) } returns null
+        every { walletAccountsFetcher.get(WALLET) } returns documents
+
+        // Act & Assert
+        createProducer(store).produce().test {
+            assertThat(awaitItem()).isEqualTo(CollectiblesAccountStatusValue.Loading)
+
+            documents.emit(document(isListed = false))
+
+            assertThat(awaitItem()).isEqualTo(CollectiblesAccountStatusValue.NotOnboarded)
+        }
+    }
+
+    @Test
     fun `GIVEN a backend record with no vault on chain WHEN produce THEN there is no account`() = runTest {
         // Arrange
         arrangeQuotes(rate = null)
@@ -210,10 +230,16 @@ internal class DefaultCollectiblesAccountStatusProducerTest {
             expected = CollectiblesAccountStatusValue.Loading,
         ),
         DerivationModel(isListed = true, isLocked = true, expected = CollectiblesAccountStatusValue.Loading),
+        DerivationModel(isListed = null, expected = CollectiblesAccountStatusValue.Loading),
+        DerivationModel(
+            isListed = null,
+            recorded = ONBOARDED,
+            expected = CollectiblesAccountStatusValue.MissedDerivation,
+        ),
     )
 
     data class DerivationModel(
-        val isListed: Boolean,
+        val isListed: Boolean?,
         val expected: CollectiblesAccountStatusValue,
         val recorded: CollectiblesAccountStatusValue? = null,
         val isOwnerKeyMissing: Boolean = true,
@@ -262,12 +288,21 @@ internal class DefaultCollectiblesAccountStatusProducerTest {
         return flowOf(QuoteStatus(rawCurrencyId = USDC_RAW_ID, value = value))
     }
 
-    private fun arrangeDocument(isListed: Boolean) {
-        val response = mockk<GetWalletAccountsResponse> {
-            every { accounts } returns if (isListed) listOf(COLLECTIBLES_RECORD) else emptyList()
+    /** [isListed] `null` is a wallet with no document on this device yet */
+    private fun arrangeDocument(isListed: Boolean?) {
+        if (isListed == null) {
+            coEvery { walletAccountsFetcher.getSaved(WALLET) } returns null
+            every { walletAccountsFetcher.get(WALLET) } returns emptyFlow()
+            return
         }
+
+        val response = document(isListed)
         coEvery { walletAccountsFetcher.getSaved(WALLET) } returns response
         every { walletAccountsFetcher.get(WALLET) } returns flowOf(response)
+    }
+
+    private fun document(isListed: Boolean) = mockk<GetWalletAccountsResponse> {
+        every { accounts } returns if (isListed) listOf(COLLECTIBLES_RECORD) else emptyList()
     }
 
     private fun createStore(testScope: TestScope) = CollectiblesAccountStore(

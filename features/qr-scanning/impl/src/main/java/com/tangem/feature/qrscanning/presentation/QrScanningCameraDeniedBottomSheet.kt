@@ -10,13 +10,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SimpleSettingsRow
 import com.tangem.core.ui.components.bottomsheets.sheet.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.feature.qrscanning.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun CameraDeniedBottomSheet(config: TangemBottomSheetConfig) {
@@ -35,17 +36,17 @@ private fun CameraDeniedBottomSheet(content: CameraDeniedBottomSheetConfig) {
     Column {
         SimpleSettingsRow(
             title = stringResourceSafe(id = R.string.qr_scanner_camera_denied_settings_button),
-            icon = R.drawable.ic_settings_24,
+            icon = CoreUiR.drawable.ic_settings_24,
             onItemsClick = content.onSettingsClick,
         )
         SimpleSettingsRow(
             title = stringResourceSafe(id = R.string.qr_scanner_camera_denied_gallery_button),
-            icon = R.drawable.ic_gallery_24,
+            icon = CoreUiR.drawable.ic_gallery_24,
             onItemsClick = content.onGalleryClick,
         )
         SimpleSettingsRow(
             title = stringResourceSafe(id = R.string.common_close),
-            icon = R.drawable.ic_close_24,
+            icon = CoreUiR.drawable.ic_close_24,
             onItemsClick = content.onCancelClick,
             modifier = Modifier.padding(bottom = 16.dp),
         )

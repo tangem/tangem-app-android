@@ -6,6 +6,7 @@ import com.tangem.domain.tangempay.repository.TangemPayIssueCardRepository
 import com.tangem.utils.coroutines.runSuspendCatching
 import javax.inject.Inject
 
+@Deprecated("Use OrdersStore from the order framework")
 internal class DefaultIssueCardRepository @Inject constructor(
     private val tangemPayIssueCardStore: TangemPayIssueCardStore,
 ) : TangemPayIssueCardRepository {

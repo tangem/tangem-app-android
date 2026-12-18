@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.router.stack.ChildStack
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.LocalBottomSheetContentScrollable
 import com.tangem.core.ui.components.bottomsheets.LocalTangemBottomSheetContentBottomInset
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
@@ -32,7 +33,6 @@ import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.model.McpConnectButtonUM
 import com.tangem.features.mcp.impl.pair.model.McpPairRoutes
 import com.tangem.features.mcp.impl.pair.model.McpPairUM

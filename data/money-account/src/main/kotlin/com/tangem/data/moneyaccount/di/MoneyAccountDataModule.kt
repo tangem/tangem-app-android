@@ -26,6 +26,7 @@ import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceFetcher
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceProvider
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountOfferAnalyticsSender
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusProducer
@@ -36,6 +37,7 @@ import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
@@ -43,9 +45,12 @@ import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.domain.tangempay.usecase.GetOnrampFeesUseCase
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
+import com.tangem.domain.tangempay.usecase.bankofframp.ReportMoonpayTransferSentUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
 import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepository
+import com.tangem.domain.moneyaccount.usecase.AcceptMoneyAccountTermsUseCase
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
+import com.tangem.domain.moneyaccount.usecase.CompleteMoneyAccountVerificationUseCase
 import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.GetBankDetailsUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
@@ -55,8 +60,10 @@ import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.moneyaccount.usecase.PollTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.RenewTangemPaySessionUseCase
 import com.tangem.domain.moneyaccount.usecase.RunTangemPayMainSyncUseCase
+import com.tangem.domain.moneyaccount.usecase.SignAccountIssueWalletMessageUseCase
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
 import com.tangem.domain.tangempay.usecase.CreateOnboardingOrderUseCase
+import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
 import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Binds
 import dagger.Module
@@ -159,10 +166,78 @@ internal interface MoneyAccountDataModule {
             activateMoneyAccountUseCase: ActivateMoneyAccountUseCase,
             orderRepository: TangemPayOrderRepository,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            onboardingRepository: OnboardingRepository,
+            analytics: AnalyticsEventHandler,
             appCoroutineScope: AppCoroutineScope,
         ): IssueMoneyAccountUseCase {
             return IssueMoneyAccountUseCase(
                 activateMoneyAccountUseCase = activateMoneyAccountUseCase,
+                orderRepository = orderRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                onboardingRepository = onboardingRepository,
+                analytics = analytics,
+                appCoroutineScope = appCoroutineScope,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideMoneyAccountOfferAnalyticsSender(
+            getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
+            onboardingRepository: OnboardingRepository,
+            analytics: AnalyticsEventHandler,
+        ): MoneyAccountOfferAnalyticsSender {
+            return MoneyAccountOfferAnalyticsSender(
+                getCustomerSummaryUseCase = getCustomerSummaryUseCase,
+                onboardingRepository = onboardingRepository,
+                analytics = analytics,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideSignAccountIssueWalletMessageUseCase(
+            orderRepository: TangemPayOrderRepository,
+            authDataSource: TangemPayAuthDataSource,
+            userWalletsListRepository: UserWalletsListRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+            locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore,
+        ): SignAccountIssueWalletMessageUseCase {
+            return SignAccountIssueWalletMessageUseCase(
+                repository = orderRepository,
+                authDataSource = authDataSource,
+                userWalletsListRepository = userWalletsListRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                appCoroutineScope = appCoroutineScope,
+                locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideAcceptMoneyAccountTermsUseCase(
+            orderRepository: TangemPayOrderRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+            locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore,
+        ): AcceptMoneyAccountTermsUseCase {
+            return AcceptMoneyAccountTermsUseCase(
+                orderRepository = orderRepository,
+                pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
+                appCoroutineScope = appCoroutineScope,
+                locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCompleteMoneyAccountVerificationUseCase(
+            orderRepository: TangemPayOrderRepository,
+            pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
+            appCoroutineScope: AppCoroutineScope,
+        ): CompleteMoneyAccountVerificationUseCase {
+            return CompleteMoneyAccountVerificationUseCase(
                 orderRepository = orderRepository,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 appCoroutineScope = appCoroutineScope,
@@ -236,6 +311,7 @@ internal interface MoneyAccountDataModule {
             restoreOrdersUseCase: RestoreOrdersUseCase,
             pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
             paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+            reportMoonpayTransferSentUseCase: ReportMoonpayTransferSentUseCase,
         ): RunTangemPayMainSyncUseCase {
             return RunTangemPayMainSyncUseCase(
                 tangemPayWithdrawRepository = tangemPayWithdrawRepository,
@@ -243,6 +319,7 @@ internal interface MoneyAccountDataModule {
                 restoreOrdersUseCase = restoreOrdersUseCase,
                 pollTangemPayAccountStatusesUseCase = pollTangemPayAccountStatusesUseCase,
                 paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+                reportMoonpayTransferSentUseCase = reportMoonpayTransferSentUseCase,
             )
         }
 

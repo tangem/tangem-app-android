@@ -2,8 +2,9 @@ package com.tangem.screens
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
+import com.tangem.core.ui.test.TopNavigationTestTags
 import com.tangem.core.ui.test.BaseButtonTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -22,7 +23,7 @@ class AddTokenBottomSheetPageObject(semanticsProvider: SemanticsNodeInteractions
     }
 
     val closeButton: KNode = child {
-        hasTestTag(BaseBottomSheetTestTags.CLOSE_BUTTON)
+        hasTestTag(TopNavigationTestTags.CLOSE_BUTTON)
         useUnmergedTree = true
     }
 

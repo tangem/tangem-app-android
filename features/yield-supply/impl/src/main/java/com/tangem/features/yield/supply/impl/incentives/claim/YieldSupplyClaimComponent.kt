@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tangem.core.res.R
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.decompose.context.AppComponentContext
@@ -28,12 +29,12 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.YieldSupplyTestTags
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.incentives.claim.model.YieldSupplyClaimModel
 import com.tangem.features.yield.supply.impl.incentives.claim.result.entity.YieldSupplyClaimResultUM
 import com.tangem.features.yield.supply.impl.incentives.claim.ui.YieldSupplyClaimContent
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import kotlinx.coroutines.flow.StateFlow
+import com.tangem.core.ui.R as CoreUiR
 
 internal class YieldSupplyClaimComponent(
     private val appComponentContext: AppComponentContext,
@@ -78,7 +79,7 @@ internal class YieldSupplyClaimComponent(
                 TangemModalBottomSheetTitle(
                     title = resourceReference(R.string.yield_module_claim_sheet_title),
                     subtitle = resourceReference(R.string.yield_module_claim_sheet_subtitle),
-                    endIconRes = R.drawable.ic_close_24,
+                    endIconRes = CoreUiR.drawable.ic_close_24,
                     onEndClick = model::onCloseClick,
                 )
             },

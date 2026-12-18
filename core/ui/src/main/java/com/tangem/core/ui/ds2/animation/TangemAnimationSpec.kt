@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 
 /**
@@ -27,6 +28,9 @@ internal object TangemAnimationSpec {
 
     /** Snappy spring for size changes — expand/shrink and [androidx.compose.animation.SizeTransform]. */
     val Size: FiniteAnimationSpec<IntSize> = spring(stiffness = Spring.StiffnessMediumLow)
+
+    /** [Size] for a single [Dp] dimension, e.g. a container's minimum width. */
+    val Width: FiniteAnimationSpec<Dp> = spring(stiffness = Spring.StiffnessMediumLow)
 
     /** Snappy spring for alpha changes — fades and cross-fades. Paired with [Size]. */
     val Alpha: FiniteAnimationSpec<Float> = spring(stiffness = Spring.StiffnessMediumLow)

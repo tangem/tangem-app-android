@@ -589,7 +589,7 @@ internal class CollectiblesMachineDetailsModelTest {
     @Test
     fun `GIVEN the region check fails WHEN buy tapped THEN the order is opened`() = runModelTest {
         // Arrange
-        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
+        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
         val model = startModel()
         val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
 

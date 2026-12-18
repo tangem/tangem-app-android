@@ -136,7 +136,7 @@ internal class LendingSession @AssistedInject constructor(
         emit(EarnSigningStep.AwaitingConfirmation(stepLabel = null, tx = analytics))
         sender.send(params.userWalletId, params.currency, lendingPlan).fold(
             ifLeft = { error ->
-                analyticsSender.onSendFailed(plan = lendingPlan, operation = operation, error = error)
+                analyticsSender.onSendFailed(tx = analytics, error = error)
                 refreshProvider()
                 emit(EarnSigningStep.Failed(error))
             },
@@ -256,7 +256,7 @@ internal class LendingSession @AssistedInject constructor(
         val hash = hashes.lastOrNull()
         if (hash == null) {
             val error = SendTransactionError.UnknownError()
-            analyticsSender.onSendFailed(plan = plan, operation = operation, error = error)
+            analyticsSender.onSendFailed(tx = analytics, error = error)
             refreshProvider()
             emit(EarnSigningStep.Failed(error))
             return
@@ -273,7 +273,7 @@ internal class LendingSession @AssistedInject constructor(
         )
         // Sent goes first: once the flow knows the hash, it never offers to send the plan again
         emit(EarnSigningStep.Sent(ref))
-        analyticsSender.onSent(plan = plan, operation = operation, currency = params.currency)
+        analyticsSender.onSent(plan = plan, tx = analytics, currency = params.currency)
         refreshProvider()
         val result = when (operation) {
             LendingOperation.Deposit -> lendingDepositResult(

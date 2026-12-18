@@ -8,7 +8,6 @@ import com.tangem.grow.datasource.polymarket.clob.models.PolymarketOrderResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketPlaceOrderResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketPriceResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketPriceRequest
-import com.tangem.grow.datasource.polymarket.clob.models.PolymarketPriceHistoryResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketSessionSignersResponse
 import okhttp3.RequestBody
 import retrofit2.http.Body
@@ -66,15 +65,6 @@ interface PolymarketClobApi {
 
     @GET("clob-markets/{conditionId}")
     suspend fun getMarketInfo(@Path("conditionId") conditionId: String): ApiResponse<PolymarketClobMarketInfoResponse>
-
-    @GET("prices-history")
-    suspend fun getPriceHistory(
-        @Query("market") tokenId: String,
-        @Query("fidelity") fidelityMinutes: Int,
-        @Query("interval") interval: String?,
-        @Query("startTs") startSeconds: Long?,
-        @Query("endTs") endSeconds: Long?,
-    ): ApiResponse<PolymarketPriceHistoryResponse>
 
     /**
      * One placed order as the book sees it. L2-authenticated, and the signed path carries the id. Polled after

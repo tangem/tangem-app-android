@@ -9,6 +9,7 @@ import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToI
 import com.tangem.common.ui.extensions.iconResId
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -17,7 +18,6 @@ import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.features.onramp.hottokens.portfolio.OnrampAddTokenComponent
 import com.tangem.features.onramp.hottokens.portfolio.OnrampAddTokenComponent.AddHotCryptoData
-import com.tangem.features.onramp.impl.R
 import javax.inject.Inject
 
 @ModelScoped
@@ -51,7 +51,7 @@ internal class OnrampAddTokenUiBuilder @Inject constructor(
                 accountIcon = when (accountStatus) {
                     is AccountStatus.CryptoPortfolio -> CryptoPortfolioIconConverter.convert(accountStatus.account.icon)
                     is AccountStatus.Payment -> AccountIconUM.Payment
-                    is AccountStatus.Money -> AccountIconUM.Money
+                    is AccountStatus.Money -> AccountIconUM.Money(accountStatus.account.currency)
                     is AccountStatus.Prediction -> AccountIconUM.Prediction
                     is AccountStatus.Collectibles -> AccountIconUM.Collectibles
                 }

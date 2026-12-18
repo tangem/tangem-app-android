@@ -1,5 +1,7 @@
 package com.tangem.common.constants
 
+import com.tangem.utils.annotations.RemoveWithToggle
+
 object TestConstants {
     const val TOTAL_BALANCE = "$3,299.18"
 
@@ -54,6 +56,7 @@ object TestConstants {
     const val REFERRAL_API_SCENARIO = "referral_api"
     const val QUOTES_API_SCENARIO = "quotes_api"
     const val CREATE_USER_WALLET_API_SCENARIO = "create_user_wallet_api"
+    @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED", "Only the v1 tokens stubs use this scenario")
     const val WALLET_TOKENS_API_SCENARIO = "wallet_tokens_api"
     const val MORALIS_EVM_TOKEN_BALANCES_API_SCENARIO = "moralis_evm_token_balances_api"
     const val MORALIS_EVM_NFT_API_SCENARIO = "moralis_evm_nft_api"

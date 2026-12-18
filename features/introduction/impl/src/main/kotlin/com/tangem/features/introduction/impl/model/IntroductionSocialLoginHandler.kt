@@ -3,7 +3,6 @@ package com.tangem.features.introduction.impl.model
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
@@ -24,7 +23,9 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.sociallogin.models.SocialLoginError
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.GetAvailableSocialLoginProvidersUseCase
@@ -37,6 +38,8 @@ import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvent
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlin.time.Duration.Companion.seconds
@@ -58,7 +61,9 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
     private val getAvailableSocialLoginProvidersUseCase: GetAvailableSocialLoginProvidersUseCase,
     private val socialLoginUseCase: SocialLoginUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val trackingContextProxy: TrackingContextProxy,
     private val referral: IntroductionReferral,
     private val urlOpener: UrlOpener,
@@ -216,10 +221,10 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
     ) {
         // Before the selection: the wallet is saved either way, and a retry would come back as a restore.
         val creationType = when (outcome) {
-            is SocialLoginOutcome.WalletCreated -> AnalyticsParam.WalletCreationType.NewSeed
-            is SocialLoginOutcome.WalletRestored -> AnalyticsParam.WalletCreationType.SeedImport
+            is SocialLoginOutcome.WalletCreated -> WalletCreationType.NewSeed
+            is SocialLoginOutcome.WalletRestored -> WalletCreationType.SeedImport
         }
-        sendWalletCreated(creationType)
+        sendWalletCreated(creationType = creationType, userWalletId = outcome.userWalletId)
 
         // Leaving the previous wallet selected would open its portfolio, as if the sign-in went elsewhere.
         val userWallet = userWalletsListRepository.select(outcome.userWalletId).getOrElse { error ->
@@ -250,14 +255,15 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
         router.replaceAll(WalletFeatureEntry)
     }
 
-    private suspend fun sendWalletCreated(creationType: AnalyticsParam.WalletCreationType) {
+    private suspend fun sendWalletCreated(creationType: WalletCreationType, userWalletId: UserWalletId) {
         analyticsEventHandler.send(
-            OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+            onboardingAnalyticsEvents.walletCreatedSuccessfully(
                 source = AnalyticsParam.ScreensSources.SocialLogin,
                 creationType = creationType,
                 seedPhraseLength = SEED_PHRASE_LENGTH,
                 passPhraseState = AnalyticsParam.EmptyFull.Empty,
                 referralId = referral.readId(),
+                isFirstMobileWallet = isFirstMobileWalletUseCase(userWalletId),
             ),
         )
     }

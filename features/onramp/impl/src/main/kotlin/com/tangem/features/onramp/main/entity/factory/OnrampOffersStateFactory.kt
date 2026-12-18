@@ -1,11 +1,11 @@
 package com.tangem.features.onramp.main.entity.factory
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.marketing.models.MarketingBanner
 import com.tangem.domain.onramp.model.*
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.main.entity.*
 import com.tangem.utils.Provider
 import kotlinx.collections.immutable.toPersistentList

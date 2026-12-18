@@ -51,7 +51,7 @@ import com.tangem.core.ui.res.generated.icons.ic_share_android_24
 import com.tangem.core.ui.res.generated.icons.ic_success_20
 import com.tangem.core.ui.res.generated.icons.ic_user_plus_20
 import com.tangem.core.ui.res.generated.icons.ic_users_20
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun InviteMemberBS(message: TextReference, onShareClick: (message: String) -> Unit, onDismiss: () -> Unit) {
@@ -65,7 +65,7 @@ internal fun InviteMemberBS(message: TextReference, onShareClick: (message: Stri
         scrollableContent = false,
         title = {
             TangemModal.TopNavigation(
-                title = resourceReference(CoreUiR.string.joint_account_invite_member_title),
+                title = resourceReference(CoreResR.string.joint_account_invite_member_title),
                 onClose = onDismiss,
             )
         },
@@ -94,7 +94,7 @@ private fun ColumnScope.InviteMemberContent(message: String, onShareClick: () ->
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_share),
+            text = resourceReference(CoreResR.string.common_share),
             iconEnd = TangemIconUM.Icon(Icons.ic_share_android_24),
             onClick = onShareClick,
         )
@@ -106,18 +106,18 @@ private fun InvitePoints() {
     Column(modifier = Modifier.padding(horizontal = 8.dp)) {
         InvitePointRow(
             icon = Icons.ic_user_plus_20,
-            title = resourceReference(CoreUiR.string.joint_account_invite_member_one_link_title),
-            description = resourceReference(CoreUiR.string.joint_account_invite_member_one_link_subtitle),
+            title = resourceReference(CoreResR.string.joint_account_invite_member_one_link_title),
+            description = resourceReference(CoreResR.string.joint_account_invite_member_one_link_subtitle),
         )
         InvitePointRow(
             icon = Icons.ic_users_20,
-            title = resourceReference(CoreUiR.string.joint_account_invite_member_joins_first_title),
-            description = resourceReference(CoreUiR.string.joint_account_invite_member_joins_first_subtitle),
+            title = resourceReference(CoreResR.string.joint_account_invite_member_joins_first_title),
+            description = resourceReference(CoreResR.string.joint_account_invite_member_joins_first_subtitle),
         )
         InvitePointRow(
             icon = Icons.ic_success_20,
-            title = resourceReference(CoreUiR.string.joint_account_invite_member_verifies_title),
-            description = resourceReference(CoreUiR.string.joint_account_invite_member_verifies_subtitle),
+            title = resourceReference(CoreResR.string.joint_account_invite_member_verifies_title),
+            description = resourceReference(CoreResR.string.joint_account_invite_member_verifies_subtitle),
         )
     }
 }
@@ -155,7 +155,7 @@ private fun InviteMessageCard(message: String) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = stringResourceSafe(CoreUiR.string.joint_account_invite_member_message_label),
+            text = stringResourceSafe(CoreResR.string.joint_account_invite_member_message_label),
             style = TangemTheme.typography3.subheading.medium,
             color = TangemTheme.colors3.text.secondary,
         )

@@ -1,7 +1,7 @@
 package com.tangem.features.moneyaccount.main.model.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.fiat
@@ -41,7 +41,7 @@ internal class MoneyAccountMainBlockConverterTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN activating step WHEN convert THEN onboarding with step subtitle opens activating dialog`(
+    fun `GIVEN activating step WHEN convert THEN onboarding with step subtitle opens step dialog`(
         model: ActivatingModel,
     ) {
         // Arrange
@@ -60,8 +60,83 @@ internal class MoneyAccountMainBlockConverterTest {
 
         // Assert
         assertThat(result.subtitle).isEqualTo(resourceReference(model.expectedSubtitleRes))
-        verify(exactly = 1) { moneyAccountIntents.onMoneyAccountActivatingClicked() }
+        assertThat(result.isActionRequired).isFalse()
+        verify(exactly = 1) { model.expectedClick(moneyAccountIntents) }
     }
+
+    @ParameterizedTest
+    @MethodSource("provideActionRequiredModels")
+    fun `GIVEN action required WHEN clicked THEN action specific dialog opened`(model: ActionRequiredModel) {
+        // Arrange
+        val status = moneyAccount(
+            MoneyAccountStatusValue.Onboarding.ActionRequired(
+                source = StatusSource.ACTUAL,
+                customerId = "customer",
+                orderId = "order",
+                action = model.action,
+            ),
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Onboarding
+        result.onClick()
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
+        assertThat(result.isActionRequired).isTrue()
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.ACCEPT_TERMS) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountAcceptTermsClicked(
+                userWalletId = USER_WALLET_ID,
+                orderId = "order",
+                termsDocuments = listOf(TERMS_DOCUMENT),
+            )
+        }
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.COMPLETE_VERIFICATION) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountCompleteVerificationClicked(
+                userWalletId = USER_WALLET_ID,
+                orderId = "order",
+                verificationUrl = VERIFICATION_URL,
+            )
+        }
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.COMPLETE_ADDITIONAL_KYC) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountCompleteAdditionalKycClicked(userWalletId = USER_WALLET_ID)
+        }
+        verify(exactly = if (model.expectedIntent == ExpectedIntent.SIGN_WALLET_MESSAGE) 1 else 0) {
+            moneyAccountIntents.onMoneyAccountSignWalletMessageClicked(userWalletId = USER_WALLET_ID, orderId = "order")
+        }
+    }
+
+    private fun provideActionRequiredModels() = listOf(
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.AcceptTerms(
+                termsDocuments = listOf(TERMS_DOCUMENT),
+            ),
+            expectedIntent = ExpectedIntent.ACCEPT_TERMS,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteVerification(
+                verificationUrl = VERIFICATION_URL,
+            ),
+            expectedIntent = ExpectedIntent.COMPLETE_VERIFICATION,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.CompleteAdditionalKyc,
+            expectedIntent = ExpectedIntent.COMPLETE_ADDITIONAL_KYC,
+        ),
+        ActionRequiredModel(
+            action = MoneyAccountStatusValue.Onboarding.ActionRequired.Action.SignWalletMessage,
+            expectedIntent = ExpectedIntent.SIGN_WALLET_MESSAGE,
+        ),
+    )
+
+    data class ActionRequiredModel(
+        val action: MoneyAccountStatusValue.Onboarding.ActionRequired.Action,
+        val expectedIntent: ExpectedIntent,
+    ) {
+        override fun toString(): String = action::class.java.simpleName
+    }
+
+    enum class ExpectedIntent { ACCEPT_TERMS, COMPLETE_VERIFICATION, COMPLETE_ADDITIONAL_KYC, SIGN_WALLET_MESSAGE }
 
     @Test
     fun `GIVEN not started onboarding WHEN details clicked THEN activation opened`() {
@@ -89,6 +164,21 @@ internal class MoneyAccountMainBlockConverterTest {
         assertThat(content.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
         assertThat(content.isActionRequired).isTrue()
         assertThat(content.balance).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN active eur account WHEN convert THEN content with sepa subtitle`() {
+        // Arrange
+        val status = moneyAccount(
+            value = activeValue(isKycAdditionalInfoRequired = false),
+            currency = MoneyAccountCurrency.EUR,
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_eur_main_status_active))
     }
 
     @ParameterizedTest
@@ -181,16 +271,24 @@ internal class MoneyAccountMainBlockConverterTest {
     data class ActivatingModel(
         val step: MoneyAccountStatusValue.Onboarding.Activating.Step,
         val expectedSubtitleRes: Int,
+        val expectedClick: MoneyAccountMainBlockIntents.() -> Unit,
     )
 
     private fun provideTestModels() = listOf(
         ActivatingModel(
+            step = MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION,
+            expectedSubtitleRes = R.string.money_account_main_status_verification,
+            expectedClick = { onMoneyAccountVerificationClicked() },
+        ),
+        ActivatingModel(
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
             expectedSubtitleRes = R.string.money_account_main_status_activating,
+            expectedClick = { onMoneyAccountActivatingClicked() },
         ),
         ActivatingModel(
             step = MoneyAccountStatusValue.Onboarding.Activating.Step.AWAITING_DEPOSIT,
             expectedSubtitleRes = R.string.money_account_main_status_awaiting_deposit,
+            expectedClick = { onMoneyAccountActivatingClicked() },
         ),
     )
 
@@ -221,8 +319,14 @@ internal class MoneyAccountMainBlockConverterTest {
         effectiveProtocolBalance = null,
     )
 
-    private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
-        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID, MoneyAccountCurrency.USD), value = value)
+    private fun moneyAccount(
+        value: MoneyAccountStatusValue,
+        currency: MoneyAccountCurrency = MoneyAccountCurrency.USD,
+    ): AccountStatus.Money {
+        return AccountStatus.Money(
+            account = Account.Money(userWalletId = USER_WALLET_ID, currency = currency),
+            value = value,
+        )
     }
 
     private fun activeValue(
@@ -251,6 +355,12 @@ internal class MoneyAccountMainBlockConverterTest {
     }
 
     private companion object {
+        const val VERIFICATION_URL = "https://example.com/verify"
         val USER_WALLET_ID = UserWalletId("0011")
+        val TERMS_DOCUMENT = MoneyAccountStatusValue.Onboarding.ActionRequired.TermsDocument(
+            id = "doc-1",
+            displayName = "Terms and Conditions",
+            url = "https://example.com/terms",
+        )
     }
 }

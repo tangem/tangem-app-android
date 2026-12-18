@@ -38,6 +38,7 @@ import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun ArticleCard(articleConfigUM: ArticleConfigUM, onArticleClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -225,7 +226,7 @@ private fun DayAndRatingInfo(createdAt: TextReference, rating: TextReference, mo
         SpacerW(8.dp)
 
         Text(
-            text = stringResourceSafe(R.string.feed_trending_now),
+            text = stringResourceSafe(CoreResR.string.feed_trending_now),
             style = TangemTheme.typography3.caption.medium,
             color = TangemTheme.colors3.text.primary,
         )

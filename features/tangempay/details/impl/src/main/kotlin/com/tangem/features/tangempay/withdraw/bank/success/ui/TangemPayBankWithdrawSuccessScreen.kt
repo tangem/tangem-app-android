@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -12,23 +11,20 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
-import com.tangem.core.ui.ds2.row.TangemRow
-import com.tangem.core.ui.ds2.row.TangemRowText
-import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
-import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TangemPayTestTags
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.success.state.TangemPayBankWithdrawSuccessUM
 import com.tangem.features.tangempay.withdraw.bank.success.state.TangemPayBankWithdrawSuccessUM.RowUM
+import com.tangem.features.tangempay.withdraw.bank.ui.BankWithdrawStatusRow
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -50,7 +46,7 @@ internal fun TangemPayBankWithdrawSuccessScreen(state: TangemPayBankWithdrawSucc
         } else {
             {
                 state.rows.forEachIndexed { index, row ->
-                    DetailRow(row = row, divider = index < state.rows.lastIndex)
+                    BankWithdrawStatusRow(label = row.label, value = row.value, divider = index < state.rows.lastIndex)
                 }
             }
         },
@@ -67,23 +63,6 @@ internal fun TangemPayBankWithdrawSuccessScreen(state: TangemPayBankWithdrawSucc
                     onClick = state.onCloseClick,
                 )
             }
-        },
-    )
-}
-
-@Composable
-private fun DetailRow(row: RowUM, divider: Boolean) {
-    TangemRow(
-        divider = divider,
-        titleSlot = {
-            Text(
-                text = row.label.resolveReference(),
-                style = TangemTheme.typography3.body.medium,
-                color = TangemTheme.colors3.text.secondary,
-            )
-        },
-        valueSlot = {
-            TangemRowText(text = row.value, role = TangemRowTextRole.Value, maxLines = Int.MAX_VALUE)
         },
     )
 }

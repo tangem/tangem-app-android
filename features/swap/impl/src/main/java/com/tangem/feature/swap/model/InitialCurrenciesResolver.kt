@@ -86,7 +86,8 @@ internal class InitialCurrenciesResolver @Inject constructor(
      *  into a same-wallet transfer; (b) otherwise the regular most-funded wallet token; (c) otherwise `null`
      *  (falls through to "Choose token"). For [AccountFlow.Withdraw]: the account's most-funded token. For
      *  [AccountFlow.PredictionWithdraw], [AccountFlow.CollectiblesWithdraw] and [AccountFlow.MoneyWithdraw]: the token of the account withdrawn from,
-     *  always as FROM and never replaced by a portfolio token. For [AccountFlow.PredictionTopUp]:
+     *  always as FROM and never replaced by a portfolio token; for a Money withdrawal, only the Money account of
+     *  the flow's currency is that account. For [AccountFlow.PredictionTopUp]:
      *  the most-funded wallet token the account accepts as a deposit as is, otherwise the portfolio auto-fill.
      *  For [AccountFlow.CollectiblesTopUp] and [AccountFlow.MoneyTopUp]: the most-funded wallet holding of the
      *  target account's own token, otherwise the portfolio auto-fill.
@@ -515,4 +516,7 @@ internal val AccountFlow?.withdrawnAccount: KClass<out Account>?
         -> null
     }
 
-internal fun AccountFlow?.withdrawsFrom(account: Account): Boolean = withdrawnAccount?.isInstance(account) == true
+internal fun AccountFlow?.withdrawsFrom(account: Account): Boolean = when (this) {
+    is AccountFlow.MoneyWithdraw -> account is Account.Money && account.currency == currency
+    else -> withdrawnAccount?.isInstance(account) == true
+}

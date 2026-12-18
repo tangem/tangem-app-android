@@ -1,7 +1,6 @@
 package com.tangem.data.walletconnect.network.ethereum
 
 import com.reown.walletkit.client.Wallet
-import com.tangem.blockchain.common.HEX_PREFIX
 import com.tangem.data.walletconnect.model.CAIP2
 import com.tangem.data.walletconnect.sdk.WcSdk
 import com.tangem.domain.walletconnect.WC_TAG
@@ -23,6 +22,9 @@ import javax.inject.Inject
  * chain as soon as its `wallet_addEthereumChain` / `wallet_switchEthereumChain` call resolves, and one
  * that still sees the old chain there gives up on whatever it asked for — the swap is never built and no
  * signing request follows.
+ *
+ * The chain goes out as a decimal number, never as a `0x` string: the SDK writes the event's `data` into
+ * the message as raw JSON, so `0x1237` yields a message no dApp can parse, while `4663` is a valid number.
  */
 internal class WcEthChainChangedEmitter @Inject constructor(
     private val wcSdk: WcSdk,
@@ -44,7 +46,7 @@ internal class WcEthChainChangedEmitter @Inject constructor(
                 topic = topic,
                 event = Wallet.Model.SessionEvent(
                     name = CHAIN_CHANGED_EVENT,
-                    data = HEX_PREFIX + reference.toString(radix = HEX_RADIX),
+                    data = reference.toString(),
                 ),
                 chainId = chainId.raw,
             ),
@@ -74,7 +76,6 @@ internal class WcEthChainChangedEmitter @Inject constructor(
 
     private companion object {
         const val CHAIN_CHANGED_EVENT = "chainChanged"
-        const val HEX_RADIX = 16
         const val SESSION_UPDATE_TIMEOUT_MILLIS = 10_000L
         const val POLL_INTERVAL_MILLIS = 200L
     }

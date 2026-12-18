@@ -5,6 +5,7 @@ import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.common.ui.alerts.DemoModeGuard
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.Off
@@ -16,7 +17,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
-import com.tangem.core.navigation.settings.SettingsManager
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -30,7 +31,6 @@ import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.cloudbackup.usecase.GetCloudBackupStateUseCase
 import com.tangem.domain.cloudbackup.usecase.GetCloudBackupStatusUseCase
-import com.tangem.domain.demo.IsDemoCardUseCase
 import com.tangem.domain.jointaccount.polling.JointAccountPollingCoordinator
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountId
@@ -40,7 +40,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.nft.DisableWalletNFTUseCase
 import com.tangem.domain.nft.EnableWalletNFTUseCase
 import com.tangem.domain.nft.GetWalletNFTEnabledUseCase
-import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.sociallogin.SocialLoginFeatureToggles
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
@@ -51,9 +50,9 @@ import com.tangem.domain.wallets.usecase.*
 import com.tangem.feature.referral.api.ReferralFeatureEntry
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.*
-import com.tangem.feature.walletsettings.impl.R
 import com.tangem.feature.walletsettings.utils.AccountItemsDelegate
 import com.tangem.feature.walletsettings.utils.AccountListSortingSaver
+import com.tangem.feature.walletsettings.utils.ExportHistoryDelegate
 import com.tangem.feature.walletsettings.utils.ItemsBuilder
 import com.tangem.feature.walletsettings.utils.WalletCardItemDelegate
 import com.tangem.features.account.AccountFeatureEntry
@@ -67,12 +66,12 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.Lim
 import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.managetokens.component.ManageTokensFeatureEntry.ManageTokens.Source
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
-import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.pushnotificationsettings.component.PushNotificationSettingsFeatureEntry
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.store.features.cardsettings.api.CardSettingsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.combine6
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -82,6 +81,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("LongParameterList", "LargeClass")
@@ -97,14 +97,11 @@ internal class WalletSettingsModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val trackingContextProxy: TrackingContextProxy,
     walletCardItemDelegateFactory: WalletCardItemDelegate.Factory,
-    private val isDemoCardUseCase: IsDemoCardUseCase,
+    private val demoModeGuard: DemoModeGuard,
     getWalletNFTEnabledUseCase: GetWalletNFTEnabledUseCase,
     private val enableWalletNFTUseCase: EnableWalletNFTUseCase,
     private val disableWalletNFTUseCase: DisableWalletNFTUseCase,
     private val getUserWalletUseCase: GetUserWalletUseCase,
-    private val setNotificationsEnabledUseCase: SetNotificationsEnabledUseCase,
-    private val settingsManager: SettingsManager,
-    private val notificationsRepository: NotificationsRepository,
     private val unlockHotWalletContextualUseCase: UnlockHotWalletContextualUseCase,
     private val isAccountsModeEnabledUseCase: IsAccountsModeEnabledUseCase,
     private val singleAccountListSupplier: SingleAccountListSupplier,
@@ -118,6 +115,7 @@ internal class WalletSettingsModel @Inject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase,
     private val hardwareUpgradeLauncher: HardwareUpgradeLauncher,
+    private val exportHistoryDelegate: ExportHistoryDelegate,
 ) : Model() {
 
     val params: WalletSettingsComponent.Params = paramsContainer.require()
@@ -136,8 +134,6 @@ internal class WalletSettingsModel @Inject constructor(
         value = WalletSettingsUM(
             popBack = router::pop,
             items = persistentListOf(),
-            hasRequestPushNotificationsPermission = false,
-            onPushNotificationPermissionGranted = ::onPushNotificationPermissionGranted,
             isWalletBackedUp = true,
             isWalletUpgradeDismissed = false,
             accountReorderUM = AccountReorderUM(
@@ -167,8 +163,8 @@ internal class WalletSettingsModel @Inject constructor(
             }
         }
 
-        fun combineUI(wallet: UserWallet) = combine(
-            flow = getWalletNFTEnabledUseCase.invoke(params.userWalletId)
+        fun combineUI(wallet: UserWallet) = combine6(
+            flow1 = getWalletNFTEnabledUseCase.invoke(params.userWalletId)
                 .distinctUntilChanged()
                 .conflate(),
             flow2 = walletCardItemDelegate.cardItemFlow(wallet),
@@ -179,7 +175,8 @@ internal class WalletSettingsModel @Inject constructor(
             ),
             flow4 = isWalletBackedUpUseCase.flow(wallet),
             flow5 = isSocialWalletFlow(wallet),
-        ) { nftEnabled, cardItem, accountList, isWalletBackedUp, isSocialWallet ->
+            flow6 = exportHistoryDelegate.exportItemFlow(),
+        ) { nftEnabled, cardItem, accountList, isWalletBackedUp, isSocialWallet, exportHistoryItem ->
             state.update { value ->
                 value.copy(
                     items = buildItems(
@@ -189,6 +186,7 @@ internal class WalletSettingsModel @Inject constructor(
                         cardItem = cardItem,
                         isNFTEnabled = nftEnabled,
                         accountList = accountList,
+                        exportHistoryItem = exportHistoryItem,
                     ),
                     accountReorderUM = AccountReorderUM(
                         isDragEnabled = accountList.hasReorderableAccounts(),
@@ -245,6 +243,7 @@ internal class WalletSettingsModel @Inject constructor(
         cardItem: WalletSettingsItemUM.CardBlock,
         isNFTEnabled: Boolean,
         accountList: List<WalletSettingsAccountsUM>,
+        exportHistoryItem: WalletSettingsItemUM.ExportHistory?,
     ): PersistentList<WalletSettingsItemUM> {
         val isAccountsFeatureEnabled = accountItemsDelegate.isAccountsSupported(userWallet)
         val isMultiCurrency = when (userWallet) {
@@ -300,6 +299,7 @@ internal class WalletSettingsModel @Inject constructor(
             onBackupClick = ::onBackupClick,
             onCardSettingsClick = ::onCardSettingsClick,
             accountsUM = accountList,
+            exportHistoryItem = exportHistoryItem,
         )
     }
 
@@ -372,58 +372,9 @@ internal class WalletSettingsModel @Inject constructor(
         }
     }
 
-    private fun openPushSystemSettings() {
-        settingsManager.openAppSettings()
-    }
-
-    private fun onPushNotificationPermissionGranted(isGranted: Boolean) {
-        analyticsEventHandler.send(
-            PushNotificationAnalyticEvents.PermissionStatus(
-                isAllowed = isGranted,
-                source = AnalyticsParam.ScreensSources.WalletSettings,
-            ),
-        )
-        state.update { value ->
-            value.copy(
-                hasRequestPushNotificationsPermission = false,
-            )
-        }
-        if (isGranted) {
-            modelScope.launch {
-                setNotificationsEnabledUseCase(params.userWalletId, true).onRight {
-                    notificationsRepository.setNotificationsWasEnabledAutomatically(params.userWalletId.stringValue)
-                    analyticsEventHandler.send(PushNotificationAnalyticEvents.NotificationsEnabled(true))
-                }
-            }
-        } else {
-            val message = DialogMessage(
-                title = resourceReference(R.string.push_notifications_permission_alert_title),
-                message = resourceReference(R.string.push_notifications_permission_alert_description),
-                firstActionBuilder = {
-                    EventMessageAction(
-                        title = resourceReference(R.string.push_notifications_permission_alert_positive_button),
-                        onClick = ::openPushSystemSettings,
-                    )
-                },
-                secondActionBuilder = {
-                    EventMessageAction(
-                        title = resourceReference(R.string.push_notifications_permission_alert_negative_button),
-                        onClick = { cancelAction() },
-                    )
-                },
-            )
-
-            messageSender.send(message)
-        }
-    }
-
     private fun onReferralClick(userWallet: UserWallet) {
-        if (userWallet is UserWallet.Cold && isDemoCardUseCase(userWallet.cardId)) {
-            messageSender.send(
-                DialogMessage(message = resourceReference(R.string.alert_demo_feature_disabled)),
-            )
-        } else {
-            pushRoute(ReferralFeatureEntry(userWallet.walletId))
+        demoModeGuard.runUnlessDemo(userWallet) {
+            pushRoute(ReferralFeatureEntry(userWallet.walletId, AnalyticsParam.ScreensSources.WalletSettings))
         }
     }
 
@@ -491,7 +442,7 @@ internal class WalletSettingsModel @Inject constructor(
         }
         val message = bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_passcode_lock_32) {
+                icon(CoreUiR.drawable.ic_passcode_lock_32) {
                     type = MessageBottomSheetUM.Icon.Type.Accent
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -659,7 +610,9 @@ internal class WalletSettingsModel @Inject constructor(
     private fun manualBackupState(isBackedUp: Boolean): Boolean? =
         isBackedUp.takeIf { hotWalletFeatureToggles.isGoogleDriveBackupEnabled }
 
-    private suspend fun resolveCloudBackupState(userWallet: UserWallet.Hot): AnalyticsParam.CloudBackupState? {
+    private suspend fun resolveCloudBackupState(
+        userWallet: UserWallet.Hot,
+    ): WalletSettingsAnalyticEvents.CloudBackupState? {
         if (!hotWalletFeatureToggles.isGoogleDriveBackupEnabled) return null
 
         return getCloudBackupStatusUseCase(userWallet.walletId.stringValue).toAnalyticsState()
@@ -669,7 +622,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -712,7 +665,7 @@ internal class WalletSettingsModel @Inject constructor(
                 event = WalletSettingsAnalyticEvents.NoticeBackupFirst(
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     action = WalletSettingsAnalyticEvents.NoticeBackupFirst.Action.Remove,
-                    cloudBackupState = AnalyticsParam.CloudBackupState.Incomplete
+                    cloudBackupState = WalletSettingsAnalyticEvents.CloudBackupState.Incomplete
                         .takeIf { hotWalletFeatureToggles.isGoogleDriveBackupEnabled },
                     isBackedUp = manualBackupState(isBackedUp = false),
                     isSocialBackedUp = socialBackupState(),
@@ -723,7 +676,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -813,7 +766,7 @@ internal class WalletSettingsModel @Inject constructor(
         messageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Attention
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }

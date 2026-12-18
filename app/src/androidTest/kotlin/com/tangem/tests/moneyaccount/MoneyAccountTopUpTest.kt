@@ -22,7 +22,6 @@ import com.tangem.scenarios.*
 import com.tangem.screens.*
 import com.tangem.screens.moneyaccount.onMoneyAccountAddFundsSheet
 import com.tangem.screens.moneyaccount.onMoneyAccountScreen
-import com.tangem.screens.tangempay.onTangemPayVaBankingDetailsErrorSheet
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId
@@ -101,7 +100,7 @@ class MoneyAccountTopUpTest : BaseTestCase() {
                     receiveOption.assertIsDisplayed()
                     receiveOptionDescription.assertIsDisplayed()
                     bankTransferOption.assertIsDisplayed()
-                    bankTransferOptionDescription.assertIsDisplayed()
+                    bankTransferAchAndSpeiDescription.assertIsDisplayed()
                 }
             }
             step("Assert the top-up methods go in order: own wallet, another wallet, bank account") {
@@ -584,9 +583,6 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             step("Click on 'From a bank account' option") {
                 onMoneyAccountAddFundsSheet { bankTransferOption.performClick() }
             }
-            step("Assert 'From a bank account' option shows a loader") {
-                onMoneyAccountAddFundsSheet { bankTransferLoader.assertIsDisplayed() }
-            }
             step("Assert 'Account details' screen is displayed") {
                 onVirtualAccountRequisitesBottomSheet {
                     flakySafely(WAIT_UNTIL_TIMEOUT) { accountDetailsTitle.assertIsDisplayed() }
@@ -703,7 +699,7 @@ class MoneyAccountTopUpTest : BaseTestCase() {
     }
 
     @AllureId("13158")
-    @DisplayName("Money account: a failed bank-credentials request shows the error sheet, Retry loads the details")
+    @DisplayName("Money account: a failed bank-credentials request shows the error on Account details, Refresh loads the details")
     @Test
     fun bankingDetailsErrorRetryLoadsDetailsTest() {
         setupHooks().run {
@@ -721,40 +717,22 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             step("Click on 'From a bank account' option") {
                 onMoneyAccountAddFundsSheet { bankTransferOption.performClick() }
             }
-            step("Assert the banking details error sheet is displayed") {
-                onTangemPayVaBankingDetailsErrorSheet {
-                    flakySafely(WAIT_UNTIL_TIMEOUT) { title.assertIsDisplayed() }
-                    description.assertIsDisplayed()
-                    contactSupportButton.assertIsDisplayed()
-                    retryButton.assertIsDisplayed()
+            step("Assert 'Account details' screen shows the banking details error with 'Refresh' button") {
+                onVirtualAccountRequisitesBottomSheet {
+                    flakySafely(WAIT_UNTIL_TIMEOUT) { loadErrorMessage.assertIsDisplayed() }
+                    accountDetailsTitle.assertIsDisplayed()
+                    reloadButton.assertIsDisplayed()
                 }
             }
-            step("Assert 'Account details' screen is not displayed") {
-                onVirtualAccountRequisitesBottomSheet { accountDetailsTitle.assertDoesNotExist() }
-            }
-            step("Stub the system share chooser") { stubShareChooserIntent() }
-            step("Click on 'Contact support' button") {
-                onTangemPayVaBankingDetailsErrorSheet { contactSupportButton.performClick() }
-            }
-            step("Assert the error sheet is closed and 'Money account' screen is displayed") {
-                awaitSuccess { onTangemPayVaBankingDetailsErrorSheet { title.assertDoesNotExist() } }
-                onMoneyAccountScreen { addFundsButton.assertIsDisplayed() }
-            }
-            step("Open 'Add funds' sheet") { openMoneyAccountAddFunds() }
-            step("Click on 'From a bank account' option") {
-                onMoneyAccountAddFundsSheet { bankTransferOption.performClick() }
-            }
-            step("Assert the banking details error sheet is displayed") {
-                onTangemPayVaBankingDetailsErrorSheet {
-                    flakySafely(WAIT_UNTIL_TIMEOUT) { retryButton.assertIsDisplayed() }
-                }
+            step("Assert no banking detail is displayed") {
+                onVirtualAccountRequisitesBottomSheet { accountNumber.assertDoesNotExist() }
             }
             step("Switch WireMock scenario '$bankCredentialsScenario' to '$bankCredentialsSuccessState'") {
                 setWireMockScenarioState(bankCredentialsScenario, bankCredentialsSuccessState)
             }
             val credentialsRequestsBefore = getWireMockRequestCount("GET", bankCredentialsEndpointPattern)
-            step("Click on 'Retry' button") {
-                onTangemPayVaBankingDetailsErrorSheet { retryButton.clickWithAssertion() }
+            step("Click on 'Refresh' button") {
+                onVirtualAccountRequisitesBottomSheet { reloadButton.performClick() }
             }
             step("Assert 'Account details' screen shows the banking details") {
                 onVirtualAccountRequisitesBottomSheet {
@@ -762,10 +740,10 @@ class MoneyAccountTopUpTest : BaseTestCase() {
                     routingNumber.assertTextEquals(expectedRoutingNumber)
                 }
             }
-            step("Assert Retry requested the banking details again") {
+            step("Assert Refresh requested the banking details again") {
                 val credentialsRequestsAfter = getWireMockRequestCount("GET", bankCredentialsEndpointPattern)
                 assertTrue(
-                    "Retry should request $bankCredentialsEndpointPattern again",
+                    "Refresh should request $bankCredentialsEndpointPattern again",
                     credentialsRequestsAfter > credentialsRequestsBefore,
                 )
             }
@@ -831,54 +809,6 @@ class MoneyAccountTopUpTest : BaseTestCase() {
             }
             step("Assert the shared text leaves the empty 'Bank address' out") {
                 assertTextSharedViaChooser(expectedSharedText, times = 1)
-            }
-        }
-    }
-
-    @AllureId("13161")
-    @DisplayName("Money account: repeated taps on the loading bank transfer send one request and open one screen")
-    @Test
-    fun bankTransferRepeatedTapIsIgnoredTest() {
-        val repeatedTaps = 2
-
-        setupHooks().run {
-            step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {
-                setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, eligibilityState)
-            }
-            step("Set WireMock scenario '$moneyAccountScenario' to '$moneyAccountActiveState'") {
-                setWireMockScenarioState(moneyAccountScenario, moneyAccountActiveState)
-            }
-            step("Set WireMock scenario '$bankCredentialsScenario' to '$bankCredentialsDelayedState'") {
-                setWireMockScenarioState(bankCredentialsScenario, bankCredentialsDelayedState)
-            }
-            step("Open 'Money account' screen") { openMoneyAccount() }
-            // The sheet prefetches the banking details on open, so that request is counted too.
-            val credentialsRequestsBefore = getWireMockRequestCount("GET", bankCredentialsEndpointPattern)
-            step("Open 'Add funds' sheet") { openMoneyAccountAddFunds() }
-            step("Click on 'From a bank account' option") {
-                onMoneyAccountAddFundsSheet { bankTransferOption.performClick() }
-            }
-            step("Assert 'From a bank account' option shows a loader") {
-                onMoneyAccountAddFundsSheet { bankTransferLoader.assertIsDisplayed() }
-            }
-            repeat(repeatedTaps) {
-                step("Click on 'From a bank account' option while it is loading") {
-                    onMoneyAccountAddFundsSheet { bankTransferOption.performClick() }
-                }
-            }
-            step("Assert 'Account details' screen is displayed") {
-                onVirtualAccountRequisitesBottomSheet {
-                    flakySafely(WAIT_UNTIL_TIMEOUT) { accountNumber.assertTextEquals(expectedAccountNumber) }
-                }
-            }
-            step("Assert the banking details were requested once") {
-                val credentialsRequestsAfter = getWireMockRequestCount("GET", bankCredentialsEndpointPattern)
-                assertEquals(1, credentialsRequestsAfter - credentialsRequestsBefore)
-            }
-            step("Click on system 'Back' button") { device.uiDevice.pressBack() }
-            step("Assert one 'Back' returns to 'Money account' screen") {
-                awaitSuccess { onMoneyAccountScreen { addFundsButton.assertIsDisplayed() } }
-                onVirtualAccountRequisitesBottomSheet { accountDetailsTitle.assertDoesNotExist() }
             }
         }
     }

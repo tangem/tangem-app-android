@@ -106,6 +106,7 @@ internal class DefaultEarnEntryComponent @AssistedInject constructor(
                     cryptoCurrency = params.cryptoCurrency,
                     productId = route.productId,
                     source = params.source,
+                    isAfterDeposit = route.isAfterDeposit,
                 ),
             )
             is EarnFlowRoute -> createFlowChild(route = route, childContext = childContext)

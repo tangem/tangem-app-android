@@ -6,6 +6,8 @@ import com.tangem.core.analytics.api.ParamsInterceptorHolder
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.tap.common.analytics.ABTestsTrackingContextObserver
 import com.tangem.tap.common.analytics.DefaultTrackingContextProxy
+import com.tangem.tap.common.analytics.GoogleServicesTrackingContextObserver
+import com.tangem.tap.common.analytics.GoogleServicesUserPropertySetter
 import com.tangem.tap.common.analytics.paramsInterceptor.CardContextInterceptor
 import dagger.Module
 import dagger.Provides
@@ -36,4 +38,11 @@ internal object AnalyticsModule {
     @IntoSet
     fun provideABTestsTrackingContextObserver(abTestsManager: ABTestsManager): TrackingContextProxy.Observer =
         ABTestsTrackingContextObserver(abTestsManager)
+
+    @Provides
+    @IntoSet
+    @Singleton
+    fun provideGoogleServicesTrackingContextObserver(
+        userPropertySetter: GoogleServicesUserPropertySetter,
+    ): TrackingContextProxy.Observer = GoogleServicesTrackingContextObserver(userPropertySetter)
 }

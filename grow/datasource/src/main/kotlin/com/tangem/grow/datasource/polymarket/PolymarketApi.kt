@@ -13,6 +13,7 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketOrderQuoteResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesRequest
 import com.tangem.grow.datasource.polymarket.models.PolymarketOwnedSharesResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketSearchResponse
+import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsCountResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketClosedPositionsResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionResponse
@@ -100,6 +101,13 @@ interface PolymarketApi {
         @Query("conditionId") conditionId: String,
         @Query("assetId") assetId: String,
     ): ApiResponse<PolymarketPositionResponse>
+
+    /** Counts of open positions split into non-claimable (active) and claimable (resolved) over the first page. */
+    @GET("api/predictions/v1/positions/count")
+    suspend fun getPositionsCount(
+        @Header("wallet-id") walletId: String,
+        @Query("depositWalletAddress") depositWalletAddress: String,
+    ): ApiResponse<PolymarketPositionsCountResponse>
 
     @POST("api/predictions/v1/positions/shares")
     suspend fun getOwnedShares(

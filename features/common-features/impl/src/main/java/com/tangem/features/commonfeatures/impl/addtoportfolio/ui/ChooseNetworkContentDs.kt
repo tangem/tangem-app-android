@@ -20,11 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.rows.model.BlockchainRowUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
@@ -35,7 +37,7 @@ import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.commonfeatures.impl.R
+import com.tangem.core.ui.test.ChooseNetworkBottomSheetTestTags
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.state.ChooseNetworkUM
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.state.ChooseNetworkUM.NetworkRowUM
 import com.tangem.features.managetokens.entity.NetworkLabel
@@ -43,6 +45,7 @@ import com.tangem.features.managetokens.entity.NetworkLabelUM
 import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun ChooseNetworkContentDs(state: ChooseNetworkUM, modifier: Modifier = Modifier) {
@@ -66,6 +69,7 @@ internal fun ChooseNetworkContentDs(state: ChooseNetworkUM, modifier: Modifier =
 private fun NetworkRow(row: NetworkRowUM, onClick: () -> Unit) {
     val network = row.network
     TangemRow(
+        modifier = Modifier.testTag(ChooseNetworkBottomSheetTestTags.NETWORK_ITEM),
         contentLead = TangemRowContentLead.Start,
         verticalAlignment = TangemRowVerticalAlignment.Center,
         startSlot = {
@@ -164,7 +168,7 @@ private fun previewRow(id: String, name: String, label: NetworkLabelUM?, isEnabl
         id = id,
         name = name,
         type = "",
-        iconResId = R.drawable.img_eth_22,
+        iconResId = CoreUiR.drawable.img_eth_22,
         isMainNetwork = false,
         isSelected = true,
         isEnabled = isEnabled,

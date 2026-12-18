@@ -7,6 +7,7 @@ import com.tangem.domain.core.flow.FlowProducer
 import com.tangem.domain.core.flow.FlowProducerTools
 import com.tangem.domain.earn.vault.EarnVaultRepository
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
+import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.domain.models.StatusSource
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.util.concurrent.ConcurrentHashMap
 
 internal interface VaultProducer : FlowProducer<VaultSnapshot> {
 
@@ -71,10 +73,13 @@ internal class DefaultVaultProducer @AssistedInject constructor(
     private val quoteStatusSupplier: SingleQuoteStatusSupplier,
     private val repository: EarnVaultRepository,
     private val matcher: VaultMarketMatcher,
+    private val depositLocks: VaultDepositLocks,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : VaultProducer {
 
     override val fallback: Option<VaultSnapshot> = VaultSnapshot.Failed.some()
+
+    private val seenMarkets = ConcurrentHashMap<EarnVaultMarketId, EarnVaultMarket>()
 
     /** Availability is read on every collection, not once: the supplier keeps this flow for the process lifetime */
     override fun produce(): Flow<VaultSnapshot> = flow {
@@ -96,12 +101,26 @@ internal class DefaultVaultProducer @AssistedInject constructor(
             .map { accounts -> accounts.flattenCurrencies() }
             .distinctUntilChanged()
 
-        return combine(currencies, marketsRead()) { walletCurrencies, markets -> walletCurrencies to markets }
-            .flatMapLatest { (walletCurrencies, markets) ->
-                when (markets) {
+        val markets = combine(marketsRead(), repository.heldMarketsFlow(params.userWalletId)) { read, held ->
+            when {
+                read is MarketsRead.Loaded -> read.copy(delisted = delistedOf(read.markets, held))
+                // Without network the list is never read: the markets the wallet held money in still show it, stale
+                read is MarketsRead.Failed && held.isNotEmpty() -> MarketsRead.Loaded(
+                    held.map { it.copy(isStale = true) },
+                )
+                else -> read
+            }
+        }.distinctUntilChanged()
+
+        return combine(currencies, markets) { walletCurrencies, read -> walletCurrencies to read }
+            .flatMapLatest { (walletCurrencies, read) ->
+                when (read) {
                     MarketsRead.Loading -> flowOf(VaultSnapshot.Loading)
                     MarketsRead.Failed -> flowOf(VaultSnapshot.Failed)
-                    is MarketsRead.Loaded -> snapshot(matcher.match(walletCurrencies, markets.markets))
+                    is MarketsRead.Loaded -> snapshot(
+                        matches = matcher.match(walletCurrencies, read.markets) +
+                            matcher.match(walletCurrencies, read.delisted).map { it.copy(isDelisted = true) },
+                    )
                 }
             }
     }
@@ -114,30 +133,48 @@ internal class DefaultVaultProducer @AssistedInject constructor(
         emitAll(repository.marketsFlow().map { markets -> markets?.let(MarketsRead::Loaded) ?: MarketsRead.Failed })
     }
 
+    /** The markets read before that the list no longer has: the address may still hold money there */
+    private fun delistedOf(markets: List<EarnVaultMarket>, held: List<EarnVaultMarket>): List<EarnVaultMarket> {
+        markets.forEach { seenMarkets[it.id] = it }
+        val listed = markets.mapTo(hashSetOf(), EarnVaultMarket::id)
+        return (held.associateBy(EarnVaultMarket::id) + seenMarkets).values.filterNot { it.id in listed }
+    }
+
     private fun snapshot(matches: List<VaultMatch>): Flow<VaultSnapshot> {
         if (matches.isEmpty()) return flowOf(VaultSnapshot.NoMarkets)
 
         val networkFlows = matches.groupBy { it.currency.network }.map { (network, group) ->
             networkStates(network, group)
         }
-        return combine(networkFlows) { groups ->
-            val states = groups.flatMap { it }
+        val states = combine(networkFlows) { groups -> groups.flatMap { it } }
+        return combine(states, depositLocks.locks) { matched, locks ->
+            val (delisted, listed) = matched
+                .map { (match, state) -> match to state.withDepositLock(locks) }
+                .partition { (match, _) -> match.isDelisted }
+            val listedStates = listed.map { (_, state) -> state }
             VaultSnapshot(
-                markets = states.associateBy { VaultMarketKey(it.currency.id, it.market.id.vaultId) },
-                source = states.map(VaultMarketState::source).getResultStatusSource(),
+                markets = listedStates.associateBy(VaultMarketState::key),
+                source = listedStates.map(VaultMarketState::source).getResultStatusSource(),
+                delisted = delisted
+                    .map { (_, state) -> state.copy(source = StatusSource.ONLY_CACHE) }
+                    .filter { it.position.mayHoldMoney() }
+                    .associateBy(VaultMarketState::key),
             )
         }
     }
 
-    private fun networkStates(network: Network, matches: List<VaultMatch>): Flow<List<VaultMarketState>> {
+    private fun networkStates(
+        network: Network,
+        matches: List<VaultMatch>,
+    ): Flow<List<Pair<VaultMatch, VaultMarketState>>> {
         val currencies = matches.map(VaultMatch::currency).distinct()
         val quotes = combine(currencies.map { currency -> quote(currency).map { currency.id to it } }) { it.toMap() }
 
         return combine(positionsRead(network), quotes) { read, fiatRates ->
-            matches.map { match -> marketState(match, read, fiatRates[match.currency.id]) }
+            matches.map { match -> match to marketState(match, read, fiatRates[match.currency.id]) }
         }
             // A network without a stored status emits nothing, which would hold back the markets of every other network
-            .onStart { emit(matches.map(::loadingState)) }
+            .onStart { emit(matches.map { match -> match to loadingState(match) }) }
     }
 
     private fun loadingState(match: VaultMatch) = VaultMarketState(
@@ -166,10 +203,16 @@ internal class DefaultVaultProducer @AssistedInject constructor(
                 val positions = repository.positionsFlow(network.rawId, address)
                 val failure = MutableStateFlow<FailedRead?>(null)
                 launch {
+                    repository.restoreHeldPositions(params.userWalletId, network.rawId, address)
                     values.filter { it.isSettledRead() }.collect {
                         val storedBefore = positions.first()
                         failure.value = repository
-                            .updatePositions(network.rawId, address, refresh = false)
+                            .updatePositions(
+                                userWalletId = params.userWalletId,
+                                networkId = network.rawId,
+                                address = address,
+                                refresh = false,
+                            )
                             .onLeft { error -> TangemLogger.e("Earn vault positions update failed: $error") }
                             .fold(ifLeft = { FailedRead(storedBefore) }, ifRight = { null })
                     }
@@ -220,7 +263,7 @@ internal class DefaultVaultProducer @AssistedInject constructor(
             read.address == null -> VaultPositionState.Loading to StatusSource.CACHE
             read.isUpdateFailed -> VaultPositionState.Unknown(item) to StatusSource.ONLY_CACHE
             positions == null -> VaultPositionState.Loading to StatusSource.CACHE
-            market.id in positions.unavailable -> VaultPositionState.Unknown(last = null) to StatusSource.ONLY_CACHE
+            market.id in positions.unavailable -> VaultPositionState.Unknown(last = item) to StatusSource.ONLY_CACHE
             item != null -> VaultPositionState.Loaded(item) to item.source()
             else -> VaultPositionState.None to StatusSource.ACTUAL
         }
@@ -243,7 +286,10 @@ internal class DefaultVaultProducer @AssistedInject constructor(
     private sealed interface MarketsRead {
         data object Loading : MarketsRead
         data object Failed : MarketsRead
-        data class Loaded(val markets: List<EarnVaultMarket>) : MarketsRead
+        data class Loaded(
+            val markets: List<EarnVaultMarket>,
+            val delisted: List<EarnVaultMarket> = emptyList(),
+        ) : MarketsRead
     }
 
     @AssistedFactory
@@ -251,6 +297,16 @@ internal class DefaultVaultProducer @AssistedInject constructor(
         override fun create(params: VaultProducer.Params): DefaultVaultProducer
     }
 }
+
+private fun VaultMarketState.key() = VaultMarketKey(currency.id, market.id.vaultId)
+
+private fun VaultMarketState.withDepositLock(locks: Map<VaultDepositLockKey, Set<VaultDepositLock>>): VaultMarketState {
+    val keyLocks = address?.let { owner -> locks[VaultDepositLockKey(market.id, owner)] }
+    return copy(depositLockedUntil = keyLocks?.maxOfOrNull(VaultDepositLock::until))
+}
+
+/** A delisted market leaves the snapshot once the backend reports no position there */
+private fun VaultPositionState.mayHoldMoney(): Boolean = this is VaultPositionState.Loading || lastKnown() != null
 
 private fun EarnVaultPosition.source(): StatusSource = if (isStale) StatusSource.ONLY_CACHE else StatusSource.ACTUAL
 

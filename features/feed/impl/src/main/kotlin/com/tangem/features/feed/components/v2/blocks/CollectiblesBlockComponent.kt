@@ -1,29 +1,23 @@
 package com.tangem.features.feed.components.v2.blocks
 
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.ui.components.account.CollectiblesAccountIcon
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
-import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
-import com.tangem.core.ui.extensions.stringResourceSafe
-import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
+import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
 import com.tangem.features.feed.components.v2.blocks.model.CollectiblesBlockModel
-import com.tangem.features.feed.impl.R
-import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedBlockShape
-import com.tangem.features.feed.ui.v2.FeedPromoCard
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -33,6 +27,10 @@ import kotlinx.coroutines.flow.StateFlow
 internal class CollectiblesBlockComponent(
     context: AppComponentContext,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
+    shtorkaExpansion: StateFlow<ShtorkaExpansion>,
+    isOnScreen: Flow<Boolean>,
+    isRowSettled: Flow<Boolean>,
+    private val blocksAnalytics: FeedBlocksAnalytics,
 ) : FeedBlockComponent(context = context, key = KEY) {
 
     private val model: CollectiblesBlockModel = getOrCreateModel()
@@ -47,29 +45,25 @@ internal class CollectiblesBlockComponent(
         handleBackButton = false,
     ) { _, componentContext -> walletSelectorChild(componentContext) }
 
-    @Composable
-    override fun Content(modifier: Modifier) {
-        FeedPromoCard(
-            title = stringResourceSafe(R.string.collectibles_entrance_card_title),
-            description = stringResourceSafe(R.string.collectibles_entrance_card_subtitle),
-            ambientVariant = TangemAmbientBackground.Variant.Yellow,
-            onClick = model::onClick,
-            modifier = modifier.zoomTransitionSource(key = SHARED_TRANSITION_KEY, shape = FeedBlockShape),
-            icon = { CollectiblesIcon() },
-        )
+    private val videoBanner = FeedVideoBannerComponent(
+        context = child(key = FeedVideoBannerComponent.KEY),
+        params = model.bannerParams,
+        isBlockVisible = model.isVisible,
+        shtorkaExpansion = shtorkaExpansion,
+        isOnScreen = isOnScreen,
+        isRowSettled = isRowSettled,
+        onClick = ::onClick,
+    )
+
+    private fun onClick() {
+        blocksAnalytics.onProductCardClick(blockKey = KEY, open = model::onClick)
     }
 
     @Composable
-    private fun CollectiblesIcon() {
-        FeedBlockIconBadge(background = CollectiblesAccountIcon.color) {
-            Icon(
-                imageVector = CollectiblesAccountIcon.imageVector,
-                contentDescription = null,
-                tint = TangemTheme.colors3.icon.staticDark,
-                // The illustration's 48 canvas keeps the glyph the size the 24 icons had in this badge
-                modifier = Modifier.requiredSize(48.dp),
-            )
-        }
+    override fun Content(modifier: Modifier) {
+        videoBanner.Content(
+            modifier = modifier.zoomTransitionSource(key = SHARED_TRANSITION_KEY, shape = FeedBlockShape),
+        )
     }
 
     @Composable

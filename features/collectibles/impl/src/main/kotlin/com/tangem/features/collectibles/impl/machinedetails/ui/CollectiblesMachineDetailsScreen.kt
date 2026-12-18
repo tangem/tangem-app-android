@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.ds2.loader.TangemLoader
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
@@ -18,7 +19,6 @@ import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.common.COLLECTIBLES_PROVIDER_NAME
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesLoadMoreEffect
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesPackImage

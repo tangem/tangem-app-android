@@ -21,19 +21,20 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.core.ui.R
 import com.tangem.core.ui.components.FullScreen
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.features.hotwallet.setupfinished.entity.MobileWalletSetupFinishedUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongMethod")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MobileWalletSetupFinishedContent(state: MobileWalletSetupFinishedUM, modifier: Modifier = Modifier) {
-    val composition by rememberLottieComposition(spec = LottieCompositionSpec.RawRes(R.raw.anim_confetti))
+    val composition by rememberLottieComposition(spec = LottieCompositionSpec.RawRes(CoreUiR.raw.anim_confetti))
     val progress by animateLottieCompositionAsState(composition)
     var shouldShowConfetti by remember { mutableStateOf(false) }
 
@@ -46,7 +47,7 @@ internal fun MobileWalletSetupFinishedContent(state: MobileWalletSetupFinishedUM
     ) {
         Spacer(modifier = Modifier.weight(1f))
         Image(
-            painter = painterResource(R.drawable.ic_success_blue_76),
+            painter = painterResource(CoreUiR.drawable.ic_success_blue_76),
             contentDescription = null,
         )
         Text(

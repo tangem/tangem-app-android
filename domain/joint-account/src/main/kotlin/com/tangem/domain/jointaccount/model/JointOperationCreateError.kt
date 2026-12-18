@@ -30,8 +30,27 @@ sealed interface JointOperationCreateError {
      */
     data object NetworkStateMoved : JointOperationCreateError
 
+    /**
+     * The backend's treasury is no longer the one the operation refunds (`INVALID_REFUND_RECEIVER`), and the one
+     * rebuild-and-resign retry over the address read anew hit it again.
+     */
+    data object RefundReceiverMoved : JointOperationCreateError
+
     /** The token is already in the Yield Mode state the operation would bring it to */
     data object YieldStateReached : JointOperationCreateError
+
+    /**
+     * The backend read another Yield Mode state from the network than the one the operation was built over. A new
+     * operation is built over the state of the moment
+     */
+    data class YieldStateMoved(val reason: Reason) : JointOperationCreateError {
+
+        enum class Reason {
+            MODULE_ALREADY_DEPLOYED,
+            TOKEN_ALREADY_ACTIVE,
+            TOKEN_NOT_ACTIVE,
+        }
+    }
 
     /** Blockaid flagged the operation as malicious — it is never signed */
     data object Malicious : JointOperationCreateError

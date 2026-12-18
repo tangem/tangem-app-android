@@ -37,8 +37,6 @@ interface WalletsRepository {
 
     suspend fun disableNFT(userWalletId: UserWalletId)
 
-    fun notificationsEnabledStatus(userWalletId: UserWalletId): Flow<Boolean>
-
     suspend fun isNotificationsEnabled(userWalletId: UserWalletId): Boolean
 
     suspend fun setNotificationsEnabled(userWalletId: UserWalletId, isEnabled: Boolean)
@@ -59,9 +57,6 @@ interface WalletsRepository {
 
     @Throws
     suspend fun upgradeWallet(walletId: UserWalletId)
-
-    @Throws
-    suspend fun getWalletInfo(walletId: UserWalletId): UserWalletRemoteInfo
 
     @Throws
     suspend fun getWalletsInfo(applicationId: String, updateCache: Boolean = true): List<UserWalletRemoteInfo>

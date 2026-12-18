@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
@@ -18,7 +19,6 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 
@@ -52,7 +52,7 @@ internal fun BankWithdrawSectionTitle(text: TextReference) {
 }
 
 @Composable
-private fun CaptionedRow(label: TextReference, value: String?, divider: Boolean) {
+internal fun CaptionedRow(label: TextReference, value: String?, divider: Boolean) {
     // Figma puts the caption label above the body value, so the row roles are swapped on purpose.
     TangemRow(
         divider = divider,
@@ -61,7 +61,7 @@ private fun CaptionedRow(label: TextReference, value: String?, divider: Boolean)
             if (value == null) {
                 TangemShimmer(style = TangemTheme.typography3.body.medium)
             } else {
-                TangemRowText(text = value, role = TangemRowTextRole.Title)
+                TangemRowText(text = value, role = TangemRowTextRole.Title, maxLines = Int.MAX_VALUE)
             }
         },
     )

@@ -8,6 +8,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultTransaction
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionErrorCode
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionStatus
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionType
+import com.tangem.grow.datasource.earnvault.models.EarnVaultModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionErrorCodeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionStatusDto
@@ -51,6 +52,7 @@ internal class EarnVaultTransactionConverterTest {
             expectedBy = Instant.parse("2026-11-25T10:00:00Z"),
             completedAt = Instant.parse("2026-11-26T12:30:00Z"),
             errorCode = EarnVaultTransactionErrorCode.NOT_SENT,
+            isQueued = true,
         )
 
         // Act
@@ -59,6 +61,32 @@ internal class EarnVaultTransactionConverterTest {
         // Assert
         assertThat(actual).isEqualTo(expected.right())
     }
+
+    @ParameterizedTest
+    @MethodSource("provideQueuedModels")
+    fun `GIVEN withdraw mode and settlement time WHEN convert THEN queued only when the mode says so`(
+        model: QueuedModel,
+    ) {
+        // Arrange
+        val dto = createTransactionDto(expectedBy = model.expectedBy, withdrawMode = model.mode)
+
+        // Act
+        val actual = converter.convert(input(dto)).getOrNull()?.isQueued
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
+    }
+
+    data class QueuedModel(val mode: EarnVaultModeDto?, val expectedBy: String?, val expected: Boolean)
+
+    private fun provideQueuedModels() = listOf(
+        QueuedModel(mode = EarnVaultModeDto.QUEUED, expectedBy = null, expected = true),
+        QueuedModel(mode = EarnVaultModeDto.INSTANT, expectedBy = "2026-11-25T10:00:00Z", expected = false),
+        QueuedModel(mode = EarnVaultModeDto.UNKNOWN, expectedBy = "2026-11-25T10:00:00Z", expected = true),
+        QueuedModel(mode = null, expectedBy = "2026-11-25T10:00:00Z", expected = true),
+        QueuedModel(mode = null, expectedBy = null, expected = false),
+        QueuedModel(mode = null, expectedBy = "tomorrow", expected = false),
+    )
 
     @ParameterizedTest
     @ProvideTestModels

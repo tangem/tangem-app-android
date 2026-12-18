@@ -3,7 +3,7 @@ package com.tangem.data.earn.vault.converter
 import com.tangem.domain.earn.vault.models.EarnVaultCurator
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
-import com.tangem.domain.earn.vault.models.EarnVaultRisk
+import com.tangem.domain.models.earn.EarnVaultRisk
 import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRiskDto
@@ -29,8 +29,8 @@ internal class EarnVaultMarketConverter @Inject constructor() : Converter<EarnVa
         vaultAddress = value.vaultAddress,
         isWrapNative = value.isWrapNative,
         wrappedTokenAddress = value.wrappedToken,
-        wrapGasLimit = value.wrapGasLimit?.let(::BigInteger),
-        unwrapGasLimit = value.unwrapGasLimit?.let(::BigInteger),
+        wrapGasLimit = value.wrapGasLimit?.let(::positiveGasLimit),
+        unwrapGasLimit = value.unwrapGasLimit?.let(::positiveGasLimit),
         isGaslessDeposits = value.isGaslessDeposits,
         isApprovalResetRequired = value.isApprovalResetRequired,
         currentApy = value.currentApy,
@@ -47,6 +47,12 @@ internal class EarnVaultMarketConverter @Inject constructor() : Converter<EarnVa
         asOf = Instant.parse(value.asOf),
         isStale = value.isStale,
     )
+
+    private fun positiveGasLimit(value: String): BigInteger {
+        val gasLimit = BigInteger(value)
+        require(gasLimit.signum() > 0) { "Gas limit $value is not positive" }
+        return gasLimit
+    }
 
     private fun EarnVaultRiskDto.toDomain(): EarnVaultRisk = when (this) {
         EarnVaultRiskDto.LOW -> EarnVaultRisk.LOW

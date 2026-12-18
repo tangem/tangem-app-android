@@ -49,6 +49,7 @@ internal class CollectiblesNftDetailsConverter(
         return CollectiblesNftDetailsUM.Content(
             frontImageUrl = nft.images.front,
             backImageUrl = nft.images.back,
+            thumbnailUrl = nft.images.thumbnail,
             title = CollectibleCardNameFormatter.title(
                 year = nft.year,
                 serialNumber = nft.serialNumber,

@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.atoms.text.EllipsisText
 import com.tangem.core.ui.components.atoms.text.TextEllipsis
 import com.tangem.core.ui.components.block.information.InformationBlock
@@ -27,9 +28,9 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.nft.details.entity.NFTAssetUM
-import com.tangem.features.nft.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 @Suppress("LongMethod")
 @Composable
@@ -239,7 +240,7 @@ private fun Preview_NFTDetailsInfoBlock(
                 title = stringReference("Title"),
                 action = {
                     NFTBlocksGroupAction(
-                        text = resourceReference(R.string.common_see_all),
+                        text = resourceReference(CoreResR.string.common_see_all),
                         startIcon = { },
                         onClick = { },
                     )
@@ -251,7 +252,7 @@ private fun Preview_NFTDetailsInfoBlock(
                 title = stringReference("Title"),
                 action = {
                     NFTBlocksGroupAction(
-                        text = resourceReference(R.string.common_explore),
+                        text = resourceReference(CoreResR.string.common_explore),
                         startIcon = {
                             NFTBlocksGroupActionIcon(iconRes = R.drawable.ic_compass_24)
                         },

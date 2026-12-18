@@ -28,7 +28,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.PaymentAccountIcon
 import com.tangem.core.ui.components.atoms.text.EllipsisText
@@ -57,6 +57,7 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
 import com.tangem.core.ui.res.generated.icons.ic_card_20
 import com.tangem.core.ui.res.generated.icons.ic_cross_20
 import com.tangem.core.ui.test.TransactionHistoryItemTestTags
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 fun TransactionItem(state: TransactionItemUM, isBalanceHidden: Boolean, modifier: Modifier = Modifier) {
@@ -431,37 +432,56 @@ private fun ContactSubtitle(subtitle: ContentSubtitle.Contact, status: Status, m
 /**
  * The inline portfolio avatar every counterparty subtitle that names an account or a contact draws: the monogram of a
  * `Letter` icon, the picked drawable otherwise, over the icon's own color. Only [shape] tells the two callers apart —
- * a circle for a contact, [ACCOUNT_AVATAR_SHAPE] for an account — and a failed row greys the fill out.
+ * a circle for a contact, [ACCOUNT_AVATAR_SHAPE] for an account — and a failed row greys the fill out. Neither
+ * applies to a full-color [Image][ContentSubtitle.PortfolioAvatar.Image], which is drawn as is in any row.
  *
  * A [Monogram][ContentSubtitle.PortfolioAvatar.Monogram] resolves its letter here rather than in the converter: an
  * account name may be a string resource, so its first character depends on the composition's locale.
  */
 @Composable
 private fun PortfolioAvatar(avatar: ContentSubtitle.PortfolioAvatar, shape: Shape, isFailed: Boolean) {
-    val avatarColor = when (avatar) {
-        is ContentSubtitle.PortfolioAvatar.Monogram -> avatar.color
-        is ContentSubtitle.PortfolioAvatar.Resource -> avatar.color
+    when (avatar) {
+        is ContentSubtitle.PortfolioAvatar.Monogram -> FilledAvatar(
+            color = avatar.color,
+            shape = shape,
+            isFailed = isFailed,
+        ) {
+            Text(
+                text = avatar.name.resolveReference().take(n = 1).uppercase(),
+                color = TangemTheme.colors3.text.staticDark.primary,
+                style = TangemTheme.typography2.captionMedium11,
+            )
+        }
+        is ContentSubtitle.PortfolioAvatar.Resource -> FilledAvatar(
+            color = avatar.color,
+            shape = shape,
+            isFailed = isFailed,
+        ) {
+            Icon(
+                imageVector = ImageVector.vectorResource(id = avatar.resId),
+                contentDescription = null,
+                tint = TangemTheme.colors3.icon.staticDark.primary,
+                modifier = Modifier.size(10.dp),
+            )
+        }
+        is ContentSubtitle.PortfolioAvatar.Image -> Image(
+            painter = painterResource(avatar.resId),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
+}
+
+@Composable
+private fun FilledAvatar(color: Color, shape: Shape, isFailed: Boolean, content: @Composable () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
             .clip(shape)
-            .background(if (isFailed) TangemTheme.colors3.bg.disabled else avatarColor),
+            .background(if (isFailed) TangemTheme.colors3.bg.disabled else color),
     ) {
-        when (avatar) {
-            is ContentSubtitle.PortfolioAvatar.Monogram -> Text(
-                text = avatar.name.resolveReference().take(n = 1).uppercase(),
-                color = TangemTheme.colors3.text.staticDark.primary,
-                style = TangemTheme.typography2.captionMedium11,
-            )
-            is ContentSubtitle.PortfolioAvatar.Resource -> Icon(
-                imageVector = ImageVector.vectorResource(id = avatar.resId),
-                contentDescription = null,
-                tint = TangemTheme.colors3.icon.staticDark,
-                modifier = Modifier.size(10.dp),
-            )
-        }
+        content()
     }
 }
 
@@ -667,9 +687,57 @@ private fun Preview_TransactionItem_Send_Contact() {
                         direction = ContentSubtitle.Direction.TO,
                         contactName = "Mom",
                         avatar = ContentSubtitle.PortfolioAvatar.Resource(
-                            resId = R.drawable.ic_user_24,
+                            resId = CoreUiR.drawable.ic_user_24,
                             color = Color(0xFF32CB77),
                         ),
+                    ),
+                ),
+            ),
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360)
+@Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun Preview_TransactionItem_MoneyAccount() {
+    val eurAccountName = stringReference("EUR account")
+    val eurAccountAvatar = ContentSubtitle.PortfolioAvatar.Image(resId = CoreUiR.drawable.img_flag_eu_40)
+    TangemThemePreviewRedesign {
+        PreviewColumn(
+            items = listOf(
+                TransactionItemUM.Content(
+                    txHash = "money-swap",
+                    amount = "-0.05",
+                    currencySymbol = "ETH",
+                    status = Status.Confirmed,
+                    onClick = {},
+                    icon = TxIcon.Vector(Icons.ic_arrow_swap_horizontal_20),
+                    title = stringReference("Swapped"),
+                    subtitle = ContentSubtitle.Asset(
+                        direction = ContentSubtitle.Direction.TO,
+                        symbol = "EURC",
+                        icon = CurrencyIconState.CoinIcon(
+                            url = null,
+                            fallbackResId = CoreUiR.drawable.ic_custom_token_44,
+                            isGrayscale = false,
+                            shouldShowCustomBadge = false,
+                        ),
+                        owner = ContentSubtitle.AssetOwner.Account(name = eurAccountName, avatar = eurAccountAvatar),
+                    ),
+                ),
+                TransactionItemUM.Content(
+                    txHash = "money-transfer-failed",
+                    amount = "-350.31",
+                    currencySymbol = "EURC",
+                    status = Status.Failed,
+                    onClick = {},
+                    icon = TxIcon.Vector(Icons.ic_cross_20),
+                    title = stringReference("Transfer failed"),
+                    subtitle = ContentSubtitle.OwnAccount(
+                        direction = ContentSubtitle.Direction.TO,
+                        accountName = eurAccountName,
+                        avatar = eurAccountAvatar,
                     ),
                 ),
             ),
@@ -716,7 +784,7 @@ private fun Preview_TransactionItem_YieldWithdraw() {
                     subtitle = ContentSubtitle.Provider(
                         direction = ContentSubtitle.Direction.FROM,
                         name = stringReference("Aave"),
-                        iconResId = R.drawable.img_aave_22,
+                        iconResId = CoreUiR.drawable.img_aave_22,
                     ),
                 ),
                 TransactionItemUM.Content(
@@ -730,7 +798,7 @@ private fun Preview_TransactionItem_YieldWithdraw() {
                     subtitle = ContentSubtitle.Provider(
                         direction = ContentSubtitle.Direction.FROM,
                         name = stringReference("Aave"),
-                        iconResId = R.drawable.img_aave_22,
+                        iconResId = CoreUiR.drawable.img_aave_22,
                     ),
                 ),
             ),
@@ -794,7 +862,7 @@ private fun Preview_TransactionItem_Express() {
                         symbol = "POL",
                         icon = CurrencyIconState.CoinIcon(
                             url = null,
-                            fallbackResId = R.drawable.ic_custom_token_44,
+                            fallbackResId = CoreUiR.drawable.ic_custom_token_44,
                             isGrayscale = false,
                             shouldShowCustomBadge = false,
                         ),
@@ -840,7 +908,7 @@ private fun Preview_TransactionItem_Express() {
 private fun Preview_TransactionItem_Express_Owner() {
     val tokenIcon = CurrencyIconState.CoinIcon(
         url = null,
-        fallbackResId = R.drawable.ic_custom_token_44,
+        fallbackResId = CoreUiR.drawable.ic_custom_token_44,
         isGrayscale = false,
         shouldShowCustomBadge = false,
     )
@@ -899,7 +967,7 @@ private fun Preview_TransactionItem_Express_Owner() {
 private fun Preview_TransactionItem_Express_Foreign_Owner() {
     val tokenIcon = CurrencyIconState.CoinIcon(
         url = null,
-        fallbackResId = R.drawable.ic_custom_token_44,
+        fallbackResId = CoreUiR.drawable.ic_custom_token_44,
         isGrayscale = false,
         shouldShowCustomBadge = false,
     )

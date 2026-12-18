@@ -18,6 +18,7 @@ import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
+import com.tangem.data.staking.store.P2PEthPoolFetchStateStore
 import com.tangem.data.staking.store.P2PEthPoolRegionBlockedStore
 import com.tangem.datasource.local.token.P2PEthPoolVaultsStore
 import com.tangem.data.staking.store.P2PVaultLimitsStore
@@ -96,6 +97,7 @@ internal object StakingDataModule {
         dispatchers: CoroutineDispatcherProvider,
         stakingFeatureToggles: StakingFeatureToggles,
         p2pEthPoolRegionBlockedStore: P2PEthPoolRegionBlockedStore,
+        p2pEthPoolFetchStateStore: P2PEthPoolFetchStateStore,
     ): P2PEthPoolRepository {
         return DefaultP2PEthPoolRepository(
             p2pEthPoolApi = p2pEthPoolApi,
@@ -106,6 +108,7 @@ internal object StakingDataModule {
             dispatchers = dispatchers,
             stakingFeatureToggles = stakingFeatureToggles,
             p2pEthPoolRegionBlockedStore = p2pEthPoolRegionBlockedStore,
+            p2pEthPoolFetchStateStore = p2pEthPoolFetchStateStore,
         )
     }
 

@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -26,6 +26,7 @@ import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivitySu
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivitySubtitleUM.Funding
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivitySubtitleUM.Plain
 import com.tangem.features.polymarket.impl.history.ui.state.PolymarketActivitySubtitleUM.TransactionHash
+import com.tangem.core.ui.R as CoreUiR
 
 @Preview(name = "Light", group = "Activity states", widthDp = 360)
 @Preview(name = "Dark", group = "Activity states", widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -65,11 +66,11 @@ private fun ActivityDateGroupsPreview() {
 @Composable
 private fun PreviewRow(case: ActivityRowPreviewCase) {
     val iconUrl = if (case.shouldShowImage) {
-        "android.resource://${LocalContext.current.packageName}/${R.drawable.img_eth_22}"
+        "android.resource://${LocalContext.current.packageName}/${CoreUiR.drawable.img_eth_22}"
     } else {
         null
     }
-    PolymarketActivityRow(state = case.state.copy(iconUrl = iconUrl))
+    PolymarketActivityRow(state = case.state.copy(iconUrl = iconUrl), isBalanceHidden = false)
 }
 
 internal data class ActivityRowPreviewCase(
@@ -109,7 +110,10 @@ private fun layoutCases(): List<ActivityRowPreviewCase> {
             name = "Long event title",
             state = bought.copy(
                 subtitle = Plain(
-                    stringReference("Will Ethereum reach a new all-time high before the end of September 2026?"),
+                    stringReference(
+                        "Ethereum above the previous all-time high on Coinbase • " +
+                            "Will Ethereum reach a new all-time high before the end of September 2026?",
+                    ),
                 ),
             ),
         ),
@@ -172,7 +176,7 @@ private fun activityRow(type: Type, amount: String) = PolymarketActivityRowUM(
             Type.SPLIT -> R.string.prediction_positions_split
         },
     ),
-    subtitle = Plain(stringReference("Will Ethereum reach $5,000 before September 30?")),
+    subtitle = Plain(stringReference("Yes • Will Ethereum reach $5,000 before September 30?")),
     amount = stringReference(amount),
     onClick = {},
 )
@@ -183,13 +187,13 @@ private fun fundingSubtitle(direction: Direction, accountName: String) = Funding
     symbol = "ETH",
     icon = CurrencyIconState.CoinIcon(
         url = null,
-        fallbackResId = R.drawable.img_eth_22,
+        fallbackResId = CoreUiR.drawable.img_eth_22,
         isGrayscale = false,
         shouldShowCustomBadge = false,
     ),
     account = Account(
         name = stringReference(accountName),
-        iconResId = R.drawable.ic_star_24,
+        iconResId = CoreUiR.drawable.ic_star_24,
         iconBackgroundColor = Color(0xFF0088FF),
     ),
 )

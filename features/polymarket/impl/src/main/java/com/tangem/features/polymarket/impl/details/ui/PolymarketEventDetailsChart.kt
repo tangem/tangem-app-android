@@ -3,10 +3,10 @@ package com.tangem.features.polymarket.impl.details.ui
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.utils.DateTimeFormatters
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbabilityChart
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketChartPeriod
 import com.tangem.features.polymarket.impl.details.model.chart.PolymarketEventChartSession

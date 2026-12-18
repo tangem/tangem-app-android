@@ -16,7 +16,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TransferUM
 import kotlinx.coroutines.flow.StateFlow
-import com.tangem.core.ui.R as CoreR
+import com.tangem.core.res.R as CoreResR
 
 internal class TransferBottomSheetComponent(
     private val stateFlow: StateFlow<TransferUM>,
@@ -44,7 +44,7 @@ internal class TransferBottomSheetComponent(
             containerColor = TangemTheme.colors3.bg.primary,
             title = {
                 TangemTopNavigation(
-                    title = resourceReference(CoreR.string.common_transfer),
+                    title = resourceReference(CoreResR.string.common_transfer),
                     contentAlign = TangemTopNavigation.ContentAlign.Center,
                     windowInsets = WindowInsets(0),
                     blurBackground = false,

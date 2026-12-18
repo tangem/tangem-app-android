@@ -6,7 +6,6 @@ import com.tangem.domain.models.wallet.hashedStringValue
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.NativeSurveyInviteTrigger
-import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +21,6 @@ import javax.inject.Singleton
 
 @Singleton
 internal class DefaultNativeSurveyInviteTrigger @Inject constructor(
-    private val surveyFeatureToggles: SurveyFeatureToggles,
     private val repository: NativeSurveyRepository,
     private val abTestsManager: ABTestsManager,
 ) : NativeSurveyInviteTrigger {
@@ -33,7 +31,7 @@ internal class DefaultNativeSurveyInviteTrigger @Inject constructor(
         field = MutableStateFlow(false)
 
     override suspend fun findInvite(userWallet: UserWallet, isSlotTaken: suspend () -> Boolean): NativeSurveyInvite? {
-        if (!surveyFeatureToggles.isNpsSurveyEnabled || !repository.isAvailable) return null
+        if (!repository.isAvailable) return null
         if (!isChecked.compareAndSet(false, true)) return null
         // The survey opens only for an unlocked wallet, so the sheet would lead nowhere
         if (isSlotTaken() || userWallet.isLocked) return null

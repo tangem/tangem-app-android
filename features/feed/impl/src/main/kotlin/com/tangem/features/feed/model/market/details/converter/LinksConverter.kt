@@ -1,8 +1,8 @@
 package com.tangem.features.feed.model.market.details.converter
 
 import androidx.compose.runtime.Stable
+import com.tangem.core.ui.R
 import com.tangem.domain.markets.TokenMarketInfo
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.market.detailed.state.LinksUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toImmutableList

@@ -7,10 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.assets.il_card_visa
 import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.features.allservices.impl.R
 import com.tangem.features.allservices.impl.entries.model.PaymentCardEntryModel
 import com.tangem.features.allservices.impl.ui.AllServicesEntryRow
 import kotlinx.coroutines.flow.MutableStateFlow

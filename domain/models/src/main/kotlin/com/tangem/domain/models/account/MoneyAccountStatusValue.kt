@@ -61,6 +61,9 @@ sealed class MoneyAccountStatusValue {
 
             @Serializable
             enum class Step {
+                @SerialName("verification")
+                VERIFICATION,
+
                 @SerialName("issuing")
                 ISSUING,
 
@@ -78,16 +81,35 @@ sealed class MoneyAccountStatusValue {
         ) : Onboarding() {
 
             @Serializable
-            enum class Action {
+            sealed class Action {
+
+                @Serializable
                 @SerialName("accept_terms")
-                ACCEPT_TERMS,
+                data class AcceptTerms(
+                    @SerialName("terms_documents") val termsDocuments: List<TermsDocument>,
+                ) : Action()
 
+                @Serializable
                 @SerialName("complete_verification")
-                COMPLETE_VERIFICATION,
+                data class CompleteVerification(
+                    @SerialName("verification_url") val verificationUrl: String,
+                ) : Action()
 
+                @Serializable
                 @SerialName("sign_wallet_message")
-                SIGN_WALLET_MESSAGE,
+                data object SignWalletMessage : Action()
+
+                @Serializable
+                @SerialName("complete_additional_kyc")
+                data object CompleteAdditionalKyc : Action()
             }
+
+            @Serializable
+            data class TermsDocument(
+                @SerialName("id") val id: String,
+                @SerialName("display_name") val displayName: String,
+                @SerialName("url") val url: String,
+            )
         }
 
         @Serializable
@@ -195,6 +217,7 @@ sealed class MoneyAccountStatusValue {
         @SerialName("deposit_address") val depositAddress: String,
         @SerialName("currency_code") val currencyCode: String,
         @SerialName("fiat_rate") val fiatRate: SerializedBigDecimal?,
+        @SerialName("fiat_rate_usd") val fiatRateUSD: SerializedBigDecimal? = null,
         @Transient val contributions: List<BalanceContribution> = emptyList(),
     ) {
         val displayedAmount: BigDecimal

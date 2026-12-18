@@ -1,5 +1,6 @@
 package com.tangem.features.promobanners.impl.campaigns.v2.converters
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -12,7 +13,6 @@ import com.tangem.domain.promo.models.PromoCampaign
 import com.tangem.domain.promo.models.PromoDescriptionBlock
 import com.tangem.domain.promo.models.PromoLink
 import com.tangem.domain.promo.models.PromoValue
-import com.tangem.features.promobanners.impl.R
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoBlockUM
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoCampaignFooterUM
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoCampaignUM

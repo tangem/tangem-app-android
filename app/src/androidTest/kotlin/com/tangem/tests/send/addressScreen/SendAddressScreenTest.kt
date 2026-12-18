@@ -18,7 +18,7 @@ import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.utils.clearClipboard
 import com.tangem.common.utils.setClipboardText
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.scenarios.*
 import com.tangem.screens.*
 import com.tangem.wallet.BuildConfig

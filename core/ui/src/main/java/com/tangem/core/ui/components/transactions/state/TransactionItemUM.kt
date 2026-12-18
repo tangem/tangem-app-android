@@ -91,12 +91,14 @@ sealed interface TransactionItemUM {
          * Leading avatar of whichever counterparty a subtitle names a portfolio for — an own account
          * ([OwnAccount], [AssetOwner.Account]) or a saved contact ([Contact]). Resolved from that portfolio's icon:
          * the default `Letter` icon renders the [Monogram] of [Monogram.name], any icon picked in the editor renders
-         * as [Resource].
+         * as [Resource]. An account with artwork of its own instead of an icon (the EUR money account's flag)
+         * renders as [Image].
          *
          * [Monogram] carries the whole name rather than its first character because an account name is a
          * [TextReference] — the main account's title is a localized resource, so its letter is only known once the
          * reference resolves against the composition's resources. The shape is the enclosing subtitle's call, not the
-         * avatar's: a circle for a contact, a rounded square for an account.
+         * avatar's: a circle for a contact, a rounded square for an account. Only [Image] brings its own shape and
+         * colors, so it is drawn untinted and unclipped over the whole slot.
          */
         @Immutable
         sealed interface PortfolioAvatar {
@@ -104,6 +106,8 @@ sealed interface TransactionItemUM {
             data class Monogram(val name: TextReference, val color: Color) : PortfolioAvatar
 
             data class Resource(@DrawableRes val resId: Int, val color: Color) : PortfolioAvatar
+
+            data class Image(@DrawableRes val resId: Int) : PortfolioAvatar
         }
 
         /**

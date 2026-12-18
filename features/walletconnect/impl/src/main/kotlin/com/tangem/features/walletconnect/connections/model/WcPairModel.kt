@@ -15,6 +15,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -49,7 +50,6 @@ import com.tangem.features.walletconnect.connections.model.transformers.WcConnec
 import com.tangem.features.walletconnect.connections.model.transformers.WcDAppVerifiedStateConverter
 import com.tangem.features.walletconnect.connections.model.transformers.WcNetworksSelectedTransformer
 import com.tangem.features.walletconnect.connections.routes.WcAppInfoRoutes
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.*

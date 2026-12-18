@@ -1,3 +1,8 @@
+@file:RemoveWithToggle(
+    toggleName = "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+    description = "The locked-type Earn list is replaced by the Earn tab of the shtorka",
+)
+
 package com.tangem.features.feed.earn.earntype.list
 
 import androidx.compose.foundation.lazy.LazyListState
@@ -9,6 +14,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.feed.earn.ui.EarnFeedTabContent
 import com.tangem.features.feed.earn.ui.state.EarnFeedTabUM
+import com.tangem.utils.annotations.RemoveWithToggle
 
 @Composable
 internal fun EarnTypeScreen(

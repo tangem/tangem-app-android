@@ -9,7 +9,7 @@ import com.arkivanov.essenty.lifecycle.subscribe
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.features.onramp.redirect.model.OnrampRedirectModel
-import com.tangem.features.onramp.redirect.ui.OnrampRedirectContentDs
+import com.tangem.features.onramp.redirect.ui.OnrampRedirectContent
 import com.tangem.features.onramp.success.OnrampSuccessScreenTrigger
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -40,7 +40,7 @@ internal class DefaultOnrampRedirectComponent @AssistedInject constructor(
     @Composable
     override fun Content(modifier: Modifier) {
         BackHandler(onBack = params.onBack)
-        OnrampRedirectContentDs(modifier = modifier, state = model.state)
+        OnrampRedirectContent(modifier = modifier, state = model.state)
 
         val isSystemInDarkTheme = isSystemInDarkTheme()
         LaunchedEffect(model.state) {

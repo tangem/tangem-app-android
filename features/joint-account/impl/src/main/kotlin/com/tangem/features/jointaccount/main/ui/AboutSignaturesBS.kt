@@ -25,7 +25,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.jointaccount.common.ui.jointAccountAccessLossNote
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun AboutSignaturesBS(threshold: Int, total: Int, onDismiss: () -> Unit) {
@@ -55,10 +55,10 @@ private fun ColumnScope.AboutSignaturesContent(threshold: Int, total: Int, onGot
     ) {
         TangemModalStatus(
             variant = TangemModalStatus.Variant.Info,
-            title = resourceReference(CoreUiR.string.joint_account_invite_members_about_approvals_title),
+            title = resourceReference(CoreResR.string.joint_account_invite_members_about_approvals_title),
             description = combinedReference(
                 resourceReference(
-                    id = CoreUiR.string.joint_account_invite_members_about_signatures_description,
+                    id = CoreResR.string.joint_account_invite_members_about_signatures_description,
                     formatArgs = wrappedList(threshold, total),
                 ),
                 stringReference("\n\n"),
@@ -74,7 +74,7 @@ private fun ColumnScope.AboutSignaturesContent(threshold: Int, total: Int, onGot
             modifier = Modifier.fillMaxWidth(),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_got_it),
+            text = resourceReference(CoreResR.string.common_got_it),
             onClick = onGotItClick,
         )
     }

@@ -41,7 +41,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TopNavigationTestTags
 import kotlin.math.roundToInt
 
-private enum class SlotId { Start, Content, Group, End }
+private enum class SlotId { Start, Content, Accessory, Group, End }
 
 @Composable
 private fun EndSlot(endButton: (@Composable () -> Unit)?) {
@@ -93,6 +93,8 @@ private fun Modifier.revealFromBehindGroup(progress: () -> Float): Modifier = la
  *   buttons have no area left to sample.
  * @param fadeEnabled Whether the fade behind the row is shown. Alpha is animated on change. Defaults to true.
  * @param startButton Leading slot. Typically a back button (see [TangemButton.Back]).
+ * @param endAccessory Optional standalone button placed just before [endButtonsGroup], in its own pill.
+ *   Shown and hidden with the same horizontal slot transition as the group.
  * @param endButtonsGroup Optional secondary actions placed just before [endButton], grouped in a
  *   [TangemButtonStack]. Expected to emit its entries — see [TangemButton.GroupEntry].
  * @param isEndButtonsGroupBackgroundShown Whether the grouped secondary actions keep the stack's
@@ -101,7 +103,7 @@ private fun Modifier.revealFromBehindGroup(progress: () -> Float): Modifier = la
  * @param endButton Trailing slot. Typically, a close button (see [TangemButton.Close]).
  * @param contentColumn Center slot. Place title/subtitle children here.
  */
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun TangemTopNavigation(
     modifier: Modifier = Modifier,
@@ -112,6 +114,7 @@ fun TangemTopNavigation(
     fadeEnabled: Boolean = true,
     isEndButtonsGroupBackgroundShown: Boolean = true,
     startButton: (@Composable () -> Unit)? = null,
+    endAccessory: (@Composable () -> Unit)? = null,
     endButtonsGroup: (@Composable RowScope.() -> Unit)? = null,
     endButton: (@Composable () -> Unit)? = null,
     contentColumn: (@Composable ColumnScope.() -> Unit)? = null,
@@ -177,6 +180,19 @@ fun TangemTopNavigation(
                     contentColumn?.invoke(this)
                 }
 
+                val displayedAccessory = rememberLastNonNull(endAccessory)
+                Box(modifier = Modifier.layoutId(SlotId.Accessory)) {
+                    AnimatedVisibility(
+                        visible = endAccessory != null,
+                        enter = TangemTransition.SlotEnterHorizontally,
+                        exit = TangemTransition.SlotExitHorizontally,
+                    ) {
+                        WithoutMaterialWhileAnimating {
+                            displayedAccessory?.invoke()
+                        }
+                    }
+                }
+
                 val displayedGroup = rememberLastNonNull(endButtonsGroup)
                 Box(modifier = Modifier.layoutId(SlotId.Group)) {
                     AnimatedVisibility(
@@ -207,6 +223,7 @@ fun TangemTopNavigation(
 
             val startM = measurables.first { it.layoutId == SlotId.Start }
             val contentM = measurables.first { it.layoutId == SlotId.Content }
+            val accessoryM = measurables.first { it.layoutId == SlotId.Accessory }
             val groupM = measurables.first { it.layoutId == SlotId.Group }
             val endM = measurables.first { it.layoutId == SlotId.End }
 
@@ -214,10 +231,13 @@ fun TangemTopNavigation(
             val startP = startM.measure(slotConstraints)
             val endP = endM.measure(slotConstraints)
             val groupP = groupM.measure(slotConstraints)
+            val accessoryP = accessoryM.measure(slotConstraints)
 
             val endGap = if (endP.width > 0) groupSpacingPx else 0
             val groupOccupiedWidth = if (groupP.width > 0) endGap + groupP.width else 0
-            val trailingWidth = endP.width + groupOccupiedWidth
+            val accessoryGap = if (endP.width + groupOccupiedWidth > 0) groupSpacingPx else 0
+            val accessoryOccupiedWidth = if (accessoryP.width > 0) accessoryGap + accessoryP.width else 0
+            val trailingWidth = endP.width + groupOccupiedWidth + accessoryOccupiedWidth
 
             val contentMaxWidth = when (contentAlign) {
                 TangemTopNavigation.ContentAlign.Center ->
@@ -227,7 +247,7 @@ fun TangemTopNavigation(
             }
             val contentP = contentM.measure(slotConstraints.copy(maxWidth = contentMaxWidth))
 
-            val rowHeight = maxOf(startP.height, contentP.height, endP.height, groupP.height)
+            val rowHeight = maxOf(startP.height, contentP.height, endP.height, groupP.height, accessoryP.height)
 
             layout(totalWidth, rowHeight) {
                 fun centerY(h: Int) = (rowHeight - h) / 2
@@ -249,6 +269,10 @@ fun TangemTopNavigation(
                 val groupX = (totalWidth - endP.width - endGap - groupP.width)
                     .coerceAtLeast(0)
                 groupP.placeRelative(x = groupX, y = centerY(groupP.height))
+
+                val accessoryX = (totalWidth - endP.width - groupOccupiedWidth - accessoryOccupiedWidth)
+                    .coerceAtLeast(0)
+                accessoryP.placeRelative(x = accessoryX, y = centerY(accessoryP.height))
             }
         }
     }
@@ -377,7 +401,7 @@ private fun ColumnScope.TitleSubtitle(title: TextReference, subtitle: TextRefere
 
 object TangemTopNavigation {
 
-    val version = DsVersion(major = 1, minor = 0, patch = 0)
+    val version = DsVersion(major = 1, minor = 1, patch = 0)
 
     /** Default inner padding of the row: top 8, bottom 16, horizontal 16. */
     @Suppress("MagicNumber")

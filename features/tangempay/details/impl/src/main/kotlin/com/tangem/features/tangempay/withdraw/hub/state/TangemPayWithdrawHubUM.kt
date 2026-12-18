@@ -10,6 +10,7 @@ internal data class TangemPayWithdrawHubUM(
     val title: TextReference,
     val swapSection: SwapSectionUM?,
     val bankSection: BankSectionUM?,
+    val bankSectionSubtitle: TextReference?,
     val onBackClick: () -> Unit,
 ) {
 
@@ -29,6 +30,7 @@ internal data class TangemPayWithdrawHubUM(
             val recents: RecentsUM,
             val isAvailable: Boolean,
             val unavailableSubtitle: TextReference,
+            val onUnavailableClick: (() -> Unit)? = null,
         ) : BankSectionUM
     }
 
@@ -36,6 +38,7 @@ internal data class TangemPayWithdrawHubUM(
         val icon: TangemIconUM,
         val title: TextReference,
         val onClick: () -> Unit,
+        val isEnabled: Boolean = true,
     )
 
     sealed interface RecentsUM {

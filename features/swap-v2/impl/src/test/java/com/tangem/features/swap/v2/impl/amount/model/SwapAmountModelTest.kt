@@ -412,7 +412,6 @@ internal class SwapAmountModelTest {
             analyticsEventHandler = mockk(relaxed = true),
             getWalletsUseCase = getWalletsUseCase,
             getCurrencyUSDQuoteUseCase = getCurrencyUSDQuoteUseCase,
-            sendWithSwapFeatureToggles = mockk { every { isSwapLiquidityImpactEnabled } returns false },
         )
     }
 

@@ -9,9 +9,12 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.features.earn.impl.analytics.EarnTxResultAnalyticsEvent
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.EarnSession
+import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxRef
+import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.product.api.session.EarnTxTracker
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -126,34 +129,69 @@ internal class DefaultEarnTxTracker @Inject constructor(
         )
         val status = factory.create(sessionParams)
             .track(ref)
-            .map { it.status }
-            .firstOrNull { it != TxInfo.TransactionStatus.Unconfirmed }
+            .firstOrNull { it.status != TxInfo.TransactionStatus.Unconfirmed || it.isAwaitingSettlement }
 
-        report(ref = ref, product = product, status = status)
+        report(ref = ref, product = product, params = sessionParams, status = status)
         return false
     }
 
-    private suspend fun report(ref: EarnTxRef, product: EarnProduct, status: TxInfo.TransactionStatus?) {
-        val event = when (status) {
-            TxInfo.TransactionStatus.Confirmed -> EarnTxResultAnalyticsEvent.TransactionConfirmed(
-                category = product.analytics.category,
-                params = ref.analytics.params + ref.analytics.confirmedParams,
-            )
-            TxInfo.TransactionStatus.Failed -> EarnTxResultAnalyticsEvent.TransactionFailed(
-                category = product.analytics.category,
+    private suspend fun report(
+        ref: EarnTxRef,
+        product: EarnProduct,
+        params: EarnProduct.Params,
+        status: EarnTxStatus?,
+    ) {
+        val analytics = product.analytics(params)
+        val event = when {
+            status == null -> null
+            // A queued withdrawal is accepted once its request is in progress; the settlement can take days
+            status.isAwaitingSettlement || status.status == TxInfo.TransactionStatus.Confirmed ->
+                EarnTxResultAnalyticsEvent.TransactionConfirmed(
+                    category = analytics.category,
+                    params = ref.analytics.params + ref.analytics.confirmedParams,
+                )
+            status.status == TxInfo.TransactionStatus.Failed -> EarnTxResultAnalyticsEvent.TransactionFailed(
+                category = analytics.category,
                 params = ref.analytics.params,
+                errorCode = status.detail.toErrorCode(),
             )
-            TxInfo.TransactionStatus.Unconfirmed, null -> {
-                keep(ref, reason = "the result is unknown")
-                return
-            }
+            else -> null
+        }
+        if (event == null) {
+            keep(ref, reason = "the result is unknown")
+            return
         }
 
         reloadTokenHistory()
+        refreshProduct(product, params)
 
         // Removed before sending: a crash in between loses the event instead of sending it twice
         store.remove(ref.id)
-        analyticsEventHandler.send(event)
+        if (!ref.analytics.isReported) return
+        analyticsEventHandler.send(event.withOfferParams(analytics))
+    }
+
+    private fun EarnStatusDetail?.toErrorCode(): String = when (this) {
+        is EarnStatusDetail.ErrorCode -> code
+        EarnStatusDetail.Returned -> RETURNED
+        is EarnStatusDetail.AwaitingSettlement,
+        is EarnStatusDetail.Received,
+        null,
+        -> REVERTED
+    }
+
+    /**
+     * The position is re-read only once the operation settles: read right after sending, the provider would not have
+     * counted it yet and the balance would show the old position next to the new coin balance
+     */
+    private fun refreshProduct(product: EarnProduct, params: EarnProduct.Params) {
+        appScope.launch {
+            runSuspendCatching { product.refresh(params) }
+                .onFailure { TangemLogger.e("Earn tracker: refresh of ${product.id.value} failed", it) }
+                .onSuccess { result ->
+                    result.onLeft { TangemLogger.e("Earn tracker: refresh of ${product.id.value} failed", it) }
+                }
+        }
     }
 
     /** A settled transaction leaves the pending rows, and the explorer lists it only a little later */
@@ -208,5 +246,11 @@ internal class DefaultEarnTxTracker @Inject constructor(
 
         // The explorer may index a settled transaction a few seconds after the node reports it
         val EXPLORER_LAG = 10.seconds
+
+        const val REVERTED = "Reverted"
+        const val RETURNED = "Returned"
     }
 }
+
+private val EarnTxStatus.isAwaitingSettlement: Boolean
+    get() = detail is EarnStatusDetail.AwaitingSettlement

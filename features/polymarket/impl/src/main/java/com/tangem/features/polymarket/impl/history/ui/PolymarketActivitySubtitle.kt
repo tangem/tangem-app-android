@@ -13,7 +13,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.AccountResIcon
 import com.tangem.core.ui.components.currency.icon.TangemCurrencyIcon
@@ -36,7 +36,7 @@ internal fun PolymarketActivitySubtitle(subtitle: PolymarketActivitySubtitleUM, 
             text = subtitle.text.resolveReference(),
             color = TangemTheme.colors3.text.secondary,
             style = TangemTheme.typography3.caption.medium,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = modifier,
         )

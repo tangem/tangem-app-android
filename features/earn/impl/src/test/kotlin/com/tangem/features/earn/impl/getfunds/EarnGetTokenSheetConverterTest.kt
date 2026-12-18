@@ -3,6 +3,7 @@ package com.tangem.features.earn.impl.getfunds
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -11,7 +12,6 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_up_down_20
 import com.tangem.core.ui.res.generated.icons.ic_card_20
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState.ActionState
-import com.tangem.features.earn.impl.R
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test

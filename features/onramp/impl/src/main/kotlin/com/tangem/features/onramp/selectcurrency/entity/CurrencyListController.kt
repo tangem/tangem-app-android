@@ -1,7 +1,6 @@
 package com.tangem.features.onramp.selectcurrency.entity
 
-import com.tangem.core.ui.components.fields.entity.SearchBarUM
-import com.tangem.features.onramp.utils.SearchBarUMTransformer
+import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,13 +8,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 internal class CurrencyListController(
-    currencySearchBarUM: SearchBarUM,
+    search: TangemSearch.State,
     loadingSections: ImmutableList<CurrenciesSection<CurrencyItemState.Loading>>,
 ) {
     val state: StateFlow<CurrenciesListUM>
         field = MutableStateFlow<CurrenciesListUM>(
             value = CurrenciesListUM.Loading(
-                searchBarUM = currencySearchBarUM,
+                search = search,
                 sections = loadingSections,
             ),
         )
@@ -24,10 +23,7 @@ internal class CurrencyListController(
         state.update(transformer::transform)
     }
 
-    fun update(transformer: SearchBarUMTransformer) {
-        state.update { prevState ->
-            val searchBarUM = transformer.transform(prevState.searchBarUM)
-            prevState.copySealed(searchBarUM)
-        }
+    fun updateSearch(block: (TangemSearch.State) -> TangemSearch.State) {
+        state.update { prevState -> prevState.copySealed(block(prevState.search)) }
     }
 }

@@ -38,6 +38,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.common.ui.amountScreen.utils.getFiatReference
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.components.TextShimmer
@@ -64,11 +65,11 @@ import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeNonce
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.feeselector.component.speed.FeeSpeedSelectorIntents
 import com.tangem.features.send.feeselector.component.speed.StubFeeSpeedSelectorIntents
-import com.tangem.features.send.impl.R
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun FeeSpeedSelectorContent(
@@ -238,7 +239,7 @@ private fun CustomFeeBlock(
                     .background(color = iconBackgroundColor, shape = CircleShape)
                     .padding(6.dp)
                     .testTag(SelectNetworkFeeBottomSheetTestTags.CUSTOM_ITEM_ICON),
-                painter = painterResource(R.drawable.ic_edit_v2_24),
+                painter = painterResource(CoreUiR.drawable.ic_edit_v2_24),
                 tint = iconTint,
                 contentDescription = null,
             )
@@ -375,7 +376,7 @@ internal fun RegularFeeItemContent(
                 SpacerWMax()
 
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_select_18_24),
+                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_select_18_24),
                     tint = TangemTheme.colors3.icon.secondary,
                     contentDescription = null,
                 )

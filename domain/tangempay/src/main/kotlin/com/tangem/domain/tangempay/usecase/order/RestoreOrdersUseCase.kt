@@ -7,7 +7,6 @@ import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
@@ -17,7 +16,6 @@ class RestoreOrdersUseCase(
     private val ordersStore: OrdersStore,
     private val orderPoller: OrderPoller,
     private val onboardingRepository: OnboardingRepository,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) {
     suspend operator fun invoke(userWalletId: UserWalletId) {
         if (!onboardingRepository.isTangemPayInitialDataProduced(userWalletId)) return
@@ -60,7 +58,7 @@ class RestoreOrdersUseCase(
         return buildSet {
             addAll(FROZEN_STATE_TYPES)
             addAll(CARD_CLOSE_REISSUE_TYPES)
-            if (tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) addAll(PLASTIC_TYPES)
+            addAll(PLASTIC_TYPES)
         }
     }
 

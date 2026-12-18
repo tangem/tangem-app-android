@@ -1,6 +1,7 @@
 package com.tangem.features.feed.model.market.details.converter
 
 import androidx.compose.runtime.Stable
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.format.bigdecimal.compact
 import com.tangem.core.ui.format.bigdecimal.crypto
@@ -8,7 +9,6 @@ import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.TokenMarketInfo
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.market.detailed.state.*
 import com.tangem.utils.Provider
 import com.tangem.utils.StringsSigns

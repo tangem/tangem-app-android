@@ -1,6 +1,8 @@
 package com.tangem.features.earn.impl.analytics
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.every
@@ -14,8 +16,14 @@ internal class EarnNoFundsNoticeAnalyticsTest {
 
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
 
-    private val lending = EarnNoFundsNoticeAnalytics.Notice(token = "ETH", product = "Lending")
-    private val vault = EarnNoFundsNoticeAnalytics.Notice(token = "ETH", product = "Vault")
+    private val lending = EarnNoFundsNoticeAnalytics.Notice(
+        token = "ETH",
+        analytics = EarnProductAnalytics(category = "ETH Lending", product = "Lending"),
+    )
+    private val vault = EarnNoFundsNoticeAnalytics.Notice(
+        token = "ETH",
+        analytics = EarnProductAnalytics(category = "Vault", product = "Vault"),
+    )
 
     private val analytics = EarnNoFundsNoticeAnalytics(analyticsEventHandler)
 
@@ -74,6 +82,25 @@ internal class EarnNoFundsNoticeAnalyticsTest {
         verify(exactly = 1) { analyticsEventHandler.send(EarnPickerAnalyticsEvent.NoFundsNotice("ETH", "Lending")) }
         verify(exactly = 1) { analyticsEventHandler.send(EarnPickerAnalyticsEvent.NoFundsNotice("ETH", "Vault")) }
         verify(exactly = 2) { analyticsEventHandler.send(any()) }
+    }
+
+    @Test
+    fun `GIVEN vault offer with params WHEN onCta THEN notice carries the vault and its network`() {
+        // Arrange
+        val vaultOffer = vault.copy(
+            analytics = vault.analytics.copy(params = mapOf("Vault" to "v1", "Network" to "ethereum")),
+        )
+
+        // Act
+        analytics.onCta(vaultOffer)
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                EarnPickerAnalyticsEvent.NoFundsNotice("ETH", "Vault").withOfferParams(vaultOffer.analytics),
+            )
+        }
+        verify(exactly = 1) { analyticsEventHandler.send(any()) }
     }
 
     @Test

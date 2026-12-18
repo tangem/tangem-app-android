@@ -33,13 +33,12 @@ class E2ePortfolioResetter(
         }
         walletAccountsETags.store(userWalletId = userWalletId, apiResponse = accountsResponse)
 
-        val saveResponse = tangemTechApi.saveTokens(
-            userId = walletId,
+        val saveResponse = tangemTechApi.saveTokensV2(
+            walletId = walletId,
             userTokens = UserTokensResponse(
                 group = UserTokensResponse.GroupType.NONE,
                 sort = UserTokensResponse.SortType.MANUAL,
                 tokens = emptyList(),
-                notifyStatus = false,
             ),
             eTag = walletAccountsETags.getSyncOrNull(userWalletId = userWalletId),
         )

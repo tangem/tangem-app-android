@@ -11,9 +11,10 @@ import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.data.polymarket.builder.PolymarketErc7739SignatureBuilder
+import com.tangem.data.polymarket.builder.PolymarketOrderTypedDataBuilder
 import com.tangem.data.polymarket.secp256k1SeedKey
 import com.tangem.data.wallets.hot.TangemHotWalletSigner
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -57,8 +58,9 @@ internal class DefaultPolymarketTypedDataSigner @Inject constructor(
         .catchOn(dispatchers.io) {
             val context = signingContext(userWalletId).getOrElse { return@catchOn it.left() }
             val order = payload.toOrder()
+            val structHash = PolymarketOrderTypedDataBuilder.hashStruct(order)
             val digest = PolymarketErc7739SignatureBuilder.digest(
-                order = order,
+                structHash = structHash,
                 domain = payload.draft.domain,
                 depositWalletAddress = order.maker,
             )
@@ -70,10 +72,14 @@ internal class DefaultPolymarketTypedDataSigner @Inject constructor(
                 order = order,
                 signature = PolymarketErc7739SignatureBuilder.wrap(
                     innerSignature = inner,
-                    order = order,
+                    structHash = structHash,
                     domain = payload.draft.domain,
                 ),
                 domain = payload.draft.domain,
+                orderHash = PolymarketOrderTypedDataBuilder.orderHash(
+                    structHash = structHash,
+                    domain = payload.draft.domain,
+                ),
             ).right()
         }
         .getOrElse { it.toPolymarketSigningError().left() }
@@ -85,8 +91,9 @@ internal class DefaultPolymarketTypedDataSigner @Inject constructor(
     ): Either<PolymarketSigningError, PredictionSignedOrder> = Either
         .catchOn(dispatchers.io) {
             val order = payload.toOrder()
+            val structHash = PolymarketOrderTypedDataBuilder.hashStruct(order)
             val digest = PolymarketErc7739SignatureBuilder.digest(
-                order = order,
+                structHash = structHash,
                 domain = payload.draft.domain,
                 depositWalletAddress = order.maker,
             )
@@ -94,13 +101,21 @@ internal class DefaultPolymarketTypedDataSigner @Inject constructor(
                 .getOrElse { return@catchOn PolymarketSigningError.SessionKey(it).left() }
             val wrapped = PolymarketErc7739SignatureBuilder.wrap(
                 innerSignature = inner.toHexString(),
-                order = order,
+                structHash = structHash,
                 domain = payload.draft.domain,
             )
 
             PolymarketSessionKeyEnvelope.wrap(depositWalletSignature = wrapped, sessionKeyAddress = sessionKeyAddress)
                 .map { envelope ->
-                    PredictionSignedOrder(order = order, signature = envelope, domain = payload.draft.domain)
+                    PredictionSignedOrder(
+                        order = order,
+                        signature = envelope,
+                        domain = payload.draft.domain,
+                        orderHash = PolymarketOrderTypedDataBuilder.orderHash(
+                            structHash = structHash,
+                            domain = payload.draft.domain,
+                        ),
+                    )
                 }
                 .mapLeft { error ->
                     when (error) {
@@ -183,7 +198,7 @@ internal class DefaultPolymarketTypedDataSigner @Inject constructor(
         is UserWallet.Hot -> hotSignerFactory.create(userWallet)
         is UserWallet.Cold -> {
             val card = userWallet.scanResponse.card
-            val isCardNotBackedUp = card.backupStatus?.isActive != true && !card.isTangemTwins
+            val isCardNotBackedUp = card.backupStatus?.isActive != true && !userWallet.cardTypesResolver.isTangemTwins()
             cardSdkConfigRepository.getCommonSigner(
                 cardId = card.cardId.takeIf { isCardNotBackedUp },
                 twinKey = TwinKey.getOrNull(scanResponse = userWallet.scanResponse),

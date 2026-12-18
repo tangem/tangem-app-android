@@ -26,10 +26,13 @@ import com.tangem.feature.swap.domain.buildSwapCurrencyStatus
 import com.tangem.features.swap.SwapFeatureToggles
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
+import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import java.math.BigInteger
 
@@ -54,6 +57,7 @@ internal class CexSwapFeeCalculatorTest {
     private val swapFeatureToggles: SwapFeatureToggles = mockk()
 
     private val sendBump = PatchEthGasLimitForSwap(percentage = PatchEthGasLimitForSwap.SEND_PERCENTAGE)
+    private val yieldBump = PatchEthGasLimitForSwap(percentage = 140)
 
     private val sut: CexSwapFeeCalculator by lazy {
         CexSwapFeeCalculator(
@@ -66,6 +70,7 @@ internal class CexSwapFeeCalculatorTest {
             getFeePaidCryptoCurrencyStatusSyncUseCase = getFeePaidCryptoCurrencyStatusSyncUseCase,
             swapFeatureToggles = swapFeatureToggles,
             patchEthGasLimitForSwap = sendBump,
+            patchEthGasLimitForYieldSwap = yieldBump,
         )
     }
 
@@ -985,6 +990,86 @@ internal class CexSwapFeeCalculatorTest {
                 )
             }
         }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class YieldToken {
+
+        private val nativeFee = TransactionFee.Single(
+            normal = Fee.Ethereum.Legacy(
+                amount = Amount(currencySymbol = "ETH", value = BigDecimal("0.000002"), decimals = 18),
+                gasLimit = BigInteger.valueOf(100_000),
+                gasPrice = BigInteger.valueOf(20_000_000_000),
+            ),
+        )
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN yield token and native fee WHEN calculate THEN fee gets the 40 percent yield gas margin`(
+            model: NativeFeePathModel,
+        ) = runTest {
+            // Arrange
+            val fromStatus = buildSwapCurrencyStatus(networkRawId = ethNetwork, isCoin = false, yieldSupplyActive = true)
+            val coinStatus = mockk<CryptoCurrencyStatus>(relaxed = true) {
+                every { currency } returns mockk<CryptoCurrency.Coin>(relaxed = true)
+            }
+            coEvery { estimateFeeUseCase(any(), any(), any()) } returns nativeFee.right()
+            coEvery {
+                estimateFeeForGaslessTxUseCase(any(), any(), any())
+            } returns TransactionFeeExtended(transactionFee = nativeFee, feeTokenId = fromStatus.status.currency.id)
+                .right()
+
+            // Act
+            val result = sut.calculate(
+                userWallet = fromStatus.userWallet,
+                fromSwapCurrencyStatus = fromStatus,
+                amount = BigDecimal("1.0"),
+                selectedFeeToken = coinStatus.takeIf { model.isCoinSelected },
+                isGasless = model.isGasless,
+            )
+
+            // Assert
+            val fee = when (val transactionFee = result.getOrNull()?.transactionFee) {
+                is TransactionFeeResult.Loaded -> transactionFee.fee
+                is TransactionFeeResult.LoadedExtended -> transactionFee.fee.transactionFee
+                null -> null
+            }
+            assertThat(fee).isEqualTo(yieldBump(nativeFee))
+            assertThat(((fee as TransactionFee.Single).normal as Fee.Ethereum.Legacy).gasLimit)
+                .isEqualTo(BigInteger.valueOf(140_000))
+        }
+
+        @Test
+        fun `GIVEN yield token and token-paid gasless fee WHEN calculate THEN fee returned without bump`() = runTest {
+            // Arrange
+            val fromStatus = buildSwapCurrencyStatus(networkRawId = ethNetwork, isCoin = false, yieldSupplyActive = true)
+            val expected = tokenPaidExtendedFee(fromStatus)
+            coEvery { estimateFeeForGaslessTxUseCase(any(), any(), any()) } returns expected.right()
+
+            // Act
+            val result = sut.calculate(
+                userWallet = fromStatus.userWallet,
+                fromSwapCurrencyStatus = fromStatus,
+                amount = BigDecimal("1.0"),
+                selectedFeeToken = null,
+                isGasless = true,
+            )
+
+            // Assert
+            val loaded = result.getOrNull()?.transactionFee as TransactionFeeResult.LoadedExtended
+            assertThat(loaded.fee).isSameInstanceAs(expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            NativeFeePathModel(case = "not gasless network", isGasless = false, isCoinSelected = false),
+            NativeFeePathModel(case = "gasless network, coin selected", isGasless = true, isCoinSelected = true),
+            NativeFeePathModel(case = "gasless network, auto resolves to coin", isGasless = true, isCoinSelected = false),
+        )
+    }
+
+    data class NativeFeePathModel(val case: String, val isGasless: Boolean, val isCoinSelected: Boolean) {
+        override fun toString(): String = case
+    }
 
     private fun tokenPaidExtendedFee(fromStatus: SwapCurrencyStatus): TransactionFeeExtended {
         return TransactionFeeExtended(

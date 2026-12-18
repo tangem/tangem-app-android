@@ -53,6 +53,7 @@ internal class PolymarketCryptoEventController(
     private val positions: PolymarketEventPositions,
     private val clock: PolymarketServerClock,
     private val onStaleData: () -> Unit,
+    private val onPriceRecovered: () -> Unit = {},
 ) {
 
     val state: StateFlow<PolymarketCryptoEventState>
@@ -60,8 +61,7 @@ internal class PolymarketCryptoEventController(
 
     private var windows: PolymarketCryptoWindows? = null
     private var boundaryRefresh = PolymarketCryptoBoundaryRefresh(lastReadMillis = 0)
-    private var points = emptyList<PolymarketCryptoPricePoint>()
-    private var isPriceUnavailable = false
+    private val priceTrack = CryptoPriceTrack()
     private var quotes = emptyMap<String, PolymarketLiveQuote>()
     private var streamedFeed: PolymarketCryptoPriceFeed? = null
     private var streamedAssetIds = emptySet<String>()
@@ -123,7 +123,7 @@ internal class PolymarketCryptoEventController(
         windows = loaded
         boundaryRefresh = PolymarketCryptoBoundaryRefresh(lastReadMillis = clock.nowMillis())
         isStaleDataReported = false
-        isPriceUnavailable = loaded.window.priceFeed == null
+        priceTrack.reset(isUnavailable = loaded.window.priceFeed == null)
         publish()
         if (isResumed) start(refreshNow = false)
     }
@@ -255,8 +255,7 @@ internal class PolymarketCryptoEventController(
             window.phaseAt(clock.nowMillis()) != PolymarketCryptoWindowPhase.ENDED
         if (!isSameChart) {
             priceJob.cancel()
-            points = emptyList()
-            isPriceUnavailable = false
+            priceTrack.reset()
         }
         startPolling(refreshNow = false)
     }
@@ -268,15 +267,11 @@ internal class PolymarketCryptoEventController(
             feed == null -> {
                 priceJob.cancel()
                 streamedFeed = null
-                points = emptyList()
-                isPriceUnavailable = true
+                priceTrack.reset(isUnavailable = true)
             }
             clock.nowMillis() >= window.end.toEpochMilli() + CLOSING_GRACE_MILLIS -> priceJob.cancel()
             feed != streamedFeed || !priceJob.isActive -> {
-                if (feed != streamedFeed) {
-                    points = emptyList()
-                    isPriceUnavailable = false
-                }
+                if (feed != streamedFeed) priceTrack.reset()
                 streamedFeed = feed
                 scope.launch { observePrices(userWalletId, feed).collect(::onPrices) }.saveIn(priceJob)
             }
@@ -284,18 +279,18 @@ internal class PolymarketCryptoEventController(
     }
 
     private fun onPrices(series: PolymarketCryptoPriceSeries) {
-        // What is on screen stays until the stream has something to say
         if (series.status == PolymarketCryptoPriceSeries.Status.WAITING) return
-        val endMillis = windows?.window?.end?.toEpochMilli() ?: return
-        val fresh = series.points.filter { it.timestampMillis <= endMillis }
-        val first = fresh.firstOrNull()
-        if (first != null) {
-            // A collector that joins a running stream gets ticks only until the snapshot it asks for comes, so the
-            // chart on screen stays behind them, as far back as a series reaches
-            val earliestKeptMillis = fresh.last().timestampMillis - PRICE_HISTORY_MILLIS
-            points = points.filter { it.timestampMillis in earliestKeptMillis until first.timestampMillis } + fresh
+        val window = windows?.window ?: return
+        val transition = priceTrack.apply(
+            series = series,
+            endMillis = window.end.toEpochMilli(),
+            isEnded = window.phaseAt(clock.nowMillis()) == PolymarketCryptoWindowPhase.ENDED,
+        )
+        when (transition) {
+            PriceTransition.BECAME_STALE -> onStaleData()
+            PriceTransition.RECOVERED -> onPriceRecovered()
+            PriceTransition.NONE -> Unit
         }
-        isPriceUnavailable = series.status == PolymarketCryptoPriceSeries.Status.UNAVAILABLE
         publish()
     }
 
@@ -343,8 +338,9 @@ internal class PolymarketCryptoEventController(
         state.value = PolymarketCryptoEventState.Content(
             windows = shown,
             nowMillis = clock.nowMillis(),
-            points = points,
-            isPriceUnavailable = isPriceUnavailable,
+            points = priceTrack.points,
+            isPriceUnavailable = priceTrack.isUnavailable,
+            isPriceStale = priceTrack.isStale,
             quotes = quotes,
             positions = positions.state.value.positions,
             confirming = positions.state.value.confirming,
@@ -357,9 +353,61 @@ internal class PolymarketCryptoEventController(
 
         /** The stream outlives the window by this long: the chart draws a little behind the clock. */
         const val CLOSING_GRACE_MILLIS = 5_000L
+        const val QUOTE_INTERVAL_MILLIS = 300L
+    }
+}
 
+private enum class PriceTransition { NONE, BECAME_STALE, RECOVERED }
+
+private class CryptoPriceTrack {
+    var points: List<PolymarketCryptoPricePoint> = emptyList()
+        private set
+    var isUnavailable: Boolean = false
+        private set
+    var isStale: Boolean = false
+        private set
+
+    fun reset(isUnavailable: Boolean = false) {
+        points = emptyList()
+        this.isUnavailable = isUnavailable
+        isStale = false
+    }
+
+    fun apply(series: PolymarketCryptoPriceSeries, endMillis: Long, isEnded: Boolean): PriceTransition {
+        val fresh = series.points.filter { it.timestampMillis <= endMillis }
+        val first = fresh.firstOrNull()
+        if (first != null) {
+            // A collector that joins a running stream gets ticks only until the snapshot it asks for comes, so the
+            // chart on screen stays behind them, as far back as a series reaches
+            val earliestKeptMillis = fresh.last().timestampMillis - PRICE_HISTORY_MILLIS
+            points = points.filter { it.timestampMillis in earliestKeptMillis until first.timestampMillis } + fresh
+        }
+        val canReportStale = points.isNotEmpty() && !isEnded
+        return when (series.status) {
+            PolymarketCryptoPriceSeries.Status.LIVE -> {
+                val wasStale = isStale
+                isUnavailable = false
+                isStale = false
+                if (wasStale) PriceTransition.RECOVERED else PriceTransition.NONE
+            }
+            PolymarketCryptoPriceSeries.Status.STALE -> markStaleIf(canReportStale)
+            PolymarketCryptoPriceSeries.Status.UNAVAILABLE -> {
+                isUnavailable = true
+                markStaleIf(canReportStale)
+            }
+            PolymarketCryptoPriceSeries.Status.WAITING -> PriceTransition.NONE
+        }
+    }
+
+    private fun markStaleIf(condition: Boolean): PriceTransition {
+        if (!condition) return PriceTransition.NONE
+        val wasStale = isStale
+        isStale = true
+        return if (wasStale) PriceTransition.NONE else PriceTransition.BECAME_STALE
+    }
+
+    private companion object {
         /** How far behind its newest point a price series reaches. */
         const val PRICE_HISTORY_MILLIS = 127_500L
-        const val QUOTE_INTERVAL_MILLIS = 300L
     }
 }

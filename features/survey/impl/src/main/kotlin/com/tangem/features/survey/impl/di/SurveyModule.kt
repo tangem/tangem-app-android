@@ -1,16 +1,13 @@
 package com.tangem.features.survey.impl.di
 
-import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkKey
 import com.tangem.features.survey.NativeSurveyComponent
 import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.survey.SurveyComponent
-import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.SurveySparrowLauncher
 import com.tangem.features.survey.impl.DefaultSurveyComponent
-import com.tangem.features.survey.impl.DefaultSurveyFeatureToggles
 import com.tangem.features.survey.impl.DefaultSurveySparrowLauncher
 import com.tangem.features.survey.impl.deeplink.NativeSurveyDeepLinkHandler
 import com.tangem.features.survey.impl.deeplink.SurveyDeepLinkHandler
@@ -21,7 +18,6 @@ import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepos
 import com.tangem.features.survey.impl.nativesurvey.screen.DefaultNativeSurveyComponent
 import dagger.Binds
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
@@ -66,13 +62,4 @@ internal interface SurveyModule {
     fun bindNativeSurveyInviteComponentFactory(
         impl: DefaultNativeSurveyInviteComponent.Factory,
     ): NativeSurveyInviteComponent.Factory
-
-    companion object {
-
-        @Provides
-        @Singleton
-        fun provideSurveyFeatureToggles(featureTogglesManager: FeatureTogglesManager): SurveyFeatureToggles {
-            return DefaultSurveyFeatureToggles(featureTogglesManager)
-        }
-    }
 }

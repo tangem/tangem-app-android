@@ -16,6 +16,7 @@ import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.retryer.Retryer
 import com.tangem.utils.retryer.RetryerPool
@@ -39,6 +40,7 @@ class UserTokensSaverTest {
     private val walletTokensLocalStore: WalletTokensLocalStore = mockk(relaxUnitFun = true)
     private val supportedAccountTypes: SupportedAccountTypes = mockk { every { query } returns SUPPORTED_TYPES }
     private val pushTokensRetryerPool: RetryerPool = mockk(relaxed = true)
+    private val userTokensFeatureToggles: UserTokensFeatureToggles = mockk()
 
     private val userTokensSaver: UserTokensSaver = UserTokensSaver(
         tangemTechApi = tangemTechApi,
@@ -50,6 +52,7 @@ class UserTokensSaverTest {
         walletAccountsETags = WalletAccountsETags(eTagsStore = eTagsStore),
         walletTokensLocalStore = walletTokensLocalStore,
         supportedAccountTypes = supportedAccountTypes,
+        userTokensFeatureToggles = userTokensFeatureToggles,
     )
 
     @BeforeEach
@@ -62,8 +65,10 @@ class UserTokensSaverTest {
             eTagsStore,
             walletTokensLocalStore,
             pushTokensRetryerPool,
+            userTokensFeatureToggles,
         )
         coEvery { eTagsStore.getSyncOrNull(any(), any()) } returns null
+        every { userTokensFeatureToggles.isUserTokensV2Enabled } returns true
     }
 
     @Test
@@ -79,7 +84,7 @@ class UserTokensSaverTest {
             var onFailSendCalled = false
 
             coEvery { enricher(userWalletId, response) } returns enrichedResponse
-            coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns
+            coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns
                 ApiResponse.Error(error) as ApiResponse<Unit>
 
             // Act
@@ -93,7 +98,7 @@ class UserTokensSaverTest {
             coVerifyOrder {
                 userWalletsListRepository.userWallets
                 enricher(userWalletId, response)
-                tangemTechApi.saveTokens(userWalletId.stringValue, enrichedResponse, null)
+                tangemTechApi.saveTokensV2(userWalletId.stringValue, enrichedResponse, null)
             }
             assert(onFailSendCalled) { "onFailSend callback should be called when API call fails" }
         }
@@ -109,13 +114,13 @@ class UserTokensSaverTest {
         val uniqueResponse = createResponse(tokens = listOf(token))
 
         coEvery { enricher(userWalletId, uniqueResponse) } returns uniqueResponse
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns ApiResponse.Success(Unit)
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns ApiResponse.Success(Unit)
 
         // Act
         userTokensSaver.push(userWalletId = userWalletId, response = response)
 
         // Assert
-        coVerify(exactly = 1) { tangemTechApi.saveTokens(userWalletId.stringValue, uniqueResponse, null) }
+        coVerify(exactly = 1) { tangemTechApi.saveTokensV2(userWalletId.stringValue, uniqueResponse, null) }
     }
 
     @Test
@@ -128,13 +133,13 @@ class UserTokensSaverTest {
         val response = createResponse(tokens = listOf(token, token.copy(accountId = "other-account")))
 
         coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns ApiResponse.Success(Unit)
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns ApiResponse.Success(Unit)
 
         // Act
         userTokensSaver.push(userWalletId = userWalletId, response = response)
 
         // Assert
-        coVerify(exactly = 1) { tangemTechApi.saveTokens(userWalletId.stringValue, response, null) }
+        coVerify(exactly = 1) { tangemTechApi.saveTokensV2(userWalletId.stringValue, response, null) }
     }
 
     @Test
@@ -149,7 +154,7 @@ class UserTokensSaverTest {
 
             val response = createResponse(tokens = listOf(createToken()))
             coEvery { enricher(userWalletId, response) } returns response
-            coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns ApiResponse.Success(
+            coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns ApiResponse.Success(
                 data = Unit,
                 headers = mapOf(ETAG_HEADER to listOf(FRESH_ETAG)),
             )
@@ -158,7 +163,7 @@ class UserTokensSaverTest {
             userTokensSaver.push(userWalletId = userWalletId, response = response)
 
             // Assert
-            coVerify(exactly = 1) { tangemTechApi.saveTokens(userWalletId.stringValue, response, STALE_ETAG) }
+            coVerify(exactly = 1) { tangemTechApi.saveTokensV2(userWalletId.stringValue, response, STALE_ETAG) }
             coVerify(exactly = 1) {
                 eTagsStore.store(userWalletId, ETagsStore.Key.WalletAccounts, FRESH_ETAG)
             }
@@ -173,7 +178,7 @@ class UserTokensSaverTest {
 
         val response = createResponse(tokens = listOf(createToken()))
         coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns ApiResponse.Success(Unit)
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns ApiResponse.Success(Unit)
 
         // Act
         userTokensSaver.push(userWalletId = userWalletId, response = response)
@@ -196,7 +201,7 @@ class UserTokensSaverTest {
         val peerToken = createToken().copy(id = "polygon", networkId = "polygon")
         val response = createResponse(tokens = listOf(pushedToken))
         coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returnsMany listOf(
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returnsMany listOf(
             preconditionFailed(),
             ApiResponse.Success(Unit),
         )
@@ -211,10 +216,10 @@ class UserTokensSaverTest {
         // Assert
         val merged = response.copy(tokens = listOf(pushedToken, peerToken))
         coVerifyOrder {
-            tangemTechApi.saveTokens(userWalletId.stringValue, response, STALE_ETAG)
+            tangemTechApi.saveTokensV2(userWalletId.stringValue, response, STALE_ETAG)
             tangemTechApi.getFilteredAccounts(userWalletId)
             eTagsStore.store(userWalletId, ETagsStore.Key.WalletAccounts, FRESH_ETAG)
-            tangemTechApi.saveTokens(userWalletId.stringValue, merged, FRESH_ETAG)
+            tangemTechApi.saveTokensV2(userWalletId.stringValue, merged, FRESH_ETAG)
         }
     }
 
@@ -229,7 +234,7 @@ class UserTokensSaverTest {
         val response = createResponse(tokens = listOf(token))
         coEvery { enricher(userWalletId, response) } returns response
         coEvery { walletServerBinder.bind(any<UserWallet>()) } returns ApiResponse.Success(Unit)
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returnsMany listOf(
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returnsMany listOf(
             ApiResponse.Error(
                 ApiResponseError.HttpException(
                     code = ApiResponseError.HttpException.Code.NOT_FOUND,
@@ -250,7 +255,7 @@ class UserTokensSaverTest {
 
         // Assert
         coVerify(exactly = 1) { tangemTechApi.getFilteredAccounts(userWalletId) }
-        coVerify(exactly = 3) { tangemTechApi.saveTokens(any(), any(), any()) }
+        coVerify(exactly = 3) { tangemTechApi.saveTokensV2(any(), any(), any()) }
     }
 
     @Test
@@ -266,7 +271,7 @@ class UserTokensSaverTest {
             val pushedToken = createToken()
             val response = createResponse(tokens = listOf(pushedToken))
             coEvery { enricher(userWalletId, response) } returns response
-            coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returnsMany listOf(
+            coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returnsMany listOf(
                 preconditionFailed(),
                 ApiResponse.Success(Unit),
             )
@@ -282,7 +287,7 @@ class UserTokensSaverTest {
             userTokensSaver.push(userWalletId = userWalletId, response = response)
 
             // Assert
-            coVerify(exactly = 1) { tangemTechApi.saveTokens(userWalletId.stringValue, response, FRESH_ETAG) }
+            coVerify(exactly = 1) { tangemTechApi.saveTokensV2(userWalletId.stringValue, response, FRESH_ETAG) }
         }
 
     @Test
@@ -294,7 +299,7 @@ class UserTokensSaverTest {
 
         val response = createResponse(tokens = listOf(createToken()))
         coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returnsMany listOf(
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returnsMany listOf(
             preconditionFailed(),
             preconditionFailed(),
         )
@@ -320,7 +325,7 @@ class UserTokensSaverTest {
         val response = createResponse(tokens = listOf(createToken()))
         var onFailSendCalled = false
         coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns preconditionFailed()
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns preconditionFailed()
         coEvery { tangemTechApi.getFilteredAccounts(userWalletId) } returns
             ApiResponse.Error(ApiResponseError.UnknownException(Exception("boom"))) as
                 ApiResponse<GetWalletAccountsV2Response>
@@ -329,7 +334,7 @@ class UserTokensSaverTest {
         userTokensSaver.push(userWalletId = userWalletId, response = response, onFailSend = { onFailSendCalled = true })
 
         // Assert
-        coVerify(exactly = 1) { tangemTechApi.saveTokens(any(), any(), any()) }
+        coVerify(exactly = 1) { tangemTechApi.saveTokensV2(any(), any(), any()) }
         assert(onFailSendCalled) { "onFailSend callback should be called when the 412 recovery fails" }
     }
 
@@ -352,7 +357,7 @@ class UserTokensSaverTest {
         coVerifyOrder {
             walletTokensLocalStore.addRemoteTokens(userWalletId = userWalletId, tokens = listOf(peerToken))
             eTagsStore.store(userWalletId, ETagsStore.Key.WalletAccounts, FRESH_ETAG)
-            tangemTechApi.saveTokens(userWalletId.stringValue, any(), FRESH_ETAG)
+            tangemTechApi.saveTokensV2(userWalletId.stringValue, any(), FRESH_ETAG)
         }
     }
 
@@ -413,7 +418,7 @@ class UserTokensSaverTest {
 
         // Assert
         coVerify(exactly = 0) { eTagsStore.store(any(), any(), any()) }
-        coVerify(exactly = 1) { tangemTechApi.saveTokens(any(), any(), any()) }
+        coVerify(exactly = 1) { tangemTechApi.saveTokensV2(any(), any(), any()) }
         assert(onFailSendCalled) { "onFailSend callback should be called when the merged tokens are not stored" }
     }
 
@@ -433,7 +438,7 @@ class UserTokensSaverTest {
 
         // Assert
         assertThat(actual).isTrue()
-        coVerify(exactly = 1) { tangemTechApi.saveTokens(any(), any(), any()) }
+        coVerify(exactly = 1) { tangemTechApi.saveTokensV2(any(), any(), any()) }
         coVerify(exactly = 0) {
             tangemTechApi.getWalletAccountsV2(walletId = any(), eTag = any(), supportedAccountTypes = any())
         }
@@ -448,7 +453,7 @@ class UserTokensSaverTest {
         coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns FRESH_ETAG
         val response = createResponse(tokens = listOf(createToken()))
         coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns ApiResponse.Success(Unit)
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns ApiResponse.Success(Unit)
 
         // Act
         val actual = userTokensSaver.pushUnlessStale(userWalletId = userWalletId, response = response)
@@ -466,7 +471,7 @@ class UserTokensSaverTest {
             coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
             val response = createResponse(tokens = listOf(createToken()))
             coEvery { enricher(userWalletId, response) } returns response
-            coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returnsMany listOf(
+            coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returnsMany listOf(
                 ApiResponse.Error(ApiResponseError.NetworkException()) as ApiResponse<Unit>,
                 preconditionFailed(),
             )
@@ -478,12 +483,51 @@ class UserTokensSaverTest {
             retryer.captured.launch()
 
             // Assert
-            coVerify(exactly = 2) { tangemTechApi.saveTokens(any(), any(), any()) }
+            coVerify(exactly = 2) { tangemTechApi.saveTokensV2(any(), any(), any()) }
             coVerify(exactly = 0) {
                 tangemTechApi.getWalletAccountsV2(walletId = any(), eTag = any(), supportedAccountTypes = any())
             }
             coVerify(exactly = 0) { walletTokensLocalStore.addRemoteTokens(any(), any()) }
         }
+
+    @Test
+    fun `GIVEN enriched list with notifyStatus WHEN push THEN it is saved without notifyStatus`() = runTest {
+        // Arrange
+        val userWalletId = UserWalletId("1234567890abcdef")
+        stubUserWallet(userWalletId)
+        val response = createResponse(tokens = listOf(createToken()))
+        val enriched = response.copy(notifyStatus = true)
+        coEvery { enricher(userWalletId, response) } returns enriched
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returns ApiResponse.Success(Unit)
+
+        // Act
+        userTokensSaver.push(userWalletId = userWalletId, response = response)
+
+        // Assert
+        coVerify(exactly = 1) {
+            tangemTechApi.saveTokensV2(userWalletId.stringValue, enriched.copy(notifyStatus = null), null)
+        }
+    }
+
+    @RemoveWithToggle("AND_19990_USER_TOKENS_V2_ENABLED")
+    @Test
+    fun `GIVEN toggle off and stored etag WHEN push THEN enriched list goes to v1 as is`() = runTest {
+        // Arrange
+        val userWalletId = UserWalletId("1234567890abcdef")
+        stubUserWallet(userWalletId)
+        every { userTokensFeatureToggles.isUserTokensV2Enabled } returns false
+        coEvery { eTagsStore.getSyncOrNull(userWalletId, ETagsStore.Key.WalletAccounts) } returns STALE_ETAG
+        val response = createResponse(tokens = listOf(createToken()))
+        val enriched = response.copy(notifyStatus = true)
+        coEvery { enricher(userWalletId, response) } returns enriched
+        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returns ApiResponse.Success(Unit)
+
+        // Act
+        userTokensSaver.push(userWalletId = userWalletId, response = response)
+
+        // Assert
+        coVerify(exactly = 1) { tangemTechApi.saveTokens(userWalletId.stringValue, enriched, STALE_ETAG) }
+    }
 
     private fun stubStaleWriteRecovery(
         userWalletId: UserWalletId,
@@ -498,7 +542,7 @@ class UserTokensSaverTest {
 
         val response = createResponse(tokens = pushedTokens)
         coEvery { enricher(userWalletId, response) } returns response
-        coEvery { tangemTechApi.saveTokens(any(), any(), any()) } returnsMany listOf(
+        coEvery { tangemTechApi.saveTokensV2(any(), any(), any()) } returnsMany listOf(
             preconditionFailed(),
             mergedWriteResult,
         )

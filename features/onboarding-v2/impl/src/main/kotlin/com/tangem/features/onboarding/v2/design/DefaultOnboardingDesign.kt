@@ -1,17 +1,18 @@
 package com.tangem.features.onboarding.v2.design
 
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.biometry.OnboardingAskBiometryComponent
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.stepper.api.OnboardingStepperComponent
 import com.tangem.features.onboarding.v2.stepper.impl.ui.state.OnboardingStepperUM
 import com.tangem.features.pushnotifications.api.OnboardingPushNotificationsComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 internal class DefaultOnboardingDesign @Inject constructor(
     private val askBiometryComponentFactory: OnboardingAskBiometryComponent.Factory,
@@ -23,14 +24,20 @@ internal class DefaultOnboardingDesign @Inject constructor(
         onBackClick: () -> Unit,
         onSupportClick: () -> Unit,
         endButton: TopAppBarButtonUM?,
-    ) = OnboardingStepperUM(
-        title = null,
-        startButton = null,
-        endButton = endButton,
-        currentStep = state.currentStep,
-        totalSteps = state.steps,
-        isProgressVisible = state.shouldShowProgress,
-    )
+    ): OnboardingStepperUM {
+        // the redesigned permission steps bring their own Skip and have no Back
+        val isPermissionStep = endButton != null
+        val isLastStep = state.steps == state.currentStep
+        val supportButton = TopAppBarButtonUM.Icon(iconRes = CoreUiR.drawable.ic_chat_24, onClicked = onSupportClick)
+        return OnboardingStepperUM(
+            title = null,
+            startButton = TopAppBarButtonUM.Back(onBackClick).takeUnless { isPermissionStep },
+            endButton = endButton ?: supportButton.takeUnless { isLastStep },
+            currentStep = state.currentStep,
+            totalSteps = state.steps,
+            isProgressVisible = state.shouldShowProgress,
+        )
+    }
 
     override fun createAskBiometry(
         context: AppComponentContext,

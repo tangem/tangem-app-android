@@ -19,21 +19,17 @@ import com.tangem.domain.models.account.AccountName
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
-import com.tangem.domain.models.currency.balance.BalanceContribution
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.models.yield.supply.YieldSupplyContribution
-import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.tokens.repository.CurrencyChecksRepository
 import com.tangem.domain.transaction.GaslessTransactionRepository
 import com.tangem.domain.transaction.TronGaslessTransactionRepository
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.AvailableFeeTokens
 import com.tangem.domain.transaction.models.tron.TronGaslessToken
-import com.tangem.domain.transaction.usecase.gasless.GetAvailableFeeTokensUseCase.Companion.isEligibleFeeToken
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -49,44 +45,6 @@ import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class GetAvailableFeeTokensUseCaseTest {
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class IsEligible {
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun isEligible(model: EligibilityModel) {
-            // Arrange
-            val status = createStatus(model.contributions)
-
-            // Act
-            val actual = isEligibleFeeToken(status)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.expected)
-        }
-
-        private fun provideTestModels() = listOf(
-            // Plain token (no yield position) is always eligible.
-            EligibilityModel(expected = true),
-            // An inactive position (or a wallet without a module) is a plain token.
-            EligibilityModel(
-                contributions = listOf(YieldSupplyContribution(status = INACTIVE_YIELD, source = StatusSource.ACTUAL)),
-                expected = true,
-            ),
-            EligibilityModel(
-                contributions = listOf(YieldSupplyContribution(status = ACTIVE_YIELD, source = StatusSource.ACTUAL)),
-                expected = true,
-            ),
-        )
-
-        private fun createStatus(contributions: List<BalanceContribution>): CryptoCurrencyStatus {
-            val status = mockk<CryptoCurrencyStatus>()
-            every { status.value.contributions } returns contributions
-            return status
-        }
-    }
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -363,11 +321,16 @@ internal class GetAvailableFeeTokensUseCaseTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class EnteringYieldToken {
+    inner class HiddenFeeToken {
 
         @BeforeEach
         fun resetMocks() {
-            clearMocks(singleAccountStatusListSupplier, gaslessTransactionRepository, currencyChecksRepository)
+            clearMocks(
+                singleAccountStatusListSupplier,
+                nonPortfolioCurrenciesProvider,
+                gaslessTransactionRepository,
+                currencyChecksRepository,
+            )
 
             coEvery { currencyChecksRepository.isNetworkSupportedForGaslessTx(any()) } returns true
             coEvery { gaslessTransactionRepository.getSupportedTokens(network = any()) } returns setOf(usdc)
@@ -375,34 +338,68 @@ internal class GetAvailableFeeTokensUseCaseTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN token with inactive yield position WHEN invoke THEN offered as a plain token`(
-            model: EnteringYieldTokenModel,
-        ) = runTest {
+        fun `GIVEN hidden fee token WHEN invoke THEN it is not offered`(model: HiddenFeeTokenModel) = runTest {
             // Arrange
-            val usdcInactiveYield = CryptoCurrencyStatus(
-                currency = usdc,
-                value = loadedValue(BigDecimal("20")).copy(
-                    contributions = listOf(YieldSupplyContribution(status = INACTIVE_YIELD, source = StatusSource.ACTUAL)),
-                ),
-            )
-            val statuses = listOf(nativeCoin.status(), usdcInactiveYield)
-            coEvery { singleAccountStatusListSupplier.getSyncOrNull(userWalletId) } returns accountStatusList(statuses)
+            givenAccountStatusList(nativeBalance = BigDecimal.ZERO, tokenBalance = BigDecimal("20"))
 
             // Act
             val actual = createUseCase().invoke(
                 userWallet = userWallet,
                 network = network,
-                sentCurrencyStatus = usdcInactiveYield,
-                enteringYieldTokenId = model.enteringYieldTokenId,
+                sentCurrencyStatus = usdc.status(),
+                nativeFeeAmount = NATIVE_FEE,
+                hiddenFeeTokenId = model.hiddenFeeTokenId,
             )
 
             // Assert
-            assertThat(actual.offeredCurrencies()).isEqualTo(model.expected)
+            assertThat(actual.offeredCurrencies()).isEqualTo(model.expectedOffered)
+            assertThat(actual.notEnoughForFeeIds()).isEqualTo(model.expectedNotEnoughForFee)
+        }
+
+        @Test
+        fun `GIVEN hidden fee token on a non-portfolio account WHEN invoke THEN nothing is offered`() = runTest {
+            // Arrange
+            val accountPath = Network.DerivationPath.Custom(value = "m/44'/60'/999998'/0/0")
+            val accountNetwork = network.copy(
+                id = network.id.copy(derivationPath = accountPath),
+                derivationPath = accountPath,
+            )
+            val accountUsdc = usdc.copy(network = accountNetwork)
+            givenAccountStatusList(nativeBalance = NATIVE_FEE, tokenBalance = BigDecimal("20"))
+            coEvery { nonPortfolioCurrenciesProvider.getStatuses(userWalletId, accountNetwork) } returns listOf(
+                nativeCoin.copy(network = accountNetwork).status(),
+                accountUsdc.status(balance = BigDecimal("25")),
+            )
+
+            // Act
+            val actual = createUseCase().invoke(
+                userWallet = userWallet,
+                network = accountNetwork,
+                sentCurrencyStatus = accountUsdc.status(),
+                hiddenFeeTokenId = accountUsdc.id,
+            )
+
+            // Assert
+            assertThat(actual.offeredCurrencies()).isEmpty()
         }
 
         private fun provideTestModels() = listOf(
-            EnteringYieldTokenModel(enteringYieldTokenId = usdc.id, expected = listOf(nativeCoin, usdc)),
-            EnteringYieldTokenModel(enteringYieldTokenId = null, expected = listOf(nativeCoin, usdc)),
+            // The only gasless token is hidden: the native coin is left, and it is not flagged, as nothing else pays
+            HiddenFeeTokenModel(
+                hiddenFeeTokenId = usdc.id,
+                expectedOffered = listOf(nativeCoin),
+                expectedNotEnoughForFee = emptySet(),
+            ),
+            HiddenFeeTokenModel(
+                hiddenFeeTokenId = null,
+                expectedOffered = listOf(nativeCoin, usdc),
+                expectedNotEnoughForFee = setOf(nativeCoin.id),
+            ),
+            HiddenFeeTokenModel(
+                hiddenFeeTokenId = usdcTron.id,
+                expectedOffered = listOf(nativeCoin, usdc),
+                expectedNotEnoughForFee = setOf(nativeCoin.id),
+            ),
         )
     }
 
@@ -669,14 +666,10 @@ internal class GetAvailableFeeTokensUseCaseTest {
         contractAddress = USDC_TRON_CONTRACT,
     )
 
-    internal data class EnteringYieldTokenModel(
-        val enteringYieldTokenId: CryptoCurrency.ID?,
-        val expected: List<CryptoCurrency>,
-    )
-
-    internal data class EligibilityModel(
-        val expected: Boolean,
-        val contributions: List<BalanceContribution> = emptyList(),
+    internal data class HiddenFeeTokenModel(
+        val hiddenFeeTokenId: CryptoCurrency.ID?,
+        val expectedOffered: List<CryptoCurrency>,
+        val expectedNotEnoughForFee: Set<CryptoCurrency.ID>,
     )
 
     // endregion
@@ -688,13 +681,5 @@ internal class GetAvailableFeeTokensUseCaseTest {
         const val EOA = "0xEoa"
 
         val NATIVE_FEE: BigDecimal = BigDecimal("0.000004")
-
-        val ACTIVE_YIELD = YieldSupplyStatus(
-            isActive = true,
-            isInitialized = true,
-            isAllowedToSpend = true,
-            effectiveProtocolBalance = BigDecimal("100"),
-        )
-        val INACTIVE_YIELD = ACTIVE_YIELD.copy(isActive = false)
     }
 }

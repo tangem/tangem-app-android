@@ -25,6 +25,10 @@ class SpendPreferencesKeys @Inject constructor() {
 
     val eligibilityKey: Preferences.Key<Set<String>> = stringSetPreferencesKey(name = "tangemPayEligibilityListV3")
 
+    // TODO v_rodionov: #[REDACTED_TASK_KEY] remove once the backend moves the order on after accept and signature
+    val moneyAccountEurCompletedOrderStepsKey: Preferences.Key<Set<String>> =
+        stringSetPreferencesKey(name = "money_account_eur_completed_order_steps")
+
     fun paymentAccountRecents(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("tangem_pay_account_recents_${userWalletId.stringValue}")
 
@@ -36,6 +40,9 @@ class SpendPreferencesKeys @Inject constructor() {
 
     fun moneyAccountWithdrawAttempts(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("money_account_withdraw_attempts_${userWalletId.stringValue}")
+
+    fun moneyAccountMoonpayWithdrawDrafts(userWalletId: UserWalletId): Preferences.Key<String> =
+        stringPreferencesKey("money_account_moonpay_withdraw_drafts_${userWalletId.stringValue}")
 
     fun kycLastStatus(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("tangem_pay_kyc_last_status_${userWalletId.stringValue}")

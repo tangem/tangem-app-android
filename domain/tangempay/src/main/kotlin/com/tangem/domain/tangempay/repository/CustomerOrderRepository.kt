@@ -9,6 +9,7 @@ import com.tangem.domain.tangempay.model.OrderStatus
 import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.error.TangemPayApiError
 
+@Deprecated("Use TangemPayOrderRepository from the order framework")
 interface CustomerOrderRepository {
 
     suspend fun getOrderData(userWalletId: UserWalletId, orderId: String): Either<TangemPayApiError, OrderData>

@@ -1,6 +1,6 @@
 package com.tangem.feature.wallet.presentation.wallet.state.transformers.converter
 
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.fiat
@@ -50,6 +50,9 @@ internal class MoneyAccountMainBlockConverter(
     }
 
     private fun MoneyAccountStatusValue.Onboarding.Activating.Step.subtitleRes(): Int = when (this) {
+        MoneyAccountStatusValue.Onboarding.Activating.Step.VERIFICATION -> {
+            R.string.money_account_main_status_verification
+        }
         MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING -> R.string.money_account_main_status_activating
         MoneyAccountStatusValue.Onboarding.Activating.Step.AWAITING_DEPOSIT -> {
             R.string.money_account_main_status_awaiting_deposit

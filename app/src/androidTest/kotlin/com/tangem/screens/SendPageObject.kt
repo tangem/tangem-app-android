@@ -10,7 +10,7 @@ import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
-import com.tangem.features.send.impl.R as SendR
+import com.tangem.core.res.R as CoreResR
 import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
 
@@ -88,12 +88,12 @@ class SendPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     }
 
     val fixedRateBadge: KNode = child {
-        hasText(getResourceString(SendR.string.send_rate_is_fixed))
+        hasText(getResourceString(CoreResR.string.send_rate_is_fixed))
         useUnmergedTree = true
     }
 
     val floatingRateBadge: KNode = child {
-        hasText(getResourceString(SendR.string.send_rate_floating_info_title))
+        hasText(getResourceString(CoreResR.string.send_rate_floating_info_title))
         useUnmergedTree = true
     }
 
@@ -115,13 +115,13 @@ class SendPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
 
     val nextButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasAnyDescendant(withText(getResourceString(SendR.string.common_next)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_next)))
         useUnmergedTree = true
     }
 
     val continueButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(SendR.string.common_continue))
+        hasText(getResourceString(CoreResR.string.common_continue))
         useUnmergedTree = true
     }
 

@@ -13,6 +13,7 @@ import com.tangem.grow.datasource.BuildConfig
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -248,6 +249,97 @@ internal class PolymarketPriceSubscriptionsTest {
                 assertThat(awaitItem().code).isEqualTo("auth_invalid")
                 expectNoEvents()
             }
+        }
+
+    @Test
+    fun `GIVEN open socket WHEN reconnect is called THEN old connection closes, trailing errors drop, and new connection opens`() =
+        runTest {
+            // Arrange
+            val subscriptions = createSubscriptions()
+
+            // Act
+            subscriptions.observe(TWAP_KEY).test {
+                openConnection()
+                receive("""{"op":"error","code":"auth_invalid"}""")
+                assertThat(awaitItem().code).isEqualTo("auth_invalid")
+
+                subscriptions.reconnect()
+                // Trailing auth_required from the dying connection must be dropped before the new socket opens.
+                receive("""{"op":"error","channel":"price.crypto.twap","code":"auth_required"}""")
+                expectNoEvents()
+
+                openConnection()
+                receive(priceFrame(timestamp = 10))
+
+                // Assert
+                assertThat(awaitItem().payload?.timestamp).isEqualTo(10.0)
+                assertThat(opens).isEqualTo(2)
+                verify(atLeast = 1) { connection.close(any(), any()) }
+                assertFrames(AUTH_FRAME, TWAP_SUBSCRIBE_FRAME, AUTH_FRAME, TWAP_SUBSCRIBE_FRAME)
+            }
+        }
+
+    @Test
+    fun `GIVEN invalidated auth WHEN observation restarts THEN socket closes immediately and reopening creates a new connection`() =
+        runTest {
+            // Arrange
+            val subscriptions = createSubscriptions()
+            val firstJob = backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
+            openConnection()
+
+            // Act
+            subscriptions.invalidateAuth()
+            runCurrent()
+            val opensAfterInvalidate = opens
+            firstJob.cancel()
+            runCurrent()
+
+            val secondJob = backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
+            openConnection()
+
+            // Assert
+            assertThat(opensAfterInvalidate).isEqualTo(1)
+            assertThat(opens).isEqualTo(2)
+            verify(atLeast = 1) { connection.close(any(), any()) }
+            assertFrames(AUTH_FRAME, TWAP_SUBSCRIBE_FRAME, AUTH_FRAME, TWAP_SUBSCRIBE_FRAME)
+            secondJob.cancel()
+        }
+
+    @Test
+    fun `GIVEN invalidated auth WHEN authorization changes THEN suspension lifts and socket opens with new auth`() =
+        runTest {
+            // Arrange
+            val authorization = MutableStateFlow<PolymarketPriceAuthDto.Authorization?>(AUTHORIZATION)
+            val subscriptions = createSubscriptions(authorization)
+            backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
+            openConnection()
+            subscriptions.invalidateAuth()
+            runCurrent()
+
+            // Act
+            authorization.value = AUTHORIZATION.copy(chainlinkApiKey = "cl-key")
+            openConnection()
+
+            // Assert
+            assertThat(opens).isEqualTo(2)
+            assertFrames(AUTH_FRAME, TWAP_SUBSCRIBE_FRAME, AUTH_FRAME_WITH_CHAINLINK_KEY, TWAP_SUBSCRIBE_FRAME)
+        }
+
+    @Test
+    fun `GIVEN open socket WHEN reconnect is called twice before reopening THEN only one new connection opens`() =
+        runTest {
+            // Arrange
+            val subscriptions = createSubscriptions()
+            backgroundScope.launch { subscriptions.observe(TWAP_KEY).collect {} }
+            openConnection()
+
+            // Act
+            subscriptions.reconnect()
+            subscriptions.reconnect()
+            openConnection()
+
+            // Assert
+            assertThat(opens).isEqualTo(2)
         }
 
     private fun TestScope.createSubscriptions(

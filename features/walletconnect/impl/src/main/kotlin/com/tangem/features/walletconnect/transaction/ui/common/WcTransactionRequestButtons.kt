@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.domain.blockaid.models.transaction.ValidationResult
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.HoldToConfirmButton
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.PrimaryButtonIconEnd
@@ -16,7 +17,6 @@ import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
-import com.tangem.features.walletconnect.impl.R
 
 @Suppress("LongParameterList")
 @Composable

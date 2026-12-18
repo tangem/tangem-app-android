@@ -43,20 +43,6 @@ internal class DefaultSettingsRepository(
         appPreferencesStore.store(key = storePreferencesKeys.shouldShowAskBiometryKey, value = value)
     }
 
-    override suspend fun isWalletScrollPreviewEnabled(): Boolean {
-        return appPreferencesStore.getSyncOrDefault(
-            key = storePreferencesKeys.walletsScrollPreviewKey,
-            default = true,
-        )
-    }
-
-    override suspend fun setWalletScrollPreviewAvailability(isEnabled: Boolean) {
-        appPreferencesStore.store(
-            key = storePreferencesKeys.walletsScrollPreviewKey,
-            value = isEnabled,
-        )
-    }
-
     override fun deleteDeprecatedLogs(maxSize: Int) {
         appLogsStore.deleteDeprecatedLogs(maxSize)
     }
@@ -198,17 +184,6 @@ internal class DefaultSettingsRepository(
             appPreferencesStore.store(key = storePreferencesKeys.geoUserCountryCodeKey, value = country.code)
         }
             .onFailure { TangemLogger.e("Unable to cache the user country code", it) }
-    }
-
-    override suspend fun setGoogleServicesAvailability(value: Boolean) {
-        appPreferencesStore.store(key = storePreferencesKeys.isGoogleServicesAvailableKey, value = value)
-    }
-
-    override suspend fun isGoogleServicesAvailability(): Boolean {
-        return appPreferencesStore.getSyncOrDefault(
-            key = storePreferencesKeys.isGoogleServicesAvailableKey,
-            default = false,
-        )
     }
 
     override suspend fun setGooglePayAvailability(value: Boolean) {

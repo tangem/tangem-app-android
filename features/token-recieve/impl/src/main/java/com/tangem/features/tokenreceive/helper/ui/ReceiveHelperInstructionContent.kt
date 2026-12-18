@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.image.TangemIcon
@@ -41,7 +42,6 @@ import com.tangem.core.ui.res.generated.icons.ic_headphones_support_24
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.tokenreceive.helper.ReceiveHelperStep
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperInstructionUM
-import com.tangem.features.tokenreceive.impl.R
 import com.tangem.features.tokenreceive.ui.styledReceiveAddress
 import kotlinx.collections.immutable.persistentListOf
 

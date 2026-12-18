@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.raise.either
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.TangemPayTariffPlanTransition
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
@@ -64,7 +65,7 @@ class StartTangemPayOnboardingUseCase(
             .bind()
 
         val tracker = ProductActivationTracker(
-            orderedProducts = availableProducts,
+            orderedProducts = availableProducts - TangemPayProduct.BANKING_ACCOUNT_EUR,
             plan = tariffPlanTransition?.plan,
             orderedAt = timeSource.markNow(),
         )
@@ -83,7 +84,7 @@ class StartTangemPayOnboardingUseCase(
     ): Either<StartTangemPayOnboardingError, MoneyAccountDepositCredentials> {
         val walletType = walletTypeOf(userWalletId)
         analytics.send(TangemPayAnalyticsEvents.WalletSignatureRequested(walletType = walletType))
-        return activateMoneyAccountUseCase(userWalletId)
+        return activateMoneyAccountUseCase(userWalletId = userWalletId, currency = MoneyAccountCurrency.USD)
             .onRight { sendSignatureFinished(result = SignatureResult.SIGNED, walletType = walletType) }
             .mapLeft { error ->
                 when (error) {

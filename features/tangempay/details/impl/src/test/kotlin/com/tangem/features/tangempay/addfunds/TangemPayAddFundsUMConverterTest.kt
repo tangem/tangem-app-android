@@ -2,6 +2,7 @@ package com.tangem.features.tangempay.addfunds
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -10,7 +11,6 @@ import com.tangem.core.ui.res.generated.icons.ic_clock_20
 import com.tangem.core.ui.res.generated.icons.ic_government_20
 import com.tangem.domain.models.account.VirtualAccountOnramp
 import com.tangem.domain.tangempay.model.TangemPayTopUpData
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.mockk
 import org.junit.jupiter.api.Test

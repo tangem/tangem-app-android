@@ -1,12 +1,12 @@
 package com.tangem.features.tangempay.txhistory.details
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.features.tangempay.cashback
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.paymentTransaction
 import com.tangem.features.tangempay.spendTransaction
 import org.junit.jupiter.api.AfterEach

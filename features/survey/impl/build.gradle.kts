@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.kotlin.serialization)
     id("configuration")
@@ -23,7 +24,6 @@ dependencies {
     /* Core */
     implementation(projects.core.abTests)
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.remote)
@@ -31,13 +31,14 @@ dependencies {
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /* Common */
 
     /* DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /* Compose */
     implementation(deps.compose.foundation)

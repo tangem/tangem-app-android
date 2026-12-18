@@ -1,9 +1,10 @@
 package com.tangem.feature.wallet.presentation.wallet.state.model
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.actions.ActionButtonConfig
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.feature.wallet.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Wallet manage button state
@@ -43,7 +44,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
         WalletManageButton(
             config = ActionButtonConfig(
                 text = TextReference.Res(id = R.string.common_buy),
-                iconResId = R.drawable.ic_plus_24,
+                iconResId = CoreUiR.drawable.ic_plus_24,
                 onClick = onClick,
                 isEnabled = isEnabled,
                 shouldDimContent = shouldDimContent,
@@ -58,7 +59,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
     ) : WalletManageButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_add_funds),
-            iconResId = R.drawable.ic_arrow_down_24,
+            iconResId = CoreUiR.drawable.ic_arrow_down_24,
             onClick = onClick,
             isEnabled = isEnabled,
             shouldDimContent = shouldDimContent,
@@ -79,7 +80,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
     ) : WalletManageButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_send),
-            iconResId = R.drawable.ic_arrow_up_24,
+            iconResId = CoreUiR.drawable.ic_arrow_up_24,
             onClick = onClick,
             isEnabled = isEnabled,
             shouldDimContent = shouldDimContent,
@@ -100,7 +101,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
     ) : WalletManageButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_receive),
-            iconResId = R.drawable.ic_arrow_down_24,
+            iconResId = CoreUiR.drawable.ic_arrow_down_24,
             isEnabled = isEnabled,
             shouldDimContent = shouldDimContent,
             onClick = onClick,
@@ -115,7 +116,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
     ) : WalletManageButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_stake),
-            iconResId = R.drawable.ic_staking_24,
+            iconResId = CoreUiR.drawable.ic_staking_24,
             onClick = onClick,
             isEnabled = isEnabled,
             shouldDimContent = shouldDimContent,
@@ -137,7 +138,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
     ) : WalletManageButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_sell),
-            iconResId = R.drawable.ic_currency_24,
+            iconResId = CoreUiR.drawable.ic_currency_24,
             onClick = onClick,
             isEnabled = isEnabled,
             shouldDimContent = shouldDimContent,
@@ -160,7 +161,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
     ) : WalletManageButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.common_transfer),
-            iconResId = R.drawable.ic_arrow_up_24,
+            iconResId = CoreUiR.drawable.ic_arrow_up_24,
             onClick = onClick,
             isEnabled = isEnabled,
             shouldDimContent = shouldDimContent,
@@ -184,7 +185,7 @@ internal sealed class WalletManageButton(val config: ActionButtonConfig) {
     ) : WalletManageButton(
         config = ActionButtonConfig(
             text = TextReference.Res(id = R.string.swapping_swap_action),
-            iconResId = R.drawable.ic_exchange_vertical_24,
+            iconResId = CoreUiR.drawable.ic_exchange_vertical_24,
             onClick = onClick,
             isEnabled = isEnabled,
             shouldDimContent = shouldDimContent,

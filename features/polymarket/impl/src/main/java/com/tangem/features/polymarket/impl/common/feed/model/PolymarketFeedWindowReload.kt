@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.common.feed.model
 
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.pagination.PaginationStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,8 @@ internal interface PolymarketWindowList {
 
     val events: Flow<List<PolymarketEvent>>
 
+    val loadedEvents: Flow<List<PolymarketEvent>>
+
     val visibleEventIds: StateFlow<Set<String>>
 
     /** The backend lists only live windows: an ended one means it has not moved on yet. */
@@ -22,7 +25,13 @@ internal interface PolymarketWindowList {
     var windowsReadAtMillis: Long?
 
     fun reloadPages()
+
+    fun refreshAfterReconnect()
 }
+
+internal fun PaginationStatus<*>.hasLoadedPages(): Boolean = this is PaginationStatus.Paginating ||
+    this is PaginationStatus.NextBatchLoading ||
+    this is PaginationStatus.EndOfPagination
 
 /** Reads the loaded pages of a list again soon after a crypto Up/Down window near the screen has ended. */
 internal class PolymarketFeedWindowReload(

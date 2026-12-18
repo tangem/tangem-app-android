@@ -8,7 +8,6 @@ import com.tangem.domain.polymarket.usecase.DismissPolymarketFastTradingBannerUs
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingBannerUseCase
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -23,7 +22,6 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -39,7 +37,6 @@ internal class PolymarketFastTradingBannerController @AssistedInject constructor
     private val observeBanner: ObservePolymarketFastTradingBannerUseCase,
     private val dismissBanner: DismissPolymarketFastTradingBannerUseCase,
     private val refreshFastTrading: RefreshPolymarketFastTradingUseCase,
-    private val featureToggles: PolymarketFeatureToggles,
     private val getUserWallet: GetUserWalletUseCase,
 ) {
 
@@ -65,7 +62,7 @@ internal class PolymarketFastTradingBannerController @AssistedInject constructor
     fun resume() {
         rechecks.tryEmit(Unit)
         subscribe()
-        scope.launch { refreshIfEnabled() }
+        scope.launch { refreshFastTrading(userWalletId) }
     }
 
     fun pause() {
@@ -74,22 +71,14 @@ internal class PolymarketFastTradingBannerController @AssistedInject constructor
 
     suspend fun refresh() {
         rechecks.tryEmit(Unit)
-        refreshIfEnabled()
+        refreshFastTrading(userWalletId)
     }
 
-    private fun observe() = if (featureToggles.isPolymarketFastOrdersEnabled) {
-        observeBanner(
-            userWalletId = userWalletId,
-            rechecks = rechecks,
-            includesUnknownSigners = onUnknownSignersReview != null,
-        )
-    } else {
-        flowOf(null)
-    }
-
-    private suspend fun refreshIfEnabled() {
-        if (featureToggles.isPolymarketFastOrdersEnabled) refreshFastTrading(userWalletId)
-    }
+    private fun observe() = observeBanner(
+        userWalletId = userWalletId,
+        rechecks = rechecks,
+        includesUnknownSigners = onUnknownSignersReview != null,
+    )
 
     private fun PolymarketFastTradingBanner.toUM(): PolymarketFastTradingBannerUM? = when (this) {
         PolymarketFastTradingBanner.UnknownSigners -> onUnknownSignersReview?.let { onReview ->

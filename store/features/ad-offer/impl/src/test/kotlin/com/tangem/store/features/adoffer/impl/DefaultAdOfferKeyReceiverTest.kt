@@ -2,7 +2,6 @@ package com.tangem.store.features.adoffer.impl
 
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
@@ -16,15 +15,13 @@ import org.junit.jupiter.params.ParameterizedTest
 
 internal class DefaultAdOfferKeyReceiverTest {
 
-    private val featureToggles: AdOfferFeatureToggles = mockk()
     private val service: DefaultAdOfferService = mockk(relaxUnitFun = true)
 
-    private val receiver = DefaultAdOfferKeyReceiver(featureToggles = featureToggles, service = service)
+    private val receiver = DefaultAdOfferKeyReceiver(service = service)
 
     @BeforeEach
     fun setUp() {
-        clearMocks(featureToggles, service)
-        every { featureToggles.isAdLinkOfferEnabled } returns true
+        clearMocks(service)
     }
 
     @Nested
@@ -46,9 +43,6 @@ internal class DefaultAdOfferKeyReceiverTest {
         fun `GIVEN value the feature does not take WHEN handle THEN key is neither passed nor taken`(
             model: RejectedValueModel,
         ) {
-            // Arrange
-            every { featureToggles.isAdLinkOfferEnabled } returns model.isToggleEnabled
-
             // Act
             val actual = receiver.handle(model.value)
 
@@ -58,7 +52,6 @@ internal class DefaultAdOfferKeyReceiverTest {
         }
 
         private fun provideTestModels() = listOf(
-            RejectedValueModel(name = "toggle off", isToggleEnabled = false),
             RejectedValueModel(name = "value out of key format", value = "offer_"),
             RejectedValueModel(name = "key with surrounding spaces", value = " $OFFER_KEY "),
         )
@@ -83,7 +76,6 @@ internal class DefaultAdOfferKeyReceiverTest {
             model: RejectedLinkModel,
         ) {
             // Arrange
-            every { featureToggles.isAdLinkOfferEnabled } returns model.isToggleEnabled
             val link = link(scheme = model.scheme, host = model.host, deepLinkValue = model.deepLinkValue)
 
             // Act
@@ -94,7 +86,6 @@ internal class DefaultAdOfferKeyReceiverTest {
         }
 
         private fun provideTestModels() = listOf(
-            RejectedLinkModel(name = "toggle off", isToggleEnabled = false),
             RejectedLinkModel(name = "another host", host = "promo_page"),
             RejectedLinkModel(name = "web link", scheme = "https"),
             RejectedLinkModel(name = "opaque wc link", scheme = "wc", host = null),
@@ -108,24 +99,12 @@ internal class DefaultAdOfferKeyReceiverTest {
     inner class OnResponded {
 
         @Test
-        fun `GIVEN toggle on WHEN onResponded THEN the service learns AppsFlyer has responded`() {
+        fun `GIVEN AppsFlyer response WHEN onResponded THEN the service learns AppsFlyer has responded`() {
             // Act
             receiver.onResponded()
 
             // Assert
             verify(exactly = 1) { service.onAppsFlyerResponded() }
-        }
-
-        @Test
-        fun `GIVEN toggle off WHEN onResponded THEN the service is not told`() {
-            // Arrange
-            every { featureToggles.isAdLinkOfferEnabled } returns false
-
-            // Act
-            receiver.onResponded()
-
-            // Assert
-            verify(exactly = 0) { service.onAppsFlyerResponded() }
         }
     }
 
@@ -147,8 +126,7 @@ internal class DefaultAdOfferKeyReceiverTest {
 
     data class RejectedValueModel(
         val name: String,
-        val value: String = OFFER_KEY,
-        val isToggleEnabled: Boolean = true,
+        val value: String,
     ) {
         override fun toString(): String = name
     }
@@ -158,7 +136,6 @@ internal class DefaultAdOfferKeyReceiverTest {
         val scheme: String = MARKETING_LINK_SCHEME,
         val host: String? = MARKETING_LINK_HOST,
         val deepLinkValue: String? = OFFER_KEY,
-        val isToggleEnabled: Boolean = true,
     ) {
         override fun toString(): String = name
     }

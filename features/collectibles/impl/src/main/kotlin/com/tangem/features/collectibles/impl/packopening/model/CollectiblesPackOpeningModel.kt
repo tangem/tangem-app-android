@@ -356,7 +356,9 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
                 machine?.let { machine ->
                     analyticsEventHandler.send(CollectiblesAnalyticsEvent.LowInventory(machine, params.isTurboEnabled))
                 }
-                bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.LowInventory)
+                bottomSheetNavigation.activate(
+                    CollectiblesConfirmOrderBottomSheetConfig.LowInventory(params.isTurboEnabled),
+                )
             }
             is OpenPackStep.Failed.OpenFailed -> {
                 analyticsEventHandler.send(CollectiblesAnalyticsEvent.FailedToOpenPack())
@@ -388,7 +390,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
 
         bottomSheetNavigation.activate(
             CollectiblesAutoBuybackConverter.convert(
-                CollectiblesAutoBuybackConverter.Input(amount = step.amount, price = machine?.total, pack = step.pack),
+                CollectiblesAutoBuybackConverter.Input(amount = step.amount, price = machine?.price, pack = step.pack),
             ),
         )
     }

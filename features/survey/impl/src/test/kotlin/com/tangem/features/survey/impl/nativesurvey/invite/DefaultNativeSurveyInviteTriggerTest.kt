@@ -6,7 +6,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.hashedStringValue
 import com.tangem.features.survey.NativeSurveyInvite
-import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -24,17 +23,15 @@ import org.junit.jupiter.params.ParameterizedTest
 
 internal class DefaultNativeSurveyInviteTriggerTest {
 
-    private val surveyFeatureToggles: SurveyFeatureToggles = mockk()
     private val repository: NativeSurveyRepository = mockk()
     private val abTestsManager: ABTestsManager = mockk()
     private val userWallet: UserWallet.Cold = mockk()
 
     @BeforeEach
     fun setUp() {
-        clearMocks(surveyFeatureToggles, repository, abTestsManager, userWallet)
+        clearMocks(repository, abTestsManager, userWallet)
         every { userWallet.isLocked } returns false
         every { userWallet.walletId } returns WALLET_ID
-        every { surveyFeatureToggles.isNpsSurveyEnabled } returns true
         every { repository.isAvailable } returns true
         coEvery { repository.isSheetClosed(any()) } returns false
         every { abTestsManager.hasFetchedVariants(WALLET_ID.hashedStringValue) } returns true
@@ -65,7 +62,6 @@ internal class DefaultNativeSurveyInviteTriggerTest {
             model: EarlyExitModel,
         ) = runTest {
             // Arrange
-            every { surveyFeatureToggles.isNpsSurveyEnabled } returns model.isEnabled
             every { repository.isAvailable } returns model.hasToken
             every { userWallet.isLocked } returns model.isLocked
             every { abTestsManager.hasFetchedVariants(WALLET_ID.hashedStringValue) } returns model.isFetched
@@ -81,7 +77,6 @@ internal class DefaultNativeSurveyInviteTriggerTest {
         }
 
         private fun provideTestModels() = listOf(
-            EarlyExitModel(case = "toggle off", isEnabled = false),
             EarlyExitModel(case = "no token", hasToken = false),
             EarlyExitModel(case = "slot taken", isSlotTaken = true),
             EarlyExitModel(case = "locked wallet", isLocked = true),
@@ -191,7 +186,6 @@ internal class DefaultNativeSurveyInviteTriggerTest {
     }
 
     private fun createTrigger() = DefaultNativeSurveyInviteTrigger(
-        surveyFeatureToggles = surveyFeatureToggles,
         repository = repository,
         abTestsManager = abTestsManager,
     )
@@ -209,7 +203,6 @@ internal class DefaultNativeSurveyInviteTriggerTest {
 
     data class EarlyExitModel(
         val case: String,
-        val isEnabled: Boolean = true,
         val hasToken: Boolean = true,
         val isSlotTaken: Boolean = false,
         val isLocked: Boolean = false,

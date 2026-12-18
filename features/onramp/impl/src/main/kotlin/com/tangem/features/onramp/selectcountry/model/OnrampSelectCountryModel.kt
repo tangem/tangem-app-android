@@ -4,8 +4,10 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.InputManager
-import com.tangem.core.ui.components.fields.entity.SearchBarUM
+import com.tangem.core.ui.ds2.search.TangemSearch
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.onramp.FetchOnrampCountriesUseCase
 import com.tangem.domain.onramp.GetOnrampCountriesUseCase
@@ -14,7 +16,6 @@ import com.tangem.domain.onramp.OnrampSaveDefaultCountryUseCase
 import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
 import com.tangem.domain.onramp.model.OnrampCountry
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.selectcountry.SelectCountryComponent
 import com.tangem.features.onramp.selectcountry.entity.CountryItemState
 import com.tangem.features.onramp.selectcountry.entity.CountryListUM
@@ -22,8 +23,6 @@ import com.tangem.features.onramp.selectcountry.entity.CountryListUMController
 import com.tangem.features.onramp.selectcountry.entity.transformer.UpdateCountryItemsErrorTransformer
 import com.tangem.features.onramp.selectcountry.entity.transformer.UpdateCountryItemsLoadingTransformer
 import com.tangem.features.onramp.selectcountry.entity.transformer.UpdateCountryItemsTransformer
-import com.tangem.features.onramp.utils.UpdateSearchBarActiveStateTransformer
-import com.tangem.features.onramp.utils.UpdateSearchQueryTransformer
 import com.tangem.features.onramp.utils.sendOnrampErrorEvent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -54,7 +53,7 @@ internal class OnrampSelectCountryModel @Inject constructor(
     private val userWallet = getWalletsUseCase.invokeSync().first { it.walletId == params.userWalletId }
 
     private val controller = CountryListUMController(
-        searchBarUM = createSearchBarUM(),
+        search = createSearchState(),
         loadingItems = loadingItems,
     )
 
@@ -120,27 +119,26 @@ internal class OnrampSelectCountryModel @Inject constructor(
     }
 
     private fun onSearchQueryChange(newQuery: String) {
-        val searchBarUM = controller.state.value.searchBarUM
-        if (searchBarUM.query == newQuery) return
+        if (controller.state.value.search.query == newQuery) return
 
         modelScope.launch {
-            controller.update(transformer = UpdateSearchQueryTransformer(newQuery))
+            controller.updateSearch { it.copy(query = newQuery) }
 
             searchManager.update(newQuery)
         }
     }
 
     private fun onSearchBarActiveChange(isActive: Boolean) {
-        controller.update(
-            transformer = UpdateSearchBarActiveStateTransformer(
+        controller.updateSearch { state ->
+            state.copy(
+                placeholderText = if (isActive) TextReference.EMPTY else resourceReference(id = R.string.common_search),
                 isActive = isActive,
-                placeHolder = resourceReference(id = R.string.common_search),
-            ),
-        )
+            )
+        }
     }
 
-    private fun createSearchBarUM(): SearchBarUM {
-        return SearchBarUM(
+    private fun createSearchState(): TangemSearch.State {
+        return TangemSearch.State(
             placeholderText = resourceReference(R.string.onramp_country_search),
             query = "",
             onQueryChange = ::onSearchQueryChange,

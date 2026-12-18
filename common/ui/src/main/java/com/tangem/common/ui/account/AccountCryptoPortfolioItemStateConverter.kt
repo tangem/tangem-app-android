@@ -1,6 +1,6 @@
 package com.tangem.common.ui.account
 
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.marketprice.PriceChangeType
 import com.tangem.core.ui.components.marketprice.utils.PriceChangeConverter
 import com.tangem.core.ui.components.token.state.TokenItemState

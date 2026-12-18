@@ -17,6 +17,7 @@ import com.tangem.grow.datasource.ethpool.models.request.P2PEthPoolTransactionRe
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolResponse
 import com.tangem.grow.datasource.ethpool.models.response.P2PEthPoolTransactionResponse
 import com.tangem.datasource.api.tangemTech.TangemTechApi
+import com.tangem.data.staking.store.P2PEthPoolFetchStateStore
 import com.tangem.data.staking.store.P2PEthPoolRegionBlockedStore
 import com.tangem.datasource.local.token.P2PEthPoolVaultsStore
 import com.tangem.data.staking.store.P2PVaultLimitsStore
@@ -57,6 +58,7 @@ internal class DefaultP2PEthPoolRepository(
     private val dispatchers: CoroutineDispatcherProvider,
     private val stakingFeatureToggles: StakingFeatureToggles,
     private val p2pEthPoolRegionBlockedStore: P2PEthPoolRegionBlockedStore,
+    private val p2pEthPoolFetchStateStore: P2PEthPoolFetchStateStore,
 ) : P2PEthPoolRepository {
 
     private val vaultConverter = P2PEthPoolVaultConverter
@@ -87,6 +89,7 @@ internal class DefaultP2PEthPoolRepository(
         if (!stakingFeatureToggles.isIntegrationEnabled(StakingIntegrationID.P2PEthPool)) {
             p2pEthPoolRegionBlockedStore.store(false)
             p2pEthPoolVaultsStore.store(emptyList())
+            p2pEthPoolFetchStateStore.update { it.copy(isVaultsAnswered = true) }
             return Unit.right()
         }
 
@@ -98,6 +101,7 @@ internal class DefaultP2PEthPoolRepository(
             .onRight { p2pEthPoolRegionBlockedStore.store(false) }
 
         p2pEthPoolVaultsStore.store(fetched.getOrElse { emptyList() })
+        p2pEthPoolFetchStateStore.update { it.copy(isVaultsAnswered = true) }
 
         return fetched.map { }
     }
@@ -224,33 +228,46 @@ internal class DefaultP2PEthPoolRepository(
             getVaultLimitsFlow().distinctUntilChanged(),
             p2pEthPoolRegionBlockedStore.get(),
         ) { vaults, limits, regionBlocked ->
-            when {
-                regionBlocked -> StakingAvailability.RegionUnavailable
-                vaults.isEmpty() -> StakingAvailability.TemporaryUnavailable
-                limits == null -> StakingAvailability.TemporaryUnavailable
-                else -> {
-                    val integration = P2PEthPoolIntegration(StakingIntegrationID.P2PEthPool, vaults, limits)
-                    if (integration.areAllTargetsFull) {
-                        StakingAvailability.Full(StakingOption.P2PEthPool(vaults))
-                    } else {
-                        StakingAvailability.Available(StakingOption.P2PEthPool(vaults))
-                    }
-                }
-            }
+            availabilityOf(vaults = vaults, limits = limits, isRegionBlocked = regionBlocked)
         }.distinctUntilChanged()
     }
+
+    /** The flows only trigger a read: the answers go first, as a fetch stores its data before its answer */
+    override fun getStakingAvailabilityOrLoading(): Flow<StakingAvailability?> = combine(
+        flow = getVaultsFlow(),
+        flow2 = getVaultLimitsFlow(),
+        flow3 = p2pEthPoolRegionBlockedStore.get(),
+        flow4 = p2pEthPoolFetchStateStore.get(),
+    ) { _, _, _, _ ->
+        val answers = p2pEthPoolFetchStateStore.get().value
+        val isRegionBlocked = p2pEthPoolRegionBlockedStore.getSyncOrNull() == true
+        val vaults = getVaultsSync()
+        val limits = getVaultLimitsSyncOrNull()
+        val isLoading = !isRegionBlocked &&
+            (vaults.isEmpty() && !answers.isVaultsAnswered || limits == null && !answers.isLimitsAnswered)
+
+        if (isLoading) null else availabilityOf(vaults = vaults, limits = limits, isRegionBlocked = isRegionBlocked)
+    }.distinctUntilChanged()
 
     override suspend fun getStakingAvailabilitySync(): StakingAvailability {
         if (p2pEthPoolRegionBlockedStore.getSyncOrNull() == true) return StakingAvailability.RegionUnavailable
         val vaults = getVaultsSync()
         if (vaults.isEmpty()) return StakingAvailability.TemporaryUnavailable
         val limits = getVaultLimitsSyncOrNull() ?: return StakingAvailability.TemporaryUnavailable
-        val integration = P2PEthPoolIntegration(StakingIntegrationID.P2PEthPool, vaults, limits)
-        return if (integration.areAllTargetsFull) {
+
+        return availabilityOf(vaults = vaults, limits = limits, isRegionBlocked = false)
+    }
+
+    private fun availabilityOf(
+        vaults: List<P2PEthPoolVault>,
+        limits: Map<String, VaultLimitInfo>?,
+        isRegionBlocked: Boolean,
+    ): StakingAvailability = when {
+        isRegionBlocked -> StakingAvailability.RegionUnavailable
+        vaults.isEmpty() || limits == null -> StakingAvailability.TemporaryUnavailable
+        P2PEthPoolIntegration(StakingIntegrationID.P2PEthPool, vaults, limits).areAllTargetsFull ->
             StakingAvailability.Full(StakingOption.P2PEthPool(vaults))
-        } else {
-            StakingAvailability.Available(StakingOption.P2PEthPool(vaults))
-        }
+        else -> StakingAvailability.Available(StakingOption.P2PEthPool(vaults))
     }
 
     override suspend fun getVaultsSync(): List<P2PEthPoolVault> {
@@ -277,7 +294,7 @@ internal class DefaultP2PEthPoolRepository(
     }.fold(
         onSuccess = { Unit.right() },
         onFailure = { StakingError.UnknownError(it).left() },
-    )
+    ).also { p2pEthPoolFetchStateStore.update { state -> state.copy(isLimitsAnswered = true) } }
 
     override fun getVaultLimitsFlow(): Flow<Map<String, VaultLimitInfo>?> {
         return p2pVaultLimitsStore.get()

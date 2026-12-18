@@ -29,6 +29,13 @@ internal class OrderStepTest {
         FromStringModel(value = "AWAITING_KYC", expected = OrderStep.AWAITING_KYC),
         FromStringModel(value = "ACCOUNT_ISSUE", expected = OrderStep.ACCOUNT_ISSUE),
         FromStringModel(value = "ACCOUNT_ACTIVATION", expected = OrderStep.ACCOUNT_ACTIVATION),
+        FromStringModel(value = "AWAITING_TERMS_ACCEPTANCE", expected = OrderStep.AWAITING_TERMS_ACCEPTANCE),
+        FromStringModel(value = "AWAITING_VERIFICATION_ACTION", expected = OrderStep.AWAITING_VERIFICATION_ACTION),
+        FromStringModel(value = "AWAITING_WALLET_SIGNATURE", expected = OrderStep.AWAITING_WALLET_SIGNATURE),
+        FromStringModel(value = "ISSUING", expected = OrderStep.ISSUING),
+        FromStringModel(value = "BANK_ACCOUNT_REGISTRATION", expected = OrderStep.BANK_ACCOUNT_REGISTRATION),
+        FromStringModel(value = "ROUTE_ISSUE", expected = OrderStep.ROUTE_ISSUE),
+        FromStringModel(value = "AWAITING_TRANSFER", expected = OrderStep.AWAITING_TRANSFER),
         FromStringModel(value = "SOMETHING_NEW", expected = OrderStep.UNKNOWN),
         FromStringModel(value = null, expected = OrderStep.UNKNOWN),
     )

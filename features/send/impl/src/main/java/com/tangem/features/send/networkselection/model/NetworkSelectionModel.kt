@@ -3,6 +3,7 @@ package com.tangem.features.send.networkselection.model
 import androidx.compose.runtime.Stable
 import com.tangem.common.ui.tokens.TokenRowStateConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.features.send.send.analytics.SendAnalyticEvents
 import com.tangem.core.decompose.di.ModelScoped
@@ -20,7 +21,6 @@ import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.common.ui.account.toUM
-import com.tangem.core.ui.R
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.filterCryptoPortfolio
 import com.tangem.domain.models.currency.CryptoCurrency

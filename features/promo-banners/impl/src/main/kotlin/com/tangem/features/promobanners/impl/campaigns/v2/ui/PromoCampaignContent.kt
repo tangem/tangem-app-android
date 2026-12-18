@@ -25,6 +25,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.SpacerW4
@@ -42,7 +43,6 @@ import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.promobanners.impl.R
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.*
 import com.tangem.utils.annotations.RemoveWithToggle
 
@@ -241,6 +241,7 @@ private fun PromoSelectedTokenItem(
                     is CurrencyIconState.PaymentAccount -> PaymentAccountIcon(size = icon.size)
                     is CurrencyIconState.PredictionAccount -> PredictionAccountResIcon(size = icon.size)
                     is CurrencyIconState.CollectiblesAccount -> CollectiblesAccountResIcon(size = icon.size)
+                    is CurrencyIconState.MoneyAccount -> MoneyAccountIcon(currency = icon.currency, size = icon.size)
                     is CurrencyIconState.CryptoPortfolio.Icon -> AccountResIcon(
                         imageVector = icon.imageVector(),
                         color = icon.color,

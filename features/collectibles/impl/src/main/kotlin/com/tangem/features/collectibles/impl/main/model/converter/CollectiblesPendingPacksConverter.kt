@@ -1,6 +1,7 @@
 package com.tangem.features.collectibles.impl.main.model.converter
 
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -29,6 +30,7 @@ internal class CollectiblesPendingPacksConverter(
             icon = Icons.ic_clock_20,
             onCloseClick = null,
             button = null,
+            glow = TangemGlowRing.Variant.Info,
         )
         is CollectiblePendingPack.ReadyToOpen -> PendingPackUM(
             txId = pack.txId,
@@ -40,6 +42,7 @@ internal class CollectiblesPendingPacksConverter(
                 text = resourceReference(R.string.collectibles_pack_unopened_open_pack),
                 onClick = { onOpenPackClick(pack) },
             ),
+            glow = TangemGlowRing.Variant.Warning,
         )
         is CollectiblePendingPack.OpenFailed -> PendingPackUM(
             txId = pack.txId,
@@ -51,6 +54,7 @@ internal class CollectiblesPendingPacksConverter(
                 text = resourceReference(R.string.collectibles_main_menu_get_assistance),
                 onClick = { onGetAssistanceClick(pack.txId) },
             ),
+            glow = TangemGlowRing.Variant.Error,
         )
         is CollectiblePendingPack.Refunding -> PendingPackUM(
             txId = pack.txId,
@@ -59,6 +63,7 @@ internal class CollectiblesPendingPacksConverter(
             icon = null,
             onCloseClick = { onCloseClick(pack.txId) },
             button = null,
+            glow = TangemGlowRing.Variant.Info,
         )
     }
 }

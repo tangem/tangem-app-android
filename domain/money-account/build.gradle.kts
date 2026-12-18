@@ -16,11 +16,11 @@ dependencies {
 
     // region Other libraries
     implementation(deps.arrow.core)
+    api(tangemDeps.card.core)
     // endregion
 
     // region Core modules
     api(projects.core.analytics)
-    api(projects.core.analytics.models)
     api(projects.core.utils)
     // endregion
 
@@ -44,7 +44,6 @@ dependencies {
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.mockk)
     testImplementation(deps.test.truth)
-    testImplementation(tangemDeps.card.core)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     // endregion

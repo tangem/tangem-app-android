@@ -7,10 +7,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -22,6 +27,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.SpacerH
+import com.tangem.core.ui.components.legal.LegalCaption
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
@@ -43,40 +49,41 @@ import com.tangem.features.jointaccount.impl.R
 import com.tangem.features.jointaccount.creation.promo.ui.state.JointAccountPromoUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 private const val HERO_ASPECT_RATIO = 402f / 568f
 
 @Composable
 internal fun JointAccountPromoScreen(state: JointAccountPromoUM, modifier: Modifier = Modifier) {
+    var footerHeight by remember { mutableIntStateOf(0) }
+
     TangemTopBarScaffold(
         modifier = modifier,
         containerColor = TangemTheme.colors3.bg.primary,
         topBar = {
             TangemTopNavigation(
-                endButton = { TangemButton.Close(onClick = state.onCloseClick) },
+                endButton = state.onCloseClick?.let { onCloseClick ->
+                    { TangemButton.Close(onClick = onCloseClick) }
+                },
                 fadeEnabled = false,
             )
         },
-    ) { contentPadding ->
-        Content(state = state, contentPadding = contentPadding)
+        overlay = { contentPadding ->
+            Footer(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { size -> footerHeight = size.height }
+                    .padding(bottom = contentPadding.calculateBottomPadding()),
+                state = state,
+            )
+        },
+    ) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Hero(state = state)
+            Points(points = state.points)
+            SpacerH(with(LocalDensity.current) { footerHeight.toDp() })
+        }
     }
-}
-
-@Composable
-private fun BoxScope.Content(state: JointAccountPromoUM, contentPadding: PaddingValues) {
-    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        Hero(state = state)
-        Points(points = state.points)
-        SpacerH(96.dp + contentPadding.calculateBottomPadding())
-    }
-
-    Footer(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = contentPadding.calculateBottomPadding()),
-        isContinueLoading = state.isContinueLoading,
-        onContinueClick = state.onContinueClick,
-    )
 }
 
 @Composable
@@ -165,25 +172,39 @@ private fun pointText(point: JointAccountPromoUM.PointUM): AnnotatedString {
 }
 
 @Composable
-private fun Footer(isContinueLoading: Boolean, onContinueClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun Footer(state: JointAccountPromoUM, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxWidth()) {
         TangemFade(
             position = TangemFade.Position.Bottom,
             modifier = Modifier.matchParentSize(),
         )
 
-        TangemButton(
+        Column(
             modifier = Modifier
-                .testTag(JointAccountCreationTestTags.PROMO_CONTINUE_BUTTON)
                 .fillMaxWidth()
                 .padding(top = 16.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            variant = TangemButton.Variant.Primary,
-            size = TangemButton.Size.X12,
-            isLoading = isContinueLoading,
-            text = resourceReference(R.string.common_continue),
-            onClick = onContinueClick,
-        )
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TangemButton(
+                modifier = Modifier
+                    .testTag(JointAccountCreationTestTags.PROMO_CONTINUE_BUTTON)
+                    .fillMaxWidth(),
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
+                isLoading = state.isContinueLoading,
+                text = state.continueText,
+                onClick = state.onContinueClick,
+            )
+
+            val legal = state.legal
+            if (legal != null) {
+                LegalCaption(
+                    onTermsOfServiceClick = legal.onTermsOfServiceClick,
+                    onPrivacyPolicyClick = legal.onPrivacyPolicyClick,
+                )
+            }
+        }
     }
 }
 
@@ -201,8 +222,8 @@ private fun Preview_JointAccountPromoScreen(
 private class JointAccountPromoStateProvider : CollectionPreviewParameterProvider<JointAccountPromoUM>(
     collection = listOf(
         JointAccountPromoUM(
-            title = resourceReference(R.string.common_joint_account),
-            subtitle = resourceReference(R.string.joint_account_onboarding_subtitle),
+            title = resourceReference(CoreResR.string.common_joint_account),
+            subtitle = resourceReference(CoreResR.string.joint_account_onboarding_subtitle),
             points = persistentListOf(
                 JointAccountPromoUM.PointUM(
                     id = "members",
@@ -223,8 +244,15 @@ private class JointAccountPromoStateProvider : CollectionPreviewParameterProvide
                     description = stringReference(value = "Choose how many members must approve each transaction."),
                 ),
             ),
+            continueText = resourceReference(CoreResR.string.common_continue),
             onContinueClick = {},
             onCloseClick = {},
         ),
-    ),
+    ).let { states ->
+        states + states.first().copy(
+            legal = JointAccountPromoUM.LegalUM(onTermsOfServiceClick = {}, onPrivacyPolicyClick = {}),
+            continueText = resourceReference(CoreResR.string.common_create_account),
+            onCloseClick = null,
+        )
+    },
 )

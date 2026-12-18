@@ -1,6 +1,8 @@
 package com.tangem.features.polymarket.impl.positiondetails.ui.state
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
+import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.messagebubble.TangemMessageBubble
 import com.tangem.core.ui.ds2.util.TangemPriceChange
@@ -11,8 +13,11 @@ import com.tangem.features.polymarket.impl.common.PolymarketResolutionSourceUM
 internal data class PolymarketPositionDetailsUM(
     val content: Content,
     val onCloseClick: () -> Unit,
+    val isPhaseTwoLayout: Boolean = false,
+    val pullToRefreshConfig: PullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
     val isMarketClosedSheetShown: Boolean = false,
     val onMarketClosedSheetDismiss: () -> Unit = {},
+    val isBalanceHidden: Boolean = false,
 ) {
     @Immutable
     sealed interface Content {
@@ -25,11 +30,47 @@ internal data class PolymarketPositionDetailsUM(
             val event: Event?,
             val metrics: Metrics,
             val information: Information,
+            val phaseTwo: PhaseTwo? = null,
             val notice: Notice? = null,
             val onClosePositionClick: (() -> Unit)? = null,
             val onBuyMoreClick: (() -> Unit)? = null,
         ) : Content
     }
+
+    @Immutable
+    data class PhaseTwo(
+        val outcomeBadgeStatus: TangemBadge.Status,
+        val currentValue: CurrentValue,
+        val payout: Payout?,
+        val priceRange: PriceRange,
+        val realizedPnl: TangemPriceChange.State?,
+    )
+
+    @Immutable
+    data class CurrentValue(
+        val value: TextReference,
+        val pnl: TangemPriceChange.State,
+    )
+
+    @Immutable
+    data class Payout(
+        val value: TextReference,
+        val profitAmount: TextReference?,
+    )
+
+    @Immutable
+    data class PriceRange(
+        val minLabel: TextReference,
+        val maxLabel: TextReference,
+        val bought: PriceMark,
+        val now: PriceMark,
+    )
+
+    @Immutable
+    data class PriceMark(
+        val position: Float,
+        val label: TextReference,
+    )
 
     enum class Notice { Pending, Disputed }
 

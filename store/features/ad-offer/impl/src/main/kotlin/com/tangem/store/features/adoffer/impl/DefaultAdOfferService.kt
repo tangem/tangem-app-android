@@ -1,7 +1,6 @@
 package com.tangem.store.features.adoffer.impl
 
 import com.tangem.domain.common.wallets.UserWalletsListRepository
-import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferService
 import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -41,7 +40,6 @@ internal sealed interface AdOfferState {
 
 @Singleton
 internal class DefaultAdOfferService @Inject constructor(
-    private val featureToggles: AdOfferFeatureToggles,
     private val keyStore: AdOfferKeyStore,
     private val loader: AdOfferLoader,
     private val userWalletsListRepository: UserWalletsListRepository,
@@ -69,7 +67,7 @@ internal class DefaultAdOfferService @Inject constructor(
     private var loadJob: Job? = null
 
     override fun start() {
-        if (!featureToggles.isAdLinkOfferEnabled || !isStarted.compareAndSet(false, true)) return
+        if (!isStarted.compareAndSet(false, true)) return
 
         state.value = AdOfferState.Resolving
         appCoroutineScope.launch { processEvents() }

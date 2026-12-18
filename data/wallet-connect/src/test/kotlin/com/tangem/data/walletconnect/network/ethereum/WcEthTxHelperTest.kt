@@ -66,7 +66,7 @@ internal class WcEthTxHelperTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN approve calldata and scan result WHEN getApprovedAmount THEN amount is taken from calldata`(
+        fun `GIVEN calldata and scan result WHEN getApprovedAmount THEN editable allowance only for a single matching approve`(
             model: GetApprovedAmountModel,
         ) {
             // Act
@@ -98,6 +98,16 @@ internal class WcEthTxHelperTest {
                 expected = approvedAmount(value = BigDecimal.TEN.stripTrailingZeros()),
             ),
             GetApprovedAmountModel(
+                txData = approveCallData(amountHex = MAX_UINT256_HEX).uppercase().replace("0X", "0x"),
+                result = approveScanResult(exposureAmount = BigDecimal.ZERO),
+                expected = approvedAmount(value = null),
+            ),
+            GetApprovedAmountModel(
+                txData = approveCallData(amountHex = TEN_USDC_HEX).removePrefix("0x"),
+                result = approveScanResult(exposureAmount = BigDecimal.ZERO),
+                expected = approvedAmount(value = BigDecimal.TEN.stripTrailingZeros()),
+            ),
+            GetApprovedAmountModel(
                 txData = TRANSFER_METHOD_ID + SPENDER_WORD + TEN_USDC_HEX,
                 result = approveScanResult(exposureAmount = BigDecimal.ZERO),
                 expected = null,
@@ -115,17 +125,46 @@ internal class WcEthTxHelperTest {
                 ),
                 expected = null,
             ),
+            GetApprovedAmountModel(
+                txData = approveCallData(amountHex = MAX_UINT160_HEX),
+                result = approveScanResult(exposureAmount = BigDecimal.ZERO),
+                expected = approvedAmount(value = null),
+            ),
+            GetApprovedAmountModel(
+                txData = approveCallData(amountHex = TEN_USDC_HEX),
+                result = approveScanResult(
+                    exposureAmount = BigDecimal.ZERO,
+                    spenderAddresses = listOf(SPENDER_ADDRESS, OTHER_SPENDER_ADDRESS),
+                ),
+                expected = null,
+            ),
+            GetApprovedAmountModel(
+                txData = approveCallData(amountHex = TEN_USDC_HEX),
+                result = approveScanResult(
+                    exposureAmount = BigDecimal.ZERO,
+                    spenderAddresses = listOf(OTHER_SPENDER_ADDRESS),
+                ),
+                expected = null,
+            ),
         )
 
         private fun approveCallData(amountHex: String) = APPROVE_METHOD_ID + SPENDER_WORD + amountHex
 
-        private fun approveScanResult(exposureAmount: BigDecimal) = CheckTransactionResult(
+        private fun approveScanResult(
+            exposureAmount: BigDecimal,
+            spenderAddresses: List<String> = listOf(SPENDER_ADDRESS.uppercase().replace("0X", "0x")),
+        ) = CheckTransactionResult(
             validation = ValidationResult.SAFE,
             simulation = SimulationResult.Success(
                 SimulationData.Approve(
-                    items = listOf(
-                        ApproveInfo.Amount(approvedAmount = exposureAmount, isUnlimited = false, tokenInfo = usdc),
-                    ),
+                    items = spenderAddresses.map { spenderAddress ->
+                        ApproveInfo.Amount(
+                            approvedAmount = exposureAmount,
+                            isUnlimited = false,
+                            tokenInfo = usdc,
+                            spenderAddress = spenderAddress,
+                        )
+                    },
                 ),
             ),
         )
@@ -147,7 +186,10 @@ internal class WcEthTxHelperTest {
         const val APPROVE_METHOD_ID = "0x095ea7b3"
         const val TRANSFER_METHOD_ID = "0xa9059cbb"
         const val SPENDER_WORD = "000000000000000000000000a2d0379bf274a2a5f92b300e5cba236f98a32201"
+        const val SPENDER_ADDRESS = "0xa2d0379bf274a2a5f92b300e5cba236f98a32201"
+        const val OTHER_SPENDER_ADDRESS = "0x1111111111111111111111111111111111111111"
         const val MAX_UINT256_HEX = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        const val MAX_UINT160_HEX = "000000000000000000000000ffffffffffffffffffffffffffffffffffffffff"
         const val TEN_USDC_HEX = "0000000000000000000000000000000000000000000000000000000000989680"
 
         val usdc = TokenInfo(chainId = 1, logoUrl = "logo", symbol = "USDC", decimals = 6)

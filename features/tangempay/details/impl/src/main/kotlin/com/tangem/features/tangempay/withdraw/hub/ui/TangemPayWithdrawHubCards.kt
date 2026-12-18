@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
@@ -32,7 +33,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_heart_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.core.ui.utils.dashedBorder
-import com.tangem.features.tangempay.details.impl.R
 
 internal val CardWidth = 156.dp
 internal val RecentsCardHeight = 136.dp

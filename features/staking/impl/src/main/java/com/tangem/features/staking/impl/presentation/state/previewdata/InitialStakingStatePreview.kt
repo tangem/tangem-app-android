@@ -1,5 +1,6 @@
 package com.tangem.features.staking.impl.presentation.state.previewdata
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.list.RoundedListWithDividersItemData
 import com.tangem.core.ui.extensions.TextReference
@@ -8,7 +9,6 @@ import com.tangem.domain.staking.model.BalanceType
 import com.tangem.domain.staking.model.RewardBlockType
 import com.tangem.domain.staking.model.stakekit.Yield
 import com.tangem.domain.staking.model.toStakingTarget
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.presentation.state.BalanceState
 import com.tangem.features.staking.impl.presentation.state.InnerYieldBalanceState
 import com.tangem.features.staking.impl.presentation.state.StakingStates

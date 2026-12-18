@@ -16,6 +16,8 @@ import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.createwalletstart.CreateWalletStartFeatureEntry
 import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
+import com.tangem.features.jointaccount.shortflow.JointAccountShortFlowAvailability
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
@@ -23,6 +25,7 @@ import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.deeplink.TangemPayOnboardDeepLinkHandler
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.welcome.WelcomeFeatureEntry
+import com.tangem.tap.routing.utils.validatedQueryParams
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -35,19 +38,22 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reactively routes AppsFlyer deep links persisted by [AppsFlyerReferralParamsHandler].
+ * Reactively routes AppsFlyer deep links: the ones [AppsFlyerReferralParamsHandler] persists and the one
+ * [PendingAppsFlyerDeeplink] holds in memory until the wallet screen exists.
  *
- * To add a deep link: add it to [AppsFlyerDeeplinkTarget] and a branch in [onDeeplinkPending]
- * (the `when` is exhaustive).
+ * To add a persisted deep link: add it to [AppsFlyerDeeplinkTarget] and a branch in [onDeeplinkPending]
+ * (the `when` is exhaustive). A view-only screen a OneLink may open goes to `AppsFlyerScreenLink.ALLOWED_HOSTS`.
  */
 @Singleton
+@Suppress("LongParameterList")
 class AppsFlyerDeeplinkRouter @Inject constructor(
     private val appsFlyerRepository: AppsFlyerRepository,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val clearAppsFlyerDeeplinkUseCase: ClearAppsFlyerDeeplinkUseCase,
     private val tangemPayOnboardDeepLinkHandler: TangemPayOnboardDeepLinkHandler,
-    private val pendingPredictionsDeeplink: PendingPredictionsDeeplink,
+    private val pendingDeeplink: PendingAppsFlyerDeeplink,
     private val deepLinkHandlerRegistry: DeepLinkHandlerRegistry,
+    private val jointShortFlowAvailability: JointAccountShortFlowAvailability,
 ) {
 
     fun observe(scope: CoroutineScope, currentRoute: Flow<FeatureEntry?>, router: Router) {
@@ -75,12 +81,12 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
             .launchIn(scope)
 
         combine(
-            pendingPredictionsDeeplink.isPending,
+            pendingDeeplink.uri,
             currentRoute.distinctUntilChanged(),
-        ) { isPending, route -> isPending to route }
-            .onEach { (isPending, route) ->
-                if (isPending && isMainScreenReady(route, router) && pendingPredictionsDeeplink.consume()) {
-                    dispatchPredictions(scope, router)
+        ) { deeplink, route -> deeplink to route }
+            .onEach { (deeplink, route) ->
+                if (deeplink != null && isMainScreenReady(route, router) && pendingDeeplink.consume(deeplink)) {
+                    dispatchPending(deeplink, scope, router)
                 }
             }
             .launchIn(scope)
@@ -90,20 +96,20 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         return route != null && !isNavigationBlocked(route) && router.contains(WalletFeatureEntry)
     }
 
-    private fun dispatchPredictions(scope: CoroutineScope, router: Router) {
-        val uri = PREDICTIONS_DEEPLINK.toUri()
+    private fun dispatchPending(deeplink: String, scope: CoroutineScope, router: Router) {
+        val uri = deeplink.toUri()
         val handler = deepLinkHandlerRegistry.find(uri)
 
         if (handler == null) {
-            TangemLogger.i("[Predictions] No enabled handler, dropping AppsFlyer predictions deep link")
+            TangemLogger.i("No enabled handler, dropping AppsFlyer deep link: $deeplink")
             return
         }
 
-        TangemLogger.i("[Predictions] Dispatching AppsFlyer predictions deep link")
+        TangemLogger.i("Dispatching AppsFlyer deep link: $deeplink")
         handler.handle(
             request = DeepLinkRequest(
                 uri = uri,
-                queryParams = emptyMap(),
+                queryParams = uri.validatedQueryParams(),
                 scope = scope,
                 isFromOnNewIntent = false,
                 router = router,
@@ -123,6 +129,7 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
                 AppsFlyerDeeplink.TangemPayMobileOnboarding -> routeTangemPayOnboarding(currentRoute, router)
                 AppsFlyerDeeplink.Referral -> routeReferral(currentRoute, router)
                 AppsFlyerDeeplink.Predictions -> clearAppsFlyerDeeplinkUseCase()
+                AppsFlyerDeeplink.JointShortFlow -> routeJointShortFlow(currentRoute, router)
             }
             is AppsFlyerDeeplinkTarget.TangemPayCampaign -> routeTangemPayCampaign(target.key, currentRoute, router)
             is AppsFlyerDeeplinkTarget.Direct -> routeDeferred(
@@ -207,6 +214,43 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding)
     }
 
+    private suspend fun routeJointShortFlow(currentRoute: FeatureEntry, router: Router) {
+        if (!jointShortFlowAvailability.isAvailable) {
+            TangemLogger.i("[Joint][ShortFlow] Short flow is unavailable, dropping the deep link")
+            clearAppsFlyerDeeplinkUseCase()
+            return
+        }
+        if (isNavigationBlocked(currentRoute)) return
+
+        if (userWalletsListRepository.userWalletsSync().isNotEmpty()) {
+            TangemLogger.i("[Joint][ShortFlow] Routing deep link to joint account creation")
+            clearAppsFlyerDeeplinkUseCase()
+            router.push(
+                JointAccountFeatureEntry.JointAccountCreation(
+                    userWalletId = null,
+                    source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
+                ),
+            )
+            return
+        }
+
+        if (!isFreshInstallEntry(currentRoute)) return
+        if (currentRoute is IntroductionFeatureEntry && currentRoute.launchMode == InitScreenLaunchMode.WithCardScan) {
+            TangemLogger.i("[Joint][ShortFlow] Card scan is in progress, keeping the deep link")
+            return
+        }
+
+        TangemLogger.i("[Joint][ShortFlow] Routing deep link as the root")
+        clearAppsFlyerDeeplinkUseCase()
+        router.replaceAll(
+            JointAccountFeatureEntry.JointAccountCreation(
+                userWalletId = null,
+                source = JointAccountFeatureEntry.JointAccountCreation.Source.Deeplink,
+                isShortFlow = true,
+            ),
+        )
+    }
+
     private suspend fun routeTangemPayCampaign(campaignKey: String, currentRoute: FeatureEntry, router: Router) {
         if (userWalletsListRepository.userWalletsSync().isNotEmpty()) {
             if (isNavigationBlocked(currentRoute)) return
@@ -250,6 +294,7 @@ internal fun isNavigationBlocked(currentRoute: FeatureEntry?): Boolean = when (c
     is TangemPayOnboardingFeatureEntry.TangemPayOnboarding,
     is TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding,
     is KycFeatureEntry,
+    is JointAccountFeatureEntry.JointAccountCreation,
     -> true
     else -> false
 }
@@ -264,5 +309,3 @@ private const val TANGEM_PAY_ONBOARD_DEEPLINK = TangemPayOnboardDeepLinkHandler.
 internal fun isSupportedDeferredDeeplink(uri: String): Boolean = uri == TANGEM_PAY_ONBOARD_DEEPLINK ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK?") ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK/")
-
-private const val PREDICTIONS_DEEPLINK = "tangem://predictions"

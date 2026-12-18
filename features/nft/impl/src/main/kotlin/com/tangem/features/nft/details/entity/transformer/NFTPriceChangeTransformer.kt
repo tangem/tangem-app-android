@@ -1,5 +1,6 @@
 package com.tangem.features.nft.details.entity.transformer
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.crypto
@@ -9,7 +10,6 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.nft.models.NFTSalePrice
 import com.tangem.features.nft.details.entity.NFTAssetUM
 import com.tangem.features.nft.details.entity.NFTDetailsUM
-import com.tangem.features.nft.impl.R
 import com.tangem.utils.transformer.Transformer
 
 internal class NFTPriceChangeTransformer(

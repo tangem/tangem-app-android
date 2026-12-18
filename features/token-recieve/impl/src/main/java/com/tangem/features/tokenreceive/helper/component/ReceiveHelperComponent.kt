@@ -9,6 +9,7 @@ import com.arkivanov.decompose.router.stack.pop
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -18,7 +19,6 @@ import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
 import com.tangem.features.tokenreceive.helper.model.ReceiveHelperModel
 import com.tangem.features.tokenreceive.helper.route.ReceiveHelperRoute
 import com.tangem.features.tokenreceive.helper.ui.ReceiveHelperContentModal
-import com.tangem.features.tokenreceive.impl.R
 
 internal class ReceiveHelperComponent(
     appComponentContext: AppComponentContext,

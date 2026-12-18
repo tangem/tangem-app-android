@@ -24,6 +24,7 @@ import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.currency.isJoint
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -39,7 +40,6 @@ import com.tangem.features.marketing.api.MarketingBannerRequest
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyActiveComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.core.res.R as CoreResR
 import com.tangem.features.yield.supply.impl.YieldBoostStoryPreloader
 import com.tangem.domain.yield.supply.models.YieldSupplyClaimOrigin
@@ -115,6 +115,9 @@ internal class YieldSupplyActiveModel @Inject constructor(
     private val userWalletId = params.userWalletId
     private val cryptoCurrency = cryptoCurrencyStatusFlow.value.currency
 
+    // These sheets send a transaction of a single signer, and a joint account has no request for them yet
+    private val isSingleSignerFlowUnavailable = cryptoCurrency.isJoint
+
     private var wasClaimOfferedBeforeWithdrawal = false
 
     private var stopEarningDecision: Job? = null
@@ -136,12 +139,12 @@ internal class YieldSupplyActiveModel @Inject constructor(
             YieldSupplyActiveContentUM(
                 totalEarnings = stringReference("0"),
                 availableBalance = null,
-                providerTitle = resourceReference(R.string.yield_module_provider),
+                providerTitle = resourceReference(CoreResR.string.yield_module_provider),
                 subtitle = resourceReference(
-                    id = R.string.yield_module_earn_sheet_provider_description,
+                    id = CoreResR.string.yield_module_earn_sheet_provider_description,
                     formatArgs = wrappedList(cryptoCurrency.symbol, AAVEV3_PREFIX + cryptoCurrency.symbol),
                 ),
-                subtitleLink = resourceReference(R.string.common_read_more),
+                subtitleLink = resourceReference(CoreResR.string.common_read_more),
                 notifications = persistentListOf(),
                 minAmount = null,
                 currentFee = null,
@@ -218,6 +221,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
     }
 
     fun onApprove() {
+        if (isSingleSignerFlowUnavailable) return
         slotNavigation.activate(YieldSupplyActiveRoute.Approve)
     }
 
@@ -227,7 +231,8 @@ internal class YieldSupplyActiveModel @Inject constructor(
      * through to the withdrawal whatever the owner chose.
      */
     fun onStopEarning() {
-        if (YieldSupplyWithdrawalClaimBatching.isSupported(cryptoCurrency.network)) {
+        // A joint account has no claim to offer first, so its request to turn the mode off opens right away
+        if (isSingleSignerFlowUnavailable || YieldSupplyWithdrawalClaimBatching.isSupported(cryptoCurrency.network)) {
             slotNavigation.activate(YieldSupplyActiveRoute.Exit)
         } else {
             offerClaimBeforeWithdrawal()
@@ -278,6 +283,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
     }
 
     fun onClaimRewardsClick(chainId: Int, userAddress: String) {
+        if (isSingleSignerFlowUnavailable) return
         slotNavigation.activate(YieldSupplyActiveRoute.Claim(chainId = chainId, userAddress = userAddress))
     }
 

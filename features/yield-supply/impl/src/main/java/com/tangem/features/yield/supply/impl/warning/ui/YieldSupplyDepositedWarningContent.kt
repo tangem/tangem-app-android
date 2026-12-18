@@ -15,6 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.SpacerH
@@ -30,7 +31,6 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.yield.supply.impl.R
 
 @Composable
 internal fun YieldSupplyDepositedWarningContent(warningUM: YieldSupplyDepositedWarningUM, onDismiss: () -> Unit) {
@@ -56,7 +56,7 @@ internal fun YieldSupplyDepositedWarningContent(warningUM: YieldSupplyDepositedW
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .fillMaxWidth(),
-                text = stringResourceSafe(CoreUiR.string.balance_hidden_got_it_button),
+                text = stringResourceSafe(CoreResR.string.balance_hidden_got_it_button),
                 onClick = warningUM.onWarningAcknowledged,
             )
         },
@@ -108,7 +108,7 @@ private fun Content(warningUM: YieldSupplyDepositedWarningUM) {
 
         Text(
             textAlign = TextAlign.Center,
-            text = stringResourceSafe(R.string.yield_module_balance_info_sheet_title, warningUM.network),
+            text = stringResourceSafe(CoreResR.string.yield_module_balance_info_sheet_title, warningUM.network),
             style = TangemTheme.typography.h3,
             color = TangemTheme.colors3.text.primary,
         )
@@ -117,7 +117,7 @@ private fun Content(warningUM: YieldSupplyDepositedWarningUM) {
 
         Text(
             textAlign = TextAlign.Center,
-            text = stringResourceSafe(R.string.yield_module_balance_info_sheet_subtitle),
+            text = stringResourceSafe(CoreResR.string.yield_module_balance_info_sheet_subtitle),
             style = TangemTheme.typography.body2,
             color = TangemTheme.colors3.text.secondary,
         )

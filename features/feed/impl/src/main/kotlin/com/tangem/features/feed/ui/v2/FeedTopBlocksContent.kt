@@ -1,6 +1,7 @@
 package com.tangem.features.feed.ui.v2
 
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +17,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -27,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.features.feed.components.v2.blocks.FeedBlock
 import com.tangem.features.feed.v2.FeedV2Component
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 
 private val BlockGap = 8.dp
 private val RowHorizontalPadding = 16.dp
@@ -51,18 +53,31 @@ private const val SMALL_BLOCKS_PER_COLUMN = 2
 internal fun FeedTopBlocksContent(
     blocks: ImmutableList<FeedBlock>,
     onBlocksOnScreenChange: (Set<String>) -> Unit,
+    isAutoScrollHintAllowed: Boolean,
+    useAutoScrollHint: () -> Boolean,
     onUse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val columns = remember(blocks) { blocks.toColumns() }
     val listState = rememberLazyListState()
     val currentOnUse by rememberUpdatedState(onUse)
+    val currentUseAutoScrollHint by rememberUpdatedState(useAutoScrollHint)
+    var isTouched by remember { mutableStateOf(false) }
 
     BlocksOnScreenTracker(listState = listState, onBlocksOnScreenChange = onBlocksOnScreenChange)
 
+    FeedAutoScrollHint(
+        listState = listState,
+        itemKeys = remember(columns) { columns.map { it.first().key } },
+        isAllowed = isAutoScrollHintAllowed,
+        isTouched = isTouched,
+        use = { currentUseAutoScrollHint() },
+    )
+
     LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }
-            .filter { isScrolling -> isScrolling }
+        // Drags only: the hint scrolls the row too, and that is not the user's doing
+        listState.interactionSource.interactions
+            .filterIsInstance<DragInteraction.Start>()
             .collect { currentOnUse() }
     }
 
@@ -71,6 +86,9 @@ internal fun FeedTopBlocksContent(
             // Seen before the cards consume it; a finger that travels is a scroll of the row or a drag of the sheet
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                // Any touch ends the hint for the session, before it has even started too
+                isTouched = true
+                currentUseAutoScrollHint()
                 val up = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
                 if ((up.position - down.position).getDistance() < viewConfiguration.touchSlop) currentOnUse()
             }

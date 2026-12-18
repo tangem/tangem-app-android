@@ -11,6 +11,7 @@ dependencies {
     // endregion
 
     // region Other libraries
+    api(deps.arrow.core)
     api(deps.jodatime)
     // endregion
 
@@ -23,7 +24,7 @@ dependencies {
     // endregion
 
     // region Domain models
-    implementation(projects.domain.models)
+    api(projects.domain.models)
     // endregion
 
     // region Tests

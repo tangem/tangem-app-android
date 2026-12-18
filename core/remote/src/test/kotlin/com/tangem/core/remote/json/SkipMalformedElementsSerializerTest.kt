@@ -6,12 +6,18 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.tangem.core.remote.moshi.SkipMalformedElements
 import com.tangem.core.remote.moshi.SkipMalformedElementsAdapterFactory
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SkipMalformedElementsSerializerTest {
@@ -57,6 +63,15 @@ internal class SkipMalformedElementsSerializerTest {
         assertThat(error).isNotNull()
     }
 
+    @Test
+    fun `GIVEN element rejected by its custom serializer WHEN decode THEN only that element is dropped`() {
+        // Act
+        val actual = json.decodeFromString(AmountContainer.serializer(), """{"amounts":["1.5","not a number","2"]}""")
+
+        // Assert
+        assertThat(actual).isEqualTo(AmountContainer(amounts = listOf(BigDecimal("1.5"), BigDecimal("2"))))
+    }
+
     private fun provideTestModels() = listOf(
         DecodeModel(
             payload = """{"items":[{"id":1},{"id":2}]}""",
@@ -95,6 +110,23 @@ internal class SkipMalformedElementsSerializerTest {
         @Json(name = "optionalItems")
         val optionalItems: List<Item>? = null,
     )
+
+    @Serializable
+    data class AmountContainer(
+        @SerialName("amounts")
+        val amounts: @Serializable(with = SkipMalformedElementsSerializer::class) List<
+            @Serializable(with = BigDecimalAsStringSerializer::class) BigDecimal,
+            >,
+    )
+
+    /** Throws a plain [NumberFormatException], not a SerializationException, on a malformed number */
+    object BigDecimalAsStringSerializer : KSerializer<BigDecimal> {
+        override val descriptor = PrimitiveSerialDescriptor("BigDecimalAsString", PrimitiveKind.STRING)
+
+        override fun serialize(encoder: Encoder, value: BigDecimal) = encoder.encodeString(value.toPlainString())
+
+        override fun deserialize(decoder: Decoder): BigDecimal = BigDecimal(decoder.decodeString())
+    }
 
     @Serializable
     data class Item(@SerialName("id") @Json(name = "id") val id: Int)

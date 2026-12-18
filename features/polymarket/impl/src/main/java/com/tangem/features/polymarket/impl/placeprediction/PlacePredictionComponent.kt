@@ -24,11 +24,9 @@ import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.toAnalyticsAction
-import com.tangem.features.polymarket.impl.placeprediction.amount.PlacePredictionAmountComponent
 import com.tangem.features.polymarket.impl.placeprediction.order.PlacePredictionOrderComponent
 import com.tangem.features.polymarket.impl.placeprediction.slippage.PlacePredictionSlippageComponent
 import com.tangem.features.polymarket.impl.placeprediction.status.PlacePredictionStatusComponent
-import com.tangem.features.polymarket.impl.placeprediction.summary.PlacePredictionSummaryComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import java.math.BigDecimal
 
@@ -36,7 +34,6 @@ internal class PlacePredictionComponent(
     appComponentContext: AppComponentContext,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val params: Params,
-    isQuickOrderEnabled: Boolean,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val stackNavigation = StackNavigation<PlacePredictionRoute>()
@@ -50,7 +47,7 @@ internal class PlacePredictionComponent(
         key = "placePredictionStack",
         source = stackNavigation,
         serializer = null,
-        initialConfiguration = if (isQuickOrderEnabled) PlacePredictionRoute.Order else PlacePredictionRoute.Amount,
+        initialConfiguration = PlacePredictionRoute.Order,
         handleBackButton = false,
         childFactory = { configuration, factoryContext ->
             getChildComponent(
@@ -83,18 +80,12 @@ internal class PlacePredictionComponent(
         configuration: PlacePredictionRoute,
         factoryContext: AppComponentContext,
     ): ComposableContentComponent = when (configuration) {
-        is PlacePredictionRoute.Amount -> PlacePredictionAmountComponent(
-            appComponentContext = factoryContext,
-            params = params,
-            tokenReceiveComponentFactory = tokenReceiveComponentFactory,
-        )
         is PlacePredictionRoute.Order -> PlacePredictionOrderComponent(
             appComponentContext = factoryContext,
             params = params,
             tokenReceiveComponentFactory = tokenReceiveComponentFactory,
         )
         is PlacePredictionRoute.Slippage -> PlacePredictionSlippageComponent(factoryContext, configuration)
-        is PlacePredictionRoute.Summary -> PlacePredictionSummaryComponent(factoryContext, configuration.order)
         is PlacePredictionRoute.Status -> PlacePredictionStatusComponent(factoryContext, configuration)
     }
 
@@ -115,15 +106,23 @@ internal class PlacePredictionComponent(
         val marketId: String
         val assetId: String
         val side: PredictionOrderSide
-        val orderOrigin: PredictionsAnalytics.OrderOrigin
+        val orderOrigin: PredictionsAnalytics.Origin
+        val analyticsEvent: PredictionsAnalytics.EventProperties
 
         /** End of the order's crypto Up/Down window, when the screen that opens the order has read it. */
         val closesAtMillis: Long?
 
         val outcomePresentation: PolymarketOutcomePresentation?
 
+        val shouldReturnToMainOnFullClose: Boolean
+            get() = false
+
         val analyticsOrder: PredictionsAnalytics.Order
-            get() = PredictionsAnalytics.Order(action = side.toAnalyticsAction(), origin = orderOrigin)
+            get() = PredictionsAnalytics.Order(
+                action = side.toAnalyticsAction(),
+                origin = orderOrigin,
+                event = analyticsEvent,
+            )
 
         /** @property market the market when the opening screen hands it over; the event is then not requested */
         data class Buy(
@@ -135,8 +134,10 @@ internal class PlacePredictionComponent(
             override val closesAtMillis: Long? = null,
             val market: PolymarketMarket? = null,
             override val outcomePresentation: PolymarketOutcomePresentation? = null,
-            override val orderOrigin: PredictionsAnalytics.OrderOrigin =
-                PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+            override val orderOrigin: PredictionsAnalytics.Origin =
+                PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+            override val analyticsEvent: PredictionsAnalytics.EventProperties =
+                PredictionsAnalytics.EventProperties(id = eventId),
         ) : Params {
 
             override val side: PredictionOrderSide = PredictionOrderSide.BUY
@@ -148,8 +149,10 @@ internal class PlacePredictionComponent(
             override val marketId: String,
             override val closesAtMillis: Long? = null,
             override val outcomePresentation: PolymarketOutcomePresentation? = null,
-            override val orderOrigin: PredictionsAnalytics.OrderOrigin =
-                PredictionsAnalytics.OrderOrigin.PositionDetails,
+            override val orderOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.PositionDetails,
+            override val analyticsEvent: PredictionsAnalytics.EventProperties =
+                PredictionsAnalytics.EventProperties.Empty,
+            override val shouldReturnToMainOnFullClose: Boolean = false,
         ) : Params {
 
             override val assetId: String = positionId.assetId

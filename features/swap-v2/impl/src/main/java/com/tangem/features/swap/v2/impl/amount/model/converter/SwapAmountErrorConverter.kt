@@ -1,5 +1,6 @@
 package com.tangem.features.swap.v2.impl.amount.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -7,7 +8,6 @@ import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.utils.converter.Converter
 
 internal class SwapAmountErrorConverter(

@@ -26,14 +26,18 @@ import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
+import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.features.polymarket.impl.common.ui.polymarketPnlColor
 import com.tangem.features.polymarket.impl.placeprediction.ui.components.PredictionMarketBlock
 import com.tangem.features.polymarket.impl.positionresult.ui.preview.PolymarketPositionResultPreviewProvider
 import com.tangem.features.polymarket.impl.positionresult.ui.state.PolymarketPositionResultUM
@@ -48,7 +52,7 @@ internal fun PolymarketPositionResultScreen(
     TangemStatusScreen(
         modifier = modifier,
         variant = state.result.variant(),
-        title = state.title,
+        title = state.title(),
         description = state.resolvedAt,
         asset = { ResultIcon(state.result) },
         details = {
@@ -58,6 +62,15 @@ internal fun PolymarketPositionResultScreen(
         footer = { ResultFooter(note = state.footerNote, action = state.action, onActionClick = onActionClick) },
     )
 }
+
+private fun PolymarketPositionResultUM.title(): TextReference = resourceReference(
+    id = when (result) {
+        PolymarketPositionResultUM.Result.Won -> R.string.prediction_position_result_won_title
+        PolymarketPositionResultUM.Result.Lost -> R.string.prediction_position_result_loss_title
+        PolymarketPositionResultUM.Result.Split -> R.string.prediction_position_result_split_title
+    },
+    formatArgs = wrappedList(titleAmount.orMaskWithStars(isBalanceHidden)),
+)
 
 @Composable
 private fun ResultIcon(result: PolymarketPositionResultUM.Result) {
@@ -77,17 +90,33 @@ private fun ResultRows(state: PolymarketPositionResultUM) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         state.invested?.let { metric ->
-            ResultMetric(metric = metric, divider = state.profit != null)
+            ResultMetric(
+                title = metric.title,
+                value = metric.value.orMaskWithStars(state.isBalanceHidden).resolveReference(),
+                divider = state.profit != null,
+            )
         }
-        state.profit?.let { metric ->
-            ResultMetric(metric = metric, valueColor = TangemTheme.colors3.text.accent.blue)
+        state.profit?.let { profit ->
+            ResultMetric(
+                title = profit.title,
+                value = profit.change.direction.arrowPrefix() +
+                    profit.change.value.orMaskWithStars(state.isBalanceHidden).resolveReference(),
+                valueColor = profit.change.direction.polymarketPnlColor(),
+            )
         }
     }
 }
 
+private fun TangemPriceChange.Direction.arrowPrefix(): String = when (this) {
+    TangemPriceChange.Direction.Up -> "▲ "
+    TangemPriceChange.Direction.Down -> "▼ "
+    TangemPriceChange.Direction.Neutral -> ""
+}
+
 @Composable
 private fun ResultMetric(
-    metric: PolymarketPositionResultUM.Metric,
+    title: TextReference,
+    value: String,
     divider: Boolean = false,
     valueColor: Color = TangemTheme.colors3.text.secondary,
 ) {
@@ -100,14 +129,14 @@ private fun ResultMetric(
         titleSlot = {
             TangemRowText(
                 modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-                text = metric.title,
+                text = title,
                 role = TangemRowTextRole.Title,
             )
         },
         valueSlot = {
             Text(
                 modifier = Modifier.padding(end = 16.dp, top = 12.dp, bottom = 12.dp),
-                text = metric.value.resolveReference(),
+                text = value,
                 style = TangemTheme.typography3.body.medium,
                 color = valueColor,
                 textAlign = TextAlign.End,

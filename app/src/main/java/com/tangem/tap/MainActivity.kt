@@ -42,7 +42,6 @@ import com.tangem.domain.apptheme.model.AppThemeMode
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.settings.SetGooglePayAvailabilityUseCase
-import com.tangem.domain.settings.SetGoogleServicesAvailabilityUseCase
 import com.tangem.domain.staking.SendUnsubmittedHashesUseCase
 import com.tangem.domain.wallets.backup.WalletCardsBackupDeliveryScheduler
 import com.tangem.features.earn.product.api.session.EarnTxTracker
@@ -56,9 +55,11 @@ import com.tangem.spend.pushProvisioning.PushProvisioningActivityBridge
 import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
 import com.tangem.tap.common.ActivityResultCallbackHolder
 import com.tangem.tap.common.OnActivityResultCallback
-import com.tangem.tap.common.analytics.events.Push
+import com.tangem.tap.common.analytics.GoogleServicesUserPropertySetter
 import com.tangem.tap.common.apptheme.MutableAppThemeModeHolder
 import com.tangem.tap.common.pushes.PayloadToDeeplinkConverter
+import com.tangem.tap.common.pushes.PushNotificationDelegate
+import com.tangem.tap.common.pushes.PushOpenedAnalyticsSender
 import com.tangem.tap.features.intentHandler.handlers.BackgroundScanIntentHandler
 import com.tangem.tap.features.main.MainViewModel
 import com.tangem.tap.routing.component.RoutingComponent
@@ -94,6 +95,9 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     lateinit var analyticsEventsHandler: AnalyticsEventHandler
 
     @Inject
+    internal lateinit var pushOpenedAnalyticsSender: PushOpenedAnalyticsSender
+
+    @Inject
     @RootAppComponentContext
     internal lateinit var rootComponentContext: AppComponentContext
 
@@ -104,7 +108,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     lateinit var cardRepository: CardRepository
 
     @Inject
-    lateinit var setGoogleServicesAvailabilityUseCase: SetGoogleServicesAvailabilityUseCase
+    internal lateinit var googleServicesUserPropertySetter: GoogleServicesUserPropertySetter
 
     @Inject
     lateinit var setGooglePayAvailabilityUseCase: SetGooglePayAvailabilityUseCase
@@ -179,6 +183,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         val isFreshLaunch = savedInstanceState == null &&
             intent?.flags?.and(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
         if (isFreshLaunch && intent != null) {
+            pushOpenedAnalyticsSender.sendIfOpenedByPush(intent.extras)
             notifyIfOpenedByLinkOrPush(intent)
             handleMarketingParams(intent)
         }
@@ -199,9 +204,11 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         // Its init starts loading the resources the app needs
         ViewModelProvider(this)[MainViewModel::class.java]
 
-        splashScreen.setOnExitAnimationListener { provider ->
-            provider.remove()
-            applyEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // The androidx wrapper resets the system bars to the theme before calling its listener
+            getSplashScreen().setOnExitAnimationListener { it.remove() }
+        } else {
+            splashScreen.setOnExitAnimationListener { it.remove() }
         }
 
         installActivityDependencies()
@@ -304,7 +311,9 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
             true,
         )
 
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.O) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
     }
 
     private fun createAppThemeModeFlow(): SharedFlow<AppThemeMode> {
@@ -374,12 +383,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         super.onNewIntent(intent)
         TangemLogger.i("onNewIntent: data=${intent.data}, extras=${intent.extras?.keySet()}")
 
-        val isFromPush = intent.extras?.containsKey(OPENED_FROM_GCM_PUSH) == true
-        val pushPayload = PayloadToDeeplinkConverter.bundleToPayload(intent.extras)
-        if (isFromPush && !PayloadToDeeplinkConverter.isOpenReportedByTangemPayHandler(pushPayload)) {
-            analyticsEventsHandler.send(Push.PushNotificationOpened())
-        }
-
+        pushOpenedAnalyticsSender.sendIfOpenedByPush(intent.extras)
         notifyIfOpenedByLinkOrPush(intent)
         handleMarketingParams(intent)
         handleDeepLink(intent = intent, isFromOnNewIntent = true)
@@ -423,7 +427,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     private fun notifyIfOpenedByLinkOrPush(intent: Intent) {
         // A card tap starts the app with the card's NDEF link as its data, which is not a deep link
         val isDeepLink = intent.data != null && intent.action != NfcAdapter.ACTION_NDEF_DISCOVERED
-        val isFromPush = intent.extras?.containsKey(OPENED_FROM_GCM_PUSH) == true
+        val isFromPush = intent.extras?.containsKey(PushNotificationDelegate.OPENED_FROM_GCM_PUSH) == true
         if (isDeepLink || isFromPush || PayloadToDeeplinkConverter.convertBundle(intent.extras) != null) {
             walletDeepLinkActionTrigger.onOpenedByLinkOrPush()
         }
@@ -482,11 +486,11 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     }
 
     private fun checkGoogleServicesAvailability() {
+        googleServicesUserPropertySetter.set()
+
         val isGoogleServicesAvailable = GoogleServicesHelper.checkGoogleServicesAvailability(this)
 
         lifecycleScope.launch {
-            setGoogleServicesAvailabilityUseCase(isGoogleServicesAvailable)
-
             if (isGoogleServicesAvailable) {
                 val paymentsClient = GoogleServicesHelper.createPaymentsClient(this@MainActivity)
                 val isGooglePayAvailable = GoogleServicesHelper.checkGooglePayAvailability(paymentsClient)
@@ -500,6 +504,5 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     companion object {
         private const val APP_THEME_LOAD_TIMEOUT = 2
         private const val MOCKED_BUILD_TYPE = "mocked"
-        private const val OPENED_FROM_GCM_PUSH = "google.sent_time" // every bundle from FCM contains this key
     }
 }

@@ -45,7 +45,7 @@ import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.features.jointaccount.main.JointAccountMembersUM
 import com.tangem.features.txhistory.joint.operation.signers.ui.state.JointOperationSignersUM
 import kotlinx.collections.immutable.persistentListOf
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun JointOperationSignersContent(state: JointOperationSignersUM, modifier: Modifier = Modifier) {
@@ -60,10 +60,10 @@ internal fun JointOperationSignersContent(state: JointOperationSignersUM, modifi
 @Composable
 internal fun JointOperationSignersTopNavigation(membersCount: Int?, onBackClick: () -> Unit, onCloseClick: () -> Unit) {
     TangemModal.TopNavigation(
-        title = resourceReference(CoreUiR.string.joint_operation_signers_title),
+        title = resourceReference(CoreResR.string.joint_operation_signers_title),
         subtitle = membersCount?.let { count ->
             pluralReference(
-                id = CoreUiR.plurals.joint_account_members_count,
+                id = CoreResR.plurals.joint_account_members_count,
                 count = count,
                 formatArgs = wrappedList(count),
             )
@@ -134,8 +134,8 @@ private fun AnswerMark(mark: JointOperationSignersUM.Mark, namesTheAnswer: Boole
     val description = if (namesTheAnswer) {
         stringResourceSafe(
             id = when (mark) {
-                JointOperationSignersUM.Mark.Signed -> CoreUiR.string.joint_operation_signed
-                JointOperationSignersUM.Mark.Declined -> CoreUiR.string.joint_operation_declined
+                JointOperationSignersUM.Mark.Signed -> CoreResR.string.joint_operation_signed
+                JointOperationSignersUM.Mark.Declined -> CoreResR.string.joint_operation_declined
             },
         )
     } else {
@@ -165,11 +165,11 @@ private fun JointOperationSignersContentPreview() {
                 state = JointOperationSignersUM(
                     membersCount = 5,
                     signers = persistentListOf(
-                        signerPreview(name = "Isaac", status = CoreUiR.string.joint_operation_created_at),
-                        signerPreview(name = "Kingston", status = CoreUiR.string.joint_operation_signed_at),
-                        signerPreview(name = "Daniel", status = CoreUiR.string.joint_operation_declined_at),
-                        signerPreview(name = "Olivia", status = CoreUiR.string.joint_operation_waiting_to_sign),
-                        signerPreview(name = "Yasmin", status = CoreUiR.string.joint_operation_no_response),
+                        signerPreview(name = "Isaac", status = CoreResR.string.joint_operation_created_at),
+                        signerPreview(name = "Kingston", status = CoreResR.string.joint_operation_signed_at),
+                        signerPreview(name = "Daniel", status = CoreResR.string.joint_operation_declined_at),
+                        signerPreview(name = "Olivia", status = CoreResR.string.joint_operation_waiting_to_sign),
+                        signerPreview(name = "Yasmin", status = CoreResR.string.joint_operation_no_response),
                     ),
                 ),
             )
@@ -179,9 +179,9 @@ private fun JointOperationSignersContentPreview() {
 
 private fun signerPreview(name: String, status: Int): JointOperationSignersUM.SignerUM {
     val mark = when (status) {
-        CoreUiR.string.joint_operation_created_at, CoreUiR.string.joint_operation_signed_at ->
+        CoreResR.string.joint_operation_created_at, CoreResR.string.joint_operation_signed_at ->
             JointOperationSignersUM.Mark.Signed
-        CoreUiR.string.joint_operation_declined_at -> JointOperationSignersUM.Mark.Declined
+        CoreResR.string.joint_operation_declined_at -> JointOperationSignersUM.Mark.Declined
         else -> null
     }
     val colors = CryptoPortfolioIcon.Color.entries

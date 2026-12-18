@@ -56,6 +56,7 @@ sealed class TangemPayApiError(
     data object ServerUnavailable : TangemPayApiError(104004006)
     data object CustomerIdUnavailable : TangemPayApiError(104004007)
     data object OrderNotFound : TangemPayApiError(104004008)
+    data object OrderCancelFailed : TangemPayApiError(-1)
 
     data object CardCloseLastCard : TangemPayApiError(104140120)
 
@@ -79,6 +80,11 @@ sealed class TangemPayApiError(
     data object BankOfframpConflict : TangemPayApiError(104140167)
     data object BankOfframpAmountOutOfLimits : TangemPayApiError(104140168)
     data object BankOfframpRejected : TangemPayApiError(104140169)
+    data object BankOfframpInvalidBankAccount : TangemPayApiError(104140137)
+    data object BankOfframpPartnerVerificationFailed : TangemPayApiError(104140138)
+    data object BankOfframpActiveOrderExists : TangemPayApiError(104140140)
+    data object BankOfframpAccountNotActive : TangemPayApiError(104140172)
+    data object BankOfframpSepaPayoutDisabled : TangemPayApiError(104140173)
 
     data object WaitlistInvalidEmail : TangemPayApiError(-1)
     data object AccountIssueActiveOrderExists : TangemPayApiError(-1)
@@ -125,6 +131,11 @@ sealed class TangemPayApiError(
                 BankOfframpConflict.errorCode -> BankOfframpConflict
                 BankOfframpAmountOutOfLimits.errorCode -> BankOfframpAmountOutOfLimits
                 BankOfframpRejected.errorCode -> BankOfframpRejected
+                BankOfframpInvalidBankAccount.errorCode -> BankOfframpInvalidBankAccount
+                BankOfframpPartnerVerificationFailed.errorCode -> BankOfframpPartnerVerificationFailed
+                BankOfframpActiveOrderExists.errorCode -> BankOfframpActiveOrderExists
+                BankOfframpAccountNotActive.errorCode -> BankOfframpAccountNotActive
+                BankOfframpSepaPayoutDisabled.errorCode -> BankOfframpSepaPayoutDisabled
                 else -> Unknown(universalErrorCode)
             }
         }

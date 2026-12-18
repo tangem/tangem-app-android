@@ -63,9 +63,11 @@ internal fun CollectiblesActivityLogPinnedDay(
     val isContentUnderFrost by remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
     }
-    val frostAlpha = remember { Animatable(initialValue = 0f) }
+    val frostAlpha = remember(isContentUnderFrost) { Animatable(initialValue = 0f) }
     LaunchedEffect(isContentUnderFrost) {
-        if (isContentUnderFrost) frostAlpha.animateTo(targetValue = 1f) else frostAlpha.snapTo(targetValue = 0f)
+        if (isContentUnderFrost) {
+            frostAlpha.animateTo(targetValue = 1f)
+        }
     }
 
     Box(modifier = modifier.fillMaxWidth()) {

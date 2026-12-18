@@ -1,8 +1,8 @@
 package com.tangem.feature.swap.models.states
 
-import com.tangem.common.ui.R
 import com.tangem.common.ui.extensions.networkIconResId
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
@@ -11,13 +11,14 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.feature.swap.utils.getExpressErrorMessage
 import com.tangem.feature.swap.utils.getExpressErrorTitle
+import com.tangem.core.ui.R as CoreUiR
 
 internal object SwapNotificationUM {
 
     sealed class Error(
         title: TextReference,
         subtitle: TextReference,
-        iconResId: Int = R.drawable.ic_alert_24,
+        iconResId: Int = CoreUiR.drawable.ic_alert_24,
         buttonState: NotificationConfig.ButtonsState? = null,
         onCloseClick: (() -> Unit)? = null,
     ) : NotificationUM.Error(
@@ -100,14 +101,20 @@ internal object SwapNotificationUM {
             },
         )
 
+        /** [isMissedByFee]: the entered amount meets the minimum, the amount left after the network fee doesn't. */
         data class MinimalAmountError(
             val amount: String,
+            val isMissedByFee: Boolean = false,
         ) : Error(
             title = resourceReference(
                 id = R.string.warning_express_too_minimal_amount_title,
                 formatArgs = wrappedList(amount),
             ),
-            subtitle = resourceReference(R.string.warning_express_wrong_amount_description),
+            subtitle = if (isMissedByFee) {
+                resourceReference(R.string.warning_express_too_minimal_amount_after_fee_description)
+            } else {
+                resourceReference(R.string.warning_express_wrong_amount_description)
+            },
         )
 
         data class MaximumAmountError(
@@ -118,26 +125,26 @@ internal object SwapNotificationUM {
                 formatArgs = wrappedList(amount),
             ),
             subtitle = resourceReference(R.string.warning_express_wrong_amount_description),
-            iconResId = R.drawable.ic_alert_circle_24,
+            iconResId = CoreUiR.drawable.ic_alert_circle_24,
         )
 
         data object FCAWarningList : Error(
             title = resourceReference(R.string.warning_express_providers_fca_warning_title),
             subtitle = resourceReference(R.string.warning_express_providers_fca_warning_description),
-            iconResId = R.drawable.ic_alert_circle_24,
+            iconResId = CoreUiR.drawable.ic_alert_circle_24,
         )
 
         data object RegionalRestriction : Error(
             title = resourceReference(R.string.express_swap_restrictions_title),
             subtitle = resourceReference(R.string.express_swap_restrictions_text),
-            iconResId = R.drawable.ic_alert_circle_24,
+            iconResId = CoreUiR.drawable.ic_alert_circle_24,
         )
     }
 
     sealed class Warning(
         title: TextReference?,
         subtitle: TextReference,
-        iconResId: Int = R.drawable.img_attention_20,
+        iconResId: Int = CoreUiR.drawable.img_attention_20,
         buttonsState: NotificationConfig.ButtonsState? = null,
         onCloseClick: (() -> Unit)? = null,
     ) : NotificationUM.Warning(
@@ -148,28 +155,28 @@ internal object SwapNotificationUM {
         onCloseClick = onCloseClick,
     ) {
         data class NoAvailableTokensToSwap(
-            val tokenName: String,
+            private val tokenName: String,
         ) : Warning(
             title = resourceReference(
-                com.tangem.feature.swap.presentation.R.string.warning_express_no_exchangeable_coins_title,
+                R.string.warning_express_no_exchangeable_coins_title,
             ),
             subtitle = resourceReference(
-                id = com.tangem.feature.swap.presentation.R.string.warning_express_no_exchangeable_coins_description,
+                id = R.string.warning_express_no_exchangeable_coins_description,
                 formatArgs = wrappedList(tokenName),
             ),
         )
 
         data object SwapNotSupported : Warning(
             title = resourceReference(
-                id = com.tangem.feature.swap.presentation.R.string.warning_express_unsupported_pair_title,
+                id = R.string.warning_express_unsupported_pair_title,
             ),
             subtitle = resourceReference(
-                com.tangem.feature.swap.presentation.R.string.warning_express_unsupported_pair_description,
+                R.string.warning_express_unsupported_pair_description,
             ),
         )
 
         data class TokenAssociationRequired(
-            val onAssociateClick: () -> Unit,
+            private val onAssociateClick: () -> Unit,
         ) : Warning(
             title = resourceReference(R.string.warning_hedera_missing_token_association_title),
             subtitle = resourceReference(R.string.warning_receive_blocked_hedera_token_association_required_message),
@@ -180,7 +187,7 @@ internal object SwapNotificationUM {
         )
 
         data class TokenTrustlineRequired(
-            val onAssociateClick: () -> Unit,
+            private val onAssociateClick: () -> Unit,
         ) : Warning(
             title = resourceReference(R.string.warning_token_trustline_title),
             subtitle = resourceReference(R.string.warning_receive_blocked_token_trustline_required_message),
@@ -299,8 +306,8 @@ internal object SwapNotificationUM {
                     resourceReference(R.string.swapping_liquidity_exceeded_text)
             },
             iconResId = when (variant) {
-                PriceImpactWarning.Severe.TRADE_TOO_LARGE -> R.drawable.ic_alert_circle_24
-                PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED -> R.drawable.img_attention_20
+                PriceImpactWarning.Severe.TRADE_TOO_LARGE -> CoreUiR.drawable.ic_alert_circle_24
+                PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED -> CoreUiR.drawable.img_attention_20
             },
         )
     }
@@ -308,7 +315,7 @@ internal object SwapNotificationUM {
     sealed class Info(
         title: TextReference,
         subtitle: TextReference,
-        iconResId: Int = R.drawable.ic_alert_circle_24,
+        iconResId: Int = CoreUiR.drawable.ic_alert_circle_24,
     ) : NotificationUM.Info(
         title = title,
         subtitle = subtitle,
@@ -335,7 +342,7 @@ internal object SwapNotificationUM {
                     onClick = onLearnMoreClick,
                 ),
             ),
-            iconResId = R.drawable.ic_locked_24,
+            iconResId = CoreUiR.drawable.ic_locked_24,
             buttonsState = NotificationConfig.ButtonsState.SecondaryButtonConfig(
                 text = TextReference.Res(R.string.give_permission_title),
                 onClick = onApproveClick,

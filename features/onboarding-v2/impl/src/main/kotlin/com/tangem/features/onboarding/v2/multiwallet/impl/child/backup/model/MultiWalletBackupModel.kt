@@ -8,11 +8,11 @@ import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.toWrappedList
 import com.tangem.core.ui.message.dialog.Dialogs
@@ -24,8 +24,8 @@ import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ProductType
 import com.tangem.domain.wallets.backup.CardBackupConverter
 import com.tangem.domain.wallets.models.backup.WalletCardBackup
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.backup.MultiWalletBackupComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.backup.ui.backupCardAttestationFailedDialog
@@ -281,7 +281,7 @@ internal class MultiWalletBackupModel @Inject constructor(
         )
 
         val resource = error.localizedDescriptionRes()
-        val resId = resource.resId ?: com.tangem.core.ui.R.string.common_unknown_error
+        val resId = resource.resId ?: com.tangem.core.res.R.string.common_unknown_error
         val resArgs = resource.args.map { it.value }
 
         uiMessageSender.send(

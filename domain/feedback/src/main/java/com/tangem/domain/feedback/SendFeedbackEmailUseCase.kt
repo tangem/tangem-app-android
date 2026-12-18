@@ -3,6 +3,7 @@ package com.tangem.domain.feedback
 import android.content.res.Resources
 import arrow.core.Either
 import arrow.core.right
+import com.tangem.core.res.R
 import com.tangem.core.res.getStringSafe
 import com.tangem.domain.feedback.models.FeedbackEmail
 import com.tangem.domain.feedback.models.FeedbackEmailType
@@ -19,14 +20,12 @@ private const val BINDER_MAX_SIZE_BYTES = 500_000 // Safe limit under Android's 
  *
  * @property feedbackRepository feedback repository
  * @property resources          resources for getting strings
- * @property featureToggles     feedback feature toggles
  *
 [REDACTED_AUTHOR]
  */
 class SendFeedbackEmailUseCase(
     private val feedbackRepository: FeedbackRepository,
     private val resources: Resources,
-    private val featureToggles: FeedbackFeatureToggles,
 ) {
 
     private val emailSubjectResolver = EmailSubjectResolver(resources)
@@ -47,9 +46,8 @@ class SendFeedbackEmailUseCase(
         )
 
         val result = feedbackRepository.sendEmail(feedbackEmail = email)
-        val shouldReportNoMailApp = paySupportContext != null && featureToggles.isPaySupportAddressChipEnabled
 
-        return if (shouldReportNoMailApp) result else Unit.right()
+        return if (paySupportContext != null) result else Unit.right()
     }
 
     private fun String.withPaySupportContext(paySupportContext: PaySupportContext?): String {

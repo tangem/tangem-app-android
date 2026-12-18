@@ -7,8 +7,6 @@ import kotlinx.collections.immutable.PersistentList
 internal data class WalletSettingsUM(
     val popBack: () -> Unit,
     val items: PersistentList<WalletSettingsItemUM>,
-    val hasRequestPushNotificationsPermission: Boolean = false,
-    val onPushNotificationPermissionGranted: (Boolean) -> Unit,
     val accountReorderUM: AccountReorderUM,
     val isWalletBackedUp: Boolean = true,
     val isWalletUpgradeDismissed: Boolean = false,

@@ -1,5 +1,6 @@
 package com.tangem.features.earn.impl.info.model
 
+import android.text.format.DateFormat
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -15,12 +16,13 @@ import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_lightning_20
+import com.tangem.core.ui.utils.DateTimeFormatters
+import com.tangem.core.ui.utils.formatAsDateTime
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
 import com.tangem.features.earn.impl.fake.createFakeEarnProduct
@@ -42,6 +44,7 @@ import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.session.Deposit
@@ -49,8 +52,12 @@ import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.datetime.Instant
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -73,6 +80,7 @@ internal class EarnInfoConverterTest {
         onBlocked = { calls += Call.Blocked(it) },
         onInfoClick = { calls += Call.Info(it) },
         onLinkClick = { calls += Call.Link(it) },
+        onDetailRowClick = { calls += Call.DetailRow(it) },
         onHowItWorksClick = { calls += Call.HowItWorks(it) },
         onClose = { calls += Call.Close },
     )
@@ -175,12 +183,16 @@ internal class EarnInfoConverterTest {
         }
 
         @Test
-        fun `GIVEN details with info and link WHEN row clicks THEN callbacks receive the info and the url`() {
+        fun `GIVEN details with info and link WHEN row clicks THEN callbacks receive the row kind, the info and the url`() {
             // Arrange
             val info = EarnRowInfo.Text(title = stringReference("Risk"), text = stringReference("How risky"))
             val rows = listOf(
-                EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info),
-                EarnRow(stringReference("Protocol"), EarnValue.Link(stringReference("Aave"), "https://aave.com")),
+                EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info, EarnRowKind.Risk),
+                EarnRow(
+                    label = stringReference("Protocol"),
+                    value = EarnValue.Link(stringReference("Aave"), "https://aave.com"),
+                    kind = EarnRowKind.Protocol,
+                ),
             )
             val actual = requireNotNull(convert(ready = ready.copy(details = rows)))
 
@@ -189,7 +201,12 @@ internal class EarnInfoConverterTest {
             actual.details[1].onValueClick?.invoke()
 
             // Assert
-            assertThat(calls).containsExactly(Call.Info(info), Call.Link("https://aave.com")).inOrder()
+            assertThat(calls).containsExactly(
+                Call.DetailRow(EarnRowKind.Risk),
+                Call.Info(info),
+                Call.DetailRow(EarnRowKind.Protocol),
+                Call.Link("https://aave.com"),
+            ).inOrder()
         }
 
         @Test
@@ -294,10 +311,10 @@ internal class EarnInfoConverterTest {
             // Assert
             val expected = EarnInfoUM.RewardsUM(
                 title = resourceReference(
-                    R.string.yield_module_rewards_banner_title,
+                    CoreR.string.yield_module_rewards_banner_title,
                     wrappedList(fiatText(rewards.amount.multiply(RATE))),
                 ),
-                description = resourceReference(R.string.yield_module_rewards_banner_subtitle),
+                description = resourceReference(CoreR.string.yield_module_rewards_banner_subtitle),
                 claim = TangemButtonUM(
                     text = rewards.claimAction.label,
                     variant = TangemButton.Variant.Primary,
@@ -343,6 +360,65 @@ internal class EarnInfoConverterTest {
 
     @Nested
     inner class Freshness {
+
+        @BeforeEach
+        fun mockDatePattern() {
+            mockkStatic(DateFormat::class)
+            every { DateFormat.getBestDateTimePattern(any(), any()) } returns "MMM d, yyyy HH:mm"
+        }
+
+        @AfterEach
+        fun unmockDatePattern() {
+            unmockkStatic(DateFormat::class)
+        }
+
+        @Test
+        fun `GIVEN stale position WHEN convert THEN last update shows the time of the last known data`() {
+            // Arrange
+            val asOf = Instant.parse("2026-12-07T10:15:00Z")
+            val state = readyWith(position.copy(freshness = EarnFreshness(asOf = asOf, isStale = true)))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            val expected = resourceReference(
+                CoreR.string.token_summary_last_update_subtitle,
+                wrappedList(asOf.toEpochMilliseconds().formatAsDateTime(DateTimeFormatters.dateTimeMMMdYYYY)),
+            )
+            assertThat(actual.lastUpdate).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN stale product and position without freshness WHEN convert THEN last update uses the product time`() {
+            // Arrange
+            val asOf = Instant.parse("2026-12-07T10:15:00Z")
+            val state = readyWith(position.copy(freshness = null))
+                .copy(freshness = EarnFreshness(asOf = asOf, isStale = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            val expected = resourceReference(
+                CoreR.string.token_summary_last_update_subtitle,
+                wrappedList(asOf.toEpochMilliseconds().formatAsDateTime(DateTimeFormatters.dateTimeMMMdYYYY)),
+            )
+            assertThat(actual.lastUpdate).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN fresh data WHEN convert THEN no last update`() {
+            // Arrange
+            val fresh = EarnFreshness(asOf = Instant.parse("2026-12-07T10:15:00Z"), isStale = false)
+            val state = readyWith(position.copy(freshness = fresh)).copy(freshness = fresh)
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.lastUpdate).isNull()
+        }
 
         @Test
         fun `GIVEN stale freshness WHEN convert THEN both buttons are dimmed with the out-of-date reason`() {
@@ -475,6 +551,71 @@ internal class EarnInfoConverterTest {
         }
 
         @Test
+        fun `GIVEN earned and rate WHEN convert THEN earned shows its fiat value`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            val expected = resourceReference(
+                CoreR.string.earn_vault_earned,
+                wrappedList(fiatText(BigDecimal("0.01").multiply(RATE))),
+            )
+            assertThat(actual.earned).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN earned and no rate WHEN convert THEN earned shows its crypto value`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state, status = status(fiatRate = null)))
+
+            // Assert
+            val expected = resourceReference(CoreR.string.earn_vault_earned, wrappedList(cryptoText(BigDecimal("0.01"))))
+            assertThat(actual.earned).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN earned the product does not show WHEN convert THEN no earned`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = false))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.earned).isNull()
+        }
+
+        @Test
+        fun `GIVEN no earned WHEN convert THEN no earned`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = null))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.earned).isNull()
+        }
+
+        @Test
+        fun `GIVEN earned and hidden balance WHEN convert THEN earned is masked`() {
+            // Arrange
+            val state = readyWith(position.copy(earned = BigDecimal("0.01"), isEarnedShown = true))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state, isBalanceHidden = true))
+
+            // Assert
+            assertThat(actual.earned).isEqualTo(resourceReference(CoreR.string.earn_vault_earned, wrappedList("***")))
+        }
+
+        @Test
         fun `GIVEN hidden balance WHEN convert THEN balance and rewards amounts are masked`() {
             // Act
             val actual = requireNotNull(convert(isBalanceHidden = true))
@@ -484,7 +625,7 @@ internal class EarnInfoConverterTest {
                 .containsExactly(
                     stringReference("***"),
                     stringReference("***"),
-                    resourceReference(R.string.yield_module_rewards_banner_title, wrappedList("***")),
+                    resourceReference(CoreR.string.yield_module_rewards_banner_title, wrappedList("***")),
                 )
                 .inOrder()
         }
@@ -889,6 +1030,7 @@ internal class EarnInfoConverterTest {
         data class Blocked(val block: EarnBlock) : Call
         data class Info(val info: EarnRowInfo) : Call
         data class Link(val url: String) : Call
+        data class DetailRow(val row: EarnRowKind?) : Call
         data class HowItWorks(val howItWorks: EarnHowItWorks) : Call
         data object Close : Call
     }
@@ -901,7 +1043,7 @@ internal class EarnInfoConverterTest {
         val NEWER: Instant = Instant.parse("2026-11-09T12:00:00Z")
         val PRODUCT_BLOCK = EarnBlock(reason = stringReference("blocked"))
         val OUT_OF_DATE_BLOCK = EarnBlock(
-            reason = resourceReference(R.string.token_button_unavailability_reason_out_of_date_balance),
+            reason = resourceReference(CoreR.string.token_button_unavailability_reason_out_of_date_balance),
         )
     }
 }

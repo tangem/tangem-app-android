@@ -7,13 +7,11 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasAnyDescendant
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.*
-import com.tangem.features.tokendetails.impl.R
 import com.tangem.core.res.R as CoreResR
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
-import com.tangem.features.staking.impl.R as StakingImplR
 import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
 
@@ -42,14 +40,14 @@ class StakingDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvi
     val annualPercentageRate: KNode = child {
         hasParent(withTestTag(StakingDetailsScreenTestTags.PARAMETER_BLOCK))
         hasTestTag(StakingDetailsScreenTestTags.PARAMETER_NAME)
-        hasText(getResourceString(StakingImplR.string.staking_details_annual_percentage_rate))
+        hasText(getResourceString(CoreResR.string.staking_details_annual_percentage_rate))
         useUnmergedTree = true
     }
 
     val availableBlock: KNode = child {
         hasParent(withTestTag(StakingDetailsScreenTestTags.PARAMETER_BLOCK))
         hasTestTag(StakingDetailsScreenTestTags.PARAMETER_NAME)
-        hasText(getResourceString(StakingImplR.string.staking_details_available))
+        hasText(getResourceString(CoreResR.string.staking_details_available))
         useUnmergedTree = true
 
     }
@@ -57,21 +55,21 @@ class StakingDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvi
     val unbondingPeriodBlock: KNode = child {
         hasParent(withTestTag(StakingDetailsScreenTestTags.PARAMETER_BLOCK))
         hasTestTag(StakingDetailsScreenTestTags.PARAMETER_NAME)
-        hasText(getResourceString(StakingImplR.string.staking_details_unbonding_period))
+        hasText(getResourceString(CoreResR.string.staking_details_unbonding_period))
         useUnmergedTree = true
     }
 
     val rewardClaimingBlock: KNode = child {
         hasParent(withTestTag(StakingDetailsScreenTestTags.PARAMETER_BLOCK))
         hasTestTag(StakingDetailsScreenTestTags.PARAMETER_NAME)
-        hasText(getResourceString(StakingImplR.string.staking_details_reward_claiming))
+        hasText(getResourceString(CoreResR.string.staking_details_reward_claiming))
         useUnmergedTree = true
     }
 
     val rewardScheduleBlock: KNode = child {
         hasParent(withTestTag(StakingDetailsScreenTestTags.PARAMETER_BLOCK))
         hasTestTag(StakingDetailsScreenTestTags.PARAMETER_NAME)
-        hasText(getResourceString(StakingImplR.string.staking_details_reward_schedule))
+        hasText(getResourceString(CoreResR.string.staking_details_reward_schedule))
         useUnmergedTree = true
     }
 
@@ -102,7 +100,7 @@ class StakingDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvi
     }
 
     val yourStakesTitle: KNode = child {
-        hasText(getResourceString(StakingImplR.string.staking_your_stakes))
+        hasText(getResourceString(CoreResR.string.staking_your_stakes))
         useUnmergedTree = true
     }
 
@@ -169,19 +167,19 @@ class StakingDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvi
 
     val stakeMoreButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.staking_stake_more))
+        hasText(getResourceString(CoreResR.string.staking_stake_more))
         useUnmergedTree = true
     }
 
     val stakeButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.common_stake))
+        hasText(getResourceString(CoreResR.string.common_stake))
         useUnmergedTree = true
     }
 
     val unstakingEntryTitle: KNode = child {
         hasTestTag(StakingDetailsScreenTestTags.ACTIVE_STAKING_TITLE)
-        hasText(getResourceString(StakingImplR.string.staking_unstaking))
+        hasText(getResourceString(CoreResR.string.staking_unstaking))
         useUnmergedTree = true
     }
 
@@ -198,19 +196,19 @@ class StakingDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvi
 
     val unstakingEntryDate: KNode = child {
         hasTestTag(StakingDetailsScreenTestTags.ACTIVE_STAKING_SUBTITLE)
-        hasText(getResourceString(R.string.common_today))
+        hasText(getResourceString(CoreResR.string.common_today))
         useUnmergedTree = true
     }
 
     val withdrawEntryTitle: KNode = child {
         hasTestTag(StakingDetailsScreenTestTags.ACTIVE_STAKING_TITLE)
-        hasText(getResourceString(StakingImplR.string.staking_unstaked))
+        hasText(getResourceString(CoreResR.string.staking_unstaked))
         useUnmergedTree = true
     }
 
     val withdrawEntrySubtitle: KNode = child {
         hasTestTag(StakingDetailsScreenTestTags.ACTIVE_STAKING_SUBTITLE)
-        hasText(getResourceString(StakingImplR.string.staking_tap_to_withdraw))
+        hasText(getResourceString(CoreResR.string.staking_tap_to_withdraw))
         useUnmergedTree = true
     }
 
@@ -218,7 +216,7 @@ class StakingDetailsPageObject(semanticsProvider: SemanticsNodeInteractionsProvi
 
 private val unstakingTitleMatcher: SemanticsMatcher =
     withTestTag(StakingDetailsScreenTestTags.ACTIVE_STAKING_TITLE) and
-        withText(getResourceString(StakingImplR.string.staking_unstaking))
+        withText(getResourceString(CoreResR.string.staking_unstaking))
 
 private val unstakingRowMatcher: SemanticsMatcher =
     withTestTag(StakingDetailsScreenTestTags.ACTIVE_STAKING_BLOCK) and hasAnyDescendant(unstakingTitleMatcher)

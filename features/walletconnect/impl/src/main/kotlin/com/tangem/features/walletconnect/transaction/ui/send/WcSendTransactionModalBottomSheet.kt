@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import com.domain.blockaid.models.transaction.ValidationResult
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.modal.TangemModalBottomSheet
@@ -36,7 +37,6 @@ import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockCo
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.walletconnect.connections.entity.VerifiedDAppState
 import com.tangem.features.walletconnect.connections.ui.WcAppInfoItem
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.components.PreviewFeeSelectorBlockComponent
 import com.tangem.features.walletconnect.transaction.entity.approve.WcSpendAllowanceUM
 import com.tangem.features.walletconnect.transaction.entity.blockaid.BlockAidNotificationUM
@@ -56,6 +56,7 @@ import com.tangem.features.walletconnect.transaction.ui.sign.accountPortfolioNam
 import com.tangem.features.walletconnect.transaction.ui.sign.walletPortfolioName
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList", "LongMethod")
 @Composable
@@ -79,7 +80,7 @@ internal fun WcSendTransactionModalBottomSheet(
         title = { config ->
             TangemModalBottomSheetTitle(
                 title = resourceReference(R.string.wc_transaction_flow_title),
-                endIconRes = R.drawable.ic_close_24,
+                endIconRes = CoreUiR.drawable.ic_close_24,
                 onEndClick = onDismiss,
             )
         },
@@ -104,7 +105,7 @@ internal fun WcSendTransactionModalBottomSheet(
                     )
                     DividerWithPadding(start = 0.dp, end = 0.dp)
                     WcTransactionRequestItem(
-                        iconRes = R.drawable.ic_doc_new_24,
+                        iconRes = CoreUiR.drawable.ic_doc_new_24,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onClickTransactionRequest() }
@@ -177,7 +178,7 @@ private fun WcSendTransactionBottomSheetPreview(
             title = {
                 TangemModalBottomSheetTitle(
                     title = resourceReference(R.string.wallet_connect_title),
-                    endIconRes = R.drawable.ic_close_24,
+                    endIconRes = CoreUiR.drawable.ic_close_24,
                     onEndClick = {},
                     startIconRes = null,
                     onStartClick = {},
@@ -218,15 +219,15 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                 estimatedWalletChanges = WcEstimatedWalletChangesUM(
                     items = persistentListOf(
                         WcEstimatedWalletChangeUM(
-                            iconRes = R.drawable.ic_send_new_24,
+                            iconRes = CoreUiR.drawable.ic_send_new_24,
                             title = resourceReference(R.string.common_send),
-                            description = "- 42 USDT",
+                            description = stringReference("- 42 USDT"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                         WcEstimatedWalletChangeUM(
-                            iconRes = R.drawable.ic_receive_new_24,
+                            iconRes = CoreUiR.drawable.ic_receive_new_24,
                             title = resourceReference(R.string.common_receive),
-                            description = "+ 1,131.46 MATIC",
+                            description = stringReference("+ 1,131.46 MATIC"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                     ),
@@ -234,7 +235,7 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                 isLoading = false,
             ),
             portfolioName = accountPortfolioName,
-            networkInfo = WcNetworkInfoUM(name = "Optimistic Ethereum Network", iconRes = R.drawable.img_eth_22),
+            networkInfo = WcNetworkInfoUM(name = "Optimistic Ethereum Network", iconRes = CoreUiR.drawable.img_eth_22),
             feeState = WcTransactionFeeState.Success(dAppFee = null, onClick = {}),
             address = null,
             isSendEnabled = true,
@@ -259,22 +260,22 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                 estimatedWalletChanges = WcEstimatedWalletChangesUM(
                     items = persistentListOf(
                         WcEstimatedWalletChangeUM(
-                            iconRes = R.drawable.ic_send_new_24,
+                            iconRes = CoreUiR.drawable.ic_send_new_24,
                             title = resourceReference(R.string.common_send),
-                            description = "- 42 USDT",
+                            description = stringReference("- 42 USDT"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                         WcEstimatedWalletChangeUM(
-                            iconRes = R.drawable.ic_receive_new_24,
+                            iconRes = CoreUiR.drawable.ic_receive_new_24,
                             title = resourceReference(R.string.common_receive),
-                            description = "+ 1,131.46 MATIC",
+                            description = stringReference("+ 1,131.46 MATIC"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                     ),
                 ),
             ),
             portfolioName = walletPortfolioName,
-            networkInfo = WcNetworkInfoUM(name = "Ethereum", iconRes = R.drawable.img_eth_22),
+            networkInfo = WcNetworkInfoUM(name = "Ethereum", iconRes = CoreUiR.drawable.img_eth_22),
             feeState = WcTransactionFeeState.Success(dAppFee = null, onClick = {}),
             address = "0xdac17f958d2ee523a2206206994597c13d831ec7",
             isSendEnabled = true,
@@ -302,22 +303,22 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                 estimatedWalletChanges = WcEstimatedWalletChangesUM(
                     items = persistentListOf(
                         WcEstimatedWalletChangeUM(
-                            iconRes = R.drawable.ic_send_new_24,
+                            iconRes = CoreUiR.drawable.ic_send_new_24,
                             title = resourceReference(R.string.common_send),
-                            description = "- 42 USDT",
+                            description = stringReference("- 42 USDT"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                         WcEstimatedWalletChangeUM(
-                            iconRes = R.drawable.ic_receive_new_24,
+                            iconRes = CoreUiR.drawable.ic_receive_new_24,
                             title = resourceReference(R.string.common_receive),
-                            description = "+ 1,131.46 MATIC",
+                            description = stringReference("+ 1,131.46 MATIC"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                     ),
                 ),
             ),
             portfolioName = null,
-            networkInfo = WcNetworkInfoUM(name = "Ethereum", iconRes = R.drawable.img_eth_22),
+            networkInfo = WcNetworkInfoUM(name = "Ethereum", iconRes = CoreUiR.drawable.img_eth_22),
             feeState = WcTransactionFeeState.None,
             address = null,
             isSendEnabled = false,
@@ -353,7 +354,7 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                 ),
             ),
             portfolioName = accountPortfolioName,
-            networkInfo = WcNetworkInfoUM(name = "Ethereum", iconRes = R.drawable.img_eth_22),
+            networkInfo = WcNetworkInfoUM(name = "Ethereum", iconRes = CoreUiR.drawable.img_eth_22),
             feeState = WcTransactionFeeState.None,
             address = "0xdac17f958d2ee523a2206206994597c13d831ec7",
             isSendEnabled = true,

@@ -1,7 +1,6 @@
 package com.tangem.features.promobanners.impl.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
-import com.tangem.core.analytics.models.AnalyticsParam.Key.CAMPAIGN
 
 internal sealed class PromoBannerAnalyticsEvent(
     event: String,
@@ -58,3 +57,5 @@ internal sealed class PromoBannerAnalyticsEvent(
         }
     }
 }
+
+private const val CAMPAIGN = "Campaign"

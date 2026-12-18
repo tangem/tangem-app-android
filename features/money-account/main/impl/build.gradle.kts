@@ -1,8 +1,9 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.serialization)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -16,10 +17,10 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     api(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /** Domain */
@@ -30,11 +31,13 @@ dependencies {
     implementation(projects.domain.models)
     implementation(projects.domain.moneyAccount)
     implementation(projects.domain.moneyAccount.models)
+    implementation(projects.domain.tangempay.models)
     implementation(projects.domain.wallets)
     implementation(projects.domain.wallets.models)
 
     /** Features api */
     implementation(projects.features.moneyAccount.main.api)
+    implementation(projects.features.kyc.api)
     implementation(projects.features.tangempay.details.api)
     implementation(projects.features.moneyAccount.details.api)
     implementation(projects.features.tangempay.onboarding.api)
@@ -46,6 +49,7 @@ dependencies {
     implementation(deps.compose.ui.tooling)
 
     /** Other */
+    implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
     implementation(deps.decompose)
     implementation(deps.decompose.ext.compose)
@@ -56,7 +60,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.test.core)

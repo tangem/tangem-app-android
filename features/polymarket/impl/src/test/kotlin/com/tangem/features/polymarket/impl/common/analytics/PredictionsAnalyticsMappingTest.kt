@@ -18,10 +18,15 @@ import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.polymarket.model.PredictionOrderDraftError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
+import com.tangem.domain.polymarket.model.PredictionOrderFees
+import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.domain.polymarket.model.PredictionQuoteStatus
+import com.tangem.domain.polymarket.model.PolymarketMarketVersion
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.test.core.ProvideTestModels
@@ -276,6 +281,40 @@ internal class PredictionsAnalyticsMappingTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EntrySourceMapping {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN PolymarketEntrySource WHEN toAnalyticsEntrySource THEN maps to expected value`(
+            model: EntrySourceModel,
+        ) {
+            // Act
+            val actual = model.source.toAnalyticsEntrySource()
+
+            // Assert
+            assertThat(actual.value).isEqualTo(model.expected)
+        }
+
+        @Test
+        fun `GIVEN all entry sources WHEN tested THEN every PolymarketEntrySource entry is covered`() {
+            // Arrange
+            val covered = provideTestModels().map(EntrySourceModel::source)
+
+            // Assert
+            assertThat(covered).containsExactlyElementsIn(PolymarketEntrySource.entries)
+        }
+
+        private fun provideTestModels() = listOf(
+            EntrySourceModel(source = PolymarketEntrySource.TANGEM_FEED, expected = "Tangem Feed"),
+            EntrySourceModel(source = PolymarketEntrySource.ALL_SERVICES, expected = "All Services"),
+            EntrySourceModel(source = PolymarketEntrySource.ACCOUNT_ROW, expected = "Account Row"),
+            EntrySourceModel(source = PolymarketEntrySource.DEEPLINK, expected = "Deeplink"),
+            EntrySourceModel(source = PolymarketEntrySource.OTHER, expected = "Other"),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class OrderSideMapping {
 
         @ParameterizedTest
@@ -289,8 +328,8 @@ internal class PredictionsAnalyticsMappingTest {
         }
 
         private fun provideTestModels() = listOf(
-            SideModel(side = PredictionOrderSide.BUY, expected = "Buy"),
-            SideModel(side = PredictionOrderSide.SELL, expected = "Sell"),
+            SideModel(side = PredictionOrderSide.BUY, expected = "Open"),
+            SideModel(side = PredictionOrderSide.SELL, expected = "Close"),
         )
     }
 
@@ -299,30 +338,51 @@ internal class PredictionsAnalyticsMappingTest {
     inner class PlaceResultMapping {
 
         private val sampleOrder = PredictionsAnalytics.Order(
-            action = PredictionsAnalytics.OrderAction.Buy,
-            origin = PredictionsAnalytics.OrderOrigin.feed(
+            action = PredictionsAnalytics.OrderAction.Open,
+            origin = PredictionsAnalytics.Origin.discovery(
                 PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
             ),
+            event = PredictionsAnalytics.EventProperties(id = "ev-1", slug = "slug-1", type = "soccer"),
         )
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN PlaceResultUM WHEN toOrderResultAnalyticsEvent THEN maps to expected result`(
+        fun `GIVEN PlaceResultUM WHEN toOrderResultAnalyticsEvent THEN maps to expected result and amounts`(
             model: PlaceResultModel,
         ) {
             // Act
-            val actual = model.result.toOrderResultAnalyticsEvent(order = sampleOrder)
+            val actual = model.result.toOrderResultAnalyticsEvent(order = sampleOrder, quote = sampleQuote())
 
             // Assert
             assertThat(actual.id).isEqualTo("[Predictions] Order Result")
             assertThat(actual.params).isEqualTo(
                 mapOf(
-                    "Action" to "Buy",
-                    "Source" to "Feed",
+                    "Action" to "Open",
+                    "Source" to "Discovery",
                     "Category" to "Sports",
+                    "Event ID" to "ev-1",
+                    "Event Slug" to "slug-1",
+                    "Event Type" to "soccer",
                     "Result" to model.expectedResult,
                 ),
             )
+            assertThat(actual.numericParams).isEqualTo(mapOf("Amount USD" to 10.25, "To Win USD" to 23.4))
+        }
+
+        @Test
+        fun `GIVEN Close order WHEN PlaceResultUM mapped THEN To Win USD is omitted`() {
+            // Arrange
+            val closeOrder = sampleOrder.copy(action = PredictionsAnalytics.OrderAction.Close)
+            val result = PlaceResultUM.Filled(placedAt = 1L, collateralAmount = BigDecimal.TEN, shares = BigDecimal.ONE)
+
+            // Act
+            val actual = result.toOrderResultAnalyticsEvent(
+                order = closeOrder,
+                quote = sampleQuote(side = PredictionOrderSide.SELL),
+            )
+
+            // Assert
+            assertThat(actual.numericParams).isEqualTo(mapOf("Amount USD" to 10.25))
         }
 
         private fun provideTestModels() = listOf(
@@ -355,13 +415,14 @@ internal class PredictionsAnalyticsMappingTest {
     inner class OrderFailureMapping {
 
         private val sampleOrder = PredictionsAnalytics.Order(
-            action = PredictionsAnalytics.OrderAction.Sell,
-            origin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+            action = PredictionsAnalytics.OrderAction.Close,
+            origin = PredictionsAnalytics.Origin.PositionDetails,
+            event = PredictionsAnalytics.EventProperties(id = "ev-2", slug = null, type = "politics"),
         )
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN PredictionOrderFailure WHEN toOrderResultAnalyticsEvent THEN maps to expected outcome`(
+        fun `GIVEN PredictionOrderFailure WHEN toOrderResultAnalyticsEvent THEN maps to expected outcome without amounts`(
             model: OrderFailureModel,
         ) {
             // Act
@@ -370,10 +431,17 @@ internal class PredictionsAnalyticsMappingTest {
             // Assert
             assertThat(actual.id).isEqualTo("[Predictions] Order Result")
             assertThat(actual.params).isEqualTo(model.expectedParams)
+            assertThat(actual.numericParams).isEmpty()
         }
 
         private fun provideTestModels(): List<OrderFailureModel> {
-            val base = mapOf("Action" to "Sell", "Source" to "Position Details", "Category" to "None")
+            val base = mapOf(
+                "Action" to "Close",
+                "Source" to "Position Details",
+                "Category" to "None",
+                "Event ID" to "ev-2",
+                "Event Type" to "politics",
+            )
             return listOf(
                 OrderFailureModel(
                     failure = PredictionOrderFailure.Signing(PolymarketSigningError.UserCancelled),
@@ -416,10 +484,11 @@ internal class PredictionsAnalyticsMappingTest {
     inner class SubmitOrderErrorMapping {
 
         private val sampleOrder = PredictionsAnalytics.Order(
-            action = PredictionsAnalytics.OrderAction.Buy,
-            origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+            action = PredictionsAnalytics.OrderAction.Open,
+            origin = PredictionsAnalytics.Origin.eventDetails(
                 PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
             ),
+            event = PredictionsAnalytics.EventProperties(id = "ev-3", slug = "btc-5m", type = "crypto_up_down"),
         )
 
         @ParameterizedTest
@@ -428,16 +497,26 @@ internal class PredictionsAnalyticsMappingTest {
             model: SubmitOrderErrorModel,
         ) {
             // Act
-            val actual = model.error.toOrderResultAnalyticsEvent(order = sampleOrder)
+            val actual = model.error.toOrderResultAnalyticsEvent(order = sampleOrder, quote = sampleQuote())
 
             // Assert
             val expectedId = if (model.expectedParams != null) "[Predictions] Order Result" else null
             assertThat(actual?.id).isEqualTo(expectedId)
             assertThat(actual?.params).isEqualTo(model.expectedParams)
+            if (model.expectedParams != null) {
+                assertThat(actual?.numericParams).isEqualTo(model.expectedNumericParams)
+            }
         }
 
         private fun provideTestModels(): List<SubmitOrderErrorModel> {
-            val base = mapOf("Action" to "Buy", "Source" to "Event Details", "Category" to "Crypto")
+            val base = mapOf(
+                "Action" to "Open",
+                "Source" to "Event Details",
+                "Category" to "Crypto",
+                "Event ID" to "ev-3",
+                "Event Slug" to "btc-5m",
+                "Event Type" to "crypto_up_down",
+            )
             return listOf(
                 SubmitOrderErrorModel(
                     error = PredictionSubmitOrderError.SessionKeyUnavailable,
@@ -466,6 +545,7 @@ internal class PredictionsAnalyticsMappingTest {
                         PredictionPlaceOrderError.Rejected(detail = "insufficient"),
                     ),
                     expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Rejected"),
+                    expectedNumericParams = mapOf("Amount USD" to 10.25, "To Win USD" to 23.4),
                 ),
             )
         }
@@ -476,8 +556,9 @@ internal class PredictionsAnalyticsMappingTest {
     inner class PlaceOrderErrorMapping {
 
         private val sampleOrder = PredictionsAnalytics.Order(
-            action = PredictionsAnalytics.OrderAction.Buy,
-            origin = PredictionsAnalytics.OrderOrigin.Search,
+            action = PredictionsAnalytics.OrderAction.Open,
+            origin = PredictionsAnalytics.Origin.Search,
+            event = PredictionsAnalytics.EventProperties(id = "ev-4", slug = null, type = null),
         )
 
         @ParameterizedTest
@@ -486,23 +567,33 @@ internal class PredictionsAnalyticsMappingTest {
             model: PlaceOrderErrorModel,
         ) {
             // Act
-            val actual = model.error.toOrderResultAnalyticsEvent(order = sampleOrder)
+            val actual = model.error.toOrderResultAnalyticsEvent(order = sampleOrder, quote = sampleQuote())
 
             // Assert
             assertThat(actual.id).isEqualTo("[Predictions] Order Result")
             assertThat(actual.params).isEqualTo(model.expectedParams)
+            assertThat(actual.numericParams).isEqualTo(model.expectedNumericParams)
         }
 
         private fun provideTestModels(): List<PlaceOrderErrorModel> {
-            val base = mapOf("Action" to "Buy", "Source" to "Search", "Category" to "None")
+            val base = mapOf(
+                "Action" to "Open",
+                "Source" to "Search",
+                "Category" to "None",
+                "Event ID" to "ev-4",
+                "Event Type" to "Unknown",
+            )
+            val amounts = mapOf("Amount USD" to 10.25, "To Win USD" to 23.4)
             return listOf(
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.NoLiquidity(detail = null),
                     expectedParams = base + ("Result" to "Not Filled"),
+                    expectedNumericParams = amounts,
                 ),
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.Rejected(detail = "insufficient balance"),
                     expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Rejected"),
+                    expectedNumericParams = amounts,
                 ),
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.NotSent(detail = "timeout"),
@@ -523,10 +614,16 @@ internal class PredictionsAnalyticsMappingTest {
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.Ambiguous(detail = null, orderHash = "0xabc"),
                     expectedParams = base + ("Result" to "Processing"),
+                    expectedNumericParams = amounts,
                 ),
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.MarketClosed,
                     expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Unknown"),
+                ),
+                PlaceOrderErrorModel(
+                    error = PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"),
+                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Rejected"),
+                    expectedNumericParams = amounts,
                 ),
             )
         }
@@ -589,6 +686,32 @@ internal class PredictionsAnalyticsMappingTest {
         }
     }
 
+    private fun sampleQuote(side: PredictionOrderSide = PredictionOrderSide.BUY) = PredictionOrderQuote(
+        status = PredictionQuoteStatus.FULL,
+        side = side,
+        shares = BigDecimal("23.4"),
+        notional = BigDecimal("10.00"),
+        expectedExecutionAmount = BigDecimal("23.404"),
+        averagePrice = BigDecimal("0.42"),
+        worstCasePrice = BigDecimal("0.43"),
+        fees = PredictionOrderFees(
+            market = BigDecimal("0.10"),
+            builder = BigDecimal("0.15"),
+            total = BigDecimal("0.25"),
+        ),
+        total = BigDecimal("10.254"),
+        builderCode = "tangem",
+        minOrderSize = BigDecimal.ONE,
+        minOrderAmount = null,
+        tickSize = BigDecimal("0.01"),
+        isLive = false,
+        version = PolymarketMarketVersion.V1,
+        exchange = null,
+        signingDomainVersion = null,
+    )
+
+    internal data class EntrySourceModel(val source: PolymarketEntrySource, val expected: String)
+
     internal data class IconModel(val icon: PolymarketCategoryIcon, val expected: String)
 
     internal data class AllowanceModel(
@@ -613,11 +736,13 @@ internal class PredictionsAnalyticsMappingTest {
     internal data class PlaceOrderErrorModel(
         val error: PredictionPlaceOrderError,
         val expectedParams: Map<String, String>,
+        val expectedNumericParams: Map<String, Double> = emptyMap(),
     )
 
     internal data class SubmitOrderErrorModel(
         val error: PredictionSubmitOrderError,
         val expectedParams: Map<String, String>?,
+        val expectedNumericParams: Map<String, Double> = emptyMap(),
     )
 
     internal data class WithdrawMappingModel(

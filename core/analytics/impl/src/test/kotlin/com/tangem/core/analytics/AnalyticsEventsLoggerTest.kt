@@ -42,6 +42,26 @@ internal class AnalyticsEventsLoggerTest {
     }
 
     @Test
+    fun `GIVEN event with numeric params WHEN logEvent THEN writes numeric values as json numbers`() {
+        // Act
+        logger.logEvent(
+            event = "[Predictions] Order Result",
+            params = mapOf("Result" to "Filled"),
+            numericParams = mapOf("Amount USD" to 12.34),
+        )
+
+        // Assert
+        val record = writer.records.single()
+        assertThat(record.json.toMap()).isEqualTo(
+            mapOf(
+                "client" to "Amplitude",
+                "event" to "[Predictions] Order Result",
+                "params" to mapOf("Result" to "Filled", "Amount USD" to 12.34),
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN exception with params WHEN logException THEN writes error json with the exception`() {
         // Arrange
         val error = IllegalStateException("boom")

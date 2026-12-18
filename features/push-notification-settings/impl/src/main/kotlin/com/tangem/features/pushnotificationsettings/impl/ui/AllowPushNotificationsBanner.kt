@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.Notification
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.pushnotificationsettings.impl.R
 import com.tangem.features.pushnotificationsettings.impl.entity.AllowPushNotificationsBannerUM
 
 @Composable

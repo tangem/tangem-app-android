@@ -35,6 +35,7 @@ import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.settledUserWalletId
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.onboarding.PolymarketOnboardingComponent
+import com.tangem.features.polymarket.impl.onboarding.model.PolymarketOnboardingParams
 import com.tangem.features.polymarket.impl.onboarding.story.PolymarketOnboardingStoryComponent
 import com.tangem.features.polymarket.impl.search.PolymarketSearchComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
@@ -120,15 +121,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
             params = params,
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
         )
-        is PolymarketRoute.Onboarding -> {
-            // Switch wallet context before child model init sends screen-opened analytics; childStack.subscribe runs after.
-            model.activateWalletContext(configuration.userWalletId)
-            PolymarketOnboardingComponent(
-                appComponentContext = factoryContext,
-                userWalletId = configuration.userWalletId,
-                entrySourceConsumer = model,
-            )
-        }
+        is PolymarketRoute.Gate -> createGate(configuration, factoryContext)
         is PolymarketRoute.Main -> {
             model.activateWalletContext(configuration.userWalletId)
             PolymarketMainComponent(
@@ -170,11 +163,30 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
         )
     }
 
+    private fun createGate(configuration: PolymarketRoute.Gate, factoryContext: AppComponentContext) =
+        PolymarketOnboardingComponent(
+            appComponentContext = factoryContext,
+            params = when (configuration) {
+                is PolymarketRoute.Welcome -> PolymarketOnboardingParams(
+                    userWalletId = null,
+                    entrySourceConsumer = model,
+                    welcomeSource = configuration.source,
+                    walletContextActivator = model,
+                )
+                is PolymarketRoute.Onboarding -> {
+                    // Switch wallet context before child model init sends screen-opened analytics;
+                    // childStack.subscribe runs after.
+                    model.activateWalletContext(configuration.userWalletId)
+                    PolymarketOnboardingParams(userWalletId = configuration.userWalletId, entrySourceConsumer = model)
+                }
+            },
+            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
+        )
+
     private fun createTrade(configuration: PolymarketRoute.Trade, factoryContext: AppComponentContext) =
         PlacePredictionComponent(
             appComponentContext = factoryContext,
             tokenReceiveComponentFactory = tokenReceiveComponentFactory,
-            isQuickOrderEnabled = polymarketFeatureToggles.isPolymarketFastOrdersEnabled,
             params = when (configuration) {
                 is PolymarketRoute.ClosePosition -> PlacePredictionComponent.Params.Sell(
                     userWalletId = configuration.userWalletId,
@@ -183,6 +195,8 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                     closesAtMillis = configuration.closesAtMillis,
                     outcomePresentation = configuration.outcomePresentation,
                     orderOrigin = configuration.orderOrigin,
+                    analyticsEvent = configuration.analyticsEvent,
+                    shouldReturnToMainOnFullClose = configuration.shouldReturnToMainOnFullClose,
                 )
                 is PolymarketRoute.PlacePrediction -> PlacePredictionComponent.Params.Buy(
                     userWalletId = configuration.userWalletId,
@@ -192,6 +206,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                     market = configuration.market,
                     outcomePresentation = configuration.outcomePresentation,
                     orderOrigin = configuration.orderOrigin,
+                    analyticsEvent = configuration.analyticsEvent,
                 )
             },
         )

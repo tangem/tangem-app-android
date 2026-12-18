@@ -3,6 +3,7 @@ package com.tangem.features.txhistory.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TxIcon
@@ -13,10 +14,11 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_swap_horizontal_20
 import com.tangem.core.ui.res.generated.icons.ic_card_20
 import com.tangem.domain.express.models.ExpressExchangeStatus
 import com.tangem.domain.express.models.ExpressOnrampStatus
+import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TestContacts
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
@@ -26,6 +28,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import kotlin.time.Duration.Companion.minutes
+import com.tangem.core.ui.R as CoreUiR
 
 internal class ExpressTxToDetailsUMConverterTest : TxDetailsConverterTestBase() {
 
@@ -498,7 +501,7 @@ internal class ExpressTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         val providerRow = result.rows.first()
         // Swap provider rows append the provider type (fixture defaults to CEX).
         assertThat(providerRow.value.resolveString()).isEqualTo("Mercuryo • CEX")
-        assertThat(providerRow.trailingIconRes).isEqualTo(R.drawable.ic_arrow_top_right_24)
+        assertThat(providerRow.trailingIconRes).isEqualTo(CoreUiR.drawable.ic_arrow_top_right_24)
         providerRow.onClick?.invoke()
         assertThat(openedUrls).containsExactly(EXTERNAL_URL)
     }
@@ -871,32 +874,58 @@ internal class ExpressTxToDetailsUMConverterTest : TxDetailsConverterTestBase() 
         assertThat(result.to?.owner).isInstanceOf(TxHistoryDetailsUM.AssetOwnerUM.Account::class.java)
     }
 
-    @Test
-    fun `GIVEN swap from own account into the money account WHEN convert THEN to leg names the money account`() {
-        // Arrange
-        val swap = expressSwap(
-            status = ExpressExchangeStatus.Finished,
-            fromAddress = FROM_ADDRESS,
-            payoutAddress = PAYOUT_ADDRESS,
-            fromCurrency = currency,
-        )
-        val lookup = lookupOf(
-            currency.network.id.rawId to mapOf(FROM_ADDRESS to ownAccount),
-            bitcoin.network.id.rawId to mapOf(PAYOUT_ADDRESS to ownMoneyAccount),
-        )
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SwapIntoMoneyAccount {
 
-        // Act
-        val result = expressConverter(lookup = lookup).convert(swap)
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN swap from own account into a money account WHEN convert THEN to leg names the money account`(
+            model: MoneyAccountModel,
+        ) {
+            // Arrange
+            val swap = expressSwap(
+                status = ExpressExchangeStatus.Finished,
+                fromAddress = FROM_ADDRESS,
+                payoutAddress = PAYOUT_ADDRESS,
+                fromCurrency = currency,
+            )
+            val moneyAccount = Account.Money(MockAccounts.userWalletId, model.currency)
+            val lookup = lookupOf(
+                currency.network.id.rawId to mapOf(FROM_ADDRESS to ownAccount),
+                bitcoin.network.id.rawId to mapOf(PAYOUT_ADDRESS to moneyAccount),
+            )
 
-        // Assert
-        assertThat(result.to?.label).isEqualTo(resourceReference(R.string.common_to))
-        assertThat(result.to?.owner).isEqualTo(
-            TxHistoryDetailsUM.AssetOwnerUM.Account(
-                name = resourceReference(R.string.money_account_main_name),
-                icon = AccountIconUM.Money,
+            // Act
+            val result = expressConverter(lookup = lookup).convert(swap)
+
+            // Assert
+            assertThat(result.to?.label).isEqualTo(resourceReference(R.string.common_to))
+            assertThat(result.to?.owner).isEqualTo(model.expectedOwner)
+        }
+
+        private fun provideTestModels() = listOf(
+            MoneyAccountModel(
+                currency = MoneyAccountCurrency.USD,
+                expectedOwner = TxHistoryDetailsUM.AssetOwnerUM.Account(
+                    name = resourceReference(R.string.money_account_main_name),
+                    icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
+                ),
+            ),
+            MoneyAccountModel(
+                currency = MoneyAccountCurrency.EUR,
+                expectedOwner = TxHistoryDetailsUM.AssetOwnerUM.Account(
+                    name = resourceReference(R.string.money_account_eur_main_name),
+                    icon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
+                ),
             ),
         )
     }
+
+    internal data class MoneyAccountModel(
+        val currency: MoneyAccountCurrency,
+        val expectedOwner: TxHistoryDetailsUM.AssetOwnerUM,
+    )
 
     @Test
     fun `GIVEN swap to own address with accounts mode off and multiple wallets WHEN convert THEN owner is wallet`() {

@@ -59,7 +59,7 @@ internal class UsedeskAdditionalFieldsTest {
             name = "collectibles",
             source = ScreensSources.Collectibles,
             swap = null,
-            expected = mapOf(245L to "Packs"),
+            expected = mapOf(245L to "packs"),
         ),
         BuildModel(
             name = "receive screen",

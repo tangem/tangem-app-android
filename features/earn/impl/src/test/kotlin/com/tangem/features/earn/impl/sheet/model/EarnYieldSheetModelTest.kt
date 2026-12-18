@@ -22,6 +22,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnFeatureEntry
+import com.tangem.features.earn.impl.VAULT_OFFER_ANALYTICS
 import com.tangem.features.earn.impl.analytics.EarnBannerAnalyticsEvent
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
@@ -34,7 +35,9 @@ import com.tangem.features.earn.impl.overview.EarnProductsRegistry
 import com.tangem.features.earn.impl.overview.TestAction
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID
 import com.tangem.features.earn.impl.overview.createSummary
-import com.tangem.features.earn.impl.sheet.EarnYieldSheetComponent
+import com.tangem.features.earn.api.EarnYieldSheetComponent
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
@@ -484,6 +487,32 @@ internal class EarnYieldSheetModelTest {
                     )
                     router.push(any(), any())
                     callback.onDismiss()
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN vault offer with params WHEN tapping its row THEN YieldSheetRow carries the vault and its network`() =
+            runTest {
+                // Arrange
+                val vaultWithParams = object : EarnProduct by vault {
+                    override fun analytics(params: EarnProduct.Params): EarnProductAnalytics = VAULT_OFFER_ANALYTICS
+                }
+                val model = createModel(
+                    summaries = listOf(fakeSummary(FakeEarnProductPreset.Vault, FakeEarnPosition.None)),
+                    products = listOf(lending, staking, vaultWithParams),
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.inactive.single().onClick()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        EarnBannerAnalyticsEvent.YieldSheetRow(product = "Vault", isActive = false, position = 1)
+                            .withOfferParams(VAULT_OFFER_ANALYTICS),
+                    )
                 }
                 model.onDestroy()
             }

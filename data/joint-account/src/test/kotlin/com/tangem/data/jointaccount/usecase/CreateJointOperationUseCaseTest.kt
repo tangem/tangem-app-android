@@ -12,6 +12,7 @@ import com.tangem.data.jointaccount.safe.JointYieldFixtures
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
+import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
@@ -30,7 +31,9 @@ import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.safe.SafeDeployment
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
+import com.tangem.domain.jointaccount.safe.JointOperationCallsReader
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase
+import com.tangem.domain.jointaccount.usecase.JointOperationPayloadFactory
 import com.tangem.domain.jointaccount.usecase.CreateJointOperationUseCase.SubmitResult
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
@@ -66,6 +69,7 @@ internal class CreateJointOperationUseCaseTest {
     private val networkReader: JointNetworkReader = mockk()
     private val blockaidGate: JointOperationBlockaidGate = mockk()
     private val ownerAddressResolver: JointOwnerAddressResolver = mockk()
+    private val refundReceiverProvider: JointRefundReceiverProvider = mockk(relaxUnitFun = true)
     private val supportedNetworksRepository: JointAccountSupportedNetworksRepository = mockk {
         every { getSupportedNetworks() } returns listOf(Network.RawID(value = SUPPORTED_NETWORK))
     }
@@ -84,12 +88,19 @@ internal class CreateJointOperationUseCaseTest {
         gasBuilder = gasBuilder,
         compositionChecker = compositionChecker,
         networkReader = networkReader,
-        payloadCodec = DefaultJointTransferPayloadCodec(),
-        batchCodec = DefaultJointBatchPayloadCodec(),
-        yieldCodec = DefaultJointYieldPayloadCodec(),
+        payloadFactory = JointOperationPayloadFactory(
+            payloadCodec = DefaultJointTransferPayloadCodec(),
+            batchCodec = DefaultJointBatchPayloadCodec(),
+            yieldCodec = DefaultJointYieldPayloadCodec(),
+        ),
+        callsReader = JointOperationCallsReader(
+            batchCodec = DefaultJointBatchPayloadCodec(),
+            yieldCodec = DefaultJointYieldPayloadCodec(),
+        ),
         blockaidGate = blockaidGate,
         ownerAddressResolver = ownerAddressResolver,
         supportedNetworksRepository = supportedNetworksRepository,
+        refundReceiverProvider = refundReceiverProvider,
     )
 
     private val account = MockAccounts.createJointAccount(ownerKeyIndex = 3)
@@ -107,6 +118,7 @@ internal class CreateJointOperationUseCaseTest {
             networkReader,
             blockaidGate,
             ownerAddressResolver,
+            refundReceiverProvider,
         )
         coEvery { ownerAddressResolver.resolve(MockAccounts.userWalletId, account.ownerKeyIndex) } returns
             ALICE.right()
@@ -118,7 +130,9 @@ internal class CreateJointOperationUseCaseTest {
         coEvery { networkReader.getChainId(network) } returns CHAIN_ID.right()
         coEvery { compositionChecker.ensureMatches(any(), any(), any(), any(), any()) } returns
             SafeDeployment.DEPLOYED.right()
-        coEvery { gasBuilder.build(any(), any(), call = any(), gasToken = SafeGasToken.Coin) } returns safeTx().right()
+        coEvery {
+            gasBuilder.build(any(), any(), call = any(), gasToken = SafeGasToken.Coin, isGasSimulated = any())
+        } returns safeTx().right()
         coEvery { signer.signOperation(any(), any(), any(), any(), any()) } returns SIGNATURE.right()
         coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns Unit.right()
     }
@@ -213,7 +227,7 @@ internal class CreateJointOperationUseCaseTest {
 
         // Assert
         assertThat(actual).isEqualTo(JointOperationCreateError.SlotBusy.left())
-        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
     }
@@ -232,6 +246,34 @@ internal class CreateJointOperationUseCaseTest {
             assertThat(actual).isEqualTo(JointOperationCreateError.AlreadyCreated.left())
             coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the slot holds the same operation with a withdraw of the fee WHEN create THEN AlreadyCreated`() =
+        runTest {
+            // Arrange
+            val transfer = SafeInnerCall(to = RECIPIENT.lowercase(), value = AMOUNT, data = "0x")
+            val batch = DefaultJointBatchPayloadCodec().encode(listOf(transfer, JointYieldFixtures.WITHDRAW_CALL))!!
+            val withFeeWithdraw = jointOperation().let { operation ->
+                operation.copy(
+                    safeTx = operation.safeTx.copy(
+                        to = batch.to,
+                        value = batch.value,
+                        data = batch.data,
+                        operation = SafeTx.OPERATION_DELEGATE_CALL,
+                        gasToken = JointYieldFixtures.TOKEN,
+                    ),
+                )
+            }
+            coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+                flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to withFeeWithdraw))))
+
+            // Act
+            val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.AlreadyCreated.left())
+            coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -383,7 +425,7 @@ internal class CreateJointOperationUseCaseTest {
             signer.signOperation(any(), any(), safeTx = safeTx().copy(nonce = BigInteger.TEN), any(), any())
         }
         coVerify(exactly = 0) { blockaidGate.verify(any(), any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -429,7 +471,7 @@ internal class CreateJointOperationUseCaseTest {
             // Assert
             assertThat(actual).isEqualTo(JointOperationCreateError.NetworkStateMoved.left())
             coVerify(exactly = 1) { signer.signOperation(any(), any(), any(), any(), any()) }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { blockaidGate.verify(any(), any(), any(), any(), any(), any()) }
         }
 
@@ -530,9 +572,60 @@ internal class CreateJointOperationUseCaseTest {
         assertThat(actual).isEqualTo(SubmitResult.Created.right())
         // Every signature request is preceded by its own composition check
         coVerify(exactly = 2) { compositionChecker.ensureMatches(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 2) { gasBuilder.build(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { gasBuilder.build(any(), any(), any(), any(), any()) }
         coVerify(exactly = 2) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 2) { repository.createOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the treasury moved under first attempt WHEN create THEN rebuilt over the address read anew`() = runTest {
+        // Arrange
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returnsMany listOf(
+            JointOperationCreateError.RefundReceiverMoved.left(),
+            Unit.right(),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(SubmitResult.Created.right())
+        coVerifyOrder {
+            refundReceiverProvider.invalidate()
+            gasBuilder.build(any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 1) { refundReceiverProvider.invalidate() }
+        coVerify(exactly = 2) { signer.signOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the treasury moved twice WHEN create THEN RefundReceiverMoved without a third tap`() = runTest {
+        // Arrange
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns
+            JointOperationCreateError.RefundReceiverMoved.left()
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(JointOperationCreateError.RefundReceiverMoved.left())
+        coVerify(exactly = 1) { refundReceiverProvider.invalidate() }
+        coVerify(exactly = 2) { signer.signOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the network moved WHEN create THEN the treasury stays remembered`() = runTest {
+        // Arrange
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returnsMany listOf(
+            JointOperationCreateError.NetworkStateMoved.left(),
+            Unit.right(),
+        )
+
+        // Act
+        create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        coVerify(exactly = 0) { refundReceiverProvider.invalidate() }
     }
 
     @Test
@@ -627,7 +720,7 @@ internal class CreateJointOperationUseCaseTest {
                     gasToken = SafeGasToken.Coin,
                 )
             }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         @ParameterizedTest
@@ -663,7 +756,7 @@ internal class CreateJointOperationUseCaseTest {
             coVerify(exactly = 2) {
                 gasBuilder.buildBatch(any(), any(), multiSendCall = MULTI_SEND_CALL, innerCalls = BATCH_CALLS, any())
             }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         private suspend fun prepareBatch(calls: List<SafeInnerCall>) = useCase.prepareBatch(
@@ -710,7 +803,7 @@ internal class CreateJointOperationUseCaseTest {
                     gasToken = SafeGasToken.Coin,
                 )
             }
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         @ParameterizedTest
@@ -720,7 +813,8 @@ internal class CreateJointOperationUseCaseTest {
             val actual = prepareYield(intent = model.intent)
 
             // Assert
-            val expected = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe).copy(call = model.call)
+            val expected = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe)
+                .copy(call = model.call, isGasSimulated = true)
             assertThat(actual).isEqualTo(expected.right())
             coVerify(exactly = 1) {
                 gasBuilder.build(
@@ -728,6 +822,7 @@ internal class CreateJointOperationUseCaseTest {
                     network = network,
                     call = model.call,
                     gasToken = SafeGasToken.Coin,
+                    isGasSimulated = true,
                 )
             }
             coVerify(exactly = 0) { gasBuilder.buildBatch(any(), any(), any(), any(), any()) }
@@ -782,7 +877,7 @@ internal class CreateJointOperationUseCaseTest {
 
             // Assert
             assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
-            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
         }
 
         private suspend fun prepareYield(intent: JointYieldIntent) = useCase.prepareYield(
@@ -794,6 +889,161 @@ internal class CreateJointOperationUseCaseTest {
     }
 
     data class SingleCallModel(val intent: JointYieldIntent, val call: SafeInnerCall)
+
+    @Nested
+    inner class FeeWithdraw {
+
+        private val gasToken = SafeGasToken.Token(
+            address = TOKEN.lowercase(),
+            decimals = 6,
+            coinDecimals = 18,
+            nativeToTokenRate = BigDecimal("2000"),
+        )
+        private val transferCall = SafeInnerCall(to = RECIPIENT.lowercase(), value = AMOUNT, data = "0x")
+        private val builtSafeTx = safeTx().copy(
+            to = MULTI_SEND_CALL.to,
+            value = BigInteger.ZERO,
+            data = "0xbatchwithwithdraw",
+            operation = SafeTx.OPERATION_DELEGATE_CALL,
+            gasToken = TOKEN.lowercase(),
+        )
+
+        @Test
+        fun `GIVEN a fee token held by the module WHEN prepare THEN the operation is built with a withdraw of the fee`() =
+            runTest {
+                // Arrange
+                coEvery { gasBuilder.buildWithFeeWithdraw(any(), any(), any(), any(), any()) } returns
+                    builtSafeTx.right()
+
+                // Act
+                val actual = useCase.prepare(
+                    account = account,
+                    network = network,
+                    intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+                    gasToken = gasToken,
+                    feeModuleAddress = JointYieldFixtures.MODULE,
+                )
+
+                // Assert
+                val expected = prepared(verdict = JointOperationBlockaidGate.Verdict.Safe).copy(
+                    safeTx = builtSafeTx,
+                    call = transferCall,
+                    feeModuleAddress = JointYieldFixtures.MODULE,
+                    gasToken = gasToken,
+                )
+                assertThat(actual).isEqualTo(expected.right())
+                coVerify(exactly = 1) {
+                    gasBuilder.buildWithFeeWithdraw(
+                        userWalletId = MockAccounts.userWalletId,
+                        network = network,
+                        calls = listOf(transferCall),
+                        gasToken = gasToken,
+                        moduleAddress = JointYieldFixtures.MODULE,
+                    )
+                }
+                coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the network moved WHEN submit THEN the withdraw is rebuilt over the same calls`() = runTest {
+            // Arrange
+            coEvery { gasBuilder.buildWithFeeWithdraw(any(), any(), any(), any(), any()) } returns builtSafeTx.right()
+            coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returnsMany listOf(
+                JointOperationCreateError.NetworkStateMoved.left(),
+                Unit.right(),
+            )
+            val prepared = useCase.prepare(
+                account = account,
+                network = network,
+                intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+                gasToken = gasToken,
+                feeModuleAddress = JointYieldFixtures.MODULE,
+            ).getOrNull()!!
+
+            // Act
+            val actual = useCase.submit(prepared = prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(SubmitResult.Rebuilt(prepared = prepared.copy(isRebuilt = true)).right())
+            coVerify(exactly = 2) {
+                gasBuilder.buildWithFeeWithdraw(
+                    userWalletId = MockAccounts.userWalletId,
+                    network = network,
+                    calls = listOf(transferCall),
+                    gasToken = gasToken,
+                    moduleAddress = JointYieldFixtures.MODULE,
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN the coin pays the fee WHEN prepare with a module THEN Failed without a build`() = runTest {
+            // Act
+            val actual = useCase.prepare(
+                account = account,
+                network = network,
+                intent = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+                gasToken = SafeGasToken.Coin,
+                feeModuleAddress = JointYieldFixtures.MODULE,
+            )
+
+            // Assert
+            assertThat(actual.leftOrNull()).isInstanceOf(JointOperationCreateError.Failed::class.java)
+            coVerify(exactly = 0) { gasBuilder.buildWithFeeWithdraw(any(), any(), any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN the mode is turned off and the fee is paid with the same token WHEN prepareYield THEN no withdraw`() =
+            runTest {
+                // Arrange
+                val disabling = JointYieldFixtures.DISABLING.copy(tokenContract = TOKEN.lowercase())
+                coEvery {
+                    gasBuilder.build(any(), any(), call = any(), gasToken = gasToken, isGasSimulated = true)
+                } returns safeTx().right()
+
+                // Act
+                val actual = useCase.prepareYield(
+                    account = account,
+                    network = network,
+                    intent = disabling,
+                    gasToken = gasToken,
+                    feeModuleAddress = JointYieldFixtures.MODULE,
+                )
+
+                // Assert
+                assertThat(actual.getOrNull()?.feeModuleAddress).isNull()
+                coVerify(exactly = 0) { gasBuilder.buildWithFeeWithdraw(any(), any(), any(), any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a token sent through its module WHEN prepareYield with a module THEN the fee is withdrawn`() =
+            runTest {
+                // Arrange
+                coEvery { gasBuilder.buildWithFeeWithdraw(any(), any(), any(), any(), any()) } returns
+                    builtSafeTx.right()
+
+                // Act
+                val actual = useCase.prepareYield(
+                    account = account,
+                    network = network,
+                    intent = JointYieldFixtures.SENDING,
+                    gasToken = gasToken,
+                    feeModuleAddress = JointYieldFixtures.MODULE,
+                )
+
+                // Assert
+                assertThat(actual.getOrNull()?.call).isEqualTo(JointYieldFixtures.SEND_CALL)
+                coVerify(exactly = 1) {
+                    gasBuilder.buildWithFeeWithdraw(
+                        userWalletId = MockAccounts.userWalletId,
+                        network = network,
+                        calls = listOf(JointYieldFixtures.SEND_CALL),
+                        gasToken = gasToken,
+                        moduleAddress = JointYieldFixtures.MODULE,
+                    )
+                }
+            }
+    }
 
     private suspend fun create(
         account: Account.Joint,

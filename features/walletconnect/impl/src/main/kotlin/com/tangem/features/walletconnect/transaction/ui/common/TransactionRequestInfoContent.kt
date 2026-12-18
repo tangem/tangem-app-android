@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SecondaryButtonIconEnd
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -28,11 +29,11 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.common.WcTransactionRequestBlockUM
 import com.tangem.features.walletconnect.transaction.entity.common.WcTransactionRequestInfoItemUM
 import com.tangem.features.walletconnect.transaction.entity.common.WcTransactionRequestInfoUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 private const val MIN_HEIGHT_SCREEN_PERCENT = 0.35f
 private const val MAX_HEIGHT_SCREEN_PERCENT = 0.75f
@@ -58,7 +59,7 @@ internal fun TransactionRequestInfoContent(
         title = {
             TangemModalBottomSheetTitle(
                 title = resourceReference(R.string.wc_transaction_request_title),
-                startIconRes = R.drawable.ic_back_24,
+                startIconRes = CoreUiR.drawable.ic_back_24,
                 onStartClick = onBack,
             )
         },
@@ -72,7 +73,7 @@ internal fun TransactionRequestInfoContent(
                     .fillMaxWidth(),
                 text = stringResourceSafe(R.string.wc_copy_data_button_text),
                 onClick = state.onCopy,
-                iconResId = R.drawable.ic_copy_24,
+                iconResId = CoreUiR.drawable.ic_copy_24,
             )
         },
     )
@@ -142,7 +143,7 @@ private fun WcSignTransactionRequestInfoBottomSheetPreview(
                     title = resourceReference(R.string.wc_transaction_request_title),
                     endIconRes = null,
                     onEndClick = {},
-                    startIconRes = R.drawable.ic_back_24,
+                    startIconRes = CoreUiR.drawable.ic_back_24,
                     onStartClick = {},
                 )
             },

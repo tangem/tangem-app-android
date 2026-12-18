@@ -70,10 +70,6 @@ internal interface StakingClickIntents : AmountScreenClickIntents {
 
     fun onActivateTonAccountNotificationClick()
 
-    fun onActivateTonAccountNotificationShow()
-
-    fun onNotEnoughFeeNotificationShow()
-
     fun onActivateTonAccountClick()
 
     fun onAmountReduceByFeeClick(reduceAmount: BigDecimal, notification: Class<out NotificationUM>)

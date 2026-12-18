@@ -3,11 +3,13 @@
 package com.tangem.store.datasource.serialization
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.datasource.api.promotion.addPromotionEnumFallbackAdapters
 import com.tangem.datasource.api.promotion.models.PromotionsV3Response
 import com.tangem.datasource.api.tangemTech.models.ReferralResponse
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
+import com.tangem.datasource.api.tangemTech.models.WalletResponse
 import com.tangem.datasource.api.tangemTech.models.storiesv2.StoriesV2Response
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsV1Request
@@ -30,6 +32,7 @@ import com.tangem.test.core.network.assertFailsToDecodeLikeMoshi
 import com.tangem.test.core.network.assertWireNamesLikeMoshi
 import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.annotations.RemoveWithToggle
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -249,10 +252,40 @@ internal class StoreApisMoshiParityTest {
         }
 
         @Test
+        fun `GIVEN user tokens without notifyStatus WHEN encode THEN neither codec writes the nullable keys`() {
+            // Arrange
+            val body = UserTokensResponse(
+                group = UserTokensResponse.GroupType.NONE,
+                sort = UserTokensResponse.SortType.MANUAL,
+                tokens = emptyList(),
+                notifyStatus = null,
+            )
+
+            // Act
+            val parityError = runCatching { assertEncodesLikeMoshi(body) }.exceptionOrNull()
+            val encoded = NetworkJsonFactory.create().encodeToJsonElement(UserTokensResponse.serializer(), body)
+
+            // Assert
+            assertThat(parityError).isNull()
+            assertThat(encoded.jsonObject.keys).containsExactly("version", "group", "sort", "tokens")
+        }
+
+        @Test
         fun `GIVEN wallet type unknown to the app WHEN decode THEN kotlinx fails as Moshi does`() {
             assertFailsToDecodeLikeMoshi<UserTokensResponse>(
                 payload = """{"group":"none","sort":"manual","tokens":[],"type":"watch_only"}""",
             )
+        }
+
+        @Test
+        fun `GIVEN wallet without notifyStatus WHEN decode THEN both codecs read it with the field absent`() {
+            // Act
+            val actual = assertDecodesLikeMoshi<WalletResponse>(
+                payload = """{"id":"1234567890ABCDEF","name":"Wallet"}""",
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(WalletResponse(id = "1234567890ABCDEF", name = "Wallet"))
         }
 
         @Test

@@ -1,11 +1,11 @@
 package com.tangem.features.feed.crypto.model.list
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.markets.TokenMarketListConfig
 import com.tangem.features.feed.analytics.FeedSortPeriod
 import com.tangem.features.feed.analytics.FeedSortType
-import com.tangem.features.feed.crypto.impl.R
 
 /** Price-trend interval of the Market Pulse list. */
 internal enum class MarketPulseInterval {

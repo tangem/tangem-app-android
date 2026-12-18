@@ -12,7 +12,7 @@ import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.persistentListOf
 
 internal class CollectiblesOnboardingUMConverter(
-    private val isHotWallet: Boolean,
+    private val signMode: CollectiblesOnboardingUM.SignMode,
 ) :
     Converter<CollectiblesOnboardingUMConverter.Callbacks, CollectiblesOnboardingUM> {
 
@@ -66,10 +66,10 @@ internal class CollectiblesOnboardingUMConverter(
             ),
             collectiblesTitle = TextReference.Res(R.string.collectibles_welcome_legal_collector_crypt_terms),
             tangemTitle = resourceReference(R.string.collectibles_welcome_legal_tangem_terms),
-            privacyTitle = TextReference.Res(R.string.collectibles_welcome_legal_privacy_notice),
+            privacyTitle = TextReference.Res(R.string.collectibles_welcome_legal_privacy_policy),
             createAccountButtonText = TextReference.Res(R.string.collectibles_welcome_create_account_button),
             isCreatingAccount = false,
-            isHotWallet = isHotWallet,
+            signMode = signMode,
             onCloseClick = value.onCloseClick,
             onCreateAccountClick = value.onCreateAccountClick,
             onCollectiblesTermsClick = value.onCollectiblesTermsClick,

@@ -53,13 +53,13 @@ internal class YieldSupplySmartGas @Inject constructor(
     suspend fun hasFeeCurrencyChoice(
         userWallet: UserWallet,
         cryptoCurrencyStatus: CryptoCurrencyStatus,
-        enteringYieldTokenId: CryptoCurrency.ID? = null,
+        hiddenFeeTokenId: CryptoCurrency.ID? = null,
     ): Boolean {
         return getAvailableFeeTokensUseCase(
             userWallet = userWallet,
             network = cryptoCurrencyStatus.currency.network,
             sentCurrencyStatus = cryptoCurrencyStatus,
-            enteringYieldTokenId = enteringYieldTokenId,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         ).fold(ifLeft = { false }, ifRight = { it.tokens.size > 1 })
     }
 

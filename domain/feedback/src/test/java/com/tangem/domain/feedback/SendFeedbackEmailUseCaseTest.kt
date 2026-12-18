@@ -13,9 +13,9 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.feedback.repository.FeedbackRepository
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
-import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -35,7 +35,6 @@ import java.io.File
 internal class SendFeedbackEmailUseCaseTest {
 
     private val feedbackRepository: FeedbackRepository = mockk(relaxUnitFun = true)
-    private val featureToggles: FeedbackFeatureToggles = mockk()
     private val resources: Resources = mockk {
         every { getString(any()) } returns PREFACE
     }
@@ -43,13 +42,11 @@ internal class SendFeedbackEmailUseCaseTest {
     private val useCase = SendFeedbackEmailUseCase(
         feedbackRepository = feedbackRepository,
         resources = resources,
-        featureToggles = featureToggles,
     )
 
     @BeforeEach
     fun setUp() {
-        clearMocks(feedbackRepository, featureToggles)
-        every { featureToggles.isPaySupportAddressChipEnabled } returns true
+        clearMocks(feedbackRepository)
         every { feedbackRepository.sendEmail(any()) } returns Unit.right()
         every { feedbackRepository.getPhoneInfo() } returns PhoneInfo(
             phoneModel = "Pixel 7 Pro",
@@ -141,7 +138,7 @@ internal class SendFeedbackEmailUseCaseTest {
     }
 
     @Test
-    fun `GIVEN flag on and pay context WHEN no mail app THEN no mail app error returned`() = runTest {
+    fun `GIVEN pay context WHEN no mail app THEN no mail app error returned`() = runTest {
         // Arrange
         coEvery { feedbackRepository.getZipLogFile(infoLogs = any(), includeAppLog = false) } returns ARCHIVE
         every { feedbackRepository.sendEmail(any()) } returns NO_MAIL_APP_ERROR.left()
@@ -153,27 +150,17 @@ internal class SendFeedbackEmailUseCaseTest {
         assertThat(actual).isEqualTo(NO_MAIL_APP_ERROR.left())
     }
 
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN flag off or no pay context WHEN no mail app THEN right returned`(model: NoErrorModel) = runTest {
+    @Test
+    fun `GIVEN no pay context WHEN no mail app THEN right returned`() = runTest {
         // Arrange
-        every { featureToggles.isPaySupportAddressChipEnabled } returns model.isFlagEnabled
-        coEvery { feedbackRepository.getZipLogFile(infoLogs = any(), includeAppLog = false) } returns ARCHIVE
         every { feedbackRepository.sendEmail(any()) } returns NO_MAIL_APP_ERROR.left()
 
         // Act
-        val actual = useCase(type = featureIsBeta(), paySupportContext = model.paySupportContext)
+        val actual = useCase(type = featureIsBeta(), paySupportContext = null)
 
         // Assert
         assertThat(actual).isEqualTo(Unit.right())
     }
-
-    private fun provideTestModels() = listOf(
-        NoErrorModel(isFlagEnabled = false, paySupportContext = cardScreenMenuContext()),
-        NoErrorModel(isFlagEnabled = true, paySupportContext = null),
-    )
-
-    data class NoErrorModel(val isFlagEnabled: Boolean, val paySupportContext: PaySupportContext?)
 
     private fun providePayAddressModels(): List<PayAddressModel> {
         val wallet = WalletMetaInfo(userWalletId = USER_WALLET_ID)
@@ -184,7 +171,7 @@ internal class SendFeedbackEmailUseCaseTest {
                 expectedAddress = "support@tangem.com",
             ),
             PayAddressModel(
-                type = FeedbackEmailType.TangemPay.MoneyAccountRequest(wallet, CUSTOMER_ID),
+                type = FeedbackEmailType.TangemPay.MoneyAccountRequest(wallet, CUSTOMER_ID, MoneyAccountCurrency.USD),
                 expectedAddress = "support@tangem.com",
             ),
             PayAddressModel(

@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.model.transformers
 
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.model.recomputeGate
 import com.tangem.utils.transformer.Transformer
 
@@ -16,5 +17,6 @@ internal class SetWindowEndedTransformer(private val liveWindowEventId: String?)
     override fun transform(prevState: PlacePredictionUM): PlacePredictionUM = prevState.copy(
         isWindowEnded = true,
         liveWindowEventId = liveWindowEventId ?: prevState.liveWindowEventId,
+        quote = if (prevState.quote is QuoteUM.Loading) QuoteUM.Empty else prevState.quote,
     ).recomputeGate()
 }

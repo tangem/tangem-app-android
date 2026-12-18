@@ -29,6 +29,11 @@ class TangemPayOnboardingSuccessPageObject(semanticsProvider: SemanticsNodeInter
         useUnmergedTree = true
     }
 
+    val moneyAccountDescription: KNode = child {
+        hasText(getResourceString(CoreResR.string.money_account_main_status_dialog_activating_description))
+        useUnmergedTree = true
+    }
+
     val closeButton: KNode = child {
         hasText(getResourceString(CoreResR.string.common_close))
         hasClickAction()

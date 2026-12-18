@@ -5,6 +5,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.extensions.remove
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.amountScreen.models.AmountState
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.list.RoundedListWithDividersItemData
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference
@@ -25,7 +26,6 @@ import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.model.common.RewardInfo
 import com.tangem.domain.staking.model.common.RewardType
 import com.tangem.domain.staking.model.stakekit.Yield
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.features.staking.impl.fixtures.p2pIntegration

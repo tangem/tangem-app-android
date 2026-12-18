@@ -18,6 +18,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.tangempay.details.impl.R
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun TangemPayAddedToGoogleWalletStatus(modifier: Modifier = Modifier) {
@@ -31,7 +32,7 @@ internal fun TangemPayAddedToGoogleWalletStatus(modifier: Modifier = Modifier) {
             contentDescription = null,
         )
         Text(
-            text = stringResourceSafe(R.string.tangempay_card_details_added_to_google_wallet_text),
+            text = stringResourceSafe(CoreResR.string.tangempay_card_details_added_to_google_wallet_text),
             style = TangemTheme.typography3.caption.medium,
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,

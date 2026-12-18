@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.utils.parseBigDecimal
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.PolymarketServerClock
@@ -37,7 +38,6 @@ import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLin
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
-import com.tangem.features.polymarket.impl.placeprediction.entity.AmountFractionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPrediction
@@ -51,7 +51,6 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.isMarketClosed
 import com.tangem.features.polymarket.impl.placeprediction.entity.isQuotable
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAddFundsAvailabilityTransformer
-import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAmountFractionTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAmountTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetAwaitingFundsTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetBalanceTransformer
@@ -123,6 +122,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     refreshPredictionDepositRequisitesInteractor: RefreshPredictionDepositRequisitesInteractor,
     receiveSheetFactory: PolymarketReceiveSheetFactory,
     private val walletLinkRetry: PolymarketWalletLinkRetry,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) {
 
     private val quoteJobHolder = JobHolder()
@@ -189,6 +189,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         }
         observeAccountStatus()
         observeFundingWindow()
+        observeBalanceHiding()
         loadTradingAllowance()
         if (windowEndMillis != null) watchWindowEnd()
     }
@@ -233,11 +234,6 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             roundingMode = RoundingMode.DOWN,
         )
         uiState.update(SetAmountTransformer(value = value, isAmountFromFraction = true))
-    }
-
-    fun onFractionClick(fraction: AmountFractionUM) {
-        uiState.update(SetAmountFractionTransformer(fraction = fraction))
-        restartQuoteLoop(withDebounce = false, isUserAction = true)
     }
 
     fun applySlippage(percent: BigDecimal) {
@@ -358,9 +354,19 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             .launchIn(scope)
     }
 
+    private fun observeBalanceHiding() {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(scope)
+    }
+
     private fun observeFundingWindow() {
-        predictionFundingWindow.isOpen(userWalletId = params.userWalletId)
-            .onEach { isOpen -> uiState.update(SetAwaitingFundsTransformer(isAwaitingFunds = isOpen)) }
+        if (params.side != PredictionOrderSide.BUY) return
+
+        predictionFundingWindow.isAwaitingFunds(userWalletId = params.userWalletId)
+            .onEach { isAwaitingFunds ->
+                uiState.update(SetAwaitingFundsTransformer(isAwaitingFunds = isAwaitingFunds))
+            }
             .flowOn(dispatchers.default)
             .launchIn(scope)
     }

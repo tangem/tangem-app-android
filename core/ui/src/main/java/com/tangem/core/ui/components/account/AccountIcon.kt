@@ -31,9 +31,10 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.assets.il_account_gacha
-import com.tangem.core.ui.res.generated.assets.il_account_magic_ball
+import com.tangem.core.ui.res.generated.assets.il_account_predictions
 import com.tangem.core.ui.res.generated.assets.il_account_safe
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.domain.models.account.MoneyAccountCurrency
 
 enum class AccountIconSize {
     Default,
@@ -88,7 +89,9 @@ fun AccountResIcon(imageVector: ImageVector, color: Color, size: AccountIconSize
     )
 }
 
-/** Draws an `il_account_*` illustration so its glyph matches the plain icons of the same [size]. */
+/**
+ * Draws an `il_account_*` illustration in its own colours, so its glyph matches the plain icons of the same [size].
+ */
 @Composable
 private fun AccountIllustrationIcon(
     imageVector: ImageVector,
@@ -98,7 +101,7 @@ private fun AccountIllustrationIcon(
 ) {
     AccountGlyphIcon(
         imageVector = imageVector,
-        glyphTint = TangemTheme.colors3.text.staticDark.primary.copy(alpha = ACCOUNT_GLYPH_ALPHA),
+        glyphTint = Color.Unspecified,
         color = color,
         size = size,
         isIllustration = true,
@@ -262,6 +265,24 @@ fun CollectiblesAccountResIcon(size: AccountIconSize, modifier: Modifier = Modif
 }
 
 @Composable
+fun MoneyAccountIcon(currency: MoneyAccountCurrency, size: AccountIconSize, modifier: Modifier = Modifier) {
+    when (currency) {
+        MoneyAccountCurrency.USD -> MoneyAccountResIcon(
+            color = MoneyAccountUsdColor,
+            size = size,
+            modifier = modifier,
+        )
+        MoneyAccountCurrency.EUR -> AccountFlagIcon(
+            resId = R.drawable.img_flag_eu_40,
+            size = size,
+            modifier = modifier,
+        )
+    }
+}
+
+private val MoneyAccountUsdColor = Color(color = 0xFF15865B)
+
+@Composable
 fun MoneyAccountResIcon(color: Color, size: AccountIconSize, modifier: Modifier = Modifier) {
     AccountIllustrationIcon(
         imageVector = Icons.il_account_safe,
@@ -271,11 +292,24 @@ fun MoneyAccountResIcon(color: Color, size: AccountIconSize, modifier: Modifier 
     )
 }
 
+@Composable
+private fun AccountFlagIcon(@DrawableRes resId: Int, size: AccountIconSize, modifier: Modifier = Modifier) {
+    val boxSize by animateDpAsState(
+        targetValue = size.toBoxSize(),
+        animationSpec = animation(),
+    )
+    Image(
+        painter = painterResource(id = resId),
+        contentDescription = null,
+        modifier = modifier.size(boxSize),
+    )
+}
+
 /** Art of the Prediction account, shared by the account icon and the feed block, so both change together. */
 object PredictionAccountIcon {
 
     val imageVector: ImageVector
-        get() = Icons.il_account_magic_ball
+        get() = Icons.il_account_predictions
     val color: Color
         @Composable get() = TangemTheme.colors3.bg.accent.violet
 }

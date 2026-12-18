@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -35,12 +36,17 @@ import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPo
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Pnl
 
 @Composable
-internal fun PolymarketPositionMetrics(state: Metrics, onPnlClick: (Pnl) -> Unit, modifier: Modifier = Modifier) {
+internal fun PolymarketPositionMetrics(
+    state: Metrics,
+    isBalanceHidden: Boolean,
+    onPnlClick: (Pnl) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val metrics = listOf(
-        R.string.prediction_positions_quantity to state.quantity,
+        R.string.prediction_positions_quantity to state.quantity.orMaskWithStars(isBalanceHidden),
         R.string.prediction_positions_price_changes to state.priceChanges,
-        R.string.prediction_positions_unrealized_pnl to state.unrealizedPnl.value,
-        R.string.prediction_positions_realized_pnl to state.realizedPnl,
+        R.string.prediction_positions_unrealized_pnl to state.unrealizedPnl.value.orMaskWithStars(isBalanceHidden),
+        R.string.prediction_positions_realized_pnl to state.realizedPnl.orMaskWithStars(isBalanceHidden),
     )
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = if (maxWidth / LocalDensity.current.fontScale < 300.dp) 1 else 2

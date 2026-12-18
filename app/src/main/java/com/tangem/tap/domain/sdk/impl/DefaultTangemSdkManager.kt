@@ -24,13 +24,16 @@ import com.tangem.core.res.getStringSafe
 import com.tangem.crypto.bip39.DefaultMnemonic
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
+import com.tangem.data.wallets.cold.UserWalletIdPreflightReadFilter
 import com.tangem.domain.card.common.TwinCardNumber
 import com.tangem.domain.card.common.TwinsHelper
+import com.tangem.domain.card.common.tangempay.TangemPayUtilities
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.scan.CardDTO
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.ColdWalletRegistrationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tangempay.WithdrawalSignatureResult
 import com.tangem.domain.tangempay.model.*
@@ -48,6 +51,7 @@ import com.tangem.sdk.api.CreateProductWalletTaskResponse
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.sdk.api.analytics.TangemSdkErrorEvent
 import com.tangem.tap.common.analytics.paramsInterceptor.CardContextInterceptor
+import com.tangem.sdk.api.analytics.CardSdkAnalyticsSession
 import com.tangem.tap.domain.tasks.product.*
 import com.tangem.tap.domain.tasks.tangempay.*
 import com.tangem.tap.domain.twins.CreateFirstTwinWalletTask
@@ -62,13 +66,14 @@ import com.tangem.wallet.R
 import dagger.Lazy
 import kotlinx.coroutines.*
 import kotlin.coroutines.resume
+import com.tangem.core.res.R as CoreResR
 
 @Suppress("TooManyFunctions", "LargeClass", "LongParameterList")
 internal class DefaultTangemSdkManager(
     private val cardSdkConfigRepository: CardSdkConfigRepository,
     private val resources: Resources,
     private val tangemPayChallengeTask: TangemPayGenerateAddressAndSignChallengeTask,
-    private val tangemPayMoneyAccountTask: TangemPayGenerateMoneyAccountAddressTask,
+    private val tangemPayMoneyAccountTaskFactory: TangemPayGenerateMoneyAccountAddressTask.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val analyticsErrorHandler: AnalyticsErrorHandler,
     private val cardContextInterceptorFactory: CardContextInterceptor.Factory,
@@ -77,6 +82,7 @@ internal class DefaultTangemSdkManager(
     // Lazy breaks a DI cycle: the launcher -> hot wallet accessor -> LegacySettingsRepository ->
     // TangemSdkManager. It's only needed when a scan actually runs.
     private val walletRegistrationLauncher: Lazy<WalletRegistrationLauncher>,
+    private val cardSdkAnalyticsSession: CardSdkAnalyticsSession,
 ) : TangemSdkManager {
 
     private val tangemSdk: TangemSdk
@@ -148,7 +154,7 @@ internal class DefaultTangemSdkManager(
         shouldCheckIsAlreadyActivated: Boolean,
         source: AnalyticsParam.ScreensSources,
     ): CompletionResult<ScanResponse> {
-        val message = Message(resources.getStringSafe(messageRes ?: R.string.initial_message_scan_header))
+        val message = Message(resources.getStringSafe(messageRes ?: CoreResR.string.initial_message_scan_header))
         return runTaskAsyncReturnOnMain(
             runnable = ScanProductTask(
                 card = null,
@@ -159,6 +165,7 @@ internal class DefaultTangemSdkManager(
             cardId = cardId,
             initialMessage = message,
             coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Scan),
+            analyticsSource = source.asCardSdkEventsSource(),
         ).also { sendAnalytics(result = it, source = source) }
     }
 
@@ -183,9 +190,9 @@ internal class DefaultTangemSdkManager(
             preflightReadFilter = null,
             cardId = scanResponse.card.cardId,
             initialMessage = if (scanResponse.cardTypesResolver.isRing()) {
-                Message(resources.getStringSafe(R.string.initial_message_create_wallet_body_ring))
+                Message(resources.getStringSafe(CoreResR.string.initial_message_create_wallet_body_ring))
             } else {
-                Message(resources.getStringSafe(R.string.initial_message_create_wallet_body))
+                Message(resources.getStringSafe(CoreResR.string.initial_message_create_wallet_body))
             },
             accessCode = null,
             iconScanRes = if (scanResponse.cardTypesResolver.isRing()) R.drawable.img_hand_scan_ring else null,
@@ -238,9 +245,9 @@ internal class DefaultTangemSdkManager(
             preflightReadFilter = null,
             cardId = scanResponse.card.cardId,
             initialMessage = if (scanResponse.cardTypesResolver.isRing()) {
-                Message(resources.getStringSafe(R.string.initial_message_create_wallet_body_ring))
+                Message(resources.getStringSafe(CoreResR.string.initial_message_create_wallet_body_ring))
             } else {
-                Message(resources.getStringSafe(R.string.initial_message_create_wallet_body))
+                Message(resources.getStringSafe(CoreResR.string.initial_message_create_wallet_body))
             },
             accessCode = null,
             iconScanRes = null,
@@ -309,29 +316,36 @@ internal class DefaultTangemSdkManager(
     override suspend fun resetToFactorySettings(
         cardId: String,
         allowsRequestAccessCodeFromRepository: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources?,
     ): CompletionResult<Boolean> {
         return runTaskAsyncReturnOnMain(
             runnable = ResetToFactorySettingsTask(
                 allowsRequestAccessCodeFromRepository = allowsRequestAccessCodeFromRepository,
             ),
             cardId = cardId,
-            initialMessage = Message(resources.getStringSafe(R.string.card_settings_reset_card_to_factory)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.card_settings_reset_card_to_factory)),
             // reset wipes the card — nothing to register
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
+            analyticsSource = analyticsSource,
         )
     }
 
-    override suspend fun resetBackupCard(cardNumber: Int, userWallet: UserWallet.Cold): CompletionResult<Boolean> {
+    override suspend fun resetBackupCard(
+        cardNumber: Int,
+        userWallet: UserWallet.Cold,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<Boolean> {
         return runTaskAsyncReturnOnMain(
             runnable = ResetBackupCardTask(userWallet),
             initialMessage = Message(
                 resources.getStringSafe(
-                    R.string.initial_message_reset_backup_card_header,
+                    CoreResR.string.initial_message_reset_backup_card_header,
                     cardNumber.toString(),
                 ),
             ),
             // reset wipes the card — nothing to register
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
+            analyticsSource = analyticsSource,
         )
     }
 
@@ -345,42 +359,56 @@ internal class DefaultTangemSdkManager(
         return userCodeRepository.clear()
     }
 
-    override suspend fun setPasscode(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setPasscode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return runTaskAsyncReturnOnMain(
             runnable = SetUserCodeCommand.changePasscode(null),
             cardId = cardId,
-            initialMessage = Message(resources.getStringSafe(R.string.initial_message_change_passcode_body)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_change_passcode_body)),
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
+            analyticsSource = analyticsSource,
         )
     }
 
-    override suspend fun setAccessCode(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setAccessCode(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return runTaskAsyncReturnOnMain(
             runnable = SetUserCodeCommand.changeAccessCode(null),
             cardId = cardId,
-            initialMessage = Message(resources.getStringSafe(R.string.initial_message_change_access_code_body)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_change_access_code_body)),
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
+            analyticsSource = analyticsSource,
         )
     }
 
-    override suspend fun setLongTap(cardId: String?): CompletionResult<SuccessResponse> {
+    override suspend fun setLongTap(
+        cardId: String?,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): CompletionResult<SuccessResponse> {
         return runTaskAsyncReturnOnMain(
             runnable = SetUserCodeCommand.resetUserCodes(),
             cardId = cardId,
-            initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_tap_header)),
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
+            analyticsSource = analyticsSource,
         )
     }
 
     override suspend fun setAccessCodeRecoveryEnabled(
         cardId: String?,
         enabled: Boolean,
+        analyticsSource: AnalyticsParam.ScreensSources?,
     ): CompletionResult<SuccessResponse> {
         return runTaskAsyncReturnOnMain(
             runnable = SetUserCodeRecoveryAllowedTask(enabled),
             cardId = cardId,
-            initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_tap_header)),
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
+            analyticsSource = analyticsSource,
         )
     }
 
@@ -391,7 +419,7 @@ internal class DefaultTangemSdkManager(
         return runTaskAsyncReturnOnMain(
             runnable = ScanTask(allowRequestAccessCodeFromRepository),
             cardId = cardId,
-            initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_tap_header)),
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
             .map { CardDTO(it) }
@@ -429,6 +457,7 @@ internal class DefaultTangemSdkManager(
         accessCode: String?,
         @DrawableRes iconScanRes: Int?,
         coldWalletRegistration: ColdWalletRegistrationMode,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
     ): CompletionResult<T> = coroutineScope {
         val actualRunnable = when (coldWalletRegistration) {
             is ColdWalletRegistrationMode.Enabled -> wrapWithColdRegistration(runnable, coldWalletRegistration)
@@ -443,9 +472,10 @@ internal class DefaultTangemSdkManager(
                     accessCode = accessCode,
                     preflightReadFilter = preflightReadFilter,
                     iconScanRes = iconScanRes,
-                ) { result ->
-                    if (continuation.isActive) continuation.resume(result)
-                }
+                    callback = cardSdkAnalyticsSession.wrap(analyticsSource) { result ->
+                        if (continuation.isActive) continuation.resume(result)
+                    },
+                )
             }
         }
     }
@@ -456,6 +486,7 @@ internal class DefaultTangemSdkManager(
         initialMessage: Message? = null,
         preflightReadFilter: PreflightReadFilter? = null,
         coldWalletRegistration: ColdWalletRegistrationMode,
+        analyticsSource: AnalyticsParam.ScreensSources? = null,
     ): CompletionResult<T> {
         val result = startSessionAsync(
             runnable = runnable,
@@ -465,6 +496,7 @@ internal class DefaultTangemSdkManager(
             accessCode = null,
             iconScanRes = null,
             coldWalletRegistration = coldWalletRegistration,
+            analyticsSource = analyticsSource,
         )
         return withContext(Dispatchers.Main) { result }
     }
@@ -502,6 +534,7 @@ internal class DefaultTangemSdkManager(
             source = registration.source,
             shouldForceRegistration = registration.shouldForce,
             cardContext = registration.cardContext,
+            outcome = registration.outcome,
         )
     }
 
@@ -547,10 +580,10 @@ internal class DefaultTangemSdkManager(
             firstCardId = firstCardId,
             issuerKeys = issuerKeys,
             messages = CreateSecondTwinWalletTask.Messages(
-                preparing = Message(resources.getStringSafe(R.string.twins_recreate_title_preparing)),
-                creatingWallet = Message(resources.getStringSafe(R.string.twins_recreate_title_creating_wallet)),
+                preparing = Message(resources.getStringSafe(CoreResR.string.twins_recreate_title_preparing)),
+                creatingWallet = Message(resources.getStringSafe(CoreResR.string.twins_recreate_title_creating_wallet)),
                 wrongTwinCard = getWrongTwinCardMessage(secondCardNumber),
-                incompatibleTwinCard = resources.getStringSafe(R.string.twin_error_wrong_twin),
+                incompatibleTwinCard = resources.getStringSafe(CoreResR.string.twin_error_wrong_twin),
             ),
         )
         return withTwinCardIdDisplayFormat {
@@ -610,11 +643,11 @@ internal class DefaultTangemSdkManager(
     }
 
     private fun createTwinTapMessage(twinCardNumber: TwinCardNumber): Message {
-        return Message(resources.getStringSafe(R.string.twins_recreate_title_format, twinCardNumber.number))
+        return Message(resources.getStringSafe(CoreResR.string.twins_recreate_title_format, twinCardNumber.number))
     }
 
     private fun getWrongTwinCardMessage(requiredTwinCardNumber: TwinCardNumber): String {
-        return resources.getStringSafe(R.string.twin_error_same_card, requiredTwinCardNumber.number)
+        return resources.getStringSafe(CoreResR.string.twin_error_same_card, requiredTwinCardNumber.number)
     }
 
     // endregion
@@ -627,7 +660,7 @@ internal class DefaultTangemSdkManager(
         val result = runTaskAsyncReturnOnMain(
             runnable = tangemPayChallengeTask,
             cardId = null,
-            initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_tap_header)),
             preflightReadFilter = preflightReadFilter,
             // Tangem Pay — not a cold wallet registration target
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
@@ -639,13 +672,41 @@ internal class DefaultTangemSdkManager(
         }
     }
 
+    override suspend fun deriveWalletKeysAndProduceTangemPayData(
+        userWallet: UserWallet.Cold,
+        derivations: Map<ByteArrayKey, List<DerivationPath>>,
+        isTangemPayRequired: Boolean,
+    ): Either<Throwable, WalletKeysAndTangemPayData> {
+        val registration = CompletableDeferred<ColdWalletRegistrationOutcome>()
+        val result = runTaskAsyncReturnOnMain(
+            runnable = DeriveWalletKeysAndTangemPayTask(
+                scanResponse = userWallet.scanResponse,
+                derivations = derivations,
+                tangemPayTask = tangemPayChallengeTask.takeIf { isTangemPayRequired },
+            ),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_tap_header)),
+            preflightReadFilter = UserWalletIdPreflightReadFilter(userWallet),
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Derivation, outcome = registration),
+        )
+
+        return when (result) {
+            is CompletionResult.Failure<*> -> result.error.left()
+            is CompletionResult.Success<DeriveWalletKeysAndTangemPayTask.Result> -> WalletKeysAndTangemPayData(
+                walletDerivedKeys = result.data.walletDerivedKeys,
+                tangemPay = result.data.tangemPay,
+                registration = registration.await(),
+            ).right()
+        }
+    }
+
     override suspend fun tangemPayProduceMoneyAccountData(
+        derivationPath: DerivationPath,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, MoneyAccountActivationData> {
         val result = runTaskAsyncReturnOnMain(
-            runnable = tangemPayMoneyAccountTask,
+            runnable = tangemPayMoneyAccountTaskFactory.create(moneyAccountDerivationPath = derivationPath),
             cardId = null,
-            initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+            initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_tap_header)),
             preflightReadFilter = preflightReadFilter,
             // Tangem Pay — not a cold wallet registration target
             coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
@@ -661,11 +722,23 @@ internal class DefaultTangemSdkManager(
         hash: String,
         preflightReadFilter: PreflightReadFilter,
     ): Either<Throwable, WithdrawalSignatureResult> {
+        return signTangemPayHash(
+            hash = hash,
+            derivationPath = TangemPayUtilities.customDerivationPath,
+            preflightReadFilter = preflightReadFilter,
+        )
+    }
+
+    override suspend fun signTangemPayHash(
+        hash: String,
+        derivationPath: DerivationPath,
+        preflightReadFilter: PreflightReadFilter,
+    ): Either<Throwable, WithdrawalSignatureResult> {
         return coroutineScope {
             val result = runTaskAsyncReturnOnMain(
-                runnable = TangemPaySignWithdrawalHashTask(hash = hash.hexToBytes()),
+                runnable = TangemPaySignHashTask(hash = hash.hexToBytes(), derivationPath = derivationPath),
                 cardId = null,
-                initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
+                initialMessage = Message(resources.getStringSafe(CoreResR.string.initial_message_tap_header)),
                 preflightReadFilter = preflightReadFilter,
                 // Tangem Pay — not a cold wallet registration target
                 coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
@@ -692,3 +765,6 @@ internal class DefaultTangemSdkManager(
         val TWIN_CARD_ID_DISPLAY_FORMAT = CardIdDisplayFormat.LastLuhn(numbers = 4)
     }
 }
+
+private fun AnalyticsParam.ScreensSources.asCardSdkEventsSource(): AnalyticsParam.ScreensSources? =
+    takeIf { it == AnalyticsParam.ScreensSources.CardSettings }

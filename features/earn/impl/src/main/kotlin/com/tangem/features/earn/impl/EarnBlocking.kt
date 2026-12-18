@@ -1,6 +1,7 @@
 package com.tangem.features.earn.impl
 
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.features.earn.product.api.product.EarnActionItem

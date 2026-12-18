@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tangem.common.ui.account.AccountIcon
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButtonIconStart
 import com.tangem.core.ui.components.SpacerH12
 import com.tangem.core.ui.components.SpacerW12
@@ -44,8 +45,8 @@ import com.tangem.core.ui.test.ReferralProgramScreenTestTags
 import com.tangem.feature.referral.domain.models.ExpectedAward
 import com.tangem.feature.referral.domain.models.ExpectedAwards
 import com.tangem.feature.referral.models.ReferralStateHolder
-import com.tangem.feature.referral.presentation.R
 import kotlinx.coroutines.launch
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 @Composable
@@ -361,7 +362,7 @@ private fun AdditionalButtons(
     ) {
         PrimaryButtonIconStart(
             text = stringResourceSafe(id = R.string.common_copy),
-            iconResId = R.drawable.ic_copy_24,
+            iconResId = CoreUiR.drawable.ic_copy_24,
             onClick = {
                 onCopyClick.invoke()
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -370,7 +371,7 @@ private fun AdditionalButtons(
                 coroutineScope.launch {
                     tangemTopSnackbarHostState.showSnackbar(
                         SnackbarMessage(
-                            startIconId = R.drawable.ic_check_24,
+                            startIconId = CoreUiR.drawable.ic_check_24,
                             message = resourceReference(R.string.referral_promo_code_copied),
                         ),
                     )
@@ -382,7 +383,7 @@ private fun AdditionalButtons(
         val context = LocalContext.current
         PrimaryButtonIconStart(
             text = stringResourceSafe(id = R.string.common_share),
-            iconResId = R.drawable.ic_share_24,
+            iconResId = CoreUiR.drawable.ic_share_24,
             onClick = {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                 onShareClick(context.getString(R.string.referral_share_link, shareLink))

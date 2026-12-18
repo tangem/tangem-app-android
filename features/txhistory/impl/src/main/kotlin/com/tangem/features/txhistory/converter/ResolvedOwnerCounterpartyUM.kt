@@ -4,11 +4,11 @@ import androidx.annotation.StringRes
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.addressbook.model.portfolioIcon
 import com.tangem.features.txhistory.entity.TxHistoryDetailsUM
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.ResolvedOwner
 
 /** The "From …" label of the counterparty card when the transfer came in from this owner. */
@@ -34,7 +34,7 @@ internal fun ResolvedOwner.toCounterpartyUM(label: TextReference, onCopyClick: (
             is ResolvedOwner.OwnAccount -> TxHistoryDetailsUM.CounterpartyTitle.Name(account.accountName.toUM().value)
             is ResolvedOwner.OwnPaymentAccount ->
                 TxHistoryDetailsUM.CounterpartyTitle.Name(account.accountName.toUM().value)
-            is ResolvedOwner.OwnMoneyAccount -> TxHistoryDetailsUM.CounterpartyTitle.Name(moneyAccountOwnerName)
+            is ResolvedOwner.OwnMoneyAccount -> TxHistoryDetailsUM.CounterpartyTitle.Name(account.ownerName)
             is ResolvedOwner.OwnWallet -> TxHistoryDetailsUM.CounterpartyTitle.Name(stringReference(walletInfo.name))
             is ResolvedOwner.SavedContact ->
                 TxHistoryDetailsUM.CounterpartyTitle.Name(stringReference(contact.name.value))
@@ -47,8 +47,8 @@ internal fun ResolvedOwner.toCounterpartyUM(label: TextReference, onCopyClick: (
             )
             is ResolvedOwner.OwnPaymentAccount -> TxHistoryDetailsUM.CounterpartyAvatar.PaymentAccount
             is ResolvedOwner.OwnMoneyAccount -> TxHistoryDetailsUM.CounterpartyAvatar.Account(
-                name = moneyAccountOwnerName,
-                icon = AccountIconUM.Money,
+                name = account.ownerName,
+                icon = AccountIconUM.Money(account.currency),
             )
             is ResolvedOwner.OwnWallet -> TxHistoryDetailsUM.CounterpartyAvatar.Wallet(
                 deviceIconUM = walletInfo.deviceIconUM,

@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.navigation
 
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Route
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
@@ -22,11 +23,21 @@ internal sealed interface PolymarketRoute : Route {
     /** The prerequisite for the gate: a known wallet. */
     data object Entry : PolymarketRoute
 
+    /** The entry gate, in whichever way the feature was opened. */
+    sealed interface Gate : PolymarketRoute
+
+    /**
+     * The entry gate's Welcome shown before any wallet is chosen — the wallet is picked from it.
+     *
+     * @property source reported as the `Source` of the screen-opened event
+     */
+    data class Welcome(val source: AnalyticsParam.ScreensSources) : Gate
+
     /**
      * Entry gate for [userWalletId] — the wallet [Entry] settled, which may differ from the one the feature was
      * opened with.
      */
-    data class Onboarding(val userWalletId: UserWalletId) : PolymarketRoute
+    data class Onboarding(val userWalletId: UserWalletId) : Gate
 
     /**
      * Discovery feed — reached once [Onboarding] resolves the entry decision.
@@ -86,7 +97,8 @@ internal sealed interface PolymarketRoute : Route {
         val categoryLabel: String? = null,
         val kind: PolymarketEventKind? = null,
         val isCryptoUpDown: Boolean = false,
-        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = eventId),
         val isAnalyticsOpenedReported: Boolean = false,
     ) : PolymarketRoute
 
@@ -97,7 +109,8 @@ internal sealed interface PolymarketRoute : Route {
      * producer of that answer, and the flow reads it itself before it lets an order be placed.
      *
      * @property market the market as the opening screen has loaded it; the flow then requests no event. A match
-     *  hands over the markets of its child events only, which cannot be read by [eventId]
+     *  hands over its loaded markets directly because child events and sport-specific markets (e.g. NFL spreads
+     *  and totals) are absent from `GET /events/{id}`
      */
     data class PlacePrediction(
         val userWalletId: UserWalletId,
@@ -106,8 +119,9 @@ internal sealed interface PolymarketRoute : Route {
         val assetId: String,
         val market: PolymarketMarket? = null,
         val outcomePresentation: PolymarketOutcomePresentation? = null,
-        val orderOrigin: PredictionsAnalytics.OrderOrigin =
-            PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category.None),
+        val orderOrigin: PredictionsAnalytics.Origin =
+            PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = eventId),
     ) : Trade
 
     /**
@@ -117,6 +131,8 @@ internal sealed interface PolymarketRoute : Route {
      *  has none and cannot be quoted, so such a row must not build this route
      * @property closesAtMillis end of the position's crypto Up/Down window, when the screen that opens the sale
      *  has read it: the sale then has its deadline before it asks for the first price
+     * @property shouldReturnToMainOnFullClose whether closing the entire position should pop to [Main] instead of
+     *  returning to the caller (used by [PositionDetails], which no longer has a position to show)
      */
     data class ClosePosition(
         val userWalletId: UserWalletId,
@@ -124,7 +140,9 @@ internal sealed interface PolymarketRoute : Route {
         val marketId: String,
         val closesAtMillis: Long? = null,
         val outcomePresentation: PolymarketOutcomePresentation? = null,
-        val orderOrigin: PredictionsAnalytics.OrderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+        val orderOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.PositionDetails,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties.Empty,
+        val shouldReturnToMainOnFullClose: Boolean = false,
     ) : Trade
 
     /**

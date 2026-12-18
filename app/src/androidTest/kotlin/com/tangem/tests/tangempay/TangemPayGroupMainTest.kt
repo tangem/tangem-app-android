@@ -35,10 +35,12 @@ class TangemPayGroupMainTest : BaseTestCase() {
 
     private val cardsTitle = getResourceString(CoreResR.string.tangempay_main_name)
     private val moneyAccountName = getResourceString(CoreResR.string.money_account_main_name)
+    private val eurAccountName = getResourceString(CoreResR.string.money_account_eur_main_name)
     private val achSubtitle = getResourceString(CoreResR.string.money_account_main_status_active_v2)
     private val yieldModeDisabledSubtitle =
         getResourceString(CoreResR.string.money_account_main_status_yield_mode_disabled)
-    private val twoAccountsLabel = getQuantityString(CoreResR.plurals.tangempay_main_group_subtitle, 2, 2)
+    private val threeAccountsLabel = getQuantityString(CoreResR.plurals.tangempay_main_group_subtitle, 3, 3)
+    private val cardAndEurAccountsLabel = getQuantityString(CoreResR.plurals.tangempay_main_group_subtitle, 2, 2)
     private val twoCardsSubtitle = getQuantityString(CoreResR.plurals.tangempay_cards_count, 2, 2)
     private val cardBalance = "$10.00"
     private val moneyAccountBalance = "$25.00"
@@ -57,7 +59,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountActiveState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Assert card row shows '$cardsTitle', '$SINGLE_CARD_TILE_SUBTITLE' and '$cardBalance'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
                     onTangemPayGroup {
@@ -92,7 +94,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountActiveState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Assert card row title is '$cardsTitle'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) { onTangemPayGroup { cardRowWithText(cardsTitle).assertIsDisplayed() } }
             }
@@ -114,7 +116,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountActiveTwoCardsState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Assert card row subtitle is '$twoCardsSubtitle'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
                     onTangemPayGroup { cardRowWithText(twoCardsSubtitle).assertIsDisplayed() }
@@ -128,7 +130,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
     }
 
     @AllureId("14109")
-    @DisplayName("Pay group: the collapsed group shows Pay, 2 accounts and the sum of both rows in USD")
+    @DisplayName("Pay group: the collapsed group shows Pay, 3 accounts and the sum of the balances in USD")
     @Test
     fun collapsedGroupShowsTitleAccountsCountAndTotalTest() {
         setupHooks().run {
@@ -139,7 +141,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountActiveState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Assert card row amount is '$cardBalance'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
                     onTangemPayGroup { cardRowWithText(cardBalance).assertIsDisplayed() }
@@ -152,9 +154,9 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 }
             }
             step("Collapse 'Pay' group") { collapseTangemPayGroup() }
-            step("Assert 'Pay' group header shows '$twoAccountsLabel', '$groupBalance' and '$currency'") {
+            step("Assert 'Pay' group header shows '$threeAccountsLabel', '$groupBalance' and '$currency'") {
                 onTangemPayGroup {
-                    headerWithText(twoAccountsLabel).assertIsDisplayed()
+                    headerWithText(threeAccountsLabel).assertIsDisplayed()
                     headerWithText(groupBalance).assertIsDisplayed()
                     headerWithText(currency).assertIsDisplayed()
                 }
@@ -180,7 +182,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountNotStartedState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Scroll to '$moneyAccountName' row") { onTangemPayGroup { scrollToMoneyAccountRow() } }
             step("Assert '$moneyAccountName' row shows '$achSubtitle'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
@@ -211,7 +213,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountActiveState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Assert card row shows '$cardBalance' with '$currency'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT) {
                     onTangemPayGroup {
@@ -233,9 +235,9 @@ class TangemPayGroupMainTest : BaseTestCase() {
     }
 
     @AllureId("14116")
-    @DisplayName("Pay group: with the card only there is no group and the card is a separate row")
+    @DisplayName("Pay group: with the card only the card row is grouped with the EUR account row")
     @Test
-    fun cardOnlyShowsCardRowWithoutGroupTest() {
+    fun cardOnlyGroupsCardRowWithEurAccountRowTest() {
         setupHooks().run {
             step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {
                 setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, eligibilityState)
@@ -244,6 +246,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountUnavailableState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
+            step("Expand 'Pay' group") { expandTangemPayGroup(cardAndEurAccountsLabel) }
             step("Assert card row shows '$cardsTitle' and '$SINGLE_CARD_TILE_SUBTITLE'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
                     onTangemPayGroup {
@@ -252,7 +255,9 @@ class TangemPayGroupMainTest : BaseTestCase() {
                     }
                 }
             }
-            step("Assert 'Pay' group is not displayed") { assertTangemPayGroupNeverShown() }
+            step("Assert '$eurAccountName' row is displayed") {
+                flakySafely(WAIT_UNTIL_TIMEOUT) { onTangemPayGroup { eurAccountRow.assertIsDisplayed() } }
+            }
             step("Assert '$moneyAccountName' row is not displayed") { assertMoneyAccountRowNeverShown() }
         }
     }
@@ -295,11 +300,11 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountActiveState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Expand 'Pay' group") { expandTangemPayGroup(twoAccountsLabel) }
+            step("Expand 'Pay' group") { expandTangemPayGroup(threeAccountsLabel) }
             step("Collapse 'Pay' group") { collapseTangemPayGroup() }
             step("Leave 'Main' screen through 'Details' and return") { leaveMainThroughDetailsAndReturn() }
-            step("Assert 'Pay' group header with '$twoAccountsLabel' is displayed") {
-                waitForTangemPayGroupHeader(twoAccountsLabel)
+            step("Assert 'Pay' group header with '$threeAccountsLabel' is displayed") {
+                waitForTangemPayGroupHeader(threeAccountsLabel)
             }
             step("Assert card row and '$moneyAccountName' row are not displayed") {
                 onTangemPayGroup {
@@ -328,6 +333,7 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(cardIssueScenario, twoCardsState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
+            step("Expand 'Pay' group") { expandTangemPayGroup(cardAndEurAccountsLabel) }
             step("Assert card row subtitle is '$twoCardsSubtitle'") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
                     onTangemPayGroup { cardRowWithText(twoCardsSubtitle).assertIsDisplayed() }
@@ -337,9 +343,9 @@ class TangemPayGroupMainTest : BaseTestCase() {
     }
 
     @AllureId("14125")
-    @DisplayName("Pay group: the collapsed group with a not-started USD account reads 2 accounts")
+    @DisplayName("Pay group: the collapsed group with not-started USD and EUR accounts reads 3 accounts")
     @Test
-    fun collapsedGroupWithNotStartedUsdAccountShowsTwoAccountsTest() {
+    fun collapsedGroupWithNotStartedUsdAccountShowsThreeAccountsTest() {
         setupHooks().run {
             step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {
                 setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, eligibilityState)
@@ -348,8 +354,8 @@ class TangemPayGroupMainTest : BaseTestCase() {
                 setWireMockScenarioState(moneyAccountScenario, accountNotStartedState)
             }
             step("Open 'Main' screen of the wallet with Tangem Pay") { openMainWithMoneyAccountWallet() }
-            step("Assert collapsed 'Pay' group header reads '$twoAccountsLabel'") {
-                waitForTangemPayGroupHeader(twoAccountsLabel)
+            step("Assert collapsed 'Pay' group header reads '$threeAccountsLabel'") {
+                waitForTangemPayGroupHeader(threeAccountsLabel)
             }
             step("Assert card row and '$moneyAccountName' row are not displayed") {
                 onTangemPayGroup {

@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -52,6 +52,7 @@ internal fun PolymarketQuickOrderAmount(
             selected = state.order.amountValue.toBigDecimalOrNull() ?: BigDecimal.ZERO,
             position = order.position,
             proceeds = order.proceeds,
+            isBalanceHidden = state.order.isBalanceHidden,
             isEnabled = isAdjustable,
             isCalculatorDivided = true,
             onAmountChange = intents::onAmountChange,

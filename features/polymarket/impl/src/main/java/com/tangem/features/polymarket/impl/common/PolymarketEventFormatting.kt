@@ -14,7 +14,7 @@ import java.util.Locale
 
 internal object PolymarketEventFormatting {
     private const val EASTERN_TIME_ZONE = "America/New_York"
-    private const val RESOLUTION_DATE_PATTERN = "MMM d, yyyy, h:mm a"
+    private const val DATE_PATTERN = "MMM d, yyyy, h:mm a"
 
     fun transformChange24h(volume: BigDecimal?, volume24h: BigDecimal?): PriceChangeState {
         val ratio = computeChange24hRatio(volume = volume, volume24h = volume24h) ?: return PriceChangeState.Unknown
@@ -34,11 +34,20 @@ internal object PolymarketEventFormatting {
         val formatted = DateTimeFormatter
             // Deliberately English regardless of the device locale: the whole string is a US-style
             // timestamp with an "ET" suffix, exactly as polymarket.com states it.
-            .ofPattern(RESOLUTION_DATE_PATTERN, Locale.ENGLISH)
+            .ofPattern(DATE_PATTERN, Locale.ENGLISH)
             .withZone(ZoneId.of(EASTERN_TIME_ZONE))
             .format(instant)
         return "$formatted ET"
     }
+
+    /**
+     * Renders an event instant in the device time zone without a zone suffix
+     * (e.g. "Dec 10, 2026, 3:00 AM").
+     */
+    fun formatLocalDate(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String = DateTimeFormatter
+        .ofPattern(DATE_PATTERN, Locale.ENGLISH)
+        .withZone(zone)
+        .format(instant)
 
     /**
      * Growth ratio of the total traded volume over the last 24 hours, derived from the two

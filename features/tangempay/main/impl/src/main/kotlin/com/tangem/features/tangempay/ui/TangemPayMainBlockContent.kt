@@ -30,11 +30,12 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cloud_exclamation_20
-import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.tangempay.main.impl.R
 import com.tangem.utils.StringsSigns.DASH_SIGN
+import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TangemPayMainBlockContent(
@@ -58,20 +59,20 @@ internal fun TangemPayMainBlockContent(
         )
         is TangemPayMainUM.ActionRequired -> TangemPayRow(
             isGroupAppearance = !isGrouped,
-            subtitle = resourceReference(R.string.tangempay_action_required_title),
+            subtitle = resourceReference(CoreResR.string.tangempay_action_required_title),
             subtitleColor = TangemTheme.colors3.text.status.warning,
             modifier = rowModifier,
             onClick = state.onClick,
         )
         is TangemPayMainUM.IssuingCard -> TangemPayRow(
             isGroupAppearance = false,
-            subtitle = resourceReference(R.string.money_account_main_status_activating),
+            subtitle = resourceReference(CoreResR.string.money_account_main_status_activating),
             modifier = rowModifier,
             onClick = state.onClick,
         )
         is TangemPayMainUM.FailedToIssue -> TangemPayRow(
             isGroupAppearance = false,
-            subtitle = resourceReference(R.string.tangempay_failed_to_issue_card),
+            subtitle = resourceReference(CoreResR.string.tangempay_failed_to_issue_card),
             modifier = rowModifier,
             showError = true,
             onClick = state.onClick,
@@ -89,12 +90,12 @@ internal fun TangemPayMainBlockContent(
         )
         is TangemPayMainUM.SyncNeeded -> TangemPayUnavailable(
             isPayGroupAppearance = !isGrouped,
-            subtitle = resourceReference(R.string.tangempay_payment_account_sync_needed),
+            subtitle = resourceReference(CoreResR.string.tangempay_payment_account_sync_needed),
             modifier = rowModifier,
         )
         is TangemPayMainUM.ExposedDevice -> TangemPayRow(
             isGroupAppearance = false,
-            subtitle = resourceReference(R.string.tangem_pay_rooted_device_subtitle),
+            subtitle = resourceReference(CoreResR.string.tangem_pay_rooted_device_subtitle),
             modifier = rowModifier,
         )
     }
@@ -174,7 +175,7 @@ private fun TangemPayRow(
         endSlot = if (showError) {
             {
                 Icon(
-                    painter = painterResource(R.drawable.ic_alert_24),
+                    painter = painterResource(CoreUiR.drawable.ic_alert_24),
                     tint = TangemTheme.colors3.icon.status.warning,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
@@ -223,9 +224,8 @@ private fun TangemPayIcon(isPayGroupAppearance: Boolean) {
 @Composable
 private fun TangemPayGroupIcon() {
     TangemAvatar(
-        state = TangemAvatar.UiState.Icon(
-            imageVector = Icons.ic_sign_usd_20,
-            appearance = TangemAvatar.Appearance.Neutral,
+        state = TangemAvatar.UiState.Asset(
+            iconRes = R.drawable.img_tangem_pay_group_40,
             shape = TangemAvatar.Shape.RoundedSquare,
         ),
         size = TangemAvatar.Size.X40,
@@ -249,9 +249,9 @@ private fun TangemPayTitle(isPayGroupAppearance: Boolean) {
 }
 
 private fun tangemPayTitleRes(isPayGroupAppearance: Boolean): Int = if (isPayGroupAppearance) {
-    R.string.tangempay_main_group_title
+    CoreResR.string.tangempay_main_group_title
 } else {
-    R.string.tangempay_main_name
+    CoreResR.string.tangempay_main_name
 }
 
 @Composable
@@ -369,7 +369,10 @@ private class TangemPayMainBlockContentPreviewParameterProvider : CollectionPrev
         TangemPayMainUM.TemporaryUnavailable,
         TangemPayMainUM.ExposedDevice,
         TangemPayMainUM.FailedToIssue(onClick = {}),
-        TangemPayMainUM.UnderReview(subtitle = resourceReference(R.string.tangempay_kyc_in_progress), onClick = {}),
+        TangemPayMainUM.UnderReview(
+            subtitle = resourceReference(CoreResR.string.tangempay_kyc_in_progress),
+            onClick = {},
+        ),
         TangemPayMainUM.ActionRequired(onClick = {}),
         TangemPayMainUM.IssuingCard(onClick = {}),
         TangemPayMainUM.Content(
@@ -382,7 +385,7 @@ private class TangemPayMainBlockContentPreviewParameterProvider : CollectionPrev
             isActionRequired = false,
         ),
         TangemPayMainUM.Content(
-            subtitle = resourceReference(R.string.tangempay_action_required_title),
+            subtitle = resourceReference(CoreResR.string.tangempay_action_required_title),
             isBalanceFlickering = false,
             balance = TextReference.Str("$ 101.56"),
             balanceSubtitle = TextReference.Str("USD"),

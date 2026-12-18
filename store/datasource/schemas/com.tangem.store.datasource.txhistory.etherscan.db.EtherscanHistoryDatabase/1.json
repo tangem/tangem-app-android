@@ -1,0 +1,433 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "994272e365b4024b89d1891c5cb45edd",
+    "entities": [
+      {
+        "tableName": "etherscan_normal_tx",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`chain_id` INTEGER NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `block_number` INTEGER NOT NULL, `transaction_index` INTEGER, `timestamp_seconds` INTEGER NOT NULL, `hash` TEXT NOT NULL, `from_address` TEXT NOT NULL, `to_address` TEXT, `value` TEXT NOT NULL, `contract_address` TEXT, `is_error` TEXT, `tx_receipt_status` TEXT, `confirmations` TEXT NOT NULL, `gas_used` TEXT NOT NULL, `gas_price` TEXT NOT NULL, `l1_fees_paid` TEXT, `fee` TEXT, `input` TEXT NOT NULL, `method_id` TEXT, `function_name` TEXT, PRIMARY KEY(`chain_id`, `address`, `hash`))",
+        "fields": [
+          {
+            "fieldPath": "chainId",
+            "columnName": "chain_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockNumber",
+            "columnName": "block_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transactionIndex",
+            "columnName": "transaction_index",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timestampSeconds",
+            "columnName": "timestamp_seconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hash",
+            "columnName": "hash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromAddress",
+            "columnName": "from_address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toAddress",
+            "columnName": "to_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contractAddress",
+            "columnName": "contract_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isError",
+            "columnName": "is_error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "txReceiptStatus",
+            "columnName": "tx_receipt_status",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "confirmations",
+            "columnName": "confirmations",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gasUsed",
+            "columnName": "gas_used",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gasPrice",
+            "columnName": "gas_price",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "l1FeesPaid",
+            "columnName": "l1_fees_paid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fee",
+            "columnName": "fee",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "input",
+            "columnName": "input",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "methodId",
+            "columnName": "method_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "functionName",
+            "columnName": "function_name",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "chain_id",
+            "address",
+            "hash"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_etherscan_normal_tx_chain_id_address_block_number",
+            "unique": false,
+            "columnNames": [
+              "chain_id",
+              "address",
+              "block_number"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_etherscan_normal_tx_chain_id_address_block_number` ON `${TABLE_NAME}` (`chain_id`, `address`, `block_number`)"
+          }
+        ]
+      },
+      {
+        "tableName": "etherscan_token_tx",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`chain_id` INTEGER NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `block_number` INTEGER NOT NULL, `transaction_index` INTEGER, `timestamp_seconds` INTEGER NOT NULL, `hash` TEXT NOT NULL, `from_address` TEXT NOT NULL, `to_address` TEXT, `contract_address` TEXT, `value` TEXT NOT NULL, `token_name` TEXT, `token_symbol` TEXT, `token_decimal` TEXT, `status_rep` TEXT, `input` TEXT NOT NULL, `method_id` TEXT, `function_name` TEXT, `position` INTEGER NOT NULL, PRIMARY KEY(`chain_id`, `address`, `hash`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "chainId",
+            "columnName": "chain_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockNumber",
+            "columnName": "block_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transactionIndex",
+            "columnName": "transaction_index",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timestampSeconds",
+            "columnName": "timestamp_seconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hash",
+            "columnName": "hash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromAddress",
+            "columnName": "from_address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toAddress",
+            "columnName": "to_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contractAddress",
+            "columnName": "contract_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokenName",
+            "columnName": "token_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tokenSymbol",
+            "columnName": "token_symbol",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tokenDecimal",
+            "columnName": "token_decimal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "statusRep",
+            "columnName": "status_rep",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "input",
+            "columnName": "input",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "methodId",
+            "columnName": "method_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "functionName",
+            "columnName": "function_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "chain_id",
+            "address",
+            "hash",
+            "position"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_etherscan_token_tx_chain_id_address_block_number",
+            "unique": false,
+            "columnNames": [
+              "chain_id",
+              "address",
+              "block_number"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_etherscan_token_tx_chain_id_address_block_number` ON `${TABLE_NAME}` (`chain_id`, `address`, `block_number`)"
+          }
+        ]
+      },
+      {
+        "tableName": "etherscan_internal_tx",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`chain_id` INTEGER NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `block_number` INTEGER NOT NULL, `transaction_index` INTEGER, `timestamp_seconds` INTEGER NOT NULL, `hash` TEXT NOT NULL, `from_address` TEXT NOT NULL, `to_address` TEXT, `value` TEXT NOT NULL, `type` TEXT NOT NULL, `call_type` TEXT, `is_error` TEXT, `trace_id` TEXT, `call_index` TEXT, `position` INTEGER NOT NULL, PRIMARY KEY(`chain_id`, `address`, `hash`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "chainId",
+            "columnName": "chain_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockNumber",
+            "columnName": "block_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transactionIndex",
+            "columnName": "transaction_index",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timestampSeconds",
+            "columnName": "timestamp_seconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hash",
+            "columnName": "hash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromAddress",
+            "columnName": "from_address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "toAddress",
+            "columnName": "to_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callType",
+            "columnName": "call_type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isError",
+            "columnName": "is_error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "traceId",
+            "columnName": "trace_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "callIndex",
+            "columnName": "call_index",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "chain_id",
+            "address",
+            "hash",
+            "position"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_etherscan_internal_tx_chain_id_address_block_number",
+            "unique": false,
+            "columnNames": [
+              "chain_id",
+              "address",
+              "block_number"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_etherscan_internal_tx_chain_id_address_block_number` ON `${TABLE_NAME}` (`chain_id`, `address`, `block_number`)"
+          }
+        ]
+      },
+      {
+        "tableName": "etherscan_load_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`chain_id` INTEGER NOT NULL, `address` TEXT NOT NULL COLLATE NOCASE, `stream` TEXT NOT NULL, `next_end_block` INTEGER, `is_completed` INTEGER NOT NULL, PRIMARY KEY(`chain_id`, `address`, `stream`))",
+        "fields": [
+          {
+            "fieldPath": "chainId",
+            "columnName": "chain_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stream",
+            "columnName": "stream",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextEndBlock",
+            "columnName": "next_end_block",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isCompleted",
+            "columnName": "is_completed",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "chain_id",
+            "address",
+            "stream"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '994272e365b4024b89d1891c5cb45edd')"
+    ]
+  }
+}

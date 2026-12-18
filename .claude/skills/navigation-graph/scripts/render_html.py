@@ -38,6 +38,7 @@ def main():
     mod = block(text, "moduleGraph")
     screens = block(text, "screensGraph")
     smeta = block(text, "screensMeta")
+    teams = block(text, "teams")
 
     groups = cfg["groups"]
     group_colors = {g: groups[g]["color"] for g in groups}
@@ -51,7 +52,7 @@ def main():
         "/*__MODULE_DATA__*/null": cj(mod),
         "/*__SCREENS_DATA__*/null": cj(screens),
         "/*__SCREENS_META__*/null": cj(smeta),
-        "/*__TEAMS__*/[]": cj(cfg["teams"]),
+        "/*__TEAMS__*/[]": cj(teams),
         "/*__GROUP_COLORS__*/{}": cj(group_colors),
         "/*__GROUP_LABELS__*/{}": cj(group_labels),
         "/*__GROUP_ANCHORS__*/{}": cj(group_anchors),
@@ -66,7 +67,7 @@ def main():
     open(OUT, "w", encoding='utf-8').write(out)
     print(f"✓ wrote {os.path.relpath(OUT, ROOT)}  ({len(out)//1024} KB, self-contained)")
     print(f"  area {len(area['n'])}n/{len(area['e'])}e · module {len(mod['n'])}n/{len(mod['e'])}e · "
-          f"screens {len(screens['n'])}n/{len(screens['e'])}e · teams {len(cfg['teams'])}")
+          f"screens {len(screens['n'])}n/{len(screens['e'])}e · teams {len(teams)}")
     print(f"  open: {OUT}")
 
 if __name__ == "__main__":

@@ -3,7 +3,6 @@ package com.tangem.features.yield.supply.impl.promobottomsheet.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -49,15 +49,14 @@ import com.tangem.core.ui.res.LocalIsInDarkTheme
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.YieldSupplyTestTags
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.promobottomsheet.entity.YieldModePromoBottomSheetUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.exp
+import com.tangem.core.ui.R as CoreUiR
 
 private val ASSET_ICON_SIZE = 36.dp
 private val ASSET_ICON_STEP = 24.dp
-private val ASSET_ICON_RING = 2.dp
 private val TOKENS_COUNT_MAX_WIDTH = 139.dp
 private val GRAPH_GLOW_COLOR = Color(0xFF0C9F3D)
 private val GRAPH_GLOW_OFFSET = DpOffset(x = 0.dp, y = 7.dp)
@@ -167,7 +166,7 @@ private fun HeaderArt() {
     ) {
         // VectorDrawable can't blur, so the design's glow is drawn in code
         Image(
-            imageVector = ImageVector.vectorResource(R.drawable.img_yield_promo_graph_104),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.img_yield_promo_graph_104),
             contentDescription = null,
             modifier = Modifier
                 .padding(top = 111.dp)
@@ -259,7 +258,6 @@ private fun AssetsCapsule(tokensCount: TextReference, iconUrls: ImmutableList<St
 
 @Composable
 private fun OverlappingAssetIcons(iconUrls: ImmutableList<String>) {
-    val ringColor = TangemTheme.colors3.bg.secondary
     val placeholder = ColorPainter(TangemTheme.colors3.bg.tertiary)
     val context = LocalContext.current
 
@@ -274,8 +272,6 @@ private fun OverlappingAssetIcons(iconUrls: ImmutableList<String>) {
                     .zIndex((iconUrls.size - index).toFloat())
                     .padding(start = ASSET_ICON_STEP * index)
                     .size(ASSET_ICON_SIZE)
-                    .border(width = ASSET_ICON_RING, color = ringColor, shape = CircleShape)
-                    .padding(ASSET_ICON_RING)
                     .clip(CircleShape),
             )
         }

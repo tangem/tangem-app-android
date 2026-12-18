@@ -2,17 +2,9 @@ package com.tangem.features.swap.v2.impl.sendviaswap.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_FROM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_TO
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_CODE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_DESCRIPTION
 import com.tangem.core.analytics.models.AnalyticsParam.Key.FEE_TYPE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.PROVIDER
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RATE_TYPE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.RECEIVE_TOKEN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SEND_BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.SEND_TOKEN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.OtelIncludedEvent
@@ -314,3 +306,12 @@ private const val NO_RESPONSE_ERROR_CODE = -1
 private const val PROVIDER_TYPE = "Provider Type"
 private const val FEE_TOKEN = "Fee Token"
 private const val DURATION = "Duration"
+
+private const val RATE_TYPE = "Rate Type"
+private const val PROVIDER = "Provider"
+private const val SEND_TOKEN = "Send Token"
+private const val RECEIVE_TOKEN = "Receive Token"
+private const val SEND_BLOCKCHAIN = "Send Blockchain"
+private const val RECEIVE_BLOCKCHAIN = "Receive Blockchain"
+private const val ACCOUNT_DERIVATION_FROM = "Account Derivation (from)"
+private const val ACCOUNT_DERIVATION_TO = "Account Derivation (to)"

@@ -2,9 +2,11 @@ package com.tangem.features.tangempay.withdraw.bank.form.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
@@ -13,7 +15,6 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.form.TangemPayBankWithdrawFormComponent
@@ -55,7 +56,11 @@ internal class TangemPayBankWithdrawFormModelTest : TangemPayModelTestBase() {
     private val draft = MutableStateFlow(BankWithdrawDraft(entry = BankWithdrawEntry.NewPersonal))
     private val savedAccounts = MutableStateFlow<List<BankAccount>>(emptyList())
     private val paymentAccount = BankWithdrawSourceAccount.Payment(UserWalletId("011"))
-    private val moneyAccount = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+    private val moneyAccount = BankWithdrawSourceAccount.Money(
+        UserWalletId("011"),
+        productInstanceId = "instance-1",
+        currency = MoneyAccountCurrency.USD,
+    )
 
     private val fields = persistentListOf(
         BankWithdrawFormField.AccountNumber,

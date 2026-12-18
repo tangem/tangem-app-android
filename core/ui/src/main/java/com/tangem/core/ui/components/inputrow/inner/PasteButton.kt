@@ -21,11 +21,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.utils.DEFAULT_ANIMATION_DURATION
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Paste button with cross icon. Retrieves text from clipboard.
@@ -93,7 +94,7 @@ fun PasteButton(
 @Composable
 fun CrossIcon(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Icon(
-        painter = painterResource(id = R.drawable.ic_close_24),
+        painter = painterResource(id = CoreUiR.drawable.ic_close_24),
         tint = TangemTheme.colors3.icon.secondary,
         contentDescription = stringResourceSafe(R.string.common_close),
         modifier = modifier

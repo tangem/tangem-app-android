@@ -12,8 +12,6 @@ internal object PolymarketConst {
     const val SHARES_DISPLAY_DECIMALS = 2
     val SHARES_DISPLAY_STEP: BigDecimal = BigDecimal.ONE.movePointLeft(SHARES_DISPLAY_DECIMALS)
 
-    const val EASTERN_TIME_ZONE = "America/New_York"
-
     val SHARES_STEP: BigDecimal = BigDecimal.ONE
 
     const val POSITION_INDEXING_READS = 5

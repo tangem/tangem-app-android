@@ -11,6 +11,9 @@ data class TangemPayBankRoute(
     private val etaArgs: List<Any> = emptyList(),
 ) {
     val eta: String get() = getResourceString(etaRes, *etaArgs.toTypedArray())
+
+    // The Money account Confirm screen adds the network fee estimate, so the route fee there is approximate.
+    fun withEstimatedFee(): TangemPayBankRoute = copy(fee = "~$fee")
 }
 
 object TangemPayBankRoutes {
@@ -28,5 +31,12 @@ object TangemPayBankRoutes {
         title = "FedWire",
         fee = "$15",
         etaRes = CoreResR.string.tangempay_withdraw_bank_eta_same_business_day,
+    )
+
+    val SPEI = TangemPayBankRoute(
+        rail = "SPEI",
+        title = "SPEI",
+        fee = "$1",
+        etaRes = CoreResR.string.tangempay_withdraw_bank_eta_within_minutes,
     )
 }

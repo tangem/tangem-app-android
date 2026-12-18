@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.label.Label
 import com.tangem.core.ui.components.label.entity.LabelStyle
 import com.tangem.core.ui.components.label.entity.LabelUM
@@ -36,10 +37,10 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.state.ChooseNetworkUM
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
+import com.tangem.core.res.R as CoreResR
 
 private const val DISABLED_ALPHA = 0.4f
 
@@ -75,7 +76,7 @@ internal fun ChooseNetworkContentV1(state: ChooseNetworkUM, modifier: Modifier =
                         Label(
                             modifier = Modifier.alpha(DISABLED_ALPHA),
                             state = LabelUM(
-                                text = resourceReference(R.string.common_added),
+                                text = resourceReference(CoreResR.string.common_added),
                                 style = LabelStyle.REGULAR,
                             ),
                         )
@@ -99,7 +100,7 @@ internal fun ChooseNetworkContentV2(state: ChooseNetworkUM, modifier: Modifier =
     ) {
         Text(
             modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-            text = stringResourceSafe(R.string.common_choose_network),
+            text = stringResourceSafe(CoreResR.string.common_choose_network),
             style = TangemTheme.typography2.subheadlineMedium14,
             color = TangemTheme.colors3.text.secondary,
         )
@@ -129,7 +130,7 @@ internal fun ChooseNetworkContentV2(state: ChooseNetworkUM, modifier: Modifier =
                                 modifier = Modifier
                                     .layoutId(layoutId = TangemRowLayoutId.TAIL)
                                     .padding(start = 8.dp),
-                                text = resourceReference(R.string.common_added),
+                                text = resourceReference(CoreResR.string.common_added),
                                 variant = TangemBadge.Variant.Solid,
                                 size = TangemBadge.Size.X6,
                             )

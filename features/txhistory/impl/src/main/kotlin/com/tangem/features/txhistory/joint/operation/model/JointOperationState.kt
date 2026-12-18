@@ -55,6 +55,15 @@ internal data class JointOperationState(
     val recipient: String? = sending?.first
     val amountWei: BigInteger? = sending?.second
 
+    /** Which way the operation switches Yield Mode, `null` for one that sends */
+    val yieldSwitch: YieldSwitch? = when ((displayed as? JointOperationIntent.Yield)?.yield) {
+        is JointYieldIntent.Enable -> YieldSwitch.ENABLE
+        is JointYieldIntent.Disable -> YieldSwitch.DISABLE
+        else -> null
+    }
+
+    enum class YieldSwitch { ENABLE, DISABLE }
+
     /** The initiator signed on creation, so their answer counts towards the threshold */
     val collected: Int = signers.count { signer ->
         signer.answer == JointOperationSignerState.Answer.CREATED ||

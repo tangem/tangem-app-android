@@ -14,6 +14,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 internal class DefaultAllServicesFeatureTogglesTest {
 
@@ -23,11 +25,10 @@ internal class DefaultAllServicesFeatureTogglesTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(featureTogglesManager, abTestsManager)
-        every { featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1720_ALL_SERVICES_ENABLED) } returns true
     }
 
     @Test
-    fun `GIVEN toggle on and any wallet in treatment WHEN variant fetched THEN enabled`() = runTest {
+    fun `GIVEN any wallet in treatment WHEN variant fetched THEN enabled`() = runTest {
         // Arrange
         stubVariant(TREATMENT)
         val toggles = createToggles()
@@ -41,7 +42,7 @@ internal class DefaultAllServicesFeatureTogglesTest {
     }
 
     @Test
-    fun `GIVEN toggle on and control WHEN variant fetched THEN disabled`() = runTest {
+    fun `GIVEN control WHEN variant fetched THEN disabled`() = runTest {
         // Arrange
         stubVariant(CONTROL)
         val toggles = createToggles()
@@ -67,21 +68,6 @@ internal class DefaultAllServicesFeatureTogglesTest {
     }
 
     @Test
-    fun `GIVEN toggle off WHEN variant fetched THEN disabled without reading the variant`() = runTest {
-        // Arrange
-        every { featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1720_ALL_SERVICES_ENABLED) } returns false
-        stubVariant(TREATMENT)
-        val toggles = createToggles()
-
-        // Act
-        toggles.fetchAllServicesVariant()
-
-        // Assert
-        assertThat(toggles.isAllServicesEnabled).isFalse()
-        coVerify(exactly = 0) { abTestsManager.getValue(any(), any(), any()) }
-    }
-
-    @Test
     fun `GIVEN variant fetched WHEN fetched again THEN the variant is not read again`() = runTest {
         // Arrange
         stubVariant(TREATMENT)
@@ -94,6 +80,21 @@ internal class DefaultAllServicesFeatureTogglesTest {
         // Assert
         assertThat(toggles.isAllServicesEnabled).isTrue()
         coVerify(exactly = 1) { abTestsManager.getValue(any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN phase two toggle WHEN read THEN phase two follows it`(isToggleEnabled: Boolean) {
+        // Arrange
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED)
+        } returns isToggleEnabled
+
+        // Act
+        val actual = createToggles().isPhaseTwoEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isToggleEnabled)
     }
 
     private fun stubVariant(value: String) {

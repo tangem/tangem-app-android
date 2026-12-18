@@ -73,7 +73,10 @@ private fun PolymarketPositionCardSkeletonPreview() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PolymarketPositionCardSkeleton()
-            PolymarketPositionCard(state = PolymarketPositionCardPreviewProvider().values.first().state)
+            PolymarketPositionCard(
+                state = PolymarketPositionCardPreviewProvider().values.first().state,
+                isBalanceHidden = false,
+            )
         }
     }
 }

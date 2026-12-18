@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.search
 
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.essenty.lifecycle.doOnPause
 import com.arkivanov.essenty.lifecycle.doOnResume
 import androidx.compose.runtime.Composable
@@ -9,6 +10,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.quickorder.polymarketQuickOrderSlot
 import com.tangem.features.polymarket.impl.search.model.PolymarketSearchModel
 import com.tangem.features.polymarket.impl.search.ui.PolymarketSearchScreen
 import androidx.compose.ui.Modifier
@@ -21,6 +23,12 @@ internal class PolymarketSearchComponent(
 
     private val model: PolymarketSearchModel = getOrCreateModel(params = params)
 
+    private val quickOrderSlot = polymarketQuickOrderSlot(
+        navigation = model.quickOrderNavigation,
+        hasLiveMarket = { false },
+        onLiveMarketClick = {},
+    )
+
     init {
         lifecycle.doOnResume { model.onResume() }
         lifecycle.doOnPause { model.onPause() }
@@ -29,6 +37,7 @@ internal class PolymarketSearchComponent(
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
+        val quickOrder by quickOrderSlot.subscribeAsState()
 
         PolymarketSearchScreen(
             state = state,
@@ -36,6 +45,7 @@ internal class PolymarketSearchComponent(
             onVisibleEventsChange = model::onVisibleEventsChange,
             modifier = modifier,
         )
+        quickOrder.child?.instance?.BottomSheet()
     }
 
     /**

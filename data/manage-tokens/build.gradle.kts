@@ -1,9 +1,8 @@
-import com.tangem.plugin.configuration.configurations.extension.kaptForObfuscatingVariants
 
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     id("configuration")
 }
 
@@ -21,7 +20,6 @@ dependencies {
     // region Other libraries
     implementation(deps.arrow.core)
     implementation(deps.moshi)
-    kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
     // endregion
 
     // region Tangem SDKs
@@ -31,7 +29,7 @@ dependencies {
 
     // region DI
     implementation(deps.hilt.core)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region Project - Core
@@ -68,5 +66,6 @@ dependencies {
     // region Tests
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
+    testImplementation(tangemDeps.hot.core)
     // endregion
 }

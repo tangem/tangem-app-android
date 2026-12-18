@@ -9,6 +9,7 @@ import com.tangem.common.extensions.toHexString
 import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_DERIVATION_PATH
+import com.tangem.domain.moneyaccount.derivation.MONEY_ACCOUNT_EUR_DERIVATION_PATH
 import java.util.Locale
 
 object TangemPayUtilities {
@@ -16,7 +17,7 @@ object TangemPayUtilities {
     val blockchain = Blockchain.Polygon
 
     val customDerivationPath = DerivationPath("m/44'/60'/999999'/0/0")
-    val moneyAccountDerivationPath = MONEY_ACCOUNT_DERIVATION_PATH
+    val moneyAccountDerivationPaths = listOf(MONEY_ACCOUNT_DERIVATION_PATH, MONEY_ACCOUNT_EUR_DERIVATION_PATH)
     val curve = EllipticCurve.Secp256k1
 
     fun signWithNonceMessage(nonce: String): String {

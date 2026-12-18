@@ -34,6 +34,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 fun TokenSelectorBottomSheet(config: TangemBottomSheetConfig) {
@@ -139,7 +140,7 @@ private fun TokenSelectorSheetTopBar(
                 }
             },
         type = TangemTopBarType.BottomSheet,
-        title = resourceReference(R.string.markets_search_portfolio_header),
+        title = resourceReference(CoreResR.string.markets_search_portfolio_header),
         endContent = {
             Icon(
                 imageVector = ImageVector.vectorResource(id = R.drawable.ic_close_24),

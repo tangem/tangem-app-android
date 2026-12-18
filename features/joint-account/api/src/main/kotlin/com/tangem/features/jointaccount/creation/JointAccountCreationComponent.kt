@@ -11,6 +11,7 @@ interface JointAccountCreationComponent : ComposableContentComponent {
     data class Params(
         val userWalletId: UserWalletId?,
         val source: JointAccountFeatureEntry.JointAccountCreation.Source,
+        val isShortFlow: Boolean = false,
     )
 
     interface Factory : ComponentFactory<Params, JointAccountCreationComponent>

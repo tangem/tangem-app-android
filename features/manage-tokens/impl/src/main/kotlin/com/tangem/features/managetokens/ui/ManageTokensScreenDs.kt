@@ -32,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.common.ui.tokens.toTokenIconState
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
@@ -74,10 +75,10 @@ import com.tangem.features.managetokens.entity.item.CurrencyItemUM.Basic.Network
 import com.tangem.features.managetokens.entity.item.CurrencyNetworkUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensTopBarUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 private const val ADD_CUSTOM_TOKEN_KEY = "add_custom_token"
 private const val NEXT_BATCH_LOADER_KEY = "next_batch_loader"
@@ -441,7 +442,7 @@ private fun previewState() = ManageTokensUM.ManageContent(
     topBar = ManageTokensTopBarUM.ManageContent(
         title = resourceReference(R.string.main_manage_tokens),
         onBackButtonClick = {},
-        endButton = TopAppBarButtonUM.Icon(iconRes = R.drawable.ic_plus_24, onClicked = {}),
+        endButton = TopAppBarButtonUM.Icon(iconRes = CoreUiR.drawable.ic_plus_24, onClicked = {}),
     ),
     search = previewSearchBar(),
     loadMore = { false },
@@ -503,7 +504,7 @@ private fun previewCurrency(id: String, name: String, symbol: String, networks: 
     symbol = symbol,
     icon = CurrencyIconState.CoinIcon(
         url = null,
-        fallbackResId = R.drawable.img_btc_22,
+        fallbackResId = CoreUiR.drawable.img_btc_22,
         isGrayscale = false,
         shouldShowCustomBadge = false,
     ),
@@ -539,7 +540,7 @@ private fun previewNetwork(
         name = name.uppercase(),
         type = "",
         currencySymbol = id.uppercase(),
-        iconResId = R.drawable.img_eth_22,
+        iconResId = CoreUiR.drawable.img_eth_22,
         isMainNetwork = isMainNetwork,
         label = label,
         isSelected = isSelected,

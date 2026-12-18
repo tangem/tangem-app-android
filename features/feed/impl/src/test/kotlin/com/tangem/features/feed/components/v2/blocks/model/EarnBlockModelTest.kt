@@ -6,6 +6,9 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
+import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
+import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.earn.usecase.GetTopEarnTokensUseCase
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -28,6 +31,8 @@ import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherPr
 import com.tangem.features.feed.nav.FeedRoute
 import com.tangem.features.feed.nav.FeedTabId
 import com.tangem.features.feed.ui.v2.state.EarnBlockUM
+import com.tangem.features.foryou.EarnPotential
+import com.tangem.features.foryou.EarnPotentialSupplier
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -53,6 +58,9 @@ internal class EarnBlockModelTest {
     private val stakingAvailabilityListUseCase: StakingAvailabilityListUseCase = mockk()
     private val yieldSupplyApyFlowUseCase: YieldSupplyApyFlowUseCase = mockk()
     private val getTopEarnTokensUseCase: GetTopEarnTokensUseCase = mockk()
+    private val earnPotentialSupplier: EarnPotentialSupplier = mockk()
+    private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk()
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
 
     private val walletAId = UserWalletId("aa")
     private val lockedWalletId = UserWalletId("bb")
@@ -61,6 +69,7 @@ internal class EarnBlockModelTest {
     private lateinit var accountsByWallet: MutableStateFlow<LinkedHashMap<UserWalletId, AccountStatusList>>
     private lateinit var yieldSupplyApy: MutableStateFlow<Map<String, BigDecimal>>
     private lateinit var topEarnTokens: MutableStateFlow<EarnTopToken?>
+    private lateinit var earnPotential: MutableStateFlow<EarnPotential>
 
     @BeforeEach
     fun setUp() {
@@ -72,7 +81,14 @@ internal class EarnBlockModelTest {
             stakingAvailabilityListUseCase,
             yieldSupplyApyFlowUseCase,
             getTopEarnTokensUseCase,
+            earnPotentialSupplier,
+            getSelectedAppCurrencyUseCase,
+            getBalanceHidingSettingsUseCase,
         )
+        earnPotential = MutableStateFlow(EarnPotential.Nothing)
+        every { earnPotentialSupplier() } returns earnPotential
+        every { getSelectedAppCurrencyUseCase() } returns MutableStateFlow(AppCurrency.Default.right())
+        every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns MutableStateFlow(false)
         wallets = MutableStateFlow(emptyList())
         accountsByWallet = MutableStateFlow(linkedMapOf())
         yieldSupplyApy = MutableStateFlow(emptyMap())
@@ -179,6 +195,38 @@ internal class EarnBlockModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN every holding already earns WHEN the potential arrives THEN the card hides`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val visibleBefore = model.isVisible.value
+
+        // Act
+        earnPotential.value = EarnPotential.AllEarning
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(visibleBefore).isTrue()
+        assertThat(model.isVisible.value).isFalse()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a balance not earning yet WHEN the model is created THEN the card shows its yearly rewards`() = runTest {
+        // Arrange
+        earnPotential.value = EarnPotential.Available(yearlyRewards = BigDecimal("12.4"), isEarning = false)
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.isVisible.value).isTrue()
+        assertThat(model.state.value.rewards).isEqualTo(EarnBlockUM.Rewards.Potential(yearlyAmount = "$12.40"))
+        model.onDestroy()
+    }
+
     private fun createModel(testScope: TestScope): EarnBlockModel = EarnBlockModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         paramsContainer = paramsContainer,
@@ -188,6 +236,9 @@ internal class EarnBlockModelTest {
         stakingAvailabilityListUseCase = stakingAvailabilityListUseCase,
         yieldSupplyApyFlowUseCase = yieldSupplyApyFlowUseCase,
         getTopEarnTokensUseCase = getTopEarnTokensUseCase,
+        earnPotentialSupplier = earnPotentialSupplier,
+        getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
+        getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
     )
 
     private fun wallet(id: UserWalletId, isLocked: Boolean = false): UserWallet = mockk<UserWallet.Hot> {

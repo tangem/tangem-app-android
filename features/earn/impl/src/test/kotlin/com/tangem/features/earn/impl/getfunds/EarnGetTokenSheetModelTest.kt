@@ -3,6 +3,7 @@ package com.tangem.features.earn.impl.getfunds
 import arrow.core.none
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents
 import com.tangem.features.commonfeatures.api.managefunds.ExternalManageFundsAnalyticsEvents.AddFundsButton
 import com.tangem.features.onramp.OnrampFeatureEntry
@@ -32,7 +33,6 @@ import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
 import com.tangem.domain.tokens.model.TokenActionsState.ActionState
 import com.tangem.domain.transaction.usecase.ReceiveAddressesFactory
-import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.analytics.EarnAddFundsSource
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID

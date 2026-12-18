@@ -1,8 +1,8 @@
 package com.tangem.feature.swap.mcp.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.feature.swap.presentation.R
 import com.tangem.utils.converter.Converter
 import javax.inject.Inject
 

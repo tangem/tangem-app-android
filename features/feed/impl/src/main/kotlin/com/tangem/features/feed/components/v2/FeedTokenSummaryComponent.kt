@@ -2,11 +2,7 @@ package com.tangem.features.feed.components.v2
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
@@ -39,6 +35,7 @@ internal class FeedTokenSummaryComponent @AssistedInject constructor(
         params = TokenSummaryComponent.Params(
             token = params.token.toComponentToken(),
             selectedTokenPeriodId = params.selectedTokenPeriodId,
+            selectedAccountIds = params.selectedAccountIds,
             callbacks = model,
         ),
     )

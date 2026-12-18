@@ -2,7 +2,8 @@ plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -31,7 +32,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Core modules */
     implementation(projects.core.navigation)
@@ -39,7 +40,7 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.utils)
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
+    implementation(projects.core.abTests)
     implementation(projects.core.local)
     implementation(projects.store.datasource)
     implementation(projects.core.decompose)
@@ -58,6 +59,9 @@ dependencies {
     implementation(projects.domain.balanceHiding.models)
     implementation(projects.domain.card)
     implementation(projects.domain.demo)
+    implementation(projects.domain.moneyAccount)
+    implementation(projects.domain.settings)
+    implementation(projects.domain.tangempay.models)
     implementation(projects.domain.dynamicAddresses)
     implementation(projects.domain.dynamicAddresses.models)
     implementation(projects.domain.jointAccount)
@@ -118,6 +122,7 @@ dependencies {
     testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     api(deps.kotlin.coroutines)
+    api(projects.core.configToggles)
     api(projects.domain.account)
     api(projects.domain.common)
     api(projects.domain.tangempay)

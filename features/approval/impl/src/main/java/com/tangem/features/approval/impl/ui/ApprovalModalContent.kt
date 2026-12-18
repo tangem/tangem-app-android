@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.*
@@ -25,8 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.HoldToConfirmButton
+import com.tangem.core.ui.test.GiveApprovalTestTags
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenu
 import com.tangem.core.ui.ds.contextmenu.TangemContextMenuCheckboxItem
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -37,6 +39,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 private const val LEARN_MORE_TAG = "LEARN_MORE"
 
@@ -156,7 +159,7 @@ private fun ApprovalRow(
 @Composable
 private fun SelectIcon() {
     Icon(
-        painter = painterResource(R.drawable.ic_select_18_24),
+        painter = painterResource(CoreUiR.drawable.ic_select_18_24),
         contentDescription = null,
         tint = TangemTheme.colors3.icon.tertiary,
         modifier = Modifier.size(width = 18.dp, height = 24.dp),
@@ -213,6 +216,7 @@ internal fun ApprovalConfirmButton(
     val buttonModifier = modifier
         .fillMaxWidth()
         .padding(16.dp)
+        .testTag(GiveApprovalTestTags.APPROVE_BUTTON)
     // DS3 has no hold-to-confirm button yet, so hot wallets keep the DS1 one.
     if (isHoldToConfirm) {
         HoldToConfirmButton(

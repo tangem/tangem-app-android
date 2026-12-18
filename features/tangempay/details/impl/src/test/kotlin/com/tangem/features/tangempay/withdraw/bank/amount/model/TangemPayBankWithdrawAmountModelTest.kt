@@ -5,9 +5,12 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
@@ -19,7 +22,6 @@ import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BASE_CHAIN_ID
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
@@ -72,10 +74,20 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
 
     private val onCloseFlow: () -> Unit = mockk(relaxed = true)
     private val networkFeeLoader: BankWithdrawNetworkFeeLoader = mockk()
+    private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
     private val paymentAccount = BankWithdrawSourceAccount.Payment(UserWalletId("011"))
-    private val moneyAccount = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+    private val moneyAccount = BankWithdrawSourceAccount.Money(
+        UserWalletId("011"),
+        productInstanceId = "instance-1",
+        currency = MoneyAccountCurrency.USD,
+    )
+    private val eurAccount = BankWithdrawSourceAccount.Money(
+        userWalletId = UserWalletId("011"),
+        productInstanceId = "instance-eur",
+        currency = MoneyAccountCurrency.EUR,
+    )
 
     private val usdcPolygon = paymentToken()
     private val usdcBase = paymentToken(networkId = "base", networkName = "Base", contractAddress = USDC_BASE)
@@ -94,7 +106,7 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(analytics, router, uiMessageSender, onCloseFlow, networkFeeLoader)
+        clearMocks(analytics, router, uiMessageSender, onCloseFlow, networkFeeLoader, urlOpener)
         confirmed.clear()
         coEvery { networkFeeLoader.load(any(), any()) } returns BigDecimal.ZERO.right()
     }
@@ -356,6 +368,34 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class NetworkFee {
+
+        @Test
+        fun `GIVEN amount step kept under Confirm WHEN not shown yet THEN no fee loaded and no screen reported`() {
+            // Act
+            val model = createModel(sourceAccount = moneyAccount, options = bankWithdrawOptions(), isVisible = false)
+
+            // Assert
+            coVerify(exactly = 0) { networkFeeLoader.load(any(), any()) }
+            verify(exactly = 0) { analytics.send(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN amount step kept under Confirm WHEN shown and shown again THEN fee loaded and screen reported once`() {
+            // Arrange
+            coEvery { networkFeeLoader.load(moneyAccount, any()) } returns NETWORK_FEE.right()
+            val model = createModel(sourceAccount = moneyAccount, options = bankWithdrawOptions(), isVisible = false)
+
+            // Act
+            model.onScreenVisibilityChanged(isVisible = true)
+            model.onScreenVisibilityChanged(isVisible = false)
+            model.onScreenVisibilityChanged(isVisible = true)
+
+            // Assert
+            coVerify(exactly = 1) { networkFeeLoader.load(moneyAccount, any()) }
+            verifySequence { analytics.send(MoneyAccountAnalyticsEvents.OfframpAmountScreenOpened(rail = BankRail.ACH)) }
+            model.onDestroy()
+        }
 
         @Test
         fun `GIVEN money account paying by SPEI WHEN max clicked THEN the most the balance covers with both fees`() {
@@ -1009,6 +1049,19 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
             verify(exactly = 1) { onCloseFlow() }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN EUR account WHEN partner disclaimer link clicked THEN the link opened`() {
+            // Arrange
+            val model = createModel(sourceAccount = eurAccount)
+
+            // Act
+            checkNotNull(model.content().partnerDisclaimer).onLinkClick(PARTNER_LINK)
+
+            // Assert
+            verify(exactly = 1) { urlOpener.openUrl(PARTNER_LINK) }
+            model.onDestroy()
+        }
     }
 
     @Nested
@@ -1581,6 +1634,7 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
         sourceAccount: BankWithdrawSourceAccount = paymentAccount,
         dispatchers: TestingCoroutineDispatcherProvider = this.dispatchers,
         isSavedAccountsLoaded: Boolean = true,
+        isVisible: Boolean = true,
     ): TangemPayBankWithdrawAmountModel {
         draftFlow = MutableStateFlow(draft)
         optionsFlow = MutableStateFlow(options)
@@ -1602,7 +1656,8 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
             withdrawAnalyticsFactory = withdrawAnalyticsFactory(),
             getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(isBalanceHidden) },
             networkFeeLoader = networkFeeLoader,
-        ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = true) }
+            urlOpener = urlOpener,
+        ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = isVisible) }
     }
 
     private fun TangemPayBankWithdrawAmountModel.content(): TangemPayBankWithdrawAmountUM.Content =
@@ -1663,6 +1718,7 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
 
     private companion object {
         const val ERROR_HOLD_MILLIS = 1_000L
+        const val PARTNER_LINK = "https://www.moonpay.com/legal/risk"
         val NETWORK_FEE = BigDecimal("0.04")
         val MONEY_ACCOUNT_LIMITS = AmountLimits(min = BigDecimal("10"), max = null, currency = "USD")
         val EDIT_AMOUNT = TangemPayBankWithdrawInnerRoute.Edit(BankWithdrawEditTarget.Amount)

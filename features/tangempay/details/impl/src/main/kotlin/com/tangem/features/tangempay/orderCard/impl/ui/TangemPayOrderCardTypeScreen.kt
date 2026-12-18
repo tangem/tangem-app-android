@@ -73,6 +73,7 @@ import com.tangem.utils.StringsSigns.DASH_SIGN
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreUiR
 
 private const val UNAVAILABLE_ROW_ALPHA = 0.4f
@@ -143,7 +144,7 @@ private fun OrderTypeContent(
 @Composable
 private fun OrderTypeTopBar(onCloseClick: () -> Unit) {
     TangemTopNavigation(
-        title = resourceReference(R.string.tangempay_order_type_title),
+        title = resourceReference(CoreResR.string.tangempay_order_type_title),
         contentAlign = TangemTopNavigation.ContentAlign.Center,
         blurBackground = false,
         onClose = onCloseClick,
@@ -322,20 +323,20 @@ private fun TypeDetails(state: TangemPayOrderCardTypeUM, type: OrderCardType, mo
 @Composable
 private fun VirtualDetails(virtual: TangemPayOrderCardTypeUM.Virtual, isLoading: Boolean) {
     InfoRow(
-        title = resourceReference(R.string.tangempay_order_type_issue_fee),
+        title = resourceReference(CoreResR.string.tangempay_order_type_issue_fee),
         value = if (isLoading) null else stringReference(virtual.issueFee),
         divider = true,
     )
     InfoRow(
-        title = resourceReference(R.string.tangempay_order_type_delivery_time),
-        value = resourceReference(R.string.tangempay_order_type_delivery_time_instant),
+        title = resourceReference(CoreResR.string.tangempay_order_type_delivery_time),
+        value = resourceReference(CoreResR.string.tangempay_order_type_delivery_time_instant),
     )
 }
 
 @Composable
 private fun PlasticDetails(plastic: Plastic, isLoading: Boolean) {
-    val feeTitle = resourceReference(R.string.tangempay_order_type_delivery_fee)
-    val timeTitle = resourceReference(R.string.tangempay_order_type_delivery_time)
+    val feeTitle = resourceReference(CoreResR.string.tangempay_order_type_delivery_fee)
+    val timeTitle = resourceReference(CoreResR.string.tangempay_order_type_delivery_time)
     DeliverToRow(plastic = plastic, isLoading = isLoading)
     when {
         isLoading -> {
@@ -360,7 +361,7 @@ private fun DeliverToRow(plastic: Plastic, isLoading: Boolean) {
         contentLead = TangemRowContentLead.End,
         titleSlot = {
             TangemRowText(
-                text = resourceReference(R.string.tangempay_order_type_delivery_to),
+                text = resourceReference(CoreResR.string.tangempay_order_type_delivery_to),
                 role = TangemRowTextRole.Title,
             )
         },
@@ -374,7 +375,7 @@ private fun DeliverToRow(plastic: Plastic, isLoading: Boolean) {
             } else {
                 if (plastic is Plastic.Unavailable) {
                     StatusBadge(
-                        text = resourceReference(R.string.tangempay_order_type_unavailable),
+                        text = resourceReference(CoreResR.string.tangempay_order_type_unavailable),
                         status = TangemBadge.Status.Warning,
                     )
                 }
@@ -383,7 +384,7 @@ private fun DeliverToRow(plastic: Plastic, isLoading: Boolean) {
         },
         subvalueSlot = {
             CaptionText(
-                text = resourceReference(R.string.tangempay_order_type_country_of_residence),
+                text = resourceReference(CoreResR.string.tangempay_order_type_country_of_residence),
                 color = TangemTheme.colors3.text.tertiary,
             )
         },
@@ -403,14 +404,14 @@ private fun DeliveryFeeRow(plastic: Plastic.Available) {
         },
         titleSlot = {
             TangemRowText(
-                text = resourceReference(R.string.tangempay_order_type_delivery_fee),
+                text = resourceReference(CoreResR.string.tangempay_order_type_delivery_fee),
                 role = TangemRowTextRole.Title,
             )
         },
         valueSlot = {
             if (plastic.feeState == FeeState.FreeDelivery) {
                 StatusBadge(
-                    text = resourceReference(R.string.tangempay_order_type_first_delivery_free),
+                    text = resourceReference(CoreResR.string.tangempay_order_type_first_delivery_free),
                     status = TangemBadge.Status.Success,
                 )
             }
@@ -426,7 +427,7 @@ private fun DeliveryFeeRow(plastic: Plastic.Available) {
         subvalueSlot = if (isInsufficientFunds) {
             {
                 StatusBadge(
-                    text = resourceReference(R.string.tangempay_order_type_not_enough_money),
+                    text = resourceReference(CoreResR.string.tangempay_order_type_not_enough_money),
                     status = TangemBadge.Status.Warning,
                 )
             }
@@ -540,7 +541,7 @@ private fun SelectButton(
             .testTag(TangemPayTestTags.ORDER_CARD_TYPE_SELECT_BUTTON),
         variant = TangemButton.Variant.Primary,
         size = TangemButton.Size.X12,
-        text = resourceReference(R.string.tangempay_order_type_select),
+        text = resourceReference(CoreResR.string.tangempay_order_type_select),
         isEnabled = isEnabled,
         onClick = onClick,
     )
@@ -567,14 +568,14 @@ private fun ColumnScope.OrderTypeErrorState(onRetryClick: () -> Unit) {
         ) {
             Icon(
                 painter = painterResource(CoreUiR.drawable.ic_refresh_24),
-                contentDescription = resourceReference(CoreUiR.string.common_reload).resolveReference(),
-                tint = TangemTheme.colors3.icon.inverse,
+                contentDescription = resourceReference(CoreResR.string.common_reload).resolveReference(),
+                tint = TangemTheme.colors3.icon.inverse.primary,
                 modifier = Modifier.size(20.dp),
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = resourceReference(CoreUiR.string.tangempay_cashback_error_title).resolveReference(),
+            text = resourceReference(CoreResR.string.tangempay_cashback_error_title).resolveReference(),
             style = TangemTheme.typography3.caption.medium,
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,
@@ -586,13 +587,13 @@ private fun TangemPayOrderCardTypeUM.DeliveryEta.asTextReference(): TextReferenc
     val minDays = minBusinessDays
     return if (minDays == null) {
         pluralReference(
-            id = R.plurals.tangempay_order_type_delivery_eta,
+            id = CoreResR.plurals.tangempay_order_type_delivery_eta,
             count = maxBusinessDays,
             formatArgs = wrappedList(maxBusinessDays),
         )
     } else {
         resourceReference(
-            id = R.string.tangempay_order_type_delivery_eta_range,
+            id = CoreResR.string.tangempay_order_type_delivery_eta_range,
             formatArgs = wrappedList(minDays, maxBusinessDays),
         )
     }
@@ -611,13 +612,13 @@ private fun TangemPayOrderCardTypeUM.backgroundTestTag(): String = if (isBasicPl
 }
 
 private fun OrderCardType.titleRes(): Int = when (this) {
-    OrderCardType.Virtual -> R.string.tangempay_order_type_segment_virtual
-    OrderCardType.Plastic -> R.string.tangempay_order_type_segment_plastic
+    OrderCardType.Virtual -> CoreResR.string.tangempay_order_type_segment_virtual
+    OrderCardType.Plastic -> CoreResR.string.tangempay_order_type_segment_plastic
 }
 
 private fun OrderCardType.labelSuffixRes(): Int? = when (this) {
     OrderCardType.Virtual -> null
-    OrderCardType.Plastic -> R.string.tangempay_order_type_beta
+    OrderCardType.Plastic -> CoreResR.string.tangempay_order_type_beta
 }
 
 @Suppress("MagicNumber")

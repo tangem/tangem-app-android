@@ -1,6 +1,6 @@
 package com.tangem.features.staking.impl.presentation.state.utils
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.staking.model.BalanceType

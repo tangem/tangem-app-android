@@ -1,6 +1,7 @@
 package com.tangem.scenarios
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
@@ -9,6 +10,7 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_VERY_LONG
 import com.tangem.common.extensions.clickAndWaitFor
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.extensions.isDisplayedSafely
+import com.tangem.core.ui.test.MainScreenTestTags
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.screens.*
@@ -36,6 +38,7 @@ fun BaseTestCase.addNewCardWallet(mockContent: MockContent) {
         onDetailsScreen { addWalletButton.clickWithAssertion() }
     }
     chooseHardwareWalletInAddWalletSheet()
+    finishAddressSyncIfShown(or_ = hasTestTag(MainScreenTestTags.MORE_BUTTON))
     // Gate on the top-bar More button, not the container — the bottom Markets sheet can leave the container un-"displayed".
     step("Assert 'Main' screen is displayed with the new wallet") {
         composeTestRule.waitUntil(timeoutMillis = WAIT_UNTIL_TIMEOUT_VERY_LONG) {
@@ -77,6 +80,7 @@ fun BaseTestCase.addNewCardWalletWithoutSync(mockContent: MockContent) {
         onDetailsScreen { addWalletButton.clickWithAssertion() }
     }
     chooseHardwareWalletInAddWalletSheet()
+    finishAddressSyncIfShown(or_ = hasTestTag(MainScreenTestTags.MORE_BUTTON))
     step("Assert 'Main' screen is displayed with the new wallet") {
         composeTestRule.waitUntil(timeoutMillis = WAIT_UNTIL_TIMEOUT_VERY_LONG) {
             runCatching { onMainScreenTopBar { moreButton.assertIsDisplayed() } }.isSuccess

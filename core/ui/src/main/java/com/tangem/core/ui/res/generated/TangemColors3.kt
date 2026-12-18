@@ -214,11 +214,14 @@ class TangemColors3 internal constructor(
         class Transparent internal constructor(
             primary: Color,
             secondary: Color,
+            fullscreen: Color,
             val onMaterial: OnMaterial,
         ) {
             var primary by mutableStateOf(primary)
                 private set
             var secondary by mutableStateOf(secondary)
+                private set
+            var fullscreen by mutableStateOf(fullscreen)
                 private set
 
             @Stable
@@ -240,6 +243,7 @@ class TangemColors3 internal constructor(
             fun update(other: Transparent) {
                 primary = other.primary
                 secondary = other.secondary
+                fullscreen = other.fullscreen
                 onMaterial.update(other.onMaterial)
             }
         }
@@ -385,9 +389,9 @@ class TangemColors3 internal constructor(
         secondary: Color,
         tertiary: Color,
         brand: Color,
-        staticLight: Color,
-        staticDark: Color,
-        inverse: Color,
+        val staticLight: StaticLight,
+        val staticDark: StaticDark,
+        val inverse: Inverse,
         val status: Status,
         val accent: Accent,
     ) {
@@ -399,12 +403,66 @@ class TangemColors3 internal constructor(
             private set
         var brand by mutableStateOf(brand)
             private set
-        var staticLight by mutableStateOf(staticLight)
-            private set
-        var staticDark by mutableStateOf(staticDark)
-            private set
-        var inverse by mutableStateOf(inverse)
-            private set
+
+        @Stable
+        class StaticLight internal constructor(
+            primary: Color,
+            secondary: Color,
+            tertiary: Color,
+        ) {
+            var primary by mutableStateOf(primary)
+                private set
+            var secondary by mutableStateOf(secondary)
+                private set
+            var tertiary by mutableStateOf(tertiary)
+                private set
+
+            fun update(other: StaticLight) {
+                primary = other.primary
+                secondary = other.secondary
+                tertiary = other.tertiary
+            }
+        }
+
+        @Stable
+        class StaticDark internal constructor(
+            primary: Color,
+            secondary: Color,
+            tertiary: Color,
+        ) {
+            var primary by mutableStateOf(primary)
+                private set
+            var secondary by mutableStateOf(secondary)
+                private set
+            var tertiary by mutableStateOf(tertiary)
+                private set
+
+            fun update(other: StaticDark) {
+                primary = other.primary
+                secondary = other.secondary
+                tertiary = other.tertiary
+            }
+        }
+
+        @Stable
+        class Inverse internal constructor(
+            primary: Color,
+            secondary: Color,
+            tertiary: Color,
+        ) {
+            var primary by mutableStateOf(primary)
+                private set
+            var secondary by mutableStateOf(secondary)
+                private set
+            var tertiary by mutableStateOf(tertiary)
+                private set
+
+            fun update(other: Inverse) {
+                primary = other.primary
+                secondary = other.secondary
+                tertiary = other.tertiary
+            }
+        }
 
         @Stable
         class Status internal constructor(
@@ -471,9 +529,9 @@ class TangemColors3 internal constructor(
             secondary = other.secondary
             tertiary = other.tertiary
             brand = other.brand
-            staticLight = other.staticLight
-            staticDark = other.staticDark
-            inverse = other.inverse
+            staticLight.update(other.staticLight)
+            staticDark.update(other.staticDark)
+            inverse.update(other.inverse)
             status.update(other.status)
             accent.update(other.accent)
         }

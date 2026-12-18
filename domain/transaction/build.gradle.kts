@@ -26,6 +26,7 @@ dependencies {
     // region Core modules
     api(projects.core.utils)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     // endregion
 
     // region Libs
@@ -40,6 +41,7 @@ dependencies {
     api(projects.domain.common)
     api(projects.domain.demo)
     api(projects.domain.dynamicAddresses)
+    api(projects.domain.jointAccount)
     api(projects.domain.networks)
     api(projects.domain.notifications)
     api(projects.domain.tokens)

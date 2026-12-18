@@ -1,5 +1,6 @@
 package com.tangem.features.feed.crypto.model.converter
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -10,7 +11,6 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.MarketIndicators
-import com.tangem.features.feed.crypto.impl.R
 import com.tangem.features.feed.crypto.ui.state.MarketIndexStatus
 import com.tangem.features.feed.crypto.ui.state.MarketIndexUM
 import com.tangem.features.feed.crypto.ui.state.TotalMarketCapUM

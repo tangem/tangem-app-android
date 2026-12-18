@@ -1,18 +1,23 @@
 package com.tangem.features.staking.impl.analytics.utils
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
+import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.domain.staking.model.action.StakingActionType
+import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.staking.analytics.StakeScreenSource
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
+import com.tangem.domain.staking.model.action.StakingActionType
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
+import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.features.staking.impl.fixtures.polygonToken
 import com.tangem.features.staking.impl.presentation.state.InnerConfirmationStakingState
+import com.tangem.features.staking.impl.presentation.state.StakingNotification
 import com.tangem.features.staking.impl.presentation.state.StakingStates
 import com.tangem.features.staking.impl.presentation.state.StakingStep
 import com.tangem.features.staking.impl.presentation.state.balanceState
@@ -34,6 +39,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import java.math.BigDecimal
 
 internal class StakingAnalyticSenderTest {
 
@@ -287,6 +293,114 @@ internal class StakingAnalyticSenderTest {
             assertThat(events).isEmpty()
         }
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ShownNotifications {
+
+        private var notificationsSender = StakingAnalyticSender(handler, screenSource = null)
+
+        @BeforeEach
+        fun createSender() {
+            notificationsSender = StakingAnalyticSender(handler, screenSource = null)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN notification stays shown WHEN notifications rebuilt twice THEN event sent once`(
+            model: ShownNotificationModel,
+        ) {
+            // Act
+            repeat(times = 2) {
+                notificationsSender.sendShownNotifications(listOf(model.notification), model.status)
+            }
+
+            // Assert
+            assertThat(events).containsExactly(model.expected)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN event sent WHEN notification hidden and shown again THEN event sent again`(
+            model: ShownNotificationModel,
+        ) {
+            // Act
+            notificationsSender.sendShownNotifications(listOf(model.notification), model.status)
+            notificationsSender.sendShownNotifications(emptyList(), model.status)
+            notificationsSender.sendShownNotifications(listOf(model.notification), model.status)
+
+            // Assert
+            assertThat(events).containsExactly(model.expected, model.expected)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN event sent WHEN reset and notification shown again THEN event sent again`(
+            model: ShownNotificationModel,
+        ) {
+            // Act
+            notificationsSender.sendShownNotifications(listOf(model.notification), model.status)
+            notificationsSender.resetShownNotifications()
+            notificationsSender.sendShownNotifications(listOf(model.notification), model.status)
+
+            // Assert
+            assertThat(events).containsExactly(model.expected, model.expected)
+        }
+
+        @Test
+        fun `GIVEN unrelated notification WHEN sendShownNotifications THEN nothing sent`() {
+            // Act
+            notificationsSender.sendShownNotifications(
+                listOf(NotificationUM.Warning.NetworkFeeUnreachable(onRefresh = {})),
+                currencyStatus(),
+            )
+
+            // Assert
+            assertThat(events).isEmpty()
+        }
+
+        private fun provideTestModels(): List<ShownNotificationModel> {
+            val sol = currencyStatus(amount = BigDecimal.ZERO)
+            val notEnoughFee = StakingAnalyticsEvent.NotEnoughFee(
+                token = sol.currency.symbol,
+                blockchain = sol.currency.network.name,
+                balance = AnalyticsParam.TokenBalanceState.Empty,
+            )
+            val ton = currencyStatus(currency = coin(Blockchain.TON))
+            return listOf(
+                ShownNotificationModel(NotificationUM.Error.TotalExceedsBalance, sol, notEnoughFee),
+                ShownNotificationModel(exceedsBalance(), sol, notEnoughFee),
+                ShownNotificationModel(tokenExceedsBalance(), sol, notEnoughFee),
+                ShownNotificationModel(
+                    notification = StakingNotification.Warning.InitializeTonAccount(onInitializeClick = {}),
+                    status = ton,
+                    expected = StakingAnalyticsEvent.UninitializedAddress(token = ton.currency.symbol),
+                ),
+            )
+        }
+
+        private fun exceedsBalance() = NotificationUM.Error.ExceedsBalance(
+            networkIconId = 0,
+            currencyName = "Solana",
+            feeName = "Solana",
+            feeSymbol = "SOL",
+            networkName = "Solana",
+        )
+
+        private fun tokenExceedsBalance() = NotificationUM.Error.TokenExceedsBalance(
+            networkIconId = 0,
+            currencyName = "Polygon",
+            feeName = "Ethereum",
+            feeSymbol = "ETH",
+            networkName = "Ethereum",
+        )
+    }
+
+    internal data class ShownNotificationModel(
+        val notification: NotificationUM,
+        val status: CryptoCurrencyStatus,
+        val expected: AnalyticsEvent,
+    )
 
     internal data class ActionModel(
         val actionType: StakingActionCommonType,

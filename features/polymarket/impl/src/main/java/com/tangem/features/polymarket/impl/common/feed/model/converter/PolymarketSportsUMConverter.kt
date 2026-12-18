@@ -9,6 +9,9 @@ import com.tangem.features.polymarket.impl.common.buyPrice
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
+import com.tangem.features.polymarket.impl.common.matchPickPresentation
+import com.tangem.features.polymarket.impl.common.showsLiveBadge
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeButtonTitle
 import com.tangem.features.polymarket.impl.common.PolymarketTeamMatcher
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
@@ -18,11 +21,18 @@ import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSports
 import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
-import java.util.Locale
+
+internal typealias PolymarketGameOutcomeClick = (
+    event: PolymarketEvent,
+    game: PolymarketSportsState.Game,
+    marketId: String,
+    assetId: String,
+    outcomePresentation: PolymarketOutcomePresentation,
+) -> Unit
 
 internal class PolymarketSportsUMConverter(
     private val isTeamAbbreviationEnabled: Boolean,
-    private val onOutcomeClick: (eventId: String, marketId: String, assetId: String) -> Unit,
+    private val onOutcomeClick: PolymarketGameOutcomeClick,
 ) {
 
     fun convert(event: PolymarketEvent, game: PolymarketSportsState.Game): PolymarketSportsUM {
@@ -63,7 +73,15 @@ internal class PolymarketSportsUMConverter(
                     title = title,
                     price = stringReference(quotes[choice.assetId].buyPrice(choice.price).formatPolymarketPrice()),
                     accent = accent,
-                    onClick = { onOutcomeClick(event.id, choice.marketId, choice.assetId) },
+                    onClick = {
+                        onOutcomeClick(
+                            event,
+                            game,
+                            choice.marketId,
+                            choice.assetId,
+                            matchPickPresentation(title = title, accent = accent),
+                        )
+                    },
                 )
             }.toImmutableList(),
         )
@@ -132,7 +150,5 @@ internal fun PolymarketSportsState.Game.toSportsUM(): PolymarketSportsUM = Polym
     homeScore = score?.home?.toString(),
     awayScore = score?.away?.toString(),
     period = period?.takeIf(String::isNotBlank),
-    isLive = isLive && !isEnded && period?.uppercase(Locale.ROOT) !in NO_LIVE_PERIODS,
+    isLiveBadgeShown = showsLiveBadge(isLive = isLive, isEnded = isEnded, period = period),
 )
-
-private val NO_LIVE_PERIODS = setOf("CAN", "POST", "INT", "AB")

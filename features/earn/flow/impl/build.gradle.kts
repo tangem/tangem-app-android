@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -24,7 +25,6 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.res)
@@ -40,6 +40,7 @@ dependencies {
     implementation(projects.domain.account.status)
     implementation(projects.domain.appCurrency)
     implementation(projects.domain.appCurrency.models)
+    implementation(projects.domain.balanceHiding)
     implementation(projects.domain.feedback)
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
@@ -76,7 +77,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(deps.kotlin.datetime)

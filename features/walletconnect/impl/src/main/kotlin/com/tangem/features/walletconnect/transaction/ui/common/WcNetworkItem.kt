@@ -16,12 +16,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.tooltip.TangemTooltip
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.walletconnect.impl.R
 import com.tangem.features.walletconnect.transaction.entity.common.WcNetworkInfoUM
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun WcNetworkItem(networkInfo: WcNetworkInfoUM, modifier: Modifier = Modifier) {
@@ -39,7 +40,7 @@ internal fun WcNetworkItem(networkInfo: WcNetworkInfoUM, modifier: Modifier = Mo
         Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 modifier = Modifier.padding(start = 8.dp),
-                text = stringResourceSafe(R.string.wc_common_network),
+                text = stringResourceSafe(CoreResR.string.wc_common_network),
                 style = TangemTheme.typography.body1,
                 color = TangemTheme.colors3.text.primary,
                 maxLines = 1,

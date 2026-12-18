@@ -27,9 +27,6 @@ internal class DefaultPolymarketFeatureTogglesTest {
             featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1700_POLYMARKET_PHASE_TWO_ENABLED)
         } returns model.isPhaseTwoOn
         every {
-            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED)
-        } returns model.isFastOrdersOn
-        every {
             featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1996_POLYMARKET_CRYPTO_UP_DOWN_ENABLED)
         } returns model.isCryptoUpDownOn
 
@@ -44,14 +41,14 @@ internal class DefaultPolymarketFeatureTogglesTest {
     @CsvSource(
         "PhaseTwo, true",
         "PhaseTwo, false",
-        "FastOrders, true",
-        "FastOrders, false",
         "Sports, true",
         "Sports, false",
         "SoccerMatch, true",
         "SoccerMatch, false",
         "AmericanFootballMatch, true",
         "AmericanFootballMatch, false",
+        "MainScreen, true",
+        "MainScreen, false",
     )
     fun `GIVEN other toggles in the opposite state WHEN a toggle is read THEN it follows its own key alone`(
         ownToggle: OwnToggle,
@@ -70,27 +67,27 @@ internal class DefaultPolymarketFeatureTogglesTest {
 
     enum class OwnToggle(val key: FeatureToggles, val read: (DefaultPolymarketFeatureToggles) -> Boolean) {
         PhaseTwo(FeatureToggles.TWI_1700_POLYMARKET_PHASE_TWO_ENABLED, { it.isPolymarketPhaseTwoEnabled }),
-        FastOrders(FeatureToggles.TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED, { it.isPolymarketFastOrdersEnabled }),
         Sports(FeatureToggles.TWI_1880_POLYMARKET_SPORTS_ENABLED, { it.isPolymarketSportsEnabled }),
         SoccerMatch(FeatureToggles.TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED, { it.isPolymarketSoccerMatchEnabled }),
         AmericanFootballMatch(
             FeatureToggles.TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED,
             { it.isPolymarketAmericanFootballMatchEnabled },
         ),
+        MainScreen(
+            FeatureToggles.TWI_1917_POLYMARKET_MAIN_SCREEN_ENABLED,
+            { it.isPolymarketMainScreenEnabled },
+        ),
     }
 
     data class CryptoUpDownModel(
         val isPhaseTwoOn: Boolean,
-        val isFastOrdersOn: Boolean,
         val isCryptoUpDownOn: Boolean,
         val expected: Boolean,
     )
 
     private fun provideTestModels() = listOf(
-        CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = true),
-        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = true),
-        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = true),
-        CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = true),
-        CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = true, isCryptoUpDownOn = false, expected = false),
+        CryptoUpDownModel(isPhaseTwoOn = true, isCryptoUpDownOn = true, expected = true),
+        CryptoUpDownModel(isPhaseTwoOn = false, isCryptoUpDownOn = true, expected = true),
+        CryptoUpDownModel(isPhaseTwoOn = true, isCryptoUpDownOn = false, expected = false),
     )
 }

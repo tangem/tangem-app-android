@@ -6,13 +6,12 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.feature.rating.toggles.RatingFeatureToggles
 import com.tangem.feature.rating.ui.RatingFeedbackBS
 import com.tangem.feature.rating.ui.RatingUM
 import com.tangem.feature.swap.domain.SwapFeedbackUseCase
@@ -48,21 +47,16 @@ internal class RatingModelTest {
 
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
 
-    private val ratingFeatureToggles: RatingFeatureToggles = mockk()
-
     @BeforeEach
     fun reset() {
-        clearMocks(swapFeedbackUseCase, uiMessageSender, ratingFeatureToggles)
-        every { ratingFeatureToggles.isRateExperienceButtonEnabled } returns false
+        clearMocks(swapFeedbackUseCase, uiMessageSender)
         cacheFlow.value = null
     }
 
     private fun buildModel(
-        onEnsureLoaded: suspend () -> Unit = { cacheFlow.value = SwapRating.NotRated },
         onSubmit: suspend (SwapFeedbackUseCase.SubmitParams) -> Either<Throwable, Unit> = { Unit.right() },
     ): RatingModel {
         every { swapFeedbackUseCase.observeRating(TX_EXTERNAL_ID) } returns cacheFlow
-        coEvery { swapFeedbackUseCase.ensureLoaded(TX_EXTERNAL_ID) } coAnswers { onEnsureLoaded() }
         coEvery { swapFeedbackUseCase.submit(any()) } coAnswers { onSubmit(firstArg()) }
         return RatingModel(
             dispatchers = TestingCoroutineDispatcherProvider(),
@@ -70,7 +64,6 @@ internal class RatingModelTest {
             swapFeedbackUseCase = swapFeedbackUseCase,
             uiMessageSender = uiMessageSender,
             appCoroutineScope = appCoroutineScope,
-            ratingFeatureToggles = ratingFeatureToggles,
         )
     }
 
@@ -85,20 +78,6 @@ internal class RatingModelTest {
     private val RatingModel.feedbackContent get() = state.value.feedbackBottomSheet.content as? RatingFeedbackBS
 
     @Test
-    fun `GIVEN load in flight WHEN model created THEN state is Loading until load completes`() = runTest {
-        // Arrange
-        val deferred = CompletableDeferred<Unit>()
-
-        // Act
-        val model = buildModel(onEnsureLoaded = { deferred.await() })
-
-        // Assert
-        assertThat(model.ratingState).isInstanceOf(RatingUM.RatingState.Loading::class.java)
-        deferred.complete(Unit)
-        assertThat(model.ratingState).isInstanceOf(RatingUM.RatingState.Unrated::class.java)
-    }
-
-    @Test
     fun `GIVEN no rating stored WHEN model created THEN state is Unrated with no selection`() = runTest {
         // Act
         val model = buildModel()
@@ -107,24 +86,6 @@ internal class RatingModelTest {
         val unrated = model.ratingState as RatingUM.RatingState.Unrated
         assertThat(unrated.selectedRating).isNull()
         assertThat(model.state.value.feedbackBottomSheet.isShown).isFalse()
-    }
-
-    @Test
-    fun `GIVEN load failed and nothing cached WHEN load finishes THEN state is Unrated`() = runTest {
-        // Act — ensureLoaded completes without writing to the cache (load error is not cached)
-        val model = buildModel(onEnsureLoaded = {})
-
-        // Assert
-        assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.Unrated(selectedRating = null))
-    }
-
-    @Test
-    fun `GIVEN rating stored WHEN model created THEN state is AlreadyRated`() = runTest {
-        // Act
-        val model = buildModel(onEnsureLoaded = { cacheFlow.value = SwapRating.Rated(rating = 4) })
-
-        // Assert
-        assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.AlreadyRated(rating = 4))
     }
 
     @Test
@@ -144,7 +105,8 @@ internal class RatingModelTest {
     @Test
     fun `GIVEN AlreadyRated WHEN onRatingSelected THEN state unchanged`() = runTest {
         // Arrange
-        val model = buildModel(onEnsureLoaded = { cacheFlow.value = SwapRating.Rated(rating = 4) })
+        cacheFlow.value = SwapRating.Rated(rating = 4)
+        val model = buildModel()
 
         // Act
         model.onRatingSelected(3)
@@ -209,9 +171,8 @@ internal class RatingModelTest {
     @Test
     fun `GIVEN AlreadyRated WHEN the stored entry disappears THEN state returns to Unrated`() = runTest {
         // Arrange
+        cacheFlow.value = SwapRating.Rated(rating = 4)
         val model = buildModel()
-        model.onRatingSelected(4)
-        model.feedbackContent!!.onSubmit()
 
         // Act — the entry was evicted from the store once it hit its cap
         cacheFlow.value = null
@@ -301,19 +262,6 @@ internal class RatingModelTest {
     }
 
     @Test
-    fun `GIVEN inline stars WHEN submit succeeds THEN no feedback sent toast is shown`() = runTest {
-        // Arrange
-        val model = buildModel()
-        model.onRatingSelected(4)
-
-        // Act
-        model.feedbackContent!!.onSubmit()
-
-        // Assert
-        verify(exactly = 0) { uiMessageSender.send(any<TangemToastMessage>()) }
-    }
-
-    @Test
     fun `GIVEN no rating selected WHEN onSubmit THEN use case not called`() = runTest {
         // Arrange
         buildModel()
@@ -323,38 +271,7 @@ internal class RatingModelTest {
     }
 
     @Nested
-    inner class FlagOff {
-
-        @Test
-        fun `GIVEN flag off WHEN model created THEN rating is loaded from the service exactly once`() = runTest {
-            // Act
-            buildModel()
-
-            // Assert
-            coVerify(exactly = 1) { swapFeedbackUseCase.ensureLoaded(TX_EXTERNAL_ID) }
-        }
-
-        @Test
-        fun `GIVEN flag off and Unrated WHEN rate experience clicked THEN sheet stays closed`() = runTest {
-            // Arrange
-            val model = buildModel()
-
-            // Act
-            model.state.value.onRateExperienceClick()
-
-            // Assert
-            assertThat(model.state.value.feedbackBottomSheet.isShown).isFalse()
-            assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.Unrated(selectedRating = null))
-        }
-    }
-
-    @Nested
     inner class RateExperienceButton {
-
-        @BeforeEach
-        fun enableButton() {
-            every { ratingFeatureToggles.isRateExperienceButtonEnabled } returns true
-        }
 
         @Test
         fun `GIVEN nothing stored WHEN model created THEN rating service is not called and state is Unrated`() =

@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.atoms.text.ReadMoreText
 import com.tangem.core.ui.components.block.information.InformationBlock
@@ -27,7 +28,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.nft.details.entity.NFTAssetUM
-import com.tangem.features.nft.impl.R
 
 private const val READ_MORE_MAX_LINES = 3
 

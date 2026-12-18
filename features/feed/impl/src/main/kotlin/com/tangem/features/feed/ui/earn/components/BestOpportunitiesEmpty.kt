@@ -17,6 +17,7 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 internal fun BestOpportunitiesEmpty(modifier: Modifier = Modifier) {
@@ -41,7 +42,7 @@ internal fun BestOpportunitiesEmpty(modifier: Modifier = Modifier) {
         SpacerH(20.dp)
         Text(
             modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResourceSafe(R.string.earn_empty),
+            text = stringResourceSafe(CoreResR.string.earn_empty),
             style = TangemTheme.typography3.subheading.medium,
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,

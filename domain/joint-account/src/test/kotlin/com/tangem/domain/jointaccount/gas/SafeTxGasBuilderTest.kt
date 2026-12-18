@@ -3,10 +3,13 @@ package com.tangem.domain.jointaccount.gas
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.test.core.ProvideTestModels
@@ -14,7 +17,9 @@ import com.tangem.test.core.assertEitherLeft
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -29,18 +34,22 @@ internal class SafeTxGasBuilderTest {
 
     private val networkReader: JointNetworkReader = mockk()
     private val batchGasEstimator: JointBatchGasEstimator = mockk()
+    private val batchCodec: JointBatchPayloadCodec = mockk()
+    private val yieldCodec: JointYieldPayloadCodec = mockk()
     private val network: Network = mockk()
     private val userWalletId = UserWalletId("0011223344556677")
 
     private val builder = SafeTxGasBuilder(
         networkReader = networkReader,
-        refundReceiverProvider = { TREASURY },
+        refundReceiverProvider = mockk { coEvery { refundReceiver() } returns TREASURY },
         batchGasEstimator = batchGasEstimator,
+        batchCodec = batchCodec,
+        yieldCodec = yieldCodec,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(networkReader, batchGasEstimator)
+        clearMocks(networkReader, batchGasEstimator, batchCodec, yieldCodec)
         coEvery { networkReader.getCode(userWalletId, network) } returns DEPLOYED_CODE.right()
         coEvery { networkReader.getContractNonce(userWalletId, network) } returns BigInteger.valueOf(5).right()
         coEvery {
@@ -190,8 +199,10 @@ internal class SafeTxGasBuilderTest {
         // Arrange
         val checksummedBuilder = SafeTxGasBuilder(
             networkReader = networkReader,
-            refundReceiverProvider = { "0xFC719364BCCDC92D055D8C3164EF1AB4F5A9182C" },
+            refundReceiverProvider = mockk { coEvery { refundReceiver() } returns "0xFC719364BCCDC92D055D8C3164EF1AB4F5A9182C" },
             batchGasEstimator = batchGasEstimator,
+            batchCodec = batchCodec,
+            yieldCodec = yieldCodec,
         )
 
         // Act
@@ -207,8 +218,10 @@ internal class SafeTxGasBuilderTest {
             // Arrange
             val invalidBuilder = SafeTxGasBuilder(
                 networkReader = networkReader,
-                refundReceiverProvider = { "not-an-address" },
+                refundReceiverProvider = mockk { coEvery { refundReceiver() } returns "not-an-address" },
                 batchGasEstimator = batchGasEstimator,
+                batchCodec = batchCodec,
+                yieldCodec = yieldCodec,
             )
 
             // Act
@@ -224,8 +237,10 @@ internal class SafeTxGasBuilderTest {
         val cause = IllegalStateException("Gasless service returned unsuccessful response")
         val failingBuilder = SafeTxGasBuilder(
             networkReader = networkReader,
-            refundReceiverProvider = { throw cause },
+            refundReceiverProvider = mockk { coEvery { refundReceiver() } throws cause },
             batchGasEstimator = batchGasEstimator,
+            batchCodec = batchCodec,
+            yieldCodec = yieldCodec,
         )
 
         // Act
@@ -283,42 +298,17 @@ internal class SafeTxGasBuilderTest {
         }
 
         @Test
-        fun `GIVEN no simulation WHEN buildBatch THEN the node estimates of the inner calls are summed`() = runTest {
+        fun `GIVEN no simulation WHEN buildBatch THEN a failure without asking the node`() = runTest {
             // Arrange
             coEvery { batchGasEstimator.estimate(userWalletId, network, INNER_CALLS) } returns
                 JointBatchGasEstimate.Unavailable
-            coEvery {
-                networkReader.estimateGasLimit(userWalletId, network, to = APPROVE_CALL.to, value = any(), data = any())
-            } returns BigInteger.valueOf(60_000).right()
-            coEvery {
-                networkReader.estimateGasLimit(userWalletId, network, to = ENTER_CALL.to, value = any(), data = any())
-            } returns BigInteger.valueOf(240_000).right()
 
             // Act
             val actual = buildBatch()
 
             // Assert
-            assertThat(actual.getOrNull()?.safeTxGas).isEqualTo(BigInteger.valueOf(450_000))
-            coVerify(exactly = 0) {
-                networkReader.estimateGasLimit(userWalletId, network, to = MULTI_SEND_CALL.to, value = any(), data = any())
-            }
-        }
-
-        @Test
-        fun `GIVEN no simulation and a node estimate fails WHEN buildBatch THEN the failure is returned`() = runTest {
-            // Arrange
-            val cause = IllegalStateException("execution reverted")
-            coEvery { batchGasEstimator.estimate(userWalletId, network, INNER_CALLS) } returns
-                JointBatchGasEstimate.Unavailable
-            coEvery {
-                networkReader.estimateGasLimit(userWalletId, network, to = ENTER_CALL.to, value = any(), data = any())
-            } returns cause.left()
-
-            // Act
-            val actual = buildBatch()
-
-            // Assert
-            assertEitherLeft(actual, cause)
+            assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
+            coVerify(exactly = 0) { networkReader.estimateGasLimit(any(), any(), any(), any(), any()) }
         }
 
         @Test
@@ -354,6 +344,184 @@ internal class SafeTxGasBuilderTest {
         )
     }
 
+    @Nested
+    inner class BuildCalls {
+
+        @Test
+        fun `GIVEN several calls WHEN buildCalls THEN they are built as the batch of their multiSend`() = runTest {
+            // Arrange
+            every { batchCodec.encode(INNER_CALLS) } returns MULTI_SEND_CALL
+            coEvery { batchGasEstimator.estimate(userWalletId, network, INNER_CALLS) } returns
+                JointBatchGasEstimate.Estimated(gas = BigInteger.valueOf(400_000))
+            val expected = builder.buildBatch(
+                userWalletId = userWalletId,
+                network = network,
+                multiSendCall = MULTI_SEND_CALL,
+                innerCalls = INNER_CALLS,
+                gasToken = SafeGasToken.Coin,
+            )
+
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, INNER_CALLS, SafeGasToken.Coin)
+
+            // Assert
+            assertThat(expected.isRight()).isTrue()
+            assertThat(actual).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN one call WHEN buildCalls THEN it is built as it is`() = runTest {
+            // Arrange
+            val call = INNER_CALLS.first()
+            coEvery { batchGasEstimator.estimate(userWalletId, network, listOf(call)) } returns
+                JointBatchGasEstimate.Estimated(gas = BigInteger.valueOf(200_000))
+            val expected = builder.build(userWalletId, network, call, SafeGasToken.Coin, isGasSimulated = true)
+
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, listOf(call), SafeGasToken.Coin, isGasSimulated = true)
+
+            // Assert
+            assertThat(expected.isRight()).isTrue()
+            assertThat(actual).isEqualTo(expected)
+            verify(exactly = 0) { batchCodec.encode(any()) }
+        }
+
+        @Test
+        fun `GIVEN no calls WHEN buildCalls THEN a failure without packing or any estimate`() = runTest {
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, emptyList(), SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual.isLeft()).isTrue()
+            verify(exactly = 0) { batchCodec.encode(any()) }
+            coVerify(exactly = 0) { batchGasEstimator.estimate(any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN calls that cannot be packed WHEN buildCalls THEN a failure without any estimate`() = runTest {
+            // Arrange
+            every { batchCodec.encode(INNER_CALLS) } returns null
+
+            // Act
+            val actual = builder.buildCalls(userWalletId, network, INNER_CALLS, SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual.isLeft()).isTrue()
+            coVerify(exactly = 0) { batchGasEstimator.estimate(any(), any(), any()) }
+        }
+    }
+
+    @Nested
+    inner class BuildWithFeeWithdraw {
+
+        private val draftWithdrawCall = SafeInnerCall(to = MODULE, value = BigInteger.ZERO, data = "0xdraft")
+        private val feeWithdrawCall = SafeInnerCall(to = MODULE, value = BigInteger.ZERO, data = "0xfee")
+        private val draftBatch = MULTI_SEND_CALL.copy(data = "0xdraftbatch")
+        private val feeBatch = MULTI_SEND_CALL.copy(data = "0xfeebatch")
+
+        @Test
+        fun `GIVEN a fee token held by the module WHEN build THEN the batch ends with a withdraw of the whole refund`() =
+            runTest {
+                // Arrange
+                // 150 000 of the call and the withdraw with the margin, 110 000 of the Safe, 120 token units per gas
+                val refund = BigInteger.valueOf(260_000) * BigInteger.valueOf(120)
+                every { yieldCodec.encode(withdraw(amountWei = BigInteger.valueOf(10_000))) } returns
+                    listOf(draftWithdrawCall)
+                every { yieldCodec.encode(withdraw(amountWei = refund)) } returns listOf(feeWithdrawCall)
+                every { batchCodec.encode(listOf(CALL, draftWithdrawCall)) } returns draftBatch
+                every { batchCodec.encode(listOf(CALL, feeWithdrawCall)) } returns feeBatch
+                coEvery { batchGasEstimator.estimate(userWalletId, network, listOf(CALL, draftWithdrawCall)) } returns
+                    JointBatchGasEstimate.Estimated(gas = BigInteger.valueOf(100_000))
+
+                // Act
+                val actual = buildWithFeeWithdraw()
+
+                // Assert
+                val expected = SafeTx(
+                    to = feeBatch.to,
+                    value = feeBatch.value,
+                    data = feeBatch.data,
+                    operation = SafeTx.OPERATION_DELEGATE_CALL,
+                    safeTxGas = BigInteger.valueOf(150_000),
+                    baseGas = SafeTxGasBuilder.SAFE_BASE_GAS,
+                    gasPrice = BigInteger.valueOf(120),
+                    gasToken = USDC,
+                    refundReceiver = TREASURY,
+                    nonce = BigInteger.valueOf(5),
+                )
+                assertThat(actual).isEqualTo(expected.right())
+            }
+
+        @Test
+        fun `GIVEN a withdraw that cannot be encoded WHEN build THEN a failure without any estimate`() = runTest {
+            // Arrange
+            every { yieldCodec.encode(any()) } returns null
+
+            // Act
+            val actual = buildWithFeeWithdraw()
+
+            // Assert
+            assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
+            coVerify(exactly = 0) { batchGasEstimator.estimate(any(), any(), any()) }
+        }
+
+        private fun withdraw(amountWei: BigInteger) = JointYieldIntent.Withdraw(
+            tokenContract = USDC,
+            moduleAddress = MODULE,
+            amountWei = amountWei,
+        )
+
+        private suspend fun buildWithFeeWithdraw() = builder.buildWithFeeWithdraw(
+            userWalletId = userWalletId,
+            network = network,
+            calls = listOf(CALL),
+            gasToken = USDC_GAS_TOKEN,
+            moduleAddress = MODULE,
+        )
+    }
+
+    @Nested
+    inner class BuildSimulated {
+
+        @Test
+        fun `GIVEN a call priced by the simulation WHEN build THEN its gas comes from it and not from the node`() =
+            runTest {
+                // Arrange
+                coEvery { batchGasEstimator.estimate(userWalletId, network, listOf(CALL)) } returns
+                    JointBatchGasEstimate.Estimated(gas = BigInteger.valueOf(200_000))
+
+                // Act
+                val actual = buildSimulated()
+
+                // Assert
+                assertThat(actual.getOrNull()?.safeTxGas).isEqualTo(BigInteger.valueOf(300_000))
+                assertThat(actual.getOrNull()?.operation).isEqualTo(SafeTx.OPERATION_CALL)
+                coVerify(exactly = 0) { networkReader.estimateGasLimit(any(), any(), any(), any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN no simulation WHEN build a simulated call THEN a failure without asking the node`() = runTest {
+            // Arrange
+            coEvery { batchGasEstimator.estimate(userWalletId, network, listOf(CALL)) } returns
+                JointBatchGasEstimate.Unavailable
+
+            // Act
+            val actual = buildSimulated()
+
+            // Assert
+            assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
+            coVerify(exactly = 0) { networkReader.estimateGasLimit(any(), any(), any(), any(), any()) }
+        }
+
+        private suspend fun buildSimulated() = builder.build(
+            userWalletId = userWalletId,
+            network = network,
+            call = CALL,
+            gasToken = SafeGasToken.Coin,
+            isGasSimulated = true,
+        )
+    }
+
     private suspend fun buildForCoin() = builder.buildForCoin()
 
     private suspend fun SafeTxGasBuilder.buildForCoin() =
@@ -364,6 +532,15 @@ internal class SafeTxGasBuilderTest {
         const val OPTIMISM_CHAIN_ID = 10L
         const val BASE_CHAIN_ID = 8453L
         const val USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        const val MODULE = "0x2222222222222222222222222222222222222222"
+
+        /** 2 000 USDC per coin: the 60 gwei the builder prices the gas at is 120 base units per gas */
+        val USDC_GAS_TOKEN = SafeGasToken.Token(
+            address = USDC,
+            decimals = 6,
+            coinDecimals = 18,
+            nativeToTokenRate = BigDecimal("2000"),
+        )
         val CALL = SafeInnerCall(
             to = "0x1111111111111111111111111111111111111111",
             value = BigInteger("1000000000000000000"),

@@ -20,9 +20,9 @@ sealed interface MarketsDataAnalyticsEvent {
         ) : List(
             event = "Data Error",
             params = buildMap {
-                put(AnalyticsParam.ERROR_TYPE, errorType.value)
+                put(ERROR_TYPE, errorType.value)
                 put(AnalyticsParam.ERROR_CODE, errorCode?.toString() ?: IS_NOT_HTTP_ERROR)
-                put(AnalyticsParam.ERROR_MESSAGE, errorMessage)
+                put(ERROR_MESSAGE, errorMessage)
             },
         ), OtelIncludedEvent {
 
@@ -46,9 +46,9 @@ sealed interface MarketsDataAnalyticsEvent {
             params = buildMap {
                 put("Source", request.source)
                 put("Token", tokenSymbol)
-                put(AnalyticsParam.ERROR_TYPE, errorType.value)
+                put(ERROR_TYPE, errorType.value)
                 put(AnalyticsParam.ERROR_CODE, errorCode?.toString() ?: IS_NOT_HTTP_ERROR)
-                put(AnalyticsParam.ERROR_MESSAGE, errorMessage)
+                put(ERROR_MESSAGE, errorMessage)
             },
         ), OtelIncludedEvent {
 
@@ -76,9 +76,9 @@ sealed interface MarketsDataAnalyticsEvent {
         event = "Data Error",
         params = buildMap {
             put("Request path", requestPath)
-            put(AnalyticsParam.ERROR_TYPE, errorType.value)
+            put(ERROR_TYPE, errorType.value)
             put(AnalyticsParam.ERROR_CODE, errorCode?.toString() ?: IS_NOT_HTTP_ERROR)
-            put(AnalyticsParam.ERROR_MESSAGE, "Chart data contains null values from the API")
+            put(ERROR_MESSAGE, "Chart data contains null values from the API")
         },
     ),
         MarketsDataAnalyticsEvent,
@@ -95,3 +95,6 @@ sealed interface MarketsDataAnalyticsEvent {
         Unknown("Unknown"),
     }
 }
+
+private const val ERROR_TYPE = "Error Type"
+private const val ERROR_MESSAGE = "Error Message"

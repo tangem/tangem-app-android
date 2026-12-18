@@ -1,9 +1,10 @@
 package com.tangem.core.ui.components.transactions.empty
 
 import androidx.annotation.DrawableRes
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.actions.ActionButtonConfig
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.R as CoreUiR
 
 sealed class EmptyTransactionsBlockState(
     val buttonsState: ButtonsState?,
@@ -39,7 +40,7 @@ sealed class EmptyTransactionsBlockState(
                 isEnabled = true,
             ),
         ),
-        iconRes = R.drawable.ic_alert_history_64,
+        iconRes = CoreUiR.drawable.ic_alert_history_64,
         text = TextReference.Res(R.string.transaction_history_error_failed_to_load),
     )
 
@@ -57,7 +58,7 @@ sealed class EmptyTransactionsBlockState(
                 ),
             )
         },
-        iconRes = R.drawable.ic_empty_token_64,
+        iconRes = CoreUiR.drawable.ic_empty_token_64,
         text = TextReference.Res(R.string.transaction_history_empty_transactions),
     )
 
@@ -73,7 +74,7 @@ sealed class EmptyTransactionsBlockState(
                 isEnabled = true,
             ),
         ),
-        iconRes = R.drawable.ic_compass_64,
+        iconRes = CoreUiR.drawable.ic_compass_64,
         text = TextReference.Res(R.string.transaction_history_not_supported_description),
     )
 }

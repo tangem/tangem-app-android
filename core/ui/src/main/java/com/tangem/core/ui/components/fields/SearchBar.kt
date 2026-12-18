@@ -40,6 +40,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.BaseSearchBarTestTags
 import com.tangem.core.ui.test.SearchBarTestTags
+import com.tangem.core.res.R as CoreResR
 
 @Composable
 fun SearchBar(
@@ -225,14 +226,14 @@ private fun Preview_TokensSearchBar(@PreviewParameter(SearchBarkConfigProvider::
 private class SearchBarkConfigProvider : CollectionPreviewParameterProvider<SearchBarUM>(
     collection = listOf(
         SearchBarUM(
-            placeholderText = resourceReference(R.string.manage_tokens_search_placeholder),
+            placeholderText = resourceReference(CoreResR.string.manage_tokens_search_placeholder),
             query = "BTC",
             onQueryChange = {},
             isActive = true,
             onActiveChange = {},
         ),
         SearchBarUM(
-            placeholderText = resourceReference(R.string.manage_tokens_search_placeholder),
+            placeholderText = resourceReference(CoreResR.string.manage_tokens_search_placeholder),
             query = "",
             onQueryChange = {},
             isActive = false,

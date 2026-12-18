@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.util.fastForEachIndexed
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
@@ -18,13 +19,13 @@ import com.tangem.features.managetokens.entity.item.CurrencyItemUM
 import com.tangem.features.managetokens.entity.item.CurrencyNetworkUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensTopBarUM
 import com.tangem.features.managetokens.entity.managetokens.ManageTokensUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.ui.ManageTokensScreen
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import com.tangem.core.res.R as CoreResR
 
 internal class PreviewManageTokensComponent(
     private val isLoading: Boolean,
@@ -41,7 +42,7 @@ internal class PreviewManageTokensComponent(
             items = items,
             topBar = when (params.mode) {
                 is ManageTokensMode.Account -> ManageTokensTopBarUM.ManageContent(
-                    title = resourceReference(id = R.string.main_manage_tokens),
+                    title = resourceReference(id = CoreResR.string.main_manage_tokens),
                     onBackButtonClick = {},
                     endButton = TopAppBarButtonUM.Icon(
                         iconRes = R.drawable.ic_plus_24,
@@ -49,12 +50,12 @@ internal class PreviewManageTokensComponent(
                     ),
                 )
                 ManageTokensMode.None -> ManageTokensTopBarUM.ReadContent(
-                    title = resourceReference(R.string.common_search_tokens),
+                    title = resourceReference(CoreResR.string.common_search_tokens),
                     onBackButtonClick = {},
                 )
             },
             search = SearchBarUM(
-                placeholderText = resourceReference(R.string.manage_tokens_search_placeholder),
+                placeholderText = resourceReference(CoreResR.string.manage_tokens_search_placeholder),
                 query = "",
                 onQueryChange = ::searchCurrencies,
                 isActive = false,

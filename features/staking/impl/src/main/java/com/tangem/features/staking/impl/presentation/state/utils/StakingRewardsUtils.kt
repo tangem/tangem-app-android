@@ -1,9 +1,9 @@
 package com.tangem.features.staking.impl.presentation.state.utils
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.*
 import com.tangem.domain.staking.model.common.RewardSchedule
 import com.tangem.domain.staking.model.common.RewardType
-import com.tangem.features.staking.impl.R
 import com.tangem.features.staking.impl.presentation.state.utils.StakingRewardScheduleConstants.CARDANO_SCHEDULE
 import com.tangem.features.staking.impl.presentation.state.utils.StakingRewardScheduleConstants.COSMOS_SCHEDULE
 import com.tangem.features.staking.impl.presentation.state.utils.StakingRewardScheduleConstants.SOLANA_SCHEDULE

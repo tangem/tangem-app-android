@@ -10,6 +10,7 @@ import arrow.core.Either
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.domain.models.account.MoneyAccountCurrency
 
 /**
  * Represents the various states an icon can be in.
@@ -105,6 +106,15 @@ sealed class CurrencyIconState {
     }
 
     data class CollectiblesAccount(val size: AccountIconSize = AccountIconSize.Default) : CurrencyIconState() {
+        override val isGrayscale: Boolean = false
+        override val shouldShowCustomBadge: Boolean = false
+        override val topBadgeIconResId: Int? = null
+    }
+
+    data class MoneyAccount(
+        val currency: MoneyAccountCurrency,
+        val size: AccountIconSize = AccountIconSize.Default,
+    ) : CurrencyIconState() {
         override val isGrayscale: Boolean = false
         override val shouldShowCustomBadge: Boolean = false
         override val topBadgeIconResId: Int? = null
@@ -208,6 +218,7 @@ sealed class CurrencyIconState {
         is PaymentAccount,
         is PredictionAccount,
         is CollectiblesAccount,
+        is MoneyAccount,
         is Loading,
         is Locked,
         is Empty,

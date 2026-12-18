@@ -14,13 +14,11 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.survey.SurveyFeatureEntry
-import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.SURVEY_ID
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.npsSurvey
 import com.tangem.features.survey.impl.nativesurvey.repository.LoadedNativeSurvey
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.features.wallet.WalletFeatureEntry
-import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -44,7 +42,6 @@ import org.junit.jupiter.params.provider.ValueSource
 internal class NativeSurveyOpenerTest {
 
     private val repository: NativeSurveyRepository = mockk()
-    private val surveyFeatureToggles: SurveyFeatureToggles = mockk()
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
     private val uiMessageSender: UiMessageSender = mockk()
     private val router: Router = mockk()
@@ -59,7 +56,6 @@ internal class NativeSurveyOpenerTest {
     fun setUp() {
         clearMocks(
             repository,
-            surveyFeatureToggles,
             getSelectedWalletSyncUseCase,
             uiMessageSender,
             router,
@@ -74,7 +70,6 @@ internal class NativeSurveyOpenerTest {
         every { anotherUserWallet.walletId } returns ANOTHER_USER_WALLET_ID
         every { anotherUserWallet.isLocked } returns false
         every { getSelectedWalletSyncUseCase() } returns userWallet.right()
-        every { surveyFeatureToggles.isNpsSurveyEnabled } returns true
         coEvery { repository.isAnswered(any()) } returns false
         coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = false)
         justRun { uiMessageSender.send(capture(messages)) }
@@ -164,19 +159,6 @@ internal class NativeSurveyOpenerTest {
         // Assert
         assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages.single()).isInstanceOf(DialogMessage::class.java)
-    }
-
-    @Test
-    fun `GIVEN a disabled survey type WHEN loaded THEN nothing is shown`() = runTest {
-        // Arrange
-        every { surveyFeatureToggles.isNpsSurveyEnabled } returns false
-
-        // Act
-        createOpener().open(REQUEST, router)
-
-        // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry)
-        assertThat(messages).isEmpty()
     }
 
     @ParameterizedTest
@@ -275,24 +257,20 @@ internal class NativeSurveyOpenerTest {
     }
 
     @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN a token and a type toggle WHEN availability is checked THEN both are required`(
-        model: AvailabilityModel,
-    ) = runTest {
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a token presence WHEN availability is checked THEN it follows the token`(hasToken: Boolean) = runTest {
         // Arrange
-        every { repository.isAvailable } returns model.hasToken
-        every { surveyFeatureToggles.isNpsSurveyEnabled } returns model.isTypeEnabled
+        every { repository.isAvailable } returns hasToken
 
         // Act
         val actual = createOpener().isAvailable
 
         // Assert
-        assertThat(actual).isEqualTo(model.expected)
+        assertThat(actual).isEqualTo(hasToken)
     }
 
     private fun TestScope.createOpener() = NativeSurveyOpener(
         repository = repository,
-        surveyFeatureToggles = surveyFeatureToggles,
         getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
         dispatchers = createTestingCoroutineDispatcherProvider(),
         uiMessageSender = uiMessageSender,
@@ -308,14 +286,6 @@ internal class NativeSurveyOpenerTest {
             isAlreadyAnswered = isAlreadyAnswered,
             isFromCache = isFromCache,
         )
-
-    private fun provideTestModels() = listOf(
-        AvailabilityModel(hasToken = true, isTypeEnabled = true, expected = true),
-        AvailabilityModel(hasToken = true, isTypeEnabled = false, expected = false),
-        AvailabilityModel(hasToken = false, isTypeEnabled = true, expected = false),
-    )
-
-    data class AvailabilityModel(val hasToken: Boolean, val isTypeEnabled: Boolean, val expected: Boolean)
 
     enum class WalletChange { ANOTHER_SELECTED, LOCKED }
 

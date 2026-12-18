@@ -17,7 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.formatAnnotatedWithLinks
@@ -29,6 +29,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.features.tangempay.cashback.impl.ui.state.TangemPayAdditionalCashbackUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TangemPayAdditionalCashback(state: TangemPayAdditionalCashbackUM, modifier: Modifier = Modifier) {
@@ -109,7 +110,7 @@ private fun CashbackBadge(badge: TangemPayAdditionalCashbackUM.Badge, modifier: 
             modifier = modifier,
             status = TangemBadge.Status.Info,
             size = TangemBadge.Size.X6,
-            iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_clock_24),
+            iconStart = TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_clock_24),
         )
     }
 }

@@ -22,6 +22,7 @@ import com.tangem.core.ui.decompose.ComposableDialogComponent
 import com.tangem.core.ui.extensions.trackUserInteraction
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.tokens.model.details.TokenAction
+import com.tangem.feature.referral.api.ReferralMainButtonComponent
 import com.tangem.feature.wallet.child.managetokens.AddAndManageBottomSheetComponent
 import com.tangem.feature.wallet.child.organizetokens.OrganizeTokensComponent
 import com.tangem.feature.wallet.child.tokenActions.DefaultTokenActionsComponent
@@ -47,8 +48,6 @@ import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.send.api.NetworkSelectionComponent
 import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
-import com.tangem.features.tangempay.TangemPayFeatureToggles
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
@@ -72,6 +71,7 @@ internal class WalletComponent @AssistedInject constructor(
     tangemPayAccountsBlockComponentFactory: TangemPayAccountsBlockComponent.Factory,
     moneyAccountMainBlockComponentFactory: MoneyAccountMainBlockComponent.Factory,
     polymarketWalletBlockComponentFactory: PolymarketWalletBlockComponent.Factory,
+    referralMainButtonComponentFactory: ReferralMainButtonComponent.Factory,
     private val tangemPayTransactionBottomSheetComponentFactory: TangemPayTransactionBottomSheetComponent.Factory,
     private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     private val renameWalletComponentFactory: RenameWalletComponent.Factory,
@@ -80,8 +80,6 @@ internal class WalletComponent @AssistedInject constructor(
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val yieldSupplyDepositedWarningComponent: YieldSupplyDepositedWarningComponent.Factory,
     private val promoBannersBlockComponentFactory: PromoBannersBlockComponent.Factory,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
-    private val walletFeatureToggles: WalletFeatureToggles,
     private val networkSelectionComponentFactory: NetworkSelectionComponent.Factory,
     private val tokenActionsComponentFactory: TokenActionsComponent.Factory,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
@@ -120,6 +118,13 @@ internal class WalletComponent @AssistedInject constructor(
     private val polymarketWalletBlockComponent by lazy {
         polymarketWalletBlockComponentFactory.create(
             context = child("polymarketWalletBlockComponent"),
+            params = Unit,
+        )
+    }
+
+    private val referralMainButtonComponent by lazy {
+        referralMainButtonComponentFactory.create(
+            context = child("referralMainButtonComponent"),
             params = Unit,
         )
     }
@@ -367,19 +372,25 @@ internal class WalletComponent @AssistedInject constructor(
         val uiState by model.uiState.collectAsStateWithLifecycle()
         val isShtorkaBlurEnabled by feedV2Component.isSheetBlurEnabled.collectAsStateWithLifecycle()
         val isShtorkaPartialExpansionSupported by feedV2Component.isPartialExpansionSupported.subscribeAsState()
+        val isReferralButtonVisible by referralMainButtonComponent.isVisible.collectAsStateWithLifecycle()
         WalletScreen(
             state = uiState,
             promoBannersBlockComponent = promoBannersBlockComponent,
             tangemPayComponent = tangemPayMainBlockComponent,
             moneyAccountComponent = moneyAccountMainBlockComponent,
-            tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent.takeIf {
-                tangemPayFeatureToggles.isReduceMainDependenciesEnabled
-            },
+            tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
             polymarketComponent = polymarketWalletBlockComponent,
             modifier = modifier.trackUserInteraction(model.userInteractionTracker),
+            topBarAccessory = if (isReferralButtonVisible) {
+                { onExpandedChange ->
+                    referralMainButtonComponent.Content(onExpandedChange = onExpandedChange, modifier = Modifier)
+                }
+            } else {
+                null
+            },
             isShtorkaBlurEnabled = { isShtorkaBlurEnabled },
             isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
-            shtorkaAutoOpen = model.shtorkaAutoOpen.takeIf { walletFeatureToggles.isShtorkaAutoOpenEnabled },
+            shtorkaAutoOpen = model.shtorkaAutoOpen,
             shtorkaHeaderContent = { sheetExpansion, onExpandSheet ->
                 feedV2Component.Header(
                     sheetExpansion = sheetExpansion,
@@ -407,9 +418,7 @@ internal class WalletComponent @AssistedInject constructor(
             is ComposableBottomSheetComponent -> dialogComponent.BottomSheet()
             else -> {}
         }
-        if (tangemPayFeatureToggles.isReduceMainDependenciesEnabled) {
-            tangemPayAccountsBlockComponent.BottomSheets()
-        }
+        tangemPayAccountsBlockComponent.BottomSheets()
     }
 
     @AssistedFactory

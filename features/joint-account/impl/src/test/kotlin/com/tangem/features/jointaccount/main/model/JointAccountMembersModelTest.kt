@@ -81,7 +81,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 /**
  * Mapping the account onto the screen (title/progress/members/activation offered or not) is covered by
@@ -290,7 +290,7 @@ internal class JointAccountMembersModelTest {
         val openedSheets = model.bottomSheetNavigation.trackSlot()
         val expected = JointAccountMembersSheetConfig.InviteMember(
             message = resourceReference(
-                id = CoreUiR.string.joint_account_invite_member_message,
+                id = CoreResR.string.joint_account_invite_member_message,
                 formatArgs = wrappedList(
                     stringReference(ACCOUNT_NAME),
                     JointAccountInviteLinkBuilder.build(inviteId = INVITE_ID),
@@ -507,7 +507,7 @@ internal class JointAccountMembersModelTest {
             verify(exactly = 1) { uiMessageSender.send(capture(message)) }
             assertThat(message.captured.copy(onDismissRequest = NO_OP)).isEqualTo(
                 SnackbarMessage(
-                    message = resourceReference(CoreUiR.string.common_unknown_error),
+                    message = resourceReference(CoreResR.string.common_unknown_error),
                     onDismissRequest = NO_OP,
                 ),
             )

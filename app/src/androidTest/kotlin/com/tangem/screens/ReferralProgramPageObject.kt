@@ -2,16 +2,15 @@ package com.tangem.screens
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.ReferralProgramScreenTestTags
 import com.tangem.core.ui.test.TopAppBarTestTags
 import com.tangem.core.ui.test.WalletConnectBottomSheetTestTags
-import com.tangem.wallet.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
-import com.tangem.feature.referral.presentation.R as ReferralPresentationR
 import androidx.compose.ui.test.hasText as withText
 
 class ReferralProgramPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
@@ -42,7 +41,7 @@ class ReferralProgramPageObject(semanticsProvider: SemanticsNodeInteractionsProv
         hasTestTag(ReferralProgramScreenTestTags.CONDITION_BLOCK)
         hasAnyDescendant(
             withText(
-                getResourceString(ReferralPresentationR.string.referral_point_currencies_title),
+                getResourceString(R.string.referral_point_currencies_title),
                 substring = true
             )
         )
@@ -58,7 +57,7 @@ class ReferralProgramPageObject(semanticsProvider: SemanticsNodeInteractionsProv
         hasTestTag(ReferralProgramScreenTestTags.CONDITION_BLOCK)
         hasAnyDescendant(
             withText(
-                getResourceString(ReferralPresentationR.string.referral_point_discount_title),
+                getResourceString(R.string.referral_point_discount_title),
                 substring = true
             )
         )
@@ -67,9 +66,9 @@ class ReferralProgramPageObject(semanticsProvider: SemanticsNodeInteractionsProv
 
     val agreementText: KNode = child {
         hasText(getResourceString(
-            ReferralPresentationR.string.referral_tos_not_enroled_prefix) + " " +
-            getResourceString(ReferralPresentationR.string.common_terms_and_conditions ) + " " +
-            getResourceString(ReferralPresentationR.string.referral_tos_suffix),
+            R.string.referral_tos_not_enroled_prefix) + " " +
+            getResourceString(R.string.common_terms_and_conditions ) + " " +
+            getResourceString(R.string.referral_tos_suffix),
             substring = true
         )
         useUnmergedTree = true

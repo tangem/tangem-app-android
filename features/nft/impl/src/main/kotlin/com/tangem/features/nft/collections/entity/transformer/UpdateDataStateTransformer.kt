@@ -4,6 +4,7 @@ import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
 import com.tangem.common.ui.extensions.iconResId
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.TextReference
@@ -15,11 +16,11 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.nft.models.*
 import com.tangem.features.nft.collections.entity.*
-import com.tangem.features.nft.impl.R
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 internal class UpdateDataStateTransformer(
@@ -151,7 +152,7 @@ internal class UpdateDataStateTransformer(
                     config = NotificationConfig(
                         title = TextReference.Res(R.string.nft_collections_warning_title),
                         subtitle = TextReference.Res(R.string.nft_collections_warning_subtitle),
-                        iconResId = R.drawable.ic_alert_triangle_20,
+                        iconResId = CoreUiR.drawable.ic_alert_triangle_20,
                     ),
                 ),
             )

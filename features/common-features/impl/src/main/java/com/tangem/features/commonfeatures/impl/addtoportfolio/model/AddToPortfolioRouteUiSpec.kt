@@ -1,9 +1,9 @@
 package com.tangem.features.commonfeatures.impl.addtoportfolio.model
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.commonfeatures.impl.R
 
 internal data class AddToPortfolioRouteUiSpec(
     val title: TextReference,

@@ -53,11 +53,13 @@ import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.common.of
 import com.patrykandpatrick.vico.compose.common.shape.dashed
+import com.patrykandpatrick.vico.core.cartesian.CartesianDrawContext
 import com.patrykandpatrick.vico.core.cartesian.HorizontalLayout
 import com.patrykandpatrick.vico.core.cartesian.Zoom
 import com.patrykandpatrick.vico.core.cartesian.data.AxisValueOverrider
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.core.cartesian.data.ColumnCartesianLayerModel
+import com.patrykandpatrick.vico.core.cartesian.decoration.Decoration
 import com.patrykandpatrick.vico.core.cartesian.decoration.HorizontalLine
 import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer.MergeMode
@@ -116,6 +118,9 @@ private val GRID_LINE_THICKNESS = 1.dp
 
 private const val COLUMN_ROUNDNESS_PERCENT = 40
 
+/** How far past the centres of the outer empty bars the dotted line runs, in column steps */
+private const val EMPTY_START_LINE_OVERHANG = 0.4f
+
 @Composable
 internal fun EarnApyPlot(state: EarnApyChartUM, modifier: Modifier = Modifier) {
     // Fixed height on purpose: the plot is hosted in a TangemModal, which probes the intrinsic height
@@ -159,10 +164,11 @@ private fun DataPlot(state: EarnApyChartUM, modifier: Modifier = Modifier) {
         val referenceLine = average?.let {
             rememberReferenceLine(average = it.value, color = TangemTheme.colors3.icon.primary)
         }
+        val emptyStartLine = rememberEmptyStartLine(bars = state.emptyStartBars)
 
         val chart = rememberCartesianChart(
             columnsLayer,
-            decorations = listOfNotNull(referenceLine),
+            decorations = listOfNotNull(emptyStartLine, referenceLine),
             horizontalLayout = HorizontalLayout.segmented(),
             marker = rememberSelectionMarker(tooltips = tooltips),
             markerVisibilityListener = rememberSelectionListener(onBarSelect = state.onBarSelected),
@@ -423,6 +429,35 @@ private fun PlotGrid(scale: EarnApyScale, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun rememberEmptyStartLine(bars: Int): Decoration? {
+    val line = rememberLineComponent(
+        color = TangemTheme.colors3.border.accent.blue,
+        thickness = REFERENCE_LINE_THICKNESS,
+        shape = Shape.dashed(Shape.Pill, dashLength = REFERENCE_LINE_THICKNESS, gapLength = 3.dp),
+    )
+
+    return remember(bars, line) { if (bars > 0) EmptyStartLine(bars = bars, line = line) else null }
+}
+
+/** Runs along 0% from the first to the last of [bars], at the centres of the columns as the column layer places them */
+private class EmptyStartLine(private val bars: Int, private val line: LineComponent) : Decoration {
+
+    override fun drawUnderLayers(context: CartesianDrawContext) = with(context) {
+        val yRange = chartValues.getYRange(axisPosition = null)
+        val zeroY = layerBounds.bottom + (yRange.minY / yRange.length).toFloat() * layerBounds.height()
+        val layerStart = if (isLtr) layerBounds.left else layerBounds.right
+        val columnCenter = { index: Float ->
+            layerStart + (horizontalDimensions.startPadding + horizontalDimensions.xSpacing * index) *
+                layoutDirectionMultiplier - scroll
+        }
+        val first = columnCenter(-EMPTY_START_LINE_OVERHANG)
+        val last = columnCenter(bars - 1 + EMPTY_START_LINE_OVERHANG)
+
+        line.drawHorizontal(context = context, left = minOf(first, last), right = maxOf(first, last), centerY = zeroY)
     }
 }
 

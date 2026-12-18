@@ -1,6 +1,7 @@
 package com.tangem.features.swap.v2.impl.common
 
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -10,7 +11,6 @@ import com.tangem.core.ui.format.bigdecimal.simple
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.swap.v2.impl.R
 
 internal object SwapUtils {
     const val INCREASE_GAS_LIMIT_FOR_DEX = 112 // 12%

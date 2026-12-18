@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.label.Label
 import com.tangem.core.ui.components.label.entity.LabelStyle
@@ -26,9 +27,9 @@ import com.tangem.core.ui.res.ForceDarkTheme
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.features.hotwallet.common.ui.OptionBlock
-import com.tangem.features.hotwallet.impl.R
 import com.tangem.features.hotwallet.wallethardwarebackup.entity.WalletHardwareBackupUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,7 +49,7 @@ internal fun WalletHardwareBackupContent(state: WalletHardwareBackupUM, modifier
             navigationIcon = {
                 IconButton(onClick = state.onBackClick) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_back_24),
+                        painter = painterResource(CoreUiR.drawable.ic_back_24),
                         tint = TangemTheme.colors3.icon.primary,
                         contentDescription = null,
                     )
@@ -148,15 +149,15 @@ private fun Banner(onBuyClick: () -> Unit, modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FeatureItem(
-                        iconResId = R.drawable.ic_shield_check_16,
+                        iconResId = CoreUiR.drawable.ic_shield_check_16,
                         text = resourceReference(R.string.welcome_create_wallet_feature_class),
                     )
                     FeatureItem(
-                        iconResId = R.drawable.ic_flash_16,
+                        iconResId = CoreUiR.drawable.ic_flash_16,
                         text = resourceReference(R.string.welcome_create_wallet_feature_delivery),
                     )
                     FeatureItem(
-                        iconResId = R.drawable.ic_sparkles_16,
+                        iconResId = CoreUiR.drawable.ic_sparkles_16,
                         text = resourceReference(R.string.welcome_create_wallet_feature_seedphrase),
                     )
                 }
@@ -171,7 +172,7 @@ private fun Banner(onBuyClick: () -> Unit, modifier: Modifier = Modifier) {
                         ),
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_tangem_cards_vertical),
+                        painter = painterResource(id = CoreUiR.drawable.img_tangem_cards_vertical),
                         contentDescription = null,
                     )
                     SecondaryButton(

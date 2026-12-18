@@ -62,6 +62,10 @@ internal class EarnEntryMappersTest {
                 expected = EarnEntryStart.Info(productId = LENDING),
             ),
             StartModel(
+                start = EarnFeatureEntry.Start.Product(productId = LENDING),
+                expected = EarnEntryStart.Product(productId = LENDING),
+            ),
+            StartModel(
                 start = EarnFeatureEntry.Start.FinishedTx(transactionId = "tx-1"),
                 expected = EarnEntryStart.FinishedTx(transactionId = "tx-1"),
             ),

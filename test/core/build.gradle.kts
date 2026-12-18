@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    api(projects.core.analytics)
     api(projects.core.local)
     api(projects.core.remote)
     api(projects.core.utils)
@@ -26,4 +27,5 @@ dependencies {
     implementation(deps.okHttp)
     implementation(deps.retrofit)
     implementation(deps.jodatime)
+    testImplementation(deps.okio)
 }

@@ -7,12 +7,12 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.error.SaveWalletError
+import com.tangem.domain.hotwallet.IsFirstMobileWalletUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.builder.HotUserWalletBuilder
@@ -22,12 +22,15 @@ import com.tangem.domain.wallets.usecase.DiscardUnsavedHotWalletUseCase
 import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
+import com.tangem.features.hotwallet.restoresync.HotWalletRestoreSyncer
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents.WalletCreationType
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.stubAnalyticsEventsFactory
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -38,6 +41,7 @@ import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,6 +53,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 internal class HotWalletImporterTest {
 
@@ -56,26 +61,30 @@ internal class HotWalletImporterTest {
     private val hotUserWalletBuilderFactory: HotUserWalletBuilder.Factory = mockk()
     private val hotUserWalletBuilder: HotUserWalletBuilder = mockk()
     private val saveUserWalletUseCase: SaveWalletUseCase = mockk()
-    private val syncWalletWithRemoteUseCase: SyncWalletWithRemoteUseCase = mockk()
+    private val isFirstMobileWalletUseCase: IsFirstMobileWalletUseCase = mockk()
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val onboardingAnalyticsEvents = stubAnalyticsEventsFactory<ExternalOnboardingAnalyticsEvents>()
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxed = true)
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase = mockk()
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase = mockk()
     private val discardUnsavedHotWalletUseCase: DiscardUnsavedHotWalletUseCase = mockk()
+    private val hotWalletRestoreSyncer: HotWalletRestoreSyncer = mockk(relaxed = true)
     private val mnemonic: Mnemonic = mockk()
 
     private val importer = HotWalletImporter(
         tangemHotSdk = tangemHotSdk,
         hotUserWalletBuilderFactory = hotUserWalletBuilderFactory,
         saveUserWalletUseCase = saveUserWalletUseCase,
-        syncWalletWithRemoteUseCase = syncWalletWithRemoteUseCase,
+        isFirstMobileWalletUseCase = isFirstMobileWalletUseCase,
         startAssetsDiscoveryUseCase = startAssetsDiscoveryUseCase,
         analyticsEventHandler = analyticsEventHandler,
+        onboardingAnalyticsEvents = onboardingAnalyticsEvents,
         appsFlyerRepository = appsFlyerRepository,
         isWalletAlreadySavedUseCase = isWalletAlreadySavedUseCase,
         getHotWalletAdditionRestrictionUseCase = getHotWalletAdditionRestrictionUseCase,
         discardUnsavedHotWalletUseCase = discardUnsavedHotWalletUseCase,
+        hotWalletRestoreSyncer = hotWalletRestoreSyncer,
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 
@@ -86,20 +95,24 @@ internal class HotWalletImporterTest {
             hotUserWalletBuilderFactory,
             hotUserWalletBuilder,
             saveUserWalletUseCase,
-            syncWalletWithRemoteUseCase,
+            startAssetsDiscoveryUseCase,
             isWalletAlreadySavedUseCase,
             getHotWalletAdditionRestrictionUseCase,
             discardUnsavedHotWalletUseCase,
             analyticsEventHandler,
             appsFlyerRepository,
+            hotWalletRestoreSyncer,
+            isFirstMobileWalletUseCase,
         )
+        coEvery { isFirstMobileWalletUseCase(any()) } returns true
         coEvery { isWalletAlreadySavedUseCase(mnemonic, null) } returns false.right()
         coEvery { getHotWalletAdditionRestrictionUseCase() } returns null
         coEvery { tangemHotSdk.importWallet(mnemonic, null, HotAuth.NoAuth) } returns HOT_WALLET_ID
         every { hotUserWalletBuilderFactory.create(HOT_WALLET_ID) } returns hotUserWalletBuilder
         coEvery { hotUserWalletBuilder.build(any()) } returns USER_WALLET
         coEvery { discardUnsavedHotWalletUseCase(any()) } returns false
-        coEvery { syncWalletWithRemoteUseCase(any()) } returns WalletSyncResult.AlreadyExists
+        every { hotWalletRestoreSyncer.syncWithRemote(any()) } returns
+            CompletableDeferred(WalletSyncResult.AlreadyExists)
     }
 
     @Nested
@@ -230,7 +243,7 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual).isEqualTo(model.expected.left())
             coVerify(exactly = 1) { discardUnsavedHotWalletUseCase(HOT_WALLET_ID) }
-            coVerify(exactly = 0) { syncWalletWithRemoteUseCase(any()) }
+            verify(exactly = 0) { hotWalletRestoreSyncer.syncWithRemote(any()) }
         }
 
         private fun provideTestModels() = listOf(
@@ -260,7 +273,7 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual).isEqualTo(HotWalletImportError.Unknown(cause).left())
             coVerify(exactly = 1) { discardUnsavedHotWalletUseCase(HOT_WALLET_ID) }
-            coVerify(exactly = 0) { syncWalletWithRemoteUseCase(any()) }
+            verify(exactly = 0) { hotWalletRestoreSyncer.syncWithRemote(any()) }
         }
 
         @Test
@@ -274,7 +287,7 @@ internal class HotWalletImporterTest {
 
             // Assert
             assertThat(actual).isEqualTo(HotWalletImportError.Unknown().left())
-            coVerify(exactly = 0) { syncWalletWithRemoteUseCase(any()) }
+            verify(exactly = 0) { hotWalletRestoreSyncer.syncWithRemote(any()) }
         }
 
         @Test
@@ -295,9 +308,32 @@ internal class HotWalletImporterTest {
                     mobileWalletOrigin = MobileWalletOrigin.Imported,
                 )
             }
-            coVerify(exactly = 1) { syncWalletWithRemoteUseCase(USER_WALLET.walletId) }
+            verify(exactly = 1) { hotWalletRestoreSyncer.syncWithRemote(USER_WALLET.walletId) }
             coVerify(exactly = 0) { discardUnsavedHotWalletUseCase(any()) }
         }
+
+        @ParameterizedTest
+        @MethodSource("assetsDiscoveryModels")
+        fun `GIVEN remote sync result WHEN save THEN assets discovered only for a new wallet`(
+            model: AssetsDiscoveryModel,
+        ) = runTest {
+            // Arrange
+            coEvery { saveUserWalletUseCase(any(), any(), any(), any()) } returns Unit.right()
+            every { hotWalletRestoreSyncer.syncWithRemote(USER_WALLET.walletId) } returns
+                CompletableDeferred(model.syncResult)
+
+            // Act
+            importer.save(this, USER_WALLET, isSeedPhraseBackedUp = true)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = model.expectedDiscoveryCalls) { startAssetsDiscoveryUseCase(USER_WALLET.walletId) }
+        }
+
+        private fun assetsDiscoveryModels() = listOf(
+            AssetsDiscoveryModel(syncResult = WalletSyncResult.Created, expectedDiscoveryCalls = 1),
+            AssetsDiscoveryModel(syncResult = WalletSyncResult.AlreadyExists, expectedDiscoveryCalls = 0),
+        )
     }
 
     @Nested
@@ -317,7 +353,7 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
             coVerify(exactly = 1) { discardUnsavedHotWalletUseCase(HOT_WALLET_ID) }
-            coVerify(exactly = 0) { syncWalletWithRemoteUseCase(any()) }
+            verify(exactly = 0) { hotWalletRestoreSyncer.syncWithRemote(any()) }
         }
 
         @Test
@@ -340,7 +376,7 @@ internal class HotWalletImporterTest {
 
                 // Assert
                 assertThat(result).isNull()
-                coVerify(exactly = 1) { syncWalletWithRemoteUseCase(USER_WALLET.walletId) }
+                verify(exactly = 1) { hotWalletRestoreSyncer.syncWithRemote(USER_WALLET.walletId) }
                 coVerify(exactly = 0) { discardUnsavedHotWalletUseCase(any()) }
                 verify(exactly = 0) { analyticsEventHandler.send(any()) }
             }
@@ -363,13 +399,14 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual).isEqualTo(USER_WALLET.walletId.right())
             assertThat(sentEvents).containsExactly(
-                OnboardingAnalyticsEvent.Onboarding.Finished(source = model.expectedSource),
-                OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
+                onboardingAnalyticsEvents.onboardingFinished(source = model.expectedSource),
+                onboardingAnalyticsEvents.walletCreatedSuccessfully(
                     source = model.expectedSource,
-                    creationType = AnalyticsParam.WalletCreationType.SeedImport,
+                    creationType = WalletCreationType.SeedImport,
                     seedPhraseLength = SEED_PHRASE_LENGTH,
                     passPhraseState = AnalyticsParam.EmptyFull.Empty,
                     referralId = null,
+                    isFirstMobileWallet = true,
                 ),
             ).inOrder()
         }
@@ -422,4 +459,6 @@ internal class HotWalletImporterTest {
             isBackedUp = false,
         )
     }
+
+    data class AssetsDiscoveryModel(val syncResult: WalletSyncResult, val expectedDiscoveryCalls: Int)
 }

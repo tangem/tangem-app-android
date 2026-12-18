@@ -5,6 +5,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.features.feed.components.v2.blocks.model.AddAccountBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.CollectiblesBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.EarnBlockModel
+import com.tangem.features.feed.components.v2.blocks.model.FeedVideoBannerModel
 import com.tangem.features.feed.components.v2.blocks.model.PredictionsBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.ReferralBlockModel
 import com.tangem.features.feed.components.v2.blocks.model.TangemPayBlockModel
@@ -20,6 +21,7 @@ import com.tangem.features.feed.model.news.details.NewsDetailsModel
 import com.tangem.features.feed.model.news.list.NewsListModel
 import com.tangem.features.feed.model.search.SearchModel
 import com.tangem.features.feed.model.search.SearchTokenSelectorModel
+import com.tangem.features.feed.components.v2.blocks.order.FeedTopBlocksSessionModel
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -98,6 +100,11 @@ internal interface ModelModule {
 
     @Binds
     @IntoMap
+    @ClassKey(FeedTopBlocksSessionModel::class)
+    fun provideFeedTopBlocksSessionModel(model: FeedTopBlocksSessionModel): Model
+
+    @Binds
+    @IntoMap
     @ClassKey(EarnBlockModel::class)
     fun provideEarnBlockModel(model: EarnBlockModel): Model
 
@@ -120,4 +127,9 @@ internal interface ModelModule {
     @IntoMap
     @ClassKey(CollectiblesBlockModel::class)
     fun provideCollectiblesBlockModel(model: CollectiblesBlockModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(FeedVideoBannerModel::class)
+    fun provideFeedVideoBannerModel(model: FeedVideoBannerModel): Model
 }

@@ -1,8 +1,8 @@
 package com.tangem.features.foryou.impl.model.converter.earnOpportunities
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.ui.R
 import com.tangem.core.navigation.Route
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -15,12 +15,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.yieldSupplyKey
 import com.tangem.domain.models.earn.EarnRewardType
 import com.tangem.domain.models.earn.EarnTopToken
-import com.tangem.domain.staking.model.BalanceItem
-import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.staking.model.StakingAvailability
-import com.tangem.domain.staking.model.StakingIntegrationID
-import com.tangem.domain.staking.model.StakingOption
+import com.tangem.domain.staking.model.*
 import com.tangem.domain.staking.model.common.RewardInfo
 import com.tangem.domain.staking.model.common.RewardType
 import com.tangem.domain.staking.model.stakekit.Yield
@@ -411,7 +407,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN Earn owns the currency WHEN row clicked THEN Earn type carries the route only when active`(
+        fun `GIVEN Earn owns the currency WHEN row clicked THEN Earn type carries the active route or the sheet`(
             model: ActiveRouteModel,
         ) {
             // Arrange — the winner always has a route: with nothing active it is the old staking screen, which must
@@ -427,6 +423,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
                         currency = currency,
                         isActive = model.isActive,
                         route = TestRoute,
+                        productCount = model.productCount,
                     ),
                 ),
                 onTokenClick = { _, _, type -> clickedType = type },
@@ -440,13 +437,19 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
             // Assert
             assertThat(clickedType).isEqualTo(
-                ForYouEarnOpportunitiesType.Earn(activeRoute = model.expectedRoute, rewardType = EarnRewardType.APY),
+                ForYouEarnOpportunitiesType.Earn(
+                    activeRoute = model.expectedRoute,
+                    shouldOpenYieldSheet = model.shouldOpenYieldSheet,
+                    rewardType = EarnRewardType.APY,
+                ),
             )
         }
 
         private fun provideTestModels() = listOf(
-            ActiveRouteModel(isActive = false, expectedRoute = null),
-            ActiveRouteModel(isActive = true, expectedRoute = TestRoute),
+            ActiveRouteModel(isActive = false, productCount = 1, expectedRoute = null, shouldOpenYieldSheet = false),
+            ActiveRouteModel(isActive = true, productCount = 1, expectedRoute = TestRoute, shouldOpenYieldSheet = false),
+            ActiveRouteModel(isActive = false, productCount = 3, expectedRoute = null, shouldOpenYieldSheet = false),
+            ActiveRouteModel(isActive = true, productCount = 3, expectedRoute = TestRoute, shouldOpenYieldSheet = true),
         )
 
         @Test
@@ -515,7 +518,12 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
     private object TestRoute : Route
 
-    data class ActiveRouteModel(val isActive: Boolean, val expectedRoute: Route?)
+    data class ActiveRouteModel(
+        val isActive: Boolean,
+        val productCount: Int,
+        val expectedRoute: Route?,
+        val shouldOpenYieldSheet: Boolean,
+    )
 
     private fun createConverter(
         yieldSupplyAvailability: Map<String, BigDecimal> = emptyMap(),
@@ -534,6 +542,8 @@ internal class ForYouEarnOpportunitiesConverterTest {
         topEarnTokens = topEarnTokens,
         onTokenClick = onTokenClick,
         onAllEarnTokensClick = {},
+        onMaxPotentialRewardsInfoClick = {},
+        isRewardsChartEnabled = true,
         walletHeaders = emptyMap(),
     )
 
@@ -552,6 +562,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
         // StakingIntegrationID.StakeKit, hitting the same enum-retransformation limitation.
         val yieldModel: Yield = mockk {
             every { validators } returns validatorList.toList()
+            every { allValidators } returns validatorList.toList()
             every { apy } returns BigDecimal("0.10")
             every { token } returns mockk()
             every { isAvailable } returns true

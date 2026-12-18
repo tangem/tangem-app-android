@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -16,6 +17,7 @@ dependencies {
     api(projects.features.onboardingV2.api)
     api(projects.features.pushNotifications.api)
     implementation(projects.features.storiesV2.api)
+    implementation(projects.features.welcome.api)
     implementation(projects.features.details.api)
     implementation(projects.features.disclaimer.api)
     implementation(projects.features.introduction.api)
@@ -27,10 +29,10 @@ dependencies {
     api(projects.core.navigation)
     api(projects.core.ui)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.res)
 
     /** Domain */
+    implementation(projects.domain.account)
     api(projects.domain.assetsdiscovery)
     implementation(projects.domain.appsflyer)
     api(projects.domain.card)
@@ -41,6 +43,9 @@ dependencies {
     api(projects.domain.wallets)
     implementation(projects.domain.cloudBackup)
     implementation(projects.domain.models)
+    implementation(projects.domain.tangempay)
+    implementation(projects.domain.tangempay.models)
+    implementation(projects.domain.tokens)
     implementation(projects.domain.wallets.models)
 
     /** Data */
@@ -49,6 +54,9 @@ dependencies {
     /** Common */
     implementation(projects.common.google)
     runtimeOnly(projects.common.ui)
+
+    /** Libs */
+    implementation(projects.libs.tangemSdkApi)
 
     /** Tangem libraries */
     api(tangemDeps.hot.core)
@@ -85,7 +93,7 @@ dependencies {
     /** DI */
     implementation(deps.hilt.android)
     implementation(deps.jodatime)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Test */
     testImplementation(projects.test.core)

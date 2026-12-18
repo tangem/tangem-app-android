@@ -1,10 +1,9 @@
-import com.tangem.plugin.configuration.configurations.extension.kaptForObfuscatingVariants
 import java.util.Properties
 
 plugins {
     alias(deps.plugins.android.application)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.google.services)
     alias(deps.plugins.hilt.android)
@@ -170,7 +169,6 @@ dependencies {
     implementation(projects.domain.notifications)
     implementation(projects.domain.notifications.models)
     implementation(projects.domain.swap)
-    implementation(projects.domain.swap.models)
     implementation(projects.domain.walletManager)
     implementation(projects.domain.yieldSupply)
     implementation(projects.domain.polymarket)
@@ -189,7 +187,6 @@ dependencies {
     implementation(projects.common.google)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.impl)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.navigation)
     implementation(projects.core.navigation.impl)
     implementation(projects.core.abTests)
@@ -222,6 +219,7 @@ dependencies {
     implementation(projects.store.features.appSettings.impl)
     implementation(projects.store.features.cardSettings.api)
     implementation(projects.store.features.cardSettings.impl)
+    implementation(projects.store.features.shop.api)
     implementation(projects.store.features.shop.impl)
     implementation(projects.store.datasource)
     implementation(projects.grow.datasource)
@@ -231,7 +229,6 @@ dependencies {
     implementation(projects.core.error.ext)
     implementation(projects.core.security)
     implementation(projects.core.biometricAuth.impl)
-    implementation(projects.libs.crypto)
     implementation(projects.libs.auth)
     implementation(projects.libs.blockchainSdk)
     implementation(projects.libs.tangemSdkApi)
@@ -421,7 +418,6 @@ dependencies {
     implementation(projects.features.mcp.impl)
     implementation(projects.features.allServices.api)
     implementation(projects.features.allServices.impl)
-    implementation(projects.common.uiCharts)
     implementation(projects.common.uiMarkets)
     implementation(projects.core.error)
     implementation(projects.domain.express.models)
@@ -448,6 +444,7 @@ dependencies {
     implementation(deps.androidx.workmanager)
     implementation(deps.lifecycle.runtime.ktx)
     implementation(deps.lifecycle.common.java8)
+    implementation(deps.lifecycle.process)
     implementation(deps.lifecycle.viewModel.ktx)
     implementation(deps.lifecycle.compose)
     implementation(deps.hilt.work)
@@ -476,8 +473,8 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
-    kapt(deps.hilt.compilerx)
+    ksp(deps.hilt.compiler)
+    ksp(deps.hilt.compilerx)
 
     /** Other libraries */
     implementation(deps.arrow.fx)
@@ -500,7 +497,6 @@ dependencies {
     implementation(deps.moshi.adapters)
     implementation(deps.moshi.kotlin)
     ksp(deps.moshi.kotlin.codegen)
-    kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
     implementation(files("libs/dexprotector-annotations.jar"))
 
     /** Testing libraries */
@@ -524,8 +520,8 @@ dependencies {
     androidTestImplementation(deps.jodatime)
     // Decodes QR codes in UI tests (QrCodeUtils); no main source references it.
     androidTestImplementation(deps.zxing.qrCore)
-    kaptAndroidTest(deps.test.hilt.compiler)
-    kaptAndroidTest(deps.hilt.kapt)
+    kspAndroidTest(deps.test.hilt.compiler)
+    kspAndroidTest(deps.hilt.compiler)
 
     /** Chucker */
     debugImplementation(deps.chucker)

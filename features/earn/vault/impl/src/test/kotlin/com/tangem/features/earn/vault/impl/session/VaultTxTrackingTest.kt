@@ -13,9 +13,19 @@ import com.tangem.domain.earn.vault.models.EarnVaultTransactionStatus
 import com.tangem.domain.earn.vault.models.EarnVaultTransactionType
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.product.api.session.EarnStatusDetail
+import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.vault.impl.supplier.FakeEarnVaultRepository
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLock
+import com.tangem.features.earn.vault.impl.supplier.VaultDepositLocks
+import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
+import com.tangem.test.core.TestAppCoroutineScope
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.Test
@@ -27,7 +37,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class VaultTxTrackingTest {
 
     private val repository = FakeEarnVaultRepository()
-    private val tracking = VaultTxTracking(repository)
+    private val depositLocks = VaultDepositLocks()
     private val currency = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum)
 
     private val target = VaultTrackTarget(
@@ -47,7 +57,7 @@ internal class VaultTxTrackingTest {
         repository.getResults = ArrayDeque(listOf(completed.right()))
 
         // Act & Assert
-        tracking.track(target).test {
+        tracking().track(target).test {
             assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
             advanceTimeBy(5.seconds)
             advanceTimeBy(5.seconds)
@@ -72,7 +82,7 @@ internal class VaultTxTrackingTest {
         )
 
         // Act & Assert
-        tracking.track(target).test {
+        tracking().track(target).test {
             assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
             advanceTimeBy(5.seconds)
             expectNoEvents()
@@ -91,7 +101,7 @@ internal class VaultTxTrackingTest {
         repository.getResults = ArrayDeque(listOf(completed.right()))
 
         // Act & Assert
-        tracking.track(target).test {
+        tracking().track(target).test {
             assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
             advanceTimeBy(5.seconds)
             expectNoEvents()
@@ -117,7 +127,7 @@ internal class VaultTxTrackingTest {
         repository.getResults = ArrayDeque(listOf(inProgress.right(), completed.right()))
 
         // Act & Assert
-        tracking.track(target).test {
+        tracking().track(target).test {
             assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
             assertThat(awaitItem().detail).isEqualTo(EarnStatusDetail.AwaitingSettlement(inProgress.expectedBy))
             advanceTimeBy(5.seconds)
@@ -129,18 +139,143 @@ internal class VaultTxTrackingTest {
     }
 
     @Test
-    fun `GIVEN no final status WHEN 30 minutes pass THEN flow completes`() = runTest {
+    fun `GIVEN no final status WHEN 30 minutes pass THEN flow completes and polling stops`() = runTest {
         // Arrange
         val submitted = transaction(EarnVaultTransactionStatus.SUBMITTED)
         repository.transactions = listOf(submitted)
         repository.getResults = ArrayDeque(List(400) { submitted.right() })
 
         // Act & Assert
-        tracking.track(target).test {
+        tracking().track(target).test {
             assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
             advanceTimeBy(30.minutes + 1.seconds)
             awaitComplete()
         }
+        val requestsAtTimeout = repository.transactionRequests
+        advanceTimeBy(1.minutes)
+        assertThat(repository.transactionRequests).isEqualTo(requestsAtTimeout)
+    }
+
+    @Test
+    fun `GIVEN locked deposit WHEN tracking reaches FAILED THEN the lock is released`() = runTest {
+        // Arrange
+        lockDeposit()
+        val failed = transaction(EarnVaultTransactionStatus.FAILED)
+        repository.transactions = listOf(failed)
+
+        // Act
+        tracking().track(target).test {
+            assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
+            assertThat(awaitItem()).isEqualTo(failed.toTxStatus(currency, target.context))
+            awaitComplete()
+        }
+
+        // Assert
+        assertThat(depositLocks.locks.value).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN locked deposit WHEN tracking reaches COMPLETED THEN the lock stays`() = runTest {
+        // Arrange
+        lockDeposit()
+        val locked = depositLocks.locks.value
+        val completed = transaction(EarnVaultTransactionStatus.COMPLETED)
+        repository.transactions = listOf(completed)
+
+        // Act
+        tracking().track(target).test {
+            assertThat(awaitItem().status).isEqualTo(TxInfo.TransactionStatus.Unconfirmed)
+            assertThat(awaitItem()).isEqualTo(completed.toTxStatus(currency, target.context))
+            awaitComplete()
+        }
+
+        // Assert
+        assertThat(depositLocks.locks.value).isEqualTo(locked)
+    }
+
+    @Test
+    fun `GIVEN two collectors of one transaction WHEN tracking THEN one series of requests serves both`() = runTest {
+        // Arrange
+        val submitted = transaction(EarnVaultTransactionStatus.SUBMITTED)
+        val completed = transaction(EarnVaultTransactionStatus.COMPLETED)
+        repository.transactions = listOf(submitted)
+        repository.getResults = ArrayDeque(listOf(submitted.right(), completed.right()))
+        val tracking = tracking()
+        val screenContext = VaultTxContext(rate = BigDecimal.ONE)
+
+        // Act
+        val background = async { tracking.track(target).toList() }
+        val screen = async { tracking.track(target.copy(context = screenContext)).toList() }
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(background.await()).containsExactly(
+            EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed),
+            completed.toTxStatus(currency, target.context),
+        ).inOrder()
+        assertThat(screen.await()).containsExactly(
+            EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed),
+            completed.toTxStatus(currency, screenContext),
+        ).inOrder()
+        assertThat(repository.transactionRequests).isEqualTo(3)
+    }
+
+    @Test
+    fun `GIVEN same hash in another case WHEN tracking THEN one series of requests serves both`() = runTest {
+        // Arrange
+        val submitted = transaction(EarnVaultTransactionStatus.SUBMITTED)
+        val completed = transaction(EarnVaultTransactionStatus.COMPLETED)
+        repository.transactions = listOf(submitted)
+        repository.getResults = ArrayDeque(listOf(submitted.right(), completed.right()))
+        val tracking = tracking()
+
+        // Act
+        val lower = async { tracking.track(target).toList() }
+        val upper = async { tracking.track(target.copy(txHash = target.txHash.uppercase())).toList() }
+        advanceUntilIdle()
+
+        // Assert
+        val expected = listOf(
+            EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed),
+            completed.toTxStatus(currency, target.context),
+        )
+        assertThat(lower.await()).isEqualTo(expected)
+        assertThat(upper.await()).isEqualTo(expected)
+        assertThat(repository.transactionRequests).isEqualTo(3)
+    }
+
+    @Test
+    fun `GIVEN finished poll WHEN tracked again THEN requests start anew`() = runTest {
+        // Arrange
+        val completed = transaction(EarnVaultTransactionStatus.COMPLETED)
+        repository.transactions = listOf(completed)
+        val tracking = tracking()
+        tracking.track(target).toList()
+
+        // Act
+        val actual = tracking.track(target).toList()
+
+        // Assert
+        assertThat(actual).containsExactly(
+            EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed),
+            completed.toTxStatus(currency, target.context),
+        ).inOrder()
+        assertThat(repository.transactionRequests).isEqualTo(2)
+    }
+
+    private fun TestScope.tracking() = VaultTxTracking(
+        repository = repository,
+        depositLocks = depositLocks,
+        appScope = TestAppCoroutineScope(backgroundScope.coroutineContext),
+    )
+
+    private fun lockDeposit() {
+        val market = VaultBatchTestFactory.createMarket().copy(unitLock = 1.hours)
+        depositLocks.lockDeposit(
+            batch = VaultBatchTestFactory.createVerifiedDeposit(owner = "0xabc", market = market),
+            sentAt = Instant.fromEpochSeconds(1_900_000_000),
+            txHash = "0xhash",
+        )
     }
 
     private fun transaction(

@@ -302,7 +302,7 @@ class MoneyAccountSummaryContractTest : BaseTestCase() {
         val moneyAccountAwaitingDepositState = "AccountAwaitingDeposit"
         val awaitingDepositStatus = getResourceString(CoreResR.string.money_account_main_status_awaiting_deposit)
         val creatingAccountSheetTitle =
-            getResourceString(CoreResR.string.money_account_main_status_dialog_activating_title)
+            getResourceString(CoreResR.string.money_account_main_status_dialog_activating_title_v2, "USD")
 
         setupHooks().run {
             step("Set WireMock scenario '$TANGEM_PAY_ELIGIBILITY_SCENARIO' to '$eligibilityState'") {

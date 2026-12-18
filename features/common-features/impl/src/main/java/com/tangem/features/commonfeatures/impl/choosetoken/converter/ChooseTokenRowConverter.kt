@@ -3,6 +3,7 @@ package com.tangem.features.commonfeatures.impl.choosetoken.converter
 import com.tangem.common.ui.account.AccountRowStateConverter
 import com.tangem.common.ui.account.toAvatarState
 import com.tangem.common.ui.tokens.TokenRowStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -12,7 +13,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.tokenlist.TokenList
 import com.tangem.features.commonfeatures.api.choosetoken.model.AccountRowUM
 import com.tangem.features.commonfeatures.api.choosetoken.model.TokenRowItemUM
-import com.tangem.features.commonfeatures.impl.R
 import kotlinx.collections.immutable.toPersistentList
 
 internal class ChooseTokenRowConverter(

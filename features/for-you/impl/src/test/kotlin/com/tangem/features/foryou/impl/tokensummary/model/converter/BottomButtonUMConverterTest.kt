@@ -1,7 +1,7 @@
 package com.tangem.features.foryou.impl.tokensummary.model.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.features.foryou.impl.tokensummary.entity.BottomButtonUM

@@ -7,6 +7,7 @@ import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -22,7 +23,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.portfolioselector.converter.PortfolioSelectorGroupPositionsConverter
 import com.tangem.features.commonfeatures.impl.portfolioselector.entity.PortfolioSelectorButtonUM
 import com.tangem.features.commonfeatures.impl.portfolioselector.entity.PortfolioSelectorItemUM
@@ -213,7 +213,9 @@ internal class PortfolioSelectorModel @Inject constructor(
             when (balanceFetcher.mode.value) {
                 // for Wallet mode expected single portfolioData.balances
                 is PortfolioFetcher.Mode.Wallet -> Unit
-                is PortfolioFetcher.Mode.All -> {
+                is PortfolioFetcher.Mode.All,
+                is PortfolioFetcher.Mode.Wallets,
+                -> {
                     if (portfolioData.balances.size > 1) {
                         val isAllSelected = portfolio.accountsBalance.selectablePortfolios()
                             .all { accountStatus -> accountStatus.account.accountId in selectedAccount }

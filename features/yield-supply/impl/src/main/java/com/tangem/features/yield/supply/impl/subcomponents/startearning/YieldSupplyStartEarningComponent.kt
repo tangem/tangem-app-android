@@ -14,6 +14,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.arkivanov.decompose.router.slot.childSlot
+import com.tangem.common.ui.blockaid.BlockaidBottomSheetComponent
+import com.tangem.common.ui.cosign.CosignRequestBanner
+import com.tangem.core.ui.R
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.decompose.context.AppComponentContext
@@ -30,7 +35,6 @@ import com.tangem.core.ui.test.YieldSupplyTestTags
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorComponent
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.YieldSupplyFeeCurrencySelector
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
@@ -39,6 +43,7 @@ import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSu
 import com.tangem.features.yield.supply.impl.subcomponents.startearning.model.YieldSupplyStartEarningModel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import com.tangem.core.res.R as CoreResR
 
 internal class YieldSupplyStartEarningComponent(
     private val appComponentContext: AppComponentContext,
@@ -65,6 +70,16 @@ internal class YieldSupplyStartEarningComponent(
         onPicked = model::onFeeCurrencyPicked,
     )
 
+    private val jointBlockaidSlot = childSlot(
+        key = "yieldSupplyJointBlockaid",
+        source = model.jointRequestDelegate.blockaidNavigation,
+        serializer = null,
+        handleBackButton = false,
+        childFactory = { sheet, _ ->
+            BlockaidBottomSheetComponent(state = model.jointRequestDelegate.blockaidSheetUM(sheet))
+        },
+    )
+
     init {
         model.uiState.onEach(params.callback::onResult).launchIn(componentScope)
     }
@@ -81,6 +96,8 @@ internal class YieldSupplyStartEarningComponent(
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
+        val jointBanner by model.jointBanner.collectAsStateWithLifecycle()
+        val jointBlockaid by jointBlockaidSlot.subscribeAsState()
 
         YieldSupplyActionContent(
             yieldSupplyActionUM = state,
@@ -88,6 +105,7 @@ internal class YieldSupplyStartEarningComponent(
             enableFooterClick = state.yieldSupplyFeeUM is YieldSupplyFeeUM.Content,
             yieldSupplyNotificationsComponent = yieldSupplyNotificationsComponent,
             onFeeClick = feeCurrencySelector::show,
+            banner = jointBanner?.let { bannerUM -> { CosignRequestBanner(state = bannerUM) } },
             modifier = modifier,
         ) {
             Box(
@@ -116,11 +134,18 @@ internal class YieldSupplyStartEarningComponent(
             }
         }
         feeCurrencySelector.BottomSheet()
+        jointBlockaid.child?.instance?.BottomSheet()
     }
 
     @Composable
     override fun Footer() {
         val state by model.uiState.collectAsStateWithLifecycle()
+        val textRes = if (model.isJointRequest) {
+            CoreResR.string.joint_account_send_create_request
+        } else {
+            CoreResR.string.yield_module_start_earning
+        }
+        val text = stringResourceSafe(textRes)
 
         val modifier = Modifier
             .fillMaxWidth()
@@ -129,7 +154,7 @@ internal class YieldSupplyStartEarningComponent(
 
         if (state.isHoldToConfirmEnabled) {
             HoldToConfirmButton(
-                text = stringResourceSafe(R.string.yield_module_start_earning),
+                text = text,
                 onConfirm = model::onClick,
                 enabled = state.isPrimaryButtonEnabled,
                 isLoading = state.isTransactionSending,
@@ -142,7 +167,7 @@ internal class YieldSupplyStartEarningComponent(
                 null
             }
             PrimaryButtonIconEnd(
-                text = stringResourceSafe(R.string.yield_module_start_earning),
+                text = text,
                 onClick = model::onClick,
                 enabled = state.isPrimaryButtonEnabled,
                 iconResId = icon,

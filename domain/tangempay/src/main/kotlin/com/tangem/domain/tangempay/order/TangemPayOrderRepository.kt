@@ -21,4 +21,38 @@ interface TangemPayOrderRepository {
         request: CustomerOrderRequest,
         idempotencyKey: String,
     ): Either<TangemPayApiError, TangemPayOrder>
+
+    suspend fun reportBankOfframpTransferSent(
+        userWalletId: UserWalletId,
+        orderId: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
+
+    suspend fun acceptAccountIssueTerms(
+        userWalletId: UserWalletId,
+        orderId: String,
+        documentIds: List<String>,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
+
+    suspend fun completeAccountIssueVerificationAction(
+        userWalletId: UserWalletId,
+        orderId: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
+
+    suspend fun getAccountIssueWalletMessage(
+        userWalletId: UserWalletId,
+        orderId: String,
+    ): Either<TangemPayApiError, String>
+
+    suspend fun submitAccountIssueWalletSignature(
+        userWalletId: UserWalletId,
+        orderId: String,
+        message: String,
+        signature: String,
+        idempotencyKey: String,
+    ): Either<TangemPayApiError, Unit>
+
+    suspend fun cancelOrder(userWalletId: UserWalletId, orderId: String): Either<TangemPayApiError, Unit>
 }

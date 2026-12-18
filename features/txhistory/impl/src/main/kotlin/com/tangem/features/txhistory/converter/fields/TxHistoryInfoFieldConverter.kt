@@ -2,6 +2,7 @@ package com.tangem.features.txhistory.converter.fields
 
 import com.tangem.common.ui.account.toUM
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
@@ -48,16 +49,14 @@ import com.tangem.features.txhistory.converter.YieldSupplySpec
 import com.tangem.features.txhistory.converter.YieldWithdrawSpec
 import com.tangem.features.txhistory.converter.displayedAmount
 import com.tangem.features.txhistory.converter.displaySymbol
-import com.tangem.features.txhistory.converter.expectedByText
 import com.tangem.features.txhistory.converter.isFeeOnlyOperation
-import com.tangem.features.txhistory.converter.moneyAccountOwnerIcon
-import com.tangem.features.txhistory.converter.moneyAccountOwnerName
+import com.tangem.features.txhistory.converter.ownerAvatar
+import com.tangem.features.txhistory.converter.ownerName
 import com.tangem.features.txhistory.converter.toContactAvatar
 import com.tangem.features.txhistory.converter.toPortfolioAvatar
 import com.tangem.features.txhistory.converter.toSubtitle
 import com.tangem.features.txhistory.converter.toTitle
 import com.tangem.features.txhistory.converter.toUiStatus
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.ResolvedOwner
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.features.txhistory.model.resolveCounterparty
@@ -66,6 +65,7 @@ import com.tangem.utils.StringsSigns
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
 import java.math.BigInteger
+import com.tangem.core.ui.R as CoreUiR
 
 /**
  * Converts a merged [TxHistoryInfo] row to [TransactionItemUM] **cell by cell**.
@@ -186,8 +186,8 @@ internal class TxHistoryInfoFieldConverter(
             is JointOperationTx.Transfer,
             is EarnVaultTx,
             -> clickRow
-            // No details card yet: its amounts and fee rows wait for the Yield Mode screens
-            is JointOperationTx.Yield -> NoClick
+            // The approval restored has no details card: the operation is not created by the app yet
+            is JointOperationTx.Yield -> if (row.yield.intent is JointYieldIntent.Approve) NoClick else clickRow
         }
     }
 
@@ -226,14 +226,18 @@ internal class TxHistoryInfoFieldConverter(
             symbol = row.tx.fromFiat.currencySymbol,
             icon = CurrencyIconState.FiatIcon(
                 url = row.tx.fiatCurrency?.image,
-                fallbackResId = R.drawable.ic_currency_24,
+                fallbackResId = CoreUiR.drawable.ic_currency_24,
             ),
         )
         is JointOperationTx.Transfer -> recipientSubtitle(address = row.transfer.intent.recipient)
         is JointOperationTx.Yield -> recipientSubtitle(
             address = row.sendOrNull()?.recipient ?: row.yield.intent.moduleAddress,
         )
-        is EarnVaultTx -> ContentSubtitle.Plain(row.operation.expectedByText() ?: TextReference.EMPTY)
+        is EarnVaultTx -> ContentSubtitle.Provider(
+            direction = if (row.isIncoming) ContentSubtitle.Direction.FROM else ContentSubtitle.Direction.TO,
+            name = resourceReference(R.string.transaction_history_vault_provider_name),
+            iconResId = CoreUiR.drawable.img_gauntlet_22,
+        )
     }
 
     /**
@@ -271,7 +275,11 @@ internal class TxHistoryInfoFieldConverter(
         is JointOperationTx.Transfer,
         is EarnVaultTx,
         -> null
-        is JointOperationTx.Yield -> toYieldPillOrNull(txHash = txHash(this), currencySymbol = currency.symbol)
+        is JointOperationTx.Yield -> toYieldPillOrNull(
+            txHash = txHash(this),
+            currencySymbol = currency.symbol,
+            onClick = onClick(this),
+        )
     }
 
     /** The single place deciding that a row is a pill rather than content; `null` keeps it on the content cells. */
@@ -377,8 +385,8 @@ internal class TxHistoryInfoFieldConverter(
             name = account.accountName.toUM().value,
         )
         is ResolvedOwner.OwnMoneyAccount -> ContentSubtitle.AssetOwner.Account(
-            name = moneyAccountOwnerName,
-            avatar = moneyAccountOwnerIcon.toPortfolioAvatar(name = moneyAccountOwnerName),
+            name = account.ownerName,
+            avatar = account.ownerAvatar,
         )
         is ResolvedOwner.OwnWallet -> ContentSubtitle.AssetOwner.Wallet(
             name = walletInfo.name,

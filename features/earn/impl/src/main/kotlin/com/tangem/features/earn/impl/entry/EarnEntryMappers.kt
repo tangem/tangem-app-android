@@ -17,6 +17,7 @@ internal fun EarnFeatureEntry.Start.toEarnEntryStart(): EarnEntryStart = when (t
     EarnFeatureEntry.Start.Auto -> EarnEntryStart.Auto
     is EarnFeatureEntry.Start.Picker -> EarnEntryStart.Picker(preselected = preselected)
     is EarnFeatureEntry.Start.Info -> EarnEntryStart.Info(productId = productId)
+    is EarnFeatureEntry.Start.Product -> EarnEntryStart.Product(productId = productId)
     is EarnFeatureEntry.Start.Flow -> EarnEntryStart.Flow(productId = productId, actionId = actionId)
     is EarnFeatureEntry.Start.FinishedTx -> EarnEntryStart.FinishedTx(transactionId = transactionId)
 }

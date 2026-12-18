@@ -11,7 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
@@ -35,6 +35,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelector
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import com.tangem.core.ui.R as CoreUiR
 
 internal class DefaultGiveApprovalComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
@@ -86,7 +87,7 @@ internal class DefaultGiveApprovalComponent @AssistedInject constructor(
             containerColor = TangemTheme.colors3.bg.primary,
             titleText = resourceReference(uiState.titleRes()),
             titleAction = TopAppBarButtonUM.Icon(
-                iconRes = R.drawable.ic_close_new_20,
+                iconRes = CoreUiR.drawable.ic_close_new_20,
                 onClicked = model::onCancelClick,
             ),
         ) {

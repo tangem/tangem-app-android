@@ -29,7 +29,6 @@ internal class SwapChooseContentStateTransformer(
     private val pairs: SwapCurrencies,
     private val tokenName: String,
     private val sourceNetworks: List<SourceNetwork>,
-    private val isNetworksRankingEnabled: Boolean,
     private val onNetworkClick: (SwapCurrencies, CryptoCurrency) -> Unit,
     private val onDismiss: () -> Unit,
     private val onSwapClick: (CryptoCurrency) -> Unit,
@@ -101,14 +100,9 @@ internal class SwapChooseContentStateTransformer(
     }
 
     /** Ties follow the token's /v1/coins order, not express order; networks the token doesn't list go last in their rank */
-    private fun displayedCurrencies(): List<SwapCryptoCurrency> {
-        val available = pairs.fromGroup.available
-        if (!isNetworksRankingEnabled) return available
-
-        return available.sortedWith(
-            compareBy<SwapCryptoCurrency> { it.networkRank() }.thenBy { it.coinsListPosition() },
-        )
-    }
+    private fun displayedCurrencies(): List<SwapCryptoCurrency> = pairs.fromGroup.available.sortedWith(
+        compareBy<SwapCryptoCurrency> { it.networkRank() }.thenBy { it.coinsListPosition() },
+    )
 
     private fun SwapCryptoCurrency.networkRank(): NetworkRank {
         val currency = currencyStatus.currency

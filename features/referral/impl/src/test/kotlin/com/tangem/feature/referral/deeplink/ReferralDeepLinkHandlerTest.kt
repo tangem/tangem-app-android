@@ -5,10 +5,14 @@ import arrow.core.left
 import arrow.core.right
 import com.tangem.common.test.domain.card.MockScanResponseFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.card.configs.GenericCardConfig
 import com.tangem.domain.card.configs.MultiWalletCardConfig
+import com.tangem.domain.demo.IsDemoCardUseCase
+import com.tangem.domain.demo.models.DemoConfig
+import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
@@ -33,6 +37,7 @@ internal class ReferralDeepLinkHandlerTest {
 
     private val handler = ReferralDeepLinkHandler(
         getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
+        isDemoCardUseCase = IsDemoCardUseCase(config = DemoConfig),
     )
 
     @BeforeEach
@@ -52,7 +57,10 @@ internal class ReferralDeepLinkHandlerTest {
         handler.handle(createRequest())
 
         // Assert
-        val expectedRoute = ReferralFeatureEntry(userWalletId = model.userWallet.walletId)
+        val expectedRoute = ReferralFeatureEntry(
+            userWalletId = model.userWallet.walletId,
+            source = AnalyticsParam.ScreensSources.Deeplink,
+        )
         verify(exactly = if (model.isReferralOpened) 1 else 0) { router.push(expectedRoute, any()) }
     }
 
@@ -94,7 +102,17 @@ internal class ReferralDeepLinkHandlerTest {
             ),
             isReferralOpened = false,
         ),
+        // A demo card has no referral program either
+        WalletModel(
+            userWallet = MockUserWalletFactory.create(scanResponse = createTangemWalletScanResponse(DEMO_CARD_ID)),
+            isReferralOpened = false,
+        ),
     )
+
+    private fun createTangemWalletScanResponse(cardId: String): ScanResponse {
+        val scanResponse = MockScanResponseFactory.create(cardConfig = MultiWalletCardConfig, derivedKeys = emptyMap())
+        return scanResponse.copy(card = scanResponse.card.copy(cardId = cardId))
+    }
 
     private fun createRequest() = DeepLinkRequest(
         uri = mockk<Uri>(),
@@ -103,4 +121,8 @@ internal class ReferralDeepLinkHandlerTest {
         isFromOnNewIntent = false,
         router = router,
     )
+
+    private companion object {
+        const val DEMO_CARD_ID = "AC01000000041225"
+    }
 }

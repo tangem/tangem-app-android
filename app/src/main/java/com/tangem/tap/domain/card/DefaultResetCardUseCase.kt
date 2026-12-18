@@ -10,6 +10,7 @@ import com.tangem.common.UserCodeType
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.core.UserCodeRequestPolicy
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.card.ResetCardUseCase
 import com.tangem.domain.card.ResetCardUserCodeParams
 import com.tangem.domain.card.models.ResetCardError
@@ -20,22 +21,27 @@ internal class DefaultResetCardUseCase(
     private val tangemSdkManager: TangemSdkManager,
 ) : ResetCardUseCase {
 
-    override suspend fun invoke(cardId: String, params: ResetCardUserCodeParams): Either<ResetCardError, Boolean> =
-        resourceScope {
-            either {
-                withUserCodeRequestPolicy(params)
+    override suspend fun invoke(
+        cardId: String,
+        params: ResetCardUserCodeParams,
+        analyticsSource: AnalyticsParam.ScreensSources?,
+    ): Either<ResetCardError, Boolean> = resourceScope {
+        either {
+            withUserCodeRequestPolicy(params)
 
-                tangemSdkManager.resetToFactorySettings(
-                    cardId = cardId,
-                    allowsRequestAccessCodeFromRepository = true,
-                ).bind(raise = this)
-            }
+            tangemSdkManager.resetToFactorySettings(
+                cardId = cardId,
+                allowsRequestAccessCodeFromRepository = true,
+                analyticsSource = analyticsSource,
+            ).bind(raise = this)
         }
+    }
 
     override suspend fun invoke(
         cardNumber: Int,
         params: ResetCardUserCodeParams,
         userWallet: UserWallet.Cold,
+        analyticsSource: AnalyticsParam.ScreensSources?,
     ): Either<ResetCardError, Boolean> = resourceScope {
         either {
             withUserCodeRequestPolicy(params)
@@ -43,6 +49,7 @@ internal class DefaultResetCardUseCase(
             tangemSdkManager.resetBackupCard(
                 cardNumber = cardNumber,
                 userWallet = userWallet,
+                analyticsSource = analyticsSource,
             ).bind(raise = this)
         }
     }

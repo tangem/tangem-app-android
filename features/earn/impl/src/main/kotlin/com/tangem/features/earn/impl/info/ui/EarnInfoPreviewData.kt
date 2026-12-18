@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonUM
@@ -30,6 +30,7 @@ import com.tangem.features.earn.impl.info.ui.state.EarnInfoUM
 import com.tangem.features.earn.impl.picker.ui.state.EarnBenefitUM
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 internal object EarnInfoPreviewData {
 
@@ -38,11 +39,12 @@ internal object EarnInfoPreviewData {
         subtitle = stringReference("Ethereum in Mainnet"),
         balanceFiat = stringReference("\$5,200.52"),
         balanceCrypto = stringReference("ETH 1.482"),
+        earned = stringReference("Earned $12.40"),
         rewards = null,
         tabs = EarnInfoTab.entries.toImmutableList(),
         myFunds = EarnInfoUM.MyFundsUM(
             provider = stringReference("Aave"),
-            providerIcon = ImageReference.Res(R.drawable.ic_aave_36),
+            providerIcon = ImageReference.Res(CoreUiR.drawable.ic_aave_36),
             description = stringReference(
                 "Your ETH is supplied to Aave and is earning interest. Your balance grows automatically, with no " +
                     "action needed. Withdraw anytime, subject to available Aave liquidity.",

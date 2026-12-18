@@ -6,34 +6,44 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.rate.formatEarnPercent
+import com.tangem.features.earn.vault.impl.product.VaultTexts
 import com.tangem.features.earn.vault.impl.rate.displayedRate
 import com.tangem.features.earn.vault.impl.rate.projection
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import java.math.BigDecimal
 
-/** @return nothing until the curator publishes the rate: the rows describe the rate */
+/** The fees are known before the curator publishes the rate: the rate and the projection read N/A until then */
 internal fun vaultDepositRows(state: VaultMarketState, amount: BigDecimal): List<EarnRow> {
     val market = state.market
-    val rate = market.displayedRate()?.fraction ?: return emptyList()
-
     return listOfNotNull(
         EarnRow(
             label = resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
-            value = EarnValue.Text(stringReference(rate.formatEarnPercent())),
+            value = market.displayedRate()?.fraction?.let(::percentValue) ?: NOT_AVAILABLE,
         ),
         EarnRow(
             label = resourceReference(R.string.earn_product_details_performance_fee),
-            value = EarnValue.Text(stringReference(market.performanceFee.formatEarnPercent())),
+            value = percentValue(market.performanceFee),
         ),
+        market.managementFee.takeIf { it > BigDecimal.ZERO }?.let { fee ->
+            EarnRow(
+                label = resourceReference(R.string.earn_product_details_management_fee),
+                value = EarnValue.Text(VaultTexts.managementFeeValue(fee.formatEarnPercent())),
+            )
+        },
         projectedEarningsRow(state, amount),
     )
 }
 
 private fun projectedEarningsRow(state: VaultMarketState, amount: BigDecimal): EarnRow? {
     val fiatRate = state.fiatRate ?: return null
-    val projection = state.market.projection() ?: return null
+    val projection = state.market.projection()
     return EarnRow(
         label = resourceReference(R.string.lending_projected_earnings),
-        value = EarnValue.YearlyFiatEarnings(projection.yearlyEstimate(amountFiat = amount * fiatRate)),
+        value = projection?.let { EarnValue.YearlyFiatEarnings(it.yearlyEstimate(amountFiat = amount * fiatRate)) }
+            ?: NOT_AVAILABLE,
     )
 }
+
+private fun percentValue(fraction: BigDecimal) = EarnValue.Text(stringReference(fraction.formatEarnPercent()))
+
+private val NOT_AVAILABLE = EarnValue.Text(resourceReference(R.string.earn_apy_not_available))

@@ -99,7 +99,6 @@ internal class WalletWarningsAnalyticsSender @Inject constructor(
                     balanceState = balanceState,
                 )
             }
-            is WalletNotification.PushNotifications -> PushBanner()
             is WalletNotification.AddFunds -> NoticeAddFunds()
             is WalletNotification.YieldBoostPromo -> null
             is WalletNotification.AssetsDiscoveryCompleted -> null

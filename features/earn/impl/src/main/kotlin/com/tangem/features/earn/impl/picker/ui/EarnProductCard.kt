@@ -169,7 +169,11 @@ private fun EarnProductBadgeCard(card: EarnProductCardUM, width: Dp, modifier: M
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        card.badges.forEach { badge -> EarnBadge(badge = badge) }
+                        // FlowRow sizes its intrinsic height from the items' min intrinsic widths (the longest word),
+                        // so the cards' IntrinsicSize.Max height missed a wrapped badge line and clipped it
+                        card.badges.forEach { badge ->
+                            EarnBadge(badge = badge, modifier = Modifier.width(IntrinsicSize.Max))
+                        }
                     }
                 }
             }

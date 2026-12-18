@@ -27,6 +27,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.common.ui.amountScreen.utils.getFiatString
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.atoms.text.EllipsisText
 import com.tangem.core.ui.components.audits.AuditLabel
@@ -54,10 +55,10 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.*
 import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelectorParams
-import com.tangem.features.send.impl.R
 import com.tangem.utils.extensions.isSingleItem
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 private const val READ_MORE_TAG = "READ_MORE"
 
@@ -94,7 +95,7 @@ internal fun FeeSelectorBlockContent(
                 modifier = Modifier
                     .size(24.dp)
                     .testTag(FeeSelectorBlockTestTags.ICON),
-                painter = painterResource(R.drawable.ic_fee_new_24),
+                painter = painterResource(CoreUiR.drawable.ic_fee_new_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.accent.blue,
             )
@@ -176,7 +177,7 @@ private fun FeeSelectorStaticPart(onReadMoreClick: () -> Unit, isPlain: Boolean,
                     modifier = contentModifier
                         .size(16.dp)
                         .testTag(FeeSelectorBlockTestTags.TOOLTIP_ICON),
-                    painter = painterResource(id = R.drawable.ic_token_info_24),
+                    painter = painterResource(id = CoreUiR.drawable.ic_token_info_24),
                     contentDescription = null,
                     tint = TangemTheme.colors3.icon.secondary,
                 )
@@ -257,7 +258,7 @@ private fun FeeContent(state: FeeSelectorUM.Content, modifier: Modifier = Modifi
                 modifier = Modifier
                     .size(width = 18.dp, height = 24.dp)
                     .testTag(FeeSelectorBlockTestTags.SELECT_FEE_ICON),
-                painter = painterResource(id = R.drawable.ic_select_18_24),
+                painter = painterResource(id = CoreUiR.drawable.ic_select_18_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.secondary,
             )
@@ -306,7 +307,7 @@ private fun FeeSelectorRowContent(state: FeeSelectorUM, isInHostCard: Boolean, m
                 modifier = Modifier
                     .size(24.dp)
                     .testTag(FeeSelectorBlockTestTags.ICON),
-                painter = painterResource(R.drawable.ic_fee_new_24),
+                painter = painterResource(CoreUiR.drawable.ic_fee_new_24),
                 contentDescription = null,
                 tint = TangemTheme.colors3.icon.accent.blue,
             )

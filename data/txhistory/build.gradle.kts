@@ -1,7 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     id("configuration")
 }
 
@@ -33,6 +33,8 @@ dependencies {
     implementation(deps.androidx.paging.runtime)
     implementation(deps.arrow.core)
     implementation(deps.jodatime)
+    implementation(deps.kotlin.serialization)
+    implementation(deps.moshi)
     implementation(deps.room.runtime)
     // endregion
 
@@ -41,8 +43,9 @@ dependencies {
     // endregion
 
     // region DI
+    implementation(deps.hilt.android)
     implementation(deps.hilt.core)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region Core modules
@@ -78,10 +81,10 @@ dependencies {
     implementation(projects.domain.earnVault.models)
     implementation(projects.domain.express.models)
     implementation(projects.domain.jointAccount)
+    implementation(projects.domain.transaction)
     implementation(projects.domain.onramp.models)
     implementation(projects.domain.tokens.models)
     implementation(projects.domain.txhistory.models)
-    implementation(projects.core.analytics.models)
     // endregion
 
     // region Features

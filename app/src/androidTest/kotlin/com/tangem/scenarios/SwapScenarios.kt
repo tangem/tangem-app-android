@@ -19,7 +19,6 @@ import com.tangem.common.extensions.isDisplayedSafely
 import com.tangem.common.utils.findBroadcastApproveAmounts
 import com.tangem.common.utils.findBroadcastTransactions
 import com.tangem.core.res.R as CoreResR
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.HotWalletAccessCodeTestTags
 import com.tangem.core.ui.test.TransactionSuccessScreenTestTags
@@ -29,20 +28,19 @@ import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.Allure.step
 import org.junit.Assert.assertEquals
 import java.math.BigInteger
-import com.tangem.common.ui.R as CommonUiR
 
 private val firstStoryIndex = 0
-private val firstStoryTitle = getResourceString(CommonUiR.string.swap_story_first_title_v2)
-private val firstStorySubtitle = getResourceString(CommonUiR.string.swap_story_first_subtitle_v2)
+private val firstStoryTitle = getResourceString(CoreResR.string.swap_story_first_title_v2)
+private val firstStorySubtitle = getResourceString(CoreResR.string.swap_story_first_subtitle_v2)
 private val secondStoryIndex = 1
-private val secondStoryTitle = getResourceString(CommonUiR.string.swap_story_second_title_v2)
-private val secondStorySubtitle = getResourceString(CommonUiR.string.swap_story_second_subtitle_v2)
+private val secondStoryTitle = getResourceString(CoreResR.string.swap_story_second_title_v2)
+private val secondStorySubtitle = getResourceString(CoreResR.string.swap_story_second_subtitle_v2)
 private val thirdStoryIndex = 2
-private val thirdStoryTitle = getResourceString(CommonUiR.string.swap_story_third_title_v2)
-private val thirdStorySubtitle = getResourceString(CommonUiR.string.swap_story_third_subtitle_v2)
+private val thirdStoryTitle = getResourceString(CoreResR.string.swap_story_third_title_v2)
+private val thirdStorySubtitle = getResourceString(CoreResR.string.swap_story_third_subtitle_v2)
 private val forthStoryIndex = 3
-private val forthStoryTitle = getResourceString(CommonUiR.string.swap_story_forth_title_v2)
-private val forthStorySubtitle = getResourceString(CommonUiR.string.swap_story_forth_subtitle_v2)
+private val forthStoryTitle = getResourceString(CoreResR.string.swap_story_forth_title_v2)
+private val forthStorySubtitle = getResourceString(CoreResR.string.swap_story_forth_subtitle_v2)
 
 fun BaseTestCase.openSwapScreen(
     from: SwapEntryPoint,
@@ -493,8 +491,15 @@ fun BaseTestCase.chooseIdenticalReceiveToken(tokenName: String, receiveAccountNa
     step("Click on 'Choose token' button") {
         onSwapTokenScreen { chooseTokenButton.performClick() }
     }
-    step("Expand account '$receiveAccountName' in receive selector") {
-        onSwapSelectTokenScreen { tokenWithName(receiveAccountName).performClick() }
+    step("Expand account '$receiveAccountName' in receive selector unless '$tokenName' is displayed") {
+        awaitSuccess {
+            onSwapSelectTokenScreen {
+                if (!tokenWithName(tokenName).isDisplayedSafely()) tokenWithName(receiveAccountName).assertIsDisplayed()
+            }
+        }
+        var isTokenShown = false
+        onSwapSelectTokenScreen { isTokenShown = tokenWithName(tokenName).isDisplayedSafely() }
+        if (!isTokenShown) onSwapSelectTokenScreen { tokenWithName(receiveAccountName).performClick() }
         awaitSuccess { onSwapSelectTokenScreen { tokenWithName(tokenName).assertIsDisplayed() } }
     }
     step("Click on token with name '$tokenName'") {
@@ -656,7 +661,7 @@ private const val HOLD_CONFIRMATION_TIMEOUT = 10_000L
 fun BaseTestCase.confirmSwapByHolding(accessCode: String? = null) {
     val buttonMatcher = hasTestTag(BaseButtonTestTags.BUTTON)
     val accessCodeInput = hasTestTag(HotWalletAccessCodeTestTags.ACCESS_CODE_INPUT)
-    val swapInProgressText = hasText(getResourceString(CoreUiR.string.swap_in_progress))
+    val swapInProgressText = hasText(getResourceString(CoreResR.string.swap_in_progress))
 
     fun confirmationStarted(): Boolean =
         composeTestRule.onAllNodes(accessCodeInput).fetchSemanticsNodes().isNotEmpty() ||
@@ -695,14 +700,14 @@ fun BaseTestCase.confirmSwapByHolding(accessCode: String? = null) {
 fun BaseTestCase.holdToConfirmTransfer() {
     composeTestRule.onNode(
         hasTestTag(BaseButtonTestTags.BUTTON) and
-            hasText(getResourceString(CoreUiR.string.swapping_transfer_action)),
+            hasText(getResourceString(CoreResR.string.swapping_transfer_action)),
     ).performTouchInput { longClick(durationMillis = HOLD_DURATION_MS) }
     waitForIdle()
 }
 
 fun BaseTestCase.holdToConfirmTransferUntilInProgress() {
     val inProgressTitle = hasTestTag(TransactionSuccessScreenTestTags.TITLE) and
-        hasText(getResourceString(CoreUiR.string.transfer_in_progress_title))
+        hasText(getResourceString(CoreResR.string.transfer_in_progress_title))
 
     fun isInProgressShown(): Boolean =
         composeTestRule.onAllNodes(inProgressTitle, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

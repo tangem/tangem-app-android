@@ -15,6 +15,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.express.models.ExpressError
+import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.swap.models.PriceImpactWarning
@@ -98,16 +99,33 @@ internal class SwapNotificationsFactory(
         return persistentListOf(notification)
     }
 
+    @Suppress("LongParameterList")
     fun getQuotesErrorStateNotifications(
         expressDataError: ExpressDataError,
-        fromToken: CryptoCurrency,
+        fromStatus: CryptoCurrencyStatus,
         balanceStatus: SwapBalanceStatus,
         swapFee: SwapFee?,
+        enteredAmount: BigDecimal?,
+        quoteFlow: ResolvedFlow?,
+        isMinimumMissedByFee: Boolean,
     ): ImmutableList<NotificationUM> {
         return buildList {
-            add(getWarningForError(expressDataError, fromToken, actions.onRetryClick))
+            add(
+                getWarningForError(
+                    expressDataError = expressDataError,
+                    fromToken = fromStatus.currency,
+                    onRetryClick = actions.onRetryClick,
+                    isMinimumMissedByFee = isMinimumMissedByFee,
+                ),
+            )
             if (balanceStatus is SwapBalanceStatus.FeeAdjustedAmount && swapFee != null) {
-                add(formatFeeCoverageNotification(swapFee))
+                feeCoverageNotification(
+                    fromStatus = fromStatus,
+                    adjustedAmount = balanceStatus.adjustedAmount.value,
+                    enteredAmount = enteredAmount,
+                    quoteFlow = quoteFlow,
+                    swapFee = swapFee,
+                )?.let(::add)
             }
         }.toPersistentList()
     }
@@ -327,29 +345,44 @@ internal class SwapNotificationsFactory(
             is SwapBalanceStatus.FeeAdjustedAmount -> {
                 if (swapFee == null) return
                 if (!needShowNetworkFeeCoverageWarningShow(quoteModel)) return
-                if (isMaxFeeCoverageEnabled() && enteredAmount != null) {
-                    val reducedBy = enteredAmount - balanceStatus.adjustedAmount.value
-                    if (reducedBy.signum() <= 0) return
-                    // A DEX cut includes headroom, so it names the fee instead
-                    if (quoteModel.quoteFlow == ResolvedFlow.DexLike) {
-                        add(formatFeeCoverageNotification(swapFee))
-                    } else {
-                        add(formatAmountCutNotification(quoteModel, reducedBy))
-                    }
-                } else {
-                    add(formatFeeCoverageNotification(swapFee))
-                }
+                feeCoverageNotification(
+                    fromStatus = quoteModel.fromTokenInfo.swapCurrencyStatus.status,
+                    adjustedAmount = balanceStatus.adjustedAmount.value,
+                    enteredAmount = enteredAmount,
+                    quoteFlow = quoteModel.quoteFlow,
+                    swapFee = swapFee,
+                )?.let(::add)
             }
             else -> Unit
         }
     }
 
+    /**
+     * A CEX-like cut names what the entered amount was actually cut by, which is less than the fee below Max. A DEX cut
+     * includes headroom, so it names the fee instead. `null` when nothing was cut.
+     */
+    private fun feeCoverageNotification(
+        fromStatus: CryptoCurrencyStatus,
+        adjustedAmount: BigDecimal,
+        enteredAmount: BigDecimal?,
+        quoteFlow: ResolvedFlow?,
+        swapFee: SwapFee,
+    ): NotificationUM.Warning.FeeCoverageNotification? {
+        if (!isMaxFeeCoverageEnabled() || enteredAmount == null) return formatFeeCoverageNotification(swapFee)
+        val reducedBy = enteredAmount - adjustedAmount
+        if (reducedBy.signum() <= 0) return null
+        return if (quoteFlow == ResolvedFlow.CexLike) {
+            formatAmountCutNotification(fromStatus, reducedBy)
+        } else {
+            formatFeeCoverageNotification(swapFee)
+        }
+    }
+
     /** The amount the entered one was actually cut by, which can differ from the current fee once that moved. */
     private fun formatAmountCutNotification(
-        quoteModel: SwapState.QuotesLoadedState,
+        fromStatus: CryptoCurrencyStatus,
         reducedBy: BigDecimal,
     ): NotificationUM.Warning.FeeCoverageNotification {
-        val fromStatus = quoteModel.fromTokenInfo.swapCurrencyStatus.status
         val cryptoAmount = reducedBy.format {
             crypto(symbol = fromStatus.currency.symbol, decimals = fromStatus.currency.decimals)
         }
@@ -428,12 +461,13 @@ internal class SwapNotificationsFactory(
     ) {
         // A restricted DEX quote has no exchange-data to estimate the fee from, and the swap can't run anyway.
         if (quoteModel.isRestricted) return
-        if (
-            feeError == null || feeCryptoCurrencyStatus == null ||
-            quoteModel.permissionState !is PermissionDataState.Empty
-        ) {
-            return
+        val isFeeErrorShown = when (quoteModel.permissionState) {
+            is PermissionDataState.Empty -> true
+            is PermissionDataState.PermissionSettings ->
+                quoteModel.fromTokenInfo.swapCurrencyStatus.account is Account.Money
+            else -> false
         }
+        if (feeError == null || feeCryptoCurrencyStatus == null || !isFeeErrorShown) return
 
         when (feeError) {
             is GetFeeError.GaslessError.TronAllowanceTooHigh -> add(
@@ -454,9 +488,12 @@ internal class SwapNotificationsFactory(
                     addAll(
                         getQuotesErrorStateNotifications(
                             expressDataError = error,
-                            fromToken = quoteModel.fromTokenInfo.swapCurrencyStatus.currency,
+                            fromStatus = quoteModel.fromTokenInfo.swapCurrencyStatus.status,
                             balanceStatus = quoteModel.preparedSwapConfigState.balanceStatus,
                             swapFee = null,
+                            enteredAmount = null,
+                            quoteFlow = null,
+                            isMinimumMissedByFee = false,
                         ),
                     )
                 } else {
@@ -521,12 +558,14 @@ internal class SwapNotificationsFactory(
         expressDataError: ExpressDataError,
         fromToken: CryptoCurrency,
         onRetryClick: () -> Unit,
+        isMinimumMissedByFee: Boolean = false,
     ): NotificationUM {
         return when (expressDataError) {
             is ExpressDataError.ExchangeTooSmallAmountError -> SwapNotificationUM.Error.MinimalAmountError(
-                expressDataError.amount.value.format {
+                amount = expressDataError.amount.value.format {
                     crypto(fromToken.symbol, fromToken.decimals)
                 },
+                isMissedByFee = isMinimumMissedByFee,
             )
             is ExpressDataError.ExchangeTooBigAmountError -> SwapNotificationUM.Error.MaximumAmountError(
                 expressDataError.amount.value.format {

@@ -8,6 +8,7 @@ import com.tangem.common.ui.markets.action.QuickActionUM
 import com.tangem.common.ui.markets.action.TokenActionsContext
 import com.tangem.common.ui.markets.action.TokenActionsHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -15,7 +16,6 @@ import com.tangem.domain.settings.usercountry.models.UserCountryError
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState.ActionState
 import com.tangem.features.commonfeatures.api.tokenactions.BottomAction
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.tokenactions.TokenActionsComponent
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.every

@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountCaptionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.CollateralUM
@@ -588,6 +589,48 @@ internal class PlacePredictionNotificationsFactoryTest {
             // Assert
             assertThat(actual.placeAction).isEqualTo(PlaceActionUM.Unavailable)
         }
+
+        @Test
+        fun `GIVEN a sell with awaiting funds WHEN the gate runs THEN awaiting funds notification is not shown`() {
+            // Arrange
+            val state = createState(
+                amountValue = "10",
+                quote = createQuote(),
+                order = OrderSideUM.Sell(
+                    position = SellPositionUM.Held(available = BigDecimal("51.23")),
+                    proceeds = SharesProceedsUM.Unavailable,
+                    balance = null,
+                ),
+            ).copy(isAwaitingFunds = true)
+
+            // Act
+            val actual = state.recomputeGate()
+
+            // Assert
+            assertThat(actual.notifications).doesNotContain(PredictionNotificationUM.AwaitingFunds)
+        }
+
+        @Test
+        fun `GIVEN a sell while position is loading WHEN the gate runs THEN proceeds is loading and button is disabled`() {
+            // Arrange
+            val state = createState(
+                amountValue = "",
+                quote = QuoteUM.Empty,
+                order = OrderSideUM.Sell(
+                    position = SellPositionUM.Loading,
+                    proceeds = SharesProceedsUM.Unavailable,
+                    balance = null,
+                ),
+            )
+
+            // Act
+            val actual = state.recomputeGate()
+
+            // Assert
+            assertThat((actual.order as OrderSideUM.Sell).proceeds).isEqualTo(SharesProceedsUM.Loading)
+            assertThat(actual.notifications).isEmpty()
+            assertThat(actual.placeAction).isEqualTo(PlaceActionUM.Unavailable)
+        }
     }
 
     private fun createState(
@@ -605,7 +648,7 @@ internal class PlacePredictionNotificationsFactoryTest {
         market = MarketHeaderUM(
             title = "Will it rain?",
             imageUrl = null,
-            outcomeTitle = "Yes",
+            outcomeTitle = stringReference("Yes"),
             outcomePrice = "42¢",
             resolutionDateMillis = null,
         ),

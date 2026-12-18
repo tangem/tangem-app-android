@@ -29,6 +29,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import com.tangem.common.ui.account.AccountTitle
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.amountScreen.ui.AmountFieldV2
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH16
 import com.tangem.core.ui.components.SpacerH2
 import com.tangem.core.ui.components.TextShimmer
@@ -42,7 +43,6 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SendScreenTestTags
 import com.tangem.domain.express.models.ExpressRateType
-import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountFieldUM
 import com.tangem.domain.swap.models.SwapAmountType
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
@@ -50,6 +50,7 @@ import com.tangem.features.swap.v2.impl.amount.model.SwapAmountClickIntents
 import com.tangem.features.swap.v2.impl.amount.ui.preview.SwapAmountClickIntentsStub
 import com.tangem.features.swap.v2.impl.amount.ui.preview.SwapAmountContentPreview
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("DestructuringDeclarationWithTooManyEntries")
 @Composable
@@ -129,7 +130,7 @@ private fun SwapAmountBlockSeparator(onClick: () -> Unit, modifier: Modifier = M
         )
         Icon(
             painter = rememberVectorPainter(
-                ImageVector.vectorResource(R.drawable.ic_close_24),
+                ImageVector.vectorResource(CoreUiR.drawable.ic_close_24),
             ),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
@@ -231,7 +232,7 @@ private fun SwapAmountEditBlock(
 
 @Composable
 private fun SwapRateBadge(isFixedRate: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val iconRes = if (isFixedRate) R.drawable.ic_fixed else R.drawable.ic_floating
+    val iconRes = if (isFixedRate) CoreUiR.drawable.ic_fixed else CoreUiR.drawable.ic_floating
     val textRes = if (isFixedRate) R.string.send_rate_is_fixed else R.string.send_rate_floating_info_title
     Row(
         modifier = modifier
@@ -467,7 +468,7 @@ private fun SwapAmountInfoQuote(quoteUM: SwapQuoteUM?, isFixedRate: Boolean, onS
 
         Icon(
             painter = rememberVectorPainter(
-                ImageVector.vectorResource(R.drawable.ic_chevron_24),
+                ImageVector.vectorResource(CoreUiR.drawable.ic_chevron_24),
             ),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,

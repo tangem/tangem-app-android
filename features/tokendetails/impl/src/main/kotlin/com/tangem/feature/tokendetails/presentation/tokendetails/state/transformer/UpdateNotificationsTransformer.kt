@@ -172,7 +172,7 @@ internal class UpdateNotificationsTransformer(
                     iconEnd = walletInteractionIcon?.let { iconRes ->
                         TangemIconUM.Icon(
                             iconRes = iconRes,
-                            tintReference = { TangemTheme.colors3.icon.inverse },
+                            tintReference = { TangemTheme.colors3.icon.inverse.primary },
                         )
                     },
                 ),

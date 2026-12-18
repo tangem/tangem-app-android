@@ -6,10 +6,12 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.ModalMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.model.PolymarketAddresses
@@ -17,6 +19,8 @@ import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketMarket
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.domain.polymarket.model.PolymarketPositionsError
@@ -24,6 +28,7 @@ import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
@@ -59,14 +64,18 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,6 +88,10 @@ internal class PolymarketPositionDetailsModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val addresses: PolymarketAddresses = mockk()
     private val wallet = UserWalletId("022")
+    private val isBalanceHidden = MutableStateFlow(false)
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk {
+        every { isBalanceHidden() } returns this@PolymarketPositionDetailsModelTest.isBalanceHidden
+    }
     private val position = createPolymarketPosition()
     private val models = mutableListOf<PolymarketPositionDetailsModel>()
 
@@ -90,11 +103,28 @@ internal class PolymarketPositionDetailsModelTest {
         coEvery { deriveAddresses.stored(wallet) } returns addresses
         coEvery { repository.getPosition(addresses, position.id) } returns position.right()
         coEvery { getEvent(any(), any()) } returns PolymarketEventError.Network.left()
+        coEvery { getMatch(any(), any()) } returns PolymarketEventError.NotFound.left()
     }
 
     @AfterEach
     fun tearDown() {
         unmockkStatic(BigDecimal?::formatPolymarketVolume)
+    }
+
+    @Test
+    fun `GIVEN balances shown WHEN the user hides them THEN the position details is marked hidden`() = runTest {
+        // Arrange
+        val model = createModel()
+        runCurrent()
+        val wasHidden = model.uiState.value.isBalanceHidden
+
+        // Act
+        isBalanceHidden.value = true
+        runCurrent()
+
+        // Assert
+        assertThat(wasHidden).isFalse()
+        assertThat(model.uiState.value.isBalanceHidden).isTrue()
     }
 
     @Test
@@ -225,7 +255,8 @@ internal class PolymarketPositionDetailsModelTest {
     ) = runModelTest {
         // Arrange
         coEvery { repository.getPosition(addresses, position.id) } returns model.position.right()
-        coEvery { getEvent(any(), "event") } returns createEvent(markets = listOf(createMarket())).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = false))).right()
         val details = createModel()
         details.onResume()
         runCurrent()
@@ -331,7 +362,17 @@ internal class PolymarketPositionDetailsModelTest {
 
         // Assert
         verify(exactly = 1) {
-            router.push(PolymarketRoute.EventDetails("event", wallet, "market", position.id.assetId), any())
+            router.push(
+                PolymarketRoute.EventDetails(
+                    eventId = "event",
+                    userWalletId = wallet,
+                    marketId = "market",
+                    assetId = position.id.assetId,
+                    analyticsOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                    analyticsEvent = PredictionsAnalytics.EventProperties(id = "event", slug = null, type = null),
+                ),
+                any(),
+            )
         }
         verify(exactly = 1) { router.pop() }
     }
@@ -349,7 +390,17 @@ internal class PolymarketPositionDetailsModelTest {
 
             // Assert
             verify(exactly = 1) {
-                router.push(PolymarketRoute.ClosePosition(wallet, position.id, "market"), any())
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = position.id,
+                        marketId = "market",
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = "event", slug = null, type = null),
+                        shouldReturnToMainOnFullClose = true,
+                    ),
+                    any(),
+                )
             }
         }
 
@@ -369,7 +420,19 @@ internal class PolymarketPositionDetailsModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    PolymarketRoute.ClosePosition(wallet, position.id, "market", window.end.toEpochMilli()),
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = position.id,
+                        marketId = "market",
+                        closesAtMillis = window.end.toEpochMilli(),
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "event",
+                            slug = "event",
+                            type = null,
+                        ),
+                        shouldReturnToMainOnFullClose = true,
+                    ),
                     any(),
                 )
             }
@@ -615,7 +678,12 @@ internal class PolymarketPositionDetailsModelTest {
                         eventId = "event",
                         marketId = "market-from-event",
                         assetId = position.id.assetId,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "event",
+                            slug = "event",
+                            type = null,
+                        ),
                     ),
                     any(),
                 )
@@ -738,11 +806,17 @@ internal class PolymarketPositionDetailsModelTest {
                         eventId = "event",
                         marketId = "market-from-event",
                         assetId = "asset-v2",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "event",
+                            slug = "event",
+                            type = null,
+                        ),
                     ),
                     any(),
                 )
             }
+            coVerify(exactly = 0) { getMatch(any(), any()) }
         }
 
     @Test
@@ -793,7 +867,12 @@ internal class PolymarketPositionDetailsModelTest {
                         eventId = "event",
                         marketId = "market-from-event",
                         assetId = "no-v2",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "event",
+                            slug = "event",
+                            type = null,
+                        ),
                     ),
                     any(),
                 )
@@ -849,7 +928,8 @@ internal class PolymarketPositionDetailsModelTest {
                         marketId = "market",
                         assetId = assetId,
                         market = market.copy(iconUrl = "match.png"),
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = "match", slug = null, type = null),
                     ),
                     any(),
                 )
@@ -860,12 +940,26 @@ internal class PolymarketPositionDetailsModelTest {
                         userWalletId = wallet,
                         positionId = position.id,
                         marketId = "market",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = "match", slug = null, type = null),
+                        shouldReturnToMainOnFullClose = true,
                     ),
                     any(),
                 )
             }
-            verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", assetId), any()) }
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "match",
+                        userWalletId = wallet,
+                        marketId = "market",
+                        assetId = assetId,
+                        analyticsOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = "match", slug = null, type = null),
+                    ),
+                    any(),
+                )
+            }
             coVerify(exactly = 0) { getEvent(any(), any()) }
         }
 
@@ -918,6 +1012,87 @@ internal class PolymarketPositionDetailsModelTest {
         }
 
     @Test
+    fun `GIVEN NFL spread position omitted from event WHEN loaded THEN falls back to match for buy more and label`() =
+        runModelTest {
+            // Arrange
+            val rawCard = soccerPickerCard(key = PolymarketSoccerCard.Key.SPREADS)
+            val spreadsCard = rawCard.copy(
+                markets = rawCard.markets.map { market ->
+                    market.copy(
+                        eventId = "main",
+                        outcomes = listOf(
+                            createPolymarketOutcome(assetId = "${market.id}-right", title = "Lions"),
+                            createPolymarketOutcome(assetId = "${market.id}-left", title = "Titans"),
+                        ),
+                    )
+                },
+            )
+            val nflMatch = soccerEvent(listOf(spreadsCard), sport = PolymarketMatchSport.AMERICAN_FOOTBALL)
+            val spreadPosition = position.copy(
+                id = PolymarketPositionId(conditionId = "cond", assetId = "p1-left"),
+                eventId = "main",
+                parentEventId = null,
+                marketId = "p1",
+                outcome = "Titans",
+                outcomeIndex = 1,
+            )
+            coEvery { repository.getPosition(addresses, spreadPosition.id) } returns spreadPosition.right()
+            coEvery { getEvent(wallet, "main") } returns createEvent(markets = emptyList()).copy(id = "main").right()
+            coEvery { getMatch(wallet, "main") } returns nflMatch.right()
+            val model = createModel(positionId = spreadPosition.id)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            requireNotNull(model.data().onBuyMoreClick).invoke()
+            requireNotNull(model.data().onClosePositionClick).invoke()
+
+            // Assert
+            val expectedMarket = spreadsCard.markets.first { it.id == "p1" }.copy(iconUrl = "match.png")
+            val expectedPresentation = PolymarketOutcomePresentation(
+                title = stringReference("HOM +1.5"),
+                accent = PolymarketOutcomeAccent.Info,
+            )
+            assertThat(model.data().summary.outcomeLabel).isEqualTo(stringReference("Titans +1.5"))
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = wallet,
+                        eventId = "main",
+                        marketId = "p1",
+                        assetId = "p1-left",
+                        market = expectedMarket,
+                        outcomePresentation = expectedPresentation,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "main",
+                            slug = "match",
+                            type = "american_football",
+                        ),
+                    ),
+                    any(),
+                )
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = spreadPosition.id,
+                        marketId = "p1",
+                        closesAtMillis = null,
+                        outcomePresentation = expectedPresentation,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(
+                            id = "main",
+                            slug = "match",
+                            type = "american_football",
+                        ),
+                        shouldReturnToMainOnFullClose = true,
+                    ),
+                    any(),
+                )
+            }
+        }
+
+    @Test
     fun `GIVEN the event could not be read WHEN buy tapped THEN market closed sheet is shown`() = runModelTest {
         // Arrange
         val model = createModel()
@@ -957,7 +1132,7 @@ internal class PolymarketPositionDetailsModelTest {
                 outcomeIndex = 1,
             )
             val expectedPresentation = PolymarketOutcomePresentation(
-                title = "HOM +1.5",
+                title = stringReference("HOM +1.5"),
                 accent = PolymarketOutcomeAccent.Info,
             )
             coEvery { repository.getPosition(addresses, spreadsPosition.id) } returns spreadsPosition.right()
@@ -981,7 +1156,8 @@ internal class PolymarketPositionDetailsModelTest {
                         assetId = "p1-left",
                         market = expectedMarket,
                         outcomePresentation = expectedPresentation,
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.PositionDetails,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = "match", slug = null, type = null),
                     ),
                     any(),
                 )
@@ -993,11 +1169,437 @@ internal class PolymarketPositionDetailsModelTest {
                         positionId = spreadsPosition.id,
                         marketId = "p1",
                         outcomePresentation = expectedPresentation,
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = PredictionsAnalytics.EventProperties(id = "match", slug = null, type = null),
+                        shouldReturnToMainOnFullClose = true,
                     ),
                     any(),
                 )
             }
         }
+
+    @Test
+    fun `GIVEN position with event type when event fails WHEN routing THEN analytics event uses position eventType`() =
+        runModelTest {
+            // Arrange
+            val typedPosition = position.copy(eventType = "binary")
+            coEvery { repository.getPosition(addresses, position.id) } returns typedPosition.right()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+
+            // Act
+            requireNotNull(model.data().event?.onClick).invoke()
+            requireNotNull(model.data().onClosePositionClick).invoke()
+
+            // Assert
+            val expectedEvent = PredictionsAnalytics.EventProperties(id = "event", slug = null, type = "binary")
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.EventDetails(
+                        eventId = "event",
+                        userWalletId = wallet,
+                        marketId = "market",
+                        assetId = position.id.assetId,
+                        analyticsOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = expectedEvent,
+                    ),
+                    any(),
+                )
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = wallet,
+                        positionId = position.id,
+                        marketId = "market",
+                        orderOrigin = PredictionsAnalytics.Origin.PositionDetails,
+                        analyticsEvent = expectedEvent,
+                        shouldReturnToMainOnFullClose = true,
+                    ),
+                    any(),
+                )
+            }
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN phase two toggle WHEN model created THEN layout flag follows the toggle`(
+        isPhaseTwoEnabled: Boolean,
+    ) = runModelTest {
+        // Act
+        val model = createModel(isPhaseTwoEnabled = isPhaseTwoEnabled)
+
+        // Assert
+        assertThat(model.uiState.value.isPhaseTwoLayout).isEqualTo(isPhaseTwoEnabled)
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = PolymarketResolutionStatus::class,
+        names = ["PENDING_RESOLUTION", "PROPOSED", "DISPUTED"],
+    )
+    fun `GIVEN phase two and notice status refusing orders WHEN loaded THEN Cash Out and Buy are disabled`(
+        status: PolymarketResolutionStatus,
+    ) = runModelTest {
+        // Arrange
+        coEvery { repository.getPosition(addresses, position.id) } returns
+            position.copy(resolutionStatus = status, isAcceptingOrders = false).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = false))).right()
+        val model = createModel(isPhaseTwoEnabled = true)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(model.data().notice).isNotNull()
+        assertThat(model.data().onClosePositionClick).isNull()
+        assertThat(model.data().onBuyMoreClick).isNull()
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = PolymarketResolutionStatus::class,
+        names = ["PENDING_RESOLUTION", "PROPOSED", "DISPUTED"],
+    )
+    fun `GIVEN notice status while market accepts orders WHEN close and buy tapped THEN both open orders`(
+        status: PolymarketResolutionStatus,
+    ) = runModelTest {
+        // Arrange
+        coEvery { repository.getPosition(addresses, position.id) } returns
+            position.copy(resolutionStatus = status, isAcceptingOrders = true).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = true))).right()
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        requireNotNull(model.data().onClosePositionClick).invoke()
+        requireNotNull(model.data().onBuyMoreClick).invoke()
+
+        // Assert
+        assertThat(model.data().notice).isNotNull()
+        assertThat(model.uiState.value.isMarketClosedSheetShown).isFalse()
+        verify(exactly = 1) { router.push(any<PolymarketRoute.ClosePosition>(), any()) }
+        verify(exactly = 1) { router.push(any<PolymarketRoute.PlacePrediction>(), any()) }
+    }
+
+    @Test
+    fun `GIVEN phase two and notice status refusing orders while event loads WHEN loaded THEN Buy stays disabled`() =
+        runModelTest {
+            // Arrange
+            val event = CompletableDeferred<PolymarketEvent>()
+            coEvery { repository.getPosition(addresses, position.id) } returns
+                position.copy(resolutionStatus = PolymarketResolutionStatus.DISPUTED, isAcceptingOrders = false).right()
+            coEvery { getEvent(any(), "event") } coAnswers { event.await().right() }
+            val model = createModel(isPhaseTwoEnabled = true)
+
+            // Act
+            model.onResume()
+            runCurrent()
+            val buyWhileLoading = model.data().onBuyMoreClick
+            event.complete(createEvent(markets = listOf(createMarket(isAcceptingOrders = false))))
+            runCurrent()
+
+            // Assert
+            assertThat(buyWhileLoading).isNull()
+            assertThat(model.data().onBuyMoreClick).isNull()
+            assertThat(model.data().onClosePositionClick).isNull()
+        }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = PolymarketResolutionStatus::class,
+        names = ["RESOLVED", "UNKNOWN"],
+    )
+    fun `GIVEN phase two and non-notice status refusing orders WHEN tapped THEN market closed sheet opens`(
+        status: PolymarketResolutionStatus,
+    ) = runModelTest {
+        // Arrange
+        coEvery { repository.getPosition(addresses, position.id) } returns
+            position.copy(resolutionStatus = status, isAcceptingOrders = false).right()
+        coEvery { getEvent(any(), "event") } returns
+            createEvent(markets = listOf(createMarket(isAcceptingOrders = false))).right()
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        requireNotNull(model.data().onClosePositionClick).invoke()
+        val isShownAfterClose = model.uiState.value.isMarketClosedSheetShown
+        model.uiState.value.onMarketClosedSheetDismiss()
+        requireNotNull(model.data().onBuyMoreClick).invoke()
+
+        // Assert
+        assertThat(isShownAfterClose).isTrue()
+        assertThat(model.uiState.value.isMarketClosedSheetShown).isTrue()
+    }
+
+    @Test
+    fun `GIVEN loaded position WHEN pulled to refresh THEN updates content in place and clears indicator`() =
+        runModelTest {
+            // Arrange
+            val refreshed = position.copy(currentValue = BigDecimal("15.50"))
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                refreshed.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$15.50"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+            coVerify(exactly = 2) { repository.getPosition(addresses, position.id) }
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh fails THEN keeps shown position and clears indicator`() =
+        runModelTest {
+            // Arrange
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                PolymarketPositionsError.Network.left(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$9.97"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN phase two off WHEN pull to refresh invoked THEN no extra read happens`() = runModelTest {
+        // Arrange
+        val model = createModel(isPhaseTwoEnabled = false)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { repository.getPosition(addresses, position.id) }
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+    }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh returns null persistently THEN reloads and pops screen`() =
+        runModelTest {
+            // Arrange
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                null.right(),
+                null.right(),
+                null.right(),
+                null.right(),
+                null.right(),
+                null.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { router.pop() }
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh returns null briefly THEN reload recovers position`() =
+        runModelTest {
+            // Arrange
+            val updated = position.copy(size = BigDecimal("10"))
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                null.right(),
+                null.right(),
+                updated.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { router.pop() }
+            assertThat(model.data().metrics.quantity).isEqualTo(stringReference("10"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN pull to refresh already in flight WHEN pulled again THEN ignores duplicate refresh`() =
+        runModelTest {
+            // Arrange
+            val release = CompletableDeferred<Unit>()
+            coEvery { repository.getPosition(addresses, position.id) } returns position.right()
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+            coEvery { repository.getPosition(addresses, position.id) } coAnswers {
+                release.await()
+                position.copy(currentValue = BigDecimal("12.00")).right()
+            }
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            release.complete(Unit)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { repository.getPosition(addresses, position.id) }
+            assertThat(model.data().summary.currentValue).isEqualTo(stringReference("$12.00"))
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
+    fun `GIVEN screen is loading WHEN pulled to refresh THEN ignores pull`() = runModelTest {
+        // Arrange
+        val release = CompletableDeferred<Unit>()
+        coEvery { repository.getPosition(addresses, position.id) } coAnswers {
+            release.await()
+            position.right()
+        }
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        runCurrent()
+        val refreshingWhileLoading = model.uiState.value.pullToRefreshConfig.isRefreshing
+        release.complete(Unit)
+        runCurrent()
+
+        // Assert
+        assertThat(refreshingWhileLoading).isFalse()
+        coVerify(exactly = 1) { repository.getPosition(addresses, position.id) }
+    }
+
+    @Test
+    fun `GIVEN indexing loop active after resume WHEN pulled to refresh THEN does not cancel indexing retries`() =
+        runModelTest {
+            // Arrange
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+            model.onPause()
+            val updated = position.copy(size = BigDecimal("25"))
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                updated.right(),
+            )
+
+            // Act
+            model.onResume()
+            runCurrent()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            val refreshingDuringIndexing = model.uiState.value.pullToRefreshConfig.isRefreshing
+            advanceTimeBy(PolymarketConst.POSITION_INDEXING_RETRY_MILLIS + 1)
+            runCurrent()
+
+            // Assert
+            assertThat(refreshingDuringIndexing).isFalse()
+            assertThat(model.data().metrics.quantity).isEqualTo(stringReference("25"))
+            coVerify(exactly = 3) { repository.getPosition(addresses, position.id) }
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh keeps same event THEN updates event and keeps buy routable`() =
+        runModelTest {
+            // Arrange
+            val refreshedEvent = createEvent(markets = listOf(createMarket())).copy(title = "Refreshed event")
+            coEvery { getEvent(wallet, "event") } returnsMany listOf(
+                createEvent(markets = listOf(createMarket())).right(),
+                refreshedEvent.right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+            requireNotNull(model.data().onBuyMoreClick).invoke()
+
+            // Assert
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Refreshed event"))
+            verify(exactly = 1) { router.push(any<PolymarketRoute.PlacePrediction>(), any()) }
+        }
+
+    @Test
+    fun `GIVEN loaded position WHEN pull to refresh moves to another event THEN refreshes event metadata`() =
+        runModelTest {
+            // Arrange
+            val updatedEvent = createEvent(markets = listOf(createMarket())).copy(
+                id = "event-2",
+                title = "Updated event",
+            )
+            coEvery { getEvent(wallet, "event") } returns createEvent(markets = listOf(createMarket())).right()
+            coEvery { getEvent(wallet, "event-2") } returns updatedEvent.right()
+            coEvery { repository.getPosition(addresses, position.id) } returnsMany listOf(
+                position.right(),
+                position.copy(eventId = "event-2", eventTitle = "Updated event").right(),
+            )
+            val model = createModel(isPhaseTwoEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            assertThat(model.data().event?.title).isEqualTo(stringReference("Updated event"))
+            coVerify(exactly = 1) { getEvent(wallet, "event-2") }
+        }
+
+    @Test
+    fun `GIVEN pull to refresh in flight WHEN paused THEN indicator clears`() = runModelTest {
+        // Arrange
+        val release = CompletableDeferred<Unit>()
+        coEvery { repository.getPosition(addresses, position.id) } returns position.right()
+        val model = createModel(isPhaseTwoEnabled = true)
+        model.onResume()
+        runCurrent()
+        coEvery { repository.getPosition(addresses, position.id) } coAnswers {
+            release.await()
+            position.right()
+        }
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        runCurrent()
+        val wasRefreshing = model.uiState.value.pullToRefreshConfig.isRefreshing
+        model.onPause()
+        runCurrent()
+
+        // Assert
+        assertThat(wasRefreshing).isTrue()
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+    }
 
     private fun runModelTest(block: suspend TestScope.() -> Unit) = runTest {
         try {
@@ -1013,8 +1615,12 @@ internal class PolymarketPositionDetailsModelTest {
         userWalletId: UserWalletId = wallet,
         positionId: PolymarketPositionId = position.id,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
+        isPhaseTwoEnabled: Boolean = false,
     ): PolymarketPositionDetailsModel {
         val dispatcher = StandardTestDispatcher(testScheduler)
+        val featureToggles = mockk<PolymarketFeatureToggles> {
+            every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
+        }
         return PolymarketPositionDetailsModel(
             paramsContainer = MutableParamsContainer(PolymarketPositionDetailsComponent.Params(userWalletId, positionId)),
             router = router,
@@ -1026,6 +1632,8 @@ internal class PolymarketPositionDetailsModelTest {
             messageSender = messageSender,
             regionAccess = regionAccess,
             urlOpener = mockk(relaxed = true),
+            polymarketFeatureToggles = featureToggles,
+            getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
         ).also(models::add)
     }
 
@@ -1066,17 +1674,24 @@ internal class PolymarketPositionDetailsModelTest {
         @JvmStatic
         fun provideClosedMarketModels() = listOf(
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PENDING_RESOLUTION),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PENDING_RESOLUTION)
+                    .copy(isAcceptingOrders = false),
             ),
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PROPOSED),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.PROPOSED)
+                    .copy(isAcceptingOrders = false),
             ),
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.DISPUTED),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.DISPUTED)
+                    .copy(isAcceptingOrders = false),
             ),
-            ClosedMarketModel(position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.UNKNOWN)),
             ClosedMarketModel(
-                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.RESOLVED),
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.UNKNOWN)
+                    .copy(isAcceptingOrders = false),
+            ),
+            ClosedMarketModel(
+                position = createPolymarketPosition(resolutionStatus = PolymarketResolutionStatus.RESOLVED)
+                    .copy(isAcceptingOrders = false),
             ),
         )
 

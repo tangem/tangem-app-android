@@ -34,6 +34,7 @@ import com.tangem.features.hotwallet.SocialLoginStage
 import com.tangem.features.hotwallet.SocialLoginUseCase
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImportError
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImporter
+import com.tangem.features.hotwallet.restoresync.HotWalletRestoreSyncer
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
@@ -70,6 +71,7 @@ internal class DefaultSocialLoginUseCase @Inject constructor(
     private val exportSeedPhraseUseCase: ExportSeedPhraseUseCase,
     private val mnemonicRepository: MnemonicRepository,
     private val hotWalletImporter: HotWalletImporter,
+    private val hotWalletRestoreSyncer: HotWalletRestoreSyncer,
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase,
     private val appCoroutineScope: AppCoroutineScope,
 ) : SocialLoginUseCase {
@@ -172,6 +174,7 @@ internal class DefaultSocialLoginUseCase @Inject constructor(
                     }
                 }.getOrElse { return Either.Left(it) }
 
+                hotWalletRestoreSyncer.onAuthSettled(userWallet.walletId, accessCode = null)
                 Either.Right(SocialLoginOutcome.WalletRestored(userWallet.walletId))
             }
         } finally {

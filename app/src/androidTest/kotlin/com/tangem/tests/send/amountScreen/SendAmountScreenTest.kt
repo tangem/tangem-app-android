@@ -3,9 +3,9 @@ package com.tangem.tests.send.amountScreen
 import android.view.KeyEvent
 import com.tangem.common.BaseTestCase
 import com.tangem.common.utils.setClipboardText
+import com.tangem.core.res.R
 import com.tangem.scenarios.*
 import com.tangem.screens.*
-import com.tangem.wallet.R
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.AllureId

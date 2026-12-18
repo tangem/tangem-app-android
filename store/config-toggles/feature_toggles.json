@@ -1,5 +1,9 @@
 [
     {
+        "name": "TWI_1979_OFFRAMP_USD_ACCOUNT_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "WALLET_CONNECT_BITCOIN_ENABLED",
         "version": "undefined"
     },
@@ -12,67 +16,55 @@
         "version": "undefined"
     },
     {
+        "name": "TWI_1934_JOINT_SHORT_FLOW_ENABLED",
+        "version": "6.13"
+    },
+    {
         "name": "TWI_1555_SOCIAL_LOGIN_ENABLED",
         "version": "undefined"
     },
     {
-        "name": "AND_19454_MCP_INTENTS_HISTORY_ENABLED",
-        "version": "6.12"
-    },
-    {
-        "name": "AND_19455_MCP_WALLET_LINKING_ENABLED",
-        "version": "6.12"
-    },
-    {
-        "name": "TWI_1720_ALL_SERVICES_ENABLED",
-        "version": "6.12"
+        "name": "TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED",
+        "version": "6.13"
     },
     {
         "name": "AND_19514_CATEGORY_FILTERS_REDESIGN_ENABLED",
         "version": "undefined"
     },
     {
-        "name": "TWI_1898_NPS_SURVEY_ENABLED",
-        "version": "6.12"
-    },
-    {
-        "name": "TWI_1961_SHTORKA_AUTO_OPEN_ENABLED",
-        "version": "6.12"
-    },
-    {
-        "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
-        "version": "6.12"
-    },
-    {
         "name": "TWI_1814_NEW_USER_CODE_FLOWS_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
-        "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
-        "version": "6.12"
+        "name": "AND_20589_ACCESS_CODE_EDGE_SPACES_ENABLED",
+        "version": "6.13"
     },
     {
         "name": "TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
         "name": "AND_20241_KOTLINX_NETWORK_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
         "name": "AND_20127_SOLANA_PNFT_UNIVERSAL_API_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
         "name": "AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
         "name": "TWI_1975_MARKETS_CHARTS_CHANGE_BUTTON_ADD_FUNDS_ENABLED",
-        "version": "undefined"
+        "version": "6.13"
     },
     {
-        "name": "AND_20133_DEVICE_KEY_MIGRATION_ENABLED",
-        "version": "6.12"
+        "name": "AND_19990_USER_TOKENS_V2_ENABLED",
+        "version": "6.13"
+    },
+    {
+        "name": "AND_20365_DPOP_SERVER_TIME_ENABLED",
+        "version": "6.13"
     }
 ]

@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerWMax
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -24,7 +25,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chevron_double_vertical_16
 import com.tangem.core.ui.test.SwapTokenScreenTestTags
 import com.tangem.feature.swap.models.states.SwapSlippageUM
-import com.tangem.feature.swap.presentation.R
 
 /** Detailed-mode card grouping the slippage row with the network fee block. */
 @Composable

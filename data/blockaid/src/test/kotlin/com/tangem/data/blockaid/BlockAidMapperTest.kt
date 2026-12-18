@@ -13,6 +13,7 @@ import com.google.common.truth.Truth
 import com.tangem.store.datasource.blockaid.models.response.*
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.math.BigInteger
 
 class BlockAidMapperTest {
 
@@ -71,8 +72,7 @@ class BlockAidMapperTest {
         val approve = simulation?.data as? SimulationData.Approve
         Truth.assertThat(approve).isNotNull()
         Truth.assertThat(approve?.items?.size).isEqualTo(1)
-        Truth.assertThat((approve?.items?.first() as? ApproveInfo.Amount)?.approvedAmount)
-            .isEqualTo(BigDecimal("1000.0"))
+        Truth.assertThat((approve?.items?.first() as? ApproveInfo.Amount)?.approvedAmount).isNull()
         Truth.assertThat((approve?.items?.first() as? ApproveInfo.Amount)?.isUnlimited).isTrue()
     }
 
@@ -115,7 +115,81 @@ class BlockAidMapperTest {
         Truth.assertThat(amount.approvedAmount).isEquivalentAccordingToCompareTo(BigDecimal.TEN)
     }
 
-    private fun approveScanResponse(spenderDetails: SpenderDetails) = TransactionScanResponse(
+    @Test
+    fun `GIVEN two spenders without exposure WHEN mapToDomain THEN one approve per spender with its allowance`() {
+        // Arrange
+        val response = approveScanResponse(
+            spenders = mapOf(
+                "spenderA" to SpenderDetails(exposure = emptyList(), approval = MAX_UINT256_HEX),
+                "spenderB" to SpenderDetails(exposure = emptyList(), approval = "0x989680"),
+            ),
+        )
+
+        // Act
+        val result = mapper.mapToDomain(response)
+
+        // Assert
+        val usdc = TokenInfo(chainId = 1, logoUrl = "logo", symbol = "USDC", decimals = 6)
+        val expected = SimulationData.Approve(
+            items = listOf(
+                ApproveInfo.Amount(
+                    approvedAmount = MAX_UINT256_USDC,
+                    isUnlimited = true,
+                    tokenInfo = usdc,
+                    spenderAddress = "spenderA",
+                ),
+                ApproveInfo.Amount(
+                    approvedAmount = BigDecimal.TEN.setScale(6),
+                    isUnlimited = false,
+                    tokenInfo = usdc,
+                    spenderAddress = "spenderB",
+                ),
+            ),
+        )
+        Truth.assertThat(result.simulation).isEqualTo(SimulationResult.Success(expected))
+    }
+
+    @Test
+    fun `GIVEN permit2 max uint160 approval WHEN mapToDomain THEN approval is unlimited`() {
+        // Arrange
+        val spenderDetails = SpenderDetails(exposure = emptyList(), approval = "0x" + "f".repeat(40))
+        val response = approveScanResponse(spenderDetails)
+
+        // Act
+        val result = mapper.mapToDomain(response)
+
+        // Assert
+        val approve = (result.simulation as SimulationResult.Success).data as SimulationData.Approve
+        val amount = approve.items.single() as ApproveInfo.Amount
+        Truth.assertThat(amount.isUnlimited).isTrue()
+    }
+
+    @Test
+    fun `GIVEN approval that is not a hex number WHEN mapToDomain THEN approved amount is unknown`() {
+        // Arrange
+        val response = approveScanResponse(SpenderDetails(exposure = emptyList(), approval = "not-a-number"))
+
+        // Act
+        val result = mapper.mapToDomain(response)
+
+        // Assert
+        val expected = SimulationData.Approve(
+            items = listOf(
+                ApproveInfo.Amount(
+                    approvedAmount = null,
+                    isUnlimited = false,
+                    tokenInfo = TokenInfo(chainId = 1, logoUrl = "logo", symbol = "USDC", decimals = 6),
+                    spenderAddress = "spender",
+                ),
+            ),
+        )
+        Truth.assertThat(result.simulation).isEqualTo(SimulationResult.Success(expected))
+    }
+
+    private fun approveScanResponse(spenderDetails: SpenderDetails) =
+        approveScanResponse(spenders = mapOf("spender" to spenderDetails))
+
+    private fun approveScanResponse(spenders: Map<String, SpenderDetails>) = TransactionScanResponse(
         validation = ValidationResponse(status = "Success", resultType = "Benign", description = ""),
         simulation = SimulationResponse(
             status = "Success",
@@ -124,7 +198,7 @@ class BlockAidMapperTest {
                 exposures = listOf(
                     Exposure(
                         asset = Asset(chainId = 1, logoUrl = "logo", symbol = "USDC", decimals = 6),
-                        spenders = mapOf("spender" to spenderDetails),
+                        spenders = spenders,
                         assetType = "ERC20",
                     ),
                 ),
@@ -193,9 +267,10 @@ class BlockAidMapperTest {
         val expected = SimulationData.Approve(
             items = listOf(
                 ApproveInfo.Amount(
-                    approvedAmount = BigDecimal("1.0"),
+                    approvedAmount = null,
                     isUnlimited = false,
                     tokenInfo = TokenInfo(chainId = 1, logoUrl = "usdc", symbol = "USDC", decimals = 6),
+                    spenderAddress = "spender",
                 ),
             ),
             send = listOf(
@@ -425,4 +500,9 @@ class BlockAidMapperTest {
                 ),
             ),
         )
+
+    private companion object {
+        val MAX_UINT256_HEX = "0x" + "f".repeat(64)
+        val MAX_UINT256_USDC: BigDecimal = BigInteger("f".repeat(64), 16).toBigDecimal().movePointLeft(6)
+    }
 }

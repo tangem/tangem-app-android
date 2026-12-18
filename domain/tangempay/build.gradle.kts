@@ -20,7 +20,7 @@ dependencies {
     // endregion
 
     // region Core modules
-    api(projects.core.analytics.models)
+    api(projects.core.analytics)
     api(projects.core.error)
     api(projects.core.pagination)
     api(projects.core.utils)
@@ -42,6 +42,8 @@ dependencies {
     // region Libs
     implementation(projects.libs.blockchainSdk)
     implementation(tangemDeps.blockchain)
+    api(tangemDeps.card.core)
+    api(tangemDeps.hot.core)
     // endregion
 
     // region Runtime

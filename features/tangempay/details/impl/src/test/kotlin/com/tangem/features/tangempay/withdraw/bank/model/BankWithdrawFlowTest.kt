@@ -10,6 +10,7 @@ import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -23,7 +24,55 @@ internal class BankWithdrawFlowTest {
 
         // Assert
         assertThat(actual).containsExactlyElementsIn(model.expected).inOrder()
-        assertThat(BankWithdrawFlow.initialStep(model.entry)).isEqualTo(model.expected.first())
+        assertThat(BankWithdrawFlow.initialStack(model.entry)).containsExactly(model.expected.first())
+    }
+
+    @Test
+    fun `GIVEN saved entry resuming an order WHEN initialStack THEN Confirm opens over the amount step`() {
+        // Arrange
+        val entry = BankWithdrawEntry.Saved(bankAccountId = "acc-1", resumedOrderId = "order-1")
+
+        // Act
+        val actual = BankWithdrawFlow.initialStack(entry)
+
+        // Assert
+        assertThat(actual)
+            .containsExactly(TangemPayBankWithdrawInnerRoute.Amount, TangemPayBankWithdrawInnerRoute.Preview)
+            .inOrder()
+    }
+
+    @Test
+    fun `GIVEN refusal reopened from the account WHEN initialStack THEN it opens over the recipient form`() {
+        // Arrange
+        val entry = BankWithdrawEntry.RejectedRecipient(orderId = "order-1")
+
+        // Act
+        val actual = BankWithdrawFlow.initialStack(entry)
+
+        // Assert
+        assertThat(actual).containsExactly(
+            TangemPayBankWithdrawInnerRoute.Amount,
+            TangemPayBankWithdrawInnerRoute.RecipientDetails,
+            TangemPayBankWithdrawInnerRoute.Preview,
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN refusal reopened from the account WHEN recipient form opened THEN counted two of two`() {
+        // Arrange
+        val draft = BankWithdrawDraft(
+            entry = BankWithdrawEntry.RejectedRecipient(orderId = "order-1"),
+            destination = offrampDestination(rail = BankRail.SEPA),
+        )
+
+        // Act
+        val actual = BankWithdrawFlow.stepCounter(
+            draft = draft,
+            step = TangemPayBankWithdrawInnerRoute.Edit(BankWithdrawEditTarget.RecipientDetails),
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(BankWithdrawFlow.StepCounter(current = 2, total = 2))
     }
 
     @Test
@@ -105,12 +154,15 @@ internal class BankWithdrawFlowTest {
         assertThat(actual).isEqualTo(model.expected)
     }
 
-    @Test
-    fun `GIVEN new SPEI recipient WHEN steps THEN amount, recipient details and preview only`() {
+    @ParameterizedTest
+    @EnumSource(BankRail::class, names = ["SPEI", "SEPA"])
+    fun `GIVEN new own-account-only recipient WHEN steps THEN amount, recipient details and preview only`(
+        rail: BankRail,
+    ) {
         // Arrange
         val draft = BankWithdrawDraft(
             entry = BankWithdrawEntry.NewBusiness,
-            destination = offrampDestination(rail = BankRail.SPEI),
+            destination = offrampDestination(rail = rail),
         )
 
         // Act
@@ -124,15 +176,19 @@ internal class BankWithdrawFlowTest {
         ).inOrder()
     }
 
-    @Test
-    fun `GIVEN new SPEI recipient WHEN next step after amount THEN recipient details counted two of two`() {
+    @ParameterizedTest
+    @EnumSource(BankRail::class, names = ["SPEI", "SEPA"])
+    fun `GIVEN new own-account-only recipient WHEN next step after amount THEN recipient details counted two of two`(
+        rail: BankRail,
+    ) {
         // Arrange
         val draft = BankWithdrawDraft(
             entry = BankWithdrawEntry.NewPersonal,
-            destination = offrampDestination(rail = BankRail.SPEI),
+            destination = offrampDestination(rail = rail),
         )
 
         // Act
+        val amountCounter = BankWithdrawFlow.stepCounter(draft = draft, step = TangemPayBankWithdrawInnerRoute.Amount)
         val next = BankWithdrawFlow.nextStep(draft = draft, current = TangemPayBankWithdrawInnerRoute.Amount)
         val counter = BankWithdrawFlow.stepCounter(
             draft = draft,
@@ -140,6 +196,7 @@ internal class BankWithdrawFlowTest {
         )
 
         // Assert
+        assertThat(amountCounter).isEqualTo(BankWithdrawFlow.StepCounter(current = 1, total = 2))
         assertThat(next).isEqualTo(TangemPayBankWithdrawInnerRoute.RecipientDetails)
         assertThat(counter).isEqualTo(BankWithdrawFlow.StepCounter(current = 2, total = 2))
     }

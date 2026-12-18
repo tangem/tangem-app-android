@@ -1,7 +1,7 @@
 package com.tangem.features.polymarket.impl.placeprediction.ui.components
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionNotificationUM

@@ -5,14 +5,13 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.core.ui.message.dialog.Dialogs.hotWalletCreationNotSupportedDialog
@@ -33,6 +32,7 @@ import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 private const val HIDE_PROGRESS_DELAY = 400L
 
@@ -63,6 +64,7 @@ internal class CreateWalletStartModel @Inject constructor(
     private val tangemShopOpener: TangemShopOpener,
     private val trackingContextProxy: TrackingContextProxy,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val appsFlyerRepository: AppsFlyerRepository,
     private val addressSyncAvailability: AddressSyncAvailability,
 ) : Model() {
@@ -74,19 +76,19 @@ internal class CreateWalletStartModel @Inject constructor(
                 description = resourceReference(R.string.welcome_create_wallet_mobile_description_full),
                 featureItems = persistentListOf(
                     CreateWalletStartUM.FeatureItem(
-                        iconResId = R.drawable.ic_shield_check_16,
+                        iconResId = CoreUiR.drawable.ic_shield_check_16,
                         text = resourceReference(R.string.welcome_create_wallet_feature_seamless),
                     ),
                     CreateWalletStartUM.FeatureItem(
-                        iconResId = R.drawable.ic_flash_16,
+                        iconResId = CoreUiR.drawable.ic_flash_16,
                         text = resourceReference(R.string.welcome_create_wallet_feature_one_tap),
                     ),
                     CreateWalletStartUM.FeatureItem(
-                        iconResId = R.drawable.ic_stack_fill_new_16,
+                        iconResId = CoreUiR.drawable.ic_stack_fill_new_16,
                         text = resourceReference(R.string.welcome_create_wallet_feature_assets),
                     ),
                 ),
-                imageResId = R.drawable.img_mobile_wallet,
+                imageResId = CoreUiR.drawable.img_mobile_wallet,
                 onPrimaryButtonClick = ::onStartWithMobileWalletClick,
                 primaryButtonText = resourceReference(R.string.welcome_create_wallet_mobile_title),
                 otherMethodTitle = resourceReference(R.string.welcome_create_wallet_use_hardware_title),
@@ -119,7 +121,7 @@ internal class CreateWalletStartModel @Inject constructor(
     private fun onStartWithMobileWalletClick() {
         trackingContextProxy.addHotWalletContext()
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Onboarding.ButtonMobileWallet(
+            event = onboardingAnalyticsEvents.buttonMobileWallet(
                 source = AnalyticsParam.ScreensSources.CreateWalletIntro.value,
             ),
         )

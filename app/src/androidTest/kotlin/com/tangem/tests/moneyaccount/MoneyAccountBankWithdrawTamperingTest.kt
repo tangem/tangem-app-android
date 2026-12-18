@@ -56,8 +56,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
                     onTangemPayBankWithdrawPreviewScreen { amountCard("$$amount", accountBalance).assertIsDisplayed() }
                 }
             }
-            step("Assert '${achRoute.title}' route with fee '${achRoute.fee}' is displayed on 'Confirm transfer'") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRoute).assertIsDisplayed() } }
+            val achRouteOnConfirm = achRoute.withEstimatedFee()
+            step("Assert '${achRoute.title}' route with fee '${achRouteOnConfirm.fee}' is displayed on 'Confirm transfer'") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRouteOnConfirm).assertIsDisplayed() } }
             }
             step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Sending $achSendTotal' screen is displayed") {

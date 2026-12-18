@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.models
 
 import androidx.annotation.StringRes
+import com.tangem.core.res.R
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
@@ -10,7 +11,7 @@ import com.tangem.core.ui.format.bigdecimal.anyDecimals
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.feature.swap.presentation.R
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -30,6 +31,7 @@ internal fun SwapStateHolder.withAccountFlowPresentation(
     accountFlow: AccountFlow?,
     isReverseLocked: Boolean,
     accountBalance: BigDecimal? = null,
+    moneyAccountCurrency: MoneyAccountCurrency? = null,
 ): SwapStateHolder {
     val reversedState = if (isReverseLocked) {
         copy(changeCardsButtonState = ChangeCardsButtonState.HIDDEN)
@@ -60,7 +62,7 @@ internal fun SwapStateHolder.withAccountFlowPresentation(
             iconState = CurrencyIconState.CollectiblesAccount(),
             accountBalance = accountBalance,
         )
-        is AccountFlow.MoneyTopUp -> titledState.withLockedReceiveCard()
+        is AccountFlow.MoneyTopUp -> titledState.withMoneyAccountTopUpReceiveCard(moneyAccountCurrency)
         is AccountFlow.MoneyWithdraw -> titledState.withLockedSendCard()
         is AccountFlow.TopUp -> titledState.withAccountTopUpReceiveCard()
         is AccountFlow.Withdraw -> titledState
@@ -109,6 +111,17 @@ private fun SwapStateHolder.withAccountTopUpReceiveCard(): SwapStateHolder {
         receiveCardData = receiveCard.copy(
             currencyIconState = CurrencyIconState.PaymentAccount(),
             fiatSymbolOverride = ACCOUNT_TOP_UP_ABSTRACT_SYMBOL,
+            isSelectionLocked = true,
+        ),
+    )
+}
+
+private fun SwapStateHolder.withMoneyAccountTopUpReceiveCard(currency: MoneyAccountCurrency?): SwapStateHolder {
+    val receiveCard = receiveCardData as? SwapCardState.SwapCardData
+    if (receiveCard == null || currency == null) return withLockedReceiveCard()
+    return copy(
+        receiveCardData = receiveCard.copy(
+            currencyIconState = CurrencyIconState.MoneyAccount(currency),
             isSelectionLocked = true,
         ),
     )

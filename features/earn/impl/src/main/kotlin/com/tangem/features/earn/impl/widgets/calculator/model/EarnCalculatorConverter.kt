@@ -41,9 +41,7 @@ internal class EarnCalculatorConverter @Inject constructor() {
     ): EarnCalculatorUM = EarnCalculatorUM(
         incentive = incentiveRate.toIncentiveUM(onClick = onIncentiveClick),
         total = stringReference(result.total.format { fiat(appCurrency.code, appCurrency.symbol) }),
-        earned = stringReference(
-            StringsSigns.PLUS + result.earned.format { fiat(appCurrency.code, appCurrency.symbol) },
-        ),
+        earned = stringReference(result.earned.signedFiat(appCurrency)),
         earnedLabel = resourceReference(R.string.earn_calculator_earned_in_label),
         horizon = horizonSelect(selected = input.horizon, onSelect = onHorizonSelect),
         bars = bars(result = result, appCurrency = appCurrency).toImmutableList(),
@@ -90,17 +88,22 @@ internal class EarnCalculatorConverter @Inject constructor() {
 
     private fun bars(result: EarnProjectionResult, appCurrency: AppCurrency): List<EarnProjectionBarUM> {
         val points = result.points.sampled()
-        val tallest = points.maxOf { point -> point.income }
+        // A loss draws no bar: bars only grow upwards from the axis
+        val tallest = points.maxOf { point -> point.income }.max(BigDecimal.ZERO)
 
         return points.map { point ->
             EarnProjectionBarUM(
                 height = point.income.visibleShareOf(tallest),
                 balance = stringReference(point.capital.format { fiat(appCurrency.code, appCurrency.symbol) }),
-                earned = stringReference(
-                    StringsSigns.PLUS + point.income.format { fiat(appCurrency.code, appCurrency.symbol) },
-                ),
+                earned = stringReference(point.income.signedFiat(appCurrency)),
             )
         }
+    }
+
+    /** The formatter already prints the minus of a loss, so only a gain gets a sign added */
+    private fun BigDecimal.signedFiat(appCurrency: AppCurrency): String {
+        val text = format { fiat(appCurrency.code, appCurrency.symbol) }
+        return if (signum() < 0) text else StringsSigns.PLUS + text
     }
 
     /** A non-empty bar never gets shorter than [MIN_BAR_SHARE], otherwise a small amount is not drawn at all. */

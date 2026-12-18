@@ -29,8 +29,8 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
-import com.tangem.common.ui.R
 import com.tangem.common.ui.account.*
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerH24
@@ -53,6 +53,7 @@ import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.features.account.createedit.entity.AccountCreateEditUM
 import com.tangem.features.account.createedit.entity.AccountCreateEditUM.Account
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -120,7 +121,7 @@ private fun AppBar(title: TextReference, onBackClick: () -> Unit) {
     AppBarWithBackButton(
         text = title.resolveReference(),
         onBackClick = onBackClick,
-        iconRes = R.drawable.ic_close_24,
+        iconRes = CoreUiR.drawable.ic_close_24,
         modifier = Modifier.height(56.dp),
     )
 }
@@ -354,7 +355,7 @@ private fun WalletRow(wallet: AccountCreateEditUM.Wallet) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(
                     modifier = Modifier.size(20.dp),
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_key_card_20),
+                    imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_key_card_20),
                     tint = TangemTheme.colors3.icon.secondary,
                     contentDescription = null,
                 )

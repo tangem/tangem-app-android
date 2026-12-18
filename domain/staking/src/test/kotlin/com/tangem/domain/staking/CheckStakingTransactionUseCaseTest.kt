@@ -13,7 +13,10 @@ import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
 import com.tangem.domain.blockaid.BlockAidVerifier
 import com.tangem.domain.staking.model.NetworkType
+import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.domain.staking.verification.StakingBlockAidRequestFactory
 import com.tangem.domain.staking.verification.StakingTransactionRecognizer
 import io.mockk.clearMocks
@@ -30,6 +33,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CheckStakingTransactionUseCaseTest {
@@ -39,6 +43,7 @@ internal class CheckStakingTransactionUseCaseTest {
     private val requestFactory: StakingBlockAidRequestFactory = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val analyticsExceptionHandler: AnalyticsExceptionHandler = mockk(relaxed = true)
+    private val stakingFeatureToggles: StakingFeatureToggles = mockk()
 
     private val useCase = CheckStakingTransactionUseCase(
         blockAidVerifier = blockAidVerifier,
@@ -46,6 +51,7 @@ internal class CheckStakingTransactionUseCaseTest {
         requestFactory = requestFactory,
         analyticsEventHandler = analyticsEventHandler,
         analyticsExceptionHandler = analyticsExceptionHandler,
+        stakingFeatureToggles = stakingFeatureToggles,
     )
 
     private val transactionData = TransactionData(
@@ -64,8 +70,10 @@ internal class CheckStakingTransactionUseCaseTest {
             requestFactory,
             analyticsEventHandler,
             analyticsExceptionHandler,
+            stakingFeatureToggles,
         )
         every { requestFactory.create(any(), any(), any()) } returns transactionData
+        every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns false
     }
 
     private fun blockAidResult(validation: ValidationResult) = CheckTransactionResult(
@@ -97,14 +105,16 @@ internal class CheckStakingTransactionUseCaseTest {
     }
 
     private suspend fun checkEvm(unsigned: String? = "{}") =
-        useCase(NetworkType.BINANCE, "0xaa", unsigned, "BNB", "BSC", "StakeKit")
+        useCase(NetworkType.BINANCE, "0xaa", unsigned, "BNB", "BSC", "StakeKit", StakingIntegrationID.StakeKit.Coin.BSC)
 
-    private suspend fun checkEthereum() = useCase(NetworkType.ETHEREUM, "0xaa", "{}", "ETH", "Ethereum", "StakeKit")
+    private suspend fun checkEthereum() =
+        useCase(NetworkType.ETHEREUM, "0xaa", "{}", "ETH", "Ethereum", "StakeKit", POLYGON)
 
     private suspend fun checkSolana(unsigned: String? = "00") =
-        useCase(NetworkType.SOLANA, "0xaa", unsigned, "SOL", "Solana", "StakeKit")
+        useCase(NetworkType.SOLANA, "0xaa", unsigned, "SOL", "Solana", "StakeKit", SOLANA)
 
-    private suspend fun checkTron() = useCase(NetworkType.TRON, "addr", "{}", "TRX", "Tron", "StakeKit")
+    private suspend fun checkTron() =
+        useCase(NetworkType.TRON, "addr", "{}", "TRX", "Tron", "StakeKit", StakingIntegrationID.StakeKit.Coin.Tron)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -354,7 +364,7 @@ internal class CheckStakingTransactionUseCaseTest {
             stubBlockAid(ValidationResult.SAFE)
 
             // Act
-            useCase(NetworkType.ETHEREUM, "0xaa", "{}", "ETH", "Ethereum", "StakeKit")
+            useCase(NetworkType.ETHEREUM, "0xaa", "{}", "ETH", "Ethereum", "StakeKit", POLYGON)
 
             // Assert
             verify(exactly = 1) { requestFactory.create(NetworkType.ETHEREUM, "0xaa", "{}") }
@@ -452,7 +462,9 @@ internal class CheckStakingTransactionUseCaseTest {
             stubRecognized(NetworkType.COSMOS, "00", recognized = false)
 
             // Act
-            val actual = useCase(NetworkType.COSMOS, "addr", "00", "ATOM", "Cosmos", "StakeKit")
+            val actual = useCase(
+                NetworkType.COSMOS, "addr", "00", "ATOM", "Cosmos", "StakeKit", StakingIntegrationID.StakeKit.Coin.Cosmos,
+            )
 
             // Assert
             assertThat(actual).isEqualTo(StakingTransactionVerdict.UNSAFE)
@@ -477,7 +489,9 @@ internal class CheckStakingTransactionUseCaseTest {
             stubRecognized(NetworkType.CARDANO, "00", recognized = false)
 
             // Act
-            val actual = useCase(NetworkType.CARDANO, "addr", "00", "ADA", "Cardano", "StakeKit")
+            val actual = useCase(
+                NetworkType.CARDANO, "addr", "00", "ADA", "Cardano", "StakeKit", StakingIntegrationID.StakeKit.Coin.Cardano,
+            )
 
             // Assert
             assertThat(actual).isEqualTo(StakingTransactionVerdict.UNSAFE)
@@ -496,16 +510,148 @@ internal class CheckStakingTransactionUseCaseTest {
         )
         fun `GIVEN network without verification WHEN invoke THEN SAFE without checks`(network: NetworkType) = runTest {
             // Act
-            val actual = useCase(network, "addr", "00", "T", "B", "StakeKit")
+            val actual = useCase(network, "addr", "00", "T", "B", "StakeKit", TON)
 
             // Assert
             assertThat(actual).isEqualTo(StakingTransactionVerdict.SAFE)
             verify(exactly = 0) { recognizer.isRecognizedStakingTransaction(any(), any()) }
+            verify(exactly = 0) { recognizer.isRecognizedByIntegrationRule(any(), any(), any()) }
             coVerify(exactly = 0) { blockAidVerifier.verifyTransaction(any()) }
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
             verify(exactly = 0) { analyticsExceptionHandler.sendException(any()) }
         }
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class IntegrationRule {
+
+        @BeforeEach
+        fun enableV2() {
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns true
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN v2 enabled and rule rejects WHEN invoke THEN UNSAFE without blockaid`(model: RuleModel) = runTest {
+            // Arrange
+            stubRule(model.integrationId, isRecognized = false)
+
+            // Act
+            val actual = checkWithRule(model.integrationId, model.network)
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingTransactionVerdict.UNSAFE)
+            verifyScamEvent("T", "B", blockaid = "Not performed", mobileCheck = "false")
+            coVerify(exactly = 0) { blockAidVerifier.verifyTransaction(any()) }
+            verify(exactly = 1) {
+                analyticsExceptionHandler.sendException(
+                    match<ExceptionAnalyticsEvent> {
+                        it.exception is SuspiciousStakingTransactionException && it.params["verdict"] == "UNSAFE"
+                    },
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN v2 enabled and ton rule passes WHEN invoke THEN SAFE without blockaid`() = runTest {
+            // Arrange
+            stubRule(TON, isRecognized = true)
+
+            // Act
+            val actual = checkWithRule(TON, NetworkType.TON)
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingTransactionVerdict.SAFE)
+            verifyScamEvent("T", "B", blockaid = "Not performed", mobileCheck = "true")
+            coVerify(exactly = 0) { blockAidVerifier.verifyTransaction(any()) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("ethereumRuleIntegrations")
+        fun `GIVEN v2 enabled and ethereum rule passes and blockaid SAFE WHEN invoke THEN SAFE`(
+            integrationId: StakingIntegrationID,
+        ) = runTest {
+            // Arrange
+            stubRule(integrationId, isRecognized = true)
+            stubBlockAid(ValidationResult.SAFE)
+
+            // Act
+            val actual = checkWithRule(integrationId, NetworkType.ETHEREUM)
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingTransactionVerdict.SAFE)
+            verify(exactly = 1) { requestFactory.create(NetworkType.ETHEREUM, "0xaa", "{}") }
+            verifyScamEvent("T", "B", blockaid = "Safe", mobileCheck = "true")
+        }
+
+        @ParameterizedTest
+        @MethodSource("ethereumRuleIntegrations")
+        fun `GIVEN v2 enabled and ethereum rule passes and blockaid UNSAFE WHEN invoke THEN UNSAFE`(
+            integrationId: StakingIntegrationID,
+        ) = runTest {
+            // Arrange
+            stubRule(integrationId, isRecognized = true)
+            stubBlockAid(ValidationResult.UNSAFE)
+
+            // Act
+            val actual = checkWithRule(integrationId, NetworkType.ETHEREUM)
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingTransactionVerdict.UNSAFE)
+            verifyScamEvent("T", "B", blockaid = "Unsafe", mobileCheck = "true")
+        }
+
+        @ParameterizedTest
+        @MethodSource("ethereumRuleIntegrations")
+        fun `GIVEN v2 enabled and ethereum rule passes and blockaid fails WHEN invoke THEN SAFE`(
+            integrationId: StakingIntegrationID,
+        ) = runTest {
+            // Arrange
+            stubRule(integrationId, isRecognized = true)
+            coEvery { blockAidVerifier.verifyTransaction(transactionData) } returns Exception("boom").left()
+
+            // Act
+            val actual = checkWithRule(integrationId, NetworkType.ETHEREUM)
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingTransactionVerdict.SAFE)
+            verifyScamEvent("T", "B", blockaid = "Failed to validate", mobileCheck = "true")
+        }
+
+        @Test
+        fun `GIVEN v2 enabled and integration without rule WHEN invoke THEN network check used`() = runTest {
+            // Arrange
+            every { recognizer.isRecognizedByIntegrationRule(SOLANA, "0xaa", "00") } returns null
+            stubRecognized(NetworkType.SOLANA, "00", recognized = true)
+            stubBlockAid(ValidationResult.SAFE)
+
+            // Act
+            val actual = checkSolana()
+
+            // Assert
+            assertThat(actual).isEqualTo(StakingTransactionVerdict.SAFE)
+            verify(exactly = 1) { recognizer.isRecognizedStakingTransaction(NetworkType.SOLANA, "00") }
+            verifyScamEvent("SOL", "Solana", blockaid = "Safe", mobileCheck = "true")
+        }
+
+        private fun stubRule(integrationId: StakingIntegrationID, isRecognized: Boolean) {
+            every { recognizer.isRecognizedByIntegrationRule(integrationId, "0xaa", "{}") } returns isRecognized
+        }
+
+        private suspend fun checkWithRule(integrationId: StakingIntegrationID, network: NetworkType) =
+            useCase(network, "0xaa", "{}", "T", "B", "StakeKit", integrationId)
+
+        private fun provideTestModels() = listOf(
+            RuleModel(integrationId = TON, network = NetworkType.TON),
+            RuleModel(integrationId = POLYGON, network = NetworkType.ETHEREUM),
+            RuleModel(integrationId = StakingIntegrationID.P2PEthPool, network = NetworkType.ETHEREUM),
+        )
+
+        private fun ethereumRuleIntegrations() = listOf(POLYGON, StakingIntegrationID.P2PEthPool)
+    }
+
+    data class RuleModel(val integrationId: StakingIntegrationID, val network: NetworkType)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -562,5 +708,11 @@ internal class CheckStakingTransactionUseCaseTest {
             // Assert
             verify(exactly = 0) { analyticsExceptionHandler.sendException(any()) }
         }
+    }
+
+    private companion object {
+        val TON = StakingIntegrationID.StakeKit.Coin.Ton
+        val SOLANA = StakingIntegrationID.StakeKit.Coin.Solana
+        val POLYGON = StakingIntegrationID.StakeKit.EthereumToken.Polygon
     }
 }

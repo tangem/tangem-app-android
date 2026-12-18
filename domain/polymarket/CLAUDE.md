@@ -78,8 +78,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - An order sent without a usable answer is looked up by its EIP-712 hash, the CLOB order id, for 30 s like a delayed
   one; "not found" means not visible yet. An outcome still unknown then is "still processing", never a failure.
 - Session route: `maker = signer = deposit wallet`, signature in `PolymarketSessionKeyEnvelope`; an envelope on the
-  owner route is refused. The route comes from `PolymarketOrderSigningRouter` (a BFF record is required, unlike iOS)
-  unless the preference is `OWNER_ONLY`.
+  owner route is refused. The route comes from `GetPredictionOrderSigningRouteUseCase` (a BFF record is required,
+  unlike iOS) unless the preference is `OWNER_ONLY`.
 - A session key refused by the CLOB (`401`, a signer/authorization `4xx` message, `NotSent`) stays out of trading
   until a new authorization or restart. The order is never re-signed with the owner key behind the user's back: the
   user confirms it again on the owner button. A bare `403` is a geoblock, not a refusal.
@@ -116,11 +116,12 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - A listed signer is ours only with scopes exactly `{CLOB}` and the record's `validUntil` to the second.
   Readiness and reconciliation share it; the own key listed with other terms is foreign, missing and not traded.
 - The session key signs an order only when its BFF record is scoped to `CLOB` alone too (iOS #8329).
-- No order is signed with the session key while an own lifecycle operation runs, a toggle included, or a kept
-  renewal pair may still land: the owner signs (iOS `isIdle`). Android additions: the kept pair, and an operation
-  that starts while a session order is signed stops it before the send.
+- No order is signed with the session key while a lifecycle operation on the held key runs, a toggle included, or a
+  kept renewal pair may still land: the owner signs (iOS `isIdle`). Revoking or toggling another key does not block
+  it (deviation from iOS). Android additions: the kept pair, and an operation that starts while a session order is
+  signed stops it before the send.
 - Readiness lives in memory only, as on iOS: reconciliation restores it from the signer list (Predictions screens,
-  fast trading settings, and an order sheet whose held key is not tradable). An unread signer list drops it: the
+  fast trading settings, and an open order sheet). An unread signer list drops it: the
   owner signs until a read lists the key again; a failed read is repeated while observed, backing off from 30 s
   to 5 min.
 - An `ACTIVE` key Polymarket does not list after 10 reads (~27 s) still finishes the operation successfully, not
@@ -150,7 +151,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - Requisites are written after the deposit address: requisites available ⇒ the address is confirmed.
 - `syncBalanceAllowance` before `getBalanceAllowance` — the CLOB caches the figure; a SELL syncs its shares first
   (best-effort).
-- Funding window (5 s polling, up to 90 s) opens only on a send this app made.
+- Funding window (5 s polling, up to 90 s) opens only on a send this app made. Only a top-up awaits funds (shows
+  "Awaiting funds" and reconciles deposits); an order only speeds up polling.
 - Positions value is read beside the collateral and persisted with the status; one failed read never hides the
   other's answer (deviation from iOS). `PredictionTotalBalance.of` is the only place they are added.
 - Withdraw: USDC · Polygon only, no minimum; the tracker starts from the withdraw flow only (known gap).

@@ -8,6 +8,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
@@ -28,7 +29,6 @@ import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.onramp.component.OnrampSuccessComponent
-import com.tangem.features.onramp.impl.R
 import com.tangem.features.onramp.success.entity.OnrampSuccessClickIntents
 import com.tangem.features.onramp.success.entity.OnrampSuccessComponentUM
 import com.tangem.features.onramp.success.entity.conterter.SetOnrampSuccessContentConverter
@@ -122,6 +122,7 @@ internal class OnrampSuccessComponentModel @Inject constructor(
                                 providerName = transaction.providerName,
                                 currency = transaction.fromCurrency.code,
                                 tokenSymbol = cryptoCurrency.symbol,
+                                blockchain = cryptoCurrency.network.name,
                                 residence = transaction.residency,
                                 paymentMethod = transaction.paymentMethod,
                             ),

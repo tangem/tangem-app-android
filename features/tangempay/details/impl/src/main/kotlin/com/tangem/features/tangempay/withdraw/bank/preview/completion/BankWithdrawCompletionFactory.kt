@@ -17,6 +17,7 @@ internal class BankWithdrawCompletionFactory @Inject constructor(
     private val orderCompletionFactory: OrderBankWithdrawCompletion.Factory,
     private val routeCompletionFactory: RouteBankWithdrawCompletion.Factory,
     private val speiCompletionFactory: SpeiBankWithdrawCompletion.Factory,
+    private val moonpayCompletionFactory: MoonpayBankWithdrawCompletion.Factory,
 ) {
 
     fun create(
@@ -29,26 +30,43 @@ internal class BankWithdrawCompletionFactory @Inject constructor(
             scope = scope,
             onOrderCreated = callbacks.onOrderCreated,
         )
-        is BankWithdrawSourceAccount.Money -> sourceAccount.productInstanceId?.let { productInstanceId ->
-            MoneyAccountBankWithdrawCompletion(
-                route = routeCompletionFactory.create(
-                    userWalletId = sourceAccount.userWalletId,
-                    productInstanceId = productInstanceId,
-                    onDestinationChanged = callbacks.onDestinationChanged,
-                    onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
-                    newRecipientListener = callbacks.newRecipientListener,
-                ),
-                spei = speiCompletionFactory.create(
-                    userWalletId = sourceAccount.userWalletId,
-                    productInstanceId = productInstanceId,
-                    onDestinationChanged = callbacks.onDestinationChanged,
-                    onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
-                    onQuoteExpired = callbacks.onQuoteExpired,
-                    newRecipientListener = callbacks.newRecipientListener,
-                    onTransferSent = callbacks.onTransferSent,
-                ),
+        is BankWithdrawSourceAccount.Money -> createForMoneyAccount(
+            sourceAccount = sourceAccount,
+            callbacks = callbacks,
+        )
+    }
+
+    private fun createForMoneyAccount(
+        sourceAccount: BankWithdrawSourceAccount.Money,
+        callbacks: Callbacks,
+    ): BankWithdrawCompletion {
+        val productInstanceId = sourceAccount.productInstanceId ?: return UnavailableBankWithdrawCompletion
+        if (sourceAccount.isEurAccount) {
+            return moonpayCompletionFactory.create(
+                userWalletId = sourceAccount.userWalletId,
+                productInstanceId = productInstanceId,
+                onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
+                newRecipientListener = callbacks.newRecipientListener,
             )
-        } ?: UnavailableBankWithdrawCompletion
+        }
+        return MoneyAccountBankWithdrawCompletion(
+            route = routeCompletionFactory.create(
+                userWalletId = sourceAccount.userWalletId,
+                productInstanceId = productInstanceId,
+                onDestinationChanged = callbacks.onDestinationChanged,
+                onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
+                newRecipientListener = callbacks.newRecipientListener,
+            ),
+            spei = speiCompletionFactory.create(
+                userWalletId = sourceAccount.userWalletId,
+                productInstanceId = productInstanceId,
+                onDestinationChanged = callbacks.onDestinationChanged,
+                onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
+                onQuoteExpired = callbacks.onQuoteExpired,
+                newRecipientListener = callbacks.newRecipientListener,
+                onTransferSent = callbacks.onTransferSent,
+            ),
+        )
     }
 
     data class Callbacks(
@@ -69,6 +87,8 @@ private class MoneyAccountBankWithdrawCompletion(
     override val quote: StateFlow<BankOfframpQuote?> = spei.quote
 
     private var lastCompleted: BankWithdrawCompletion? = null
+
+    override fun initialState(draft: BankWithdrawDraft): CompletionState = forRail(draft).initialState(draft)
 
     override suspend fun prepare(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         forRail(draft).prepare(draft, onState)

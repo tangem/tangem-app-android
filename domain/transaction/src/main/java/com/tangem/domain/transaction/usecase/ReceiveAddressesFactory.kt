@@ -1,5 +1,6 @@
 package com.tangem.domain.transaction.usecase
 
+import com.tangem.core.res.R
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.domain.dynamicaddresses.GetDynamicReceiveAddressUseCase
@@ -16,7 +17,6 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.tokens.GetViewedTokenReceiveWarningUseCase
-import com.tangem.domain.transaction.R
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.firstOrNull

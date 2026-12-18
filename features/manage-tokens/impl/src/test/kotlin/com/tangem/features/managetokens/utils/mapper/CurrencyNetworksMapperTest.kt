@@ -1,6 +1,7 @@
 package com.tangem.features.managetokens.utils.mapper
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -9,7 +10,6 @@ import com.tangem.domain.managetokens.model.ManagedCryptoCurrency.SourceNetwork
 import com.tangem.domain.models.network.Network
 import com.tangem.features.managetokens.entity.NetworkLabelUM
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM.Basic.NetworksUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.list.CurrencyUpdates
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
@@ -55,14 +55,14 @@ internal class CurrencyNetworksMapperTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN expanded token WHEN mapped THEN networks are ordered by rank only when ranking is enabled`(
+        fun `GIVEN expanded token WHEN mapped THEN networks are ordered by rank`(
             model: OrderModel,
         ) {
             // Arrange
             val token = createToken(availableNetworks = model.availableNetworks)
 
             // Act
-            val actual = token.mapNetworks(isNetworksRankingEnabled = model.isNetworksRankingEnabled)
+            val actual = token.mapNetworks()
 
             // Assert
             val networks = (actual as NetworksUM.Expanded).networks
@@ -70,12 +70,12 @@ internal class CurrencyNetworksMapperTest {
         }
 
         @Test
-        fun `GIVEN collapsed token WHEN mapped with ranking enabled THEN networks stay collapsed`() {
+        fun `GIVEN collapsed token WHEN mapped THEN networks stay collapsed`() {
             // Arrange
             val token = createToken(availableNetworks = rankedMix)
 
             // Act
-            val actual = token.mapNetworks(isNetworksRankingEnabled = true, isExpanded = false)
+            val actual = token.mapNetworks(isExpanded = false)
 
             // Assert
             assertThat(actual).isEqualTo(NetworksUM.Collapsed)
@@ -84,13 +84,7 @@ internal class CurrencyNetworksMapperTest {
         private fun provideTestModels() = listOf(
             OrderModel(
                 availableNetworks = rankedMix,
-                isNetworksRankingEnabled = true,
                 expectedOrder = listOf(SOLANA, BSC, ETHEREUM, ARBITRUM, TRON, POLYGON),
-            ),
-            OrderModel(
-                availableNetworks = rankedMix,
-                isNetworksRankingEnabled = false,
-                expectedOrder = listOf(TRON, ARBITRUM, BSC, ETHEREUM, SOLANA, POLYGON),
             ),
             OrderModel(
                 availableNetworks = listOf(
@@ -99,18 +93,13 @@ internal class CurrencyNetworksMapperTest {
                     createMain(rawId = ETHEREUM),
                     createDefault(rawId = POLYGON),
                 ),
-                isNetworksRankingEnabled = true,
                 expectedOrder = listOf(ETHEREUM, ARBITRUM, TRON, POLYGON),
             ),
         )
 
-        private fun ManagedCryptoCurrency.Token.mapNetworks(
-            isNetworksRankingEnabled: Boolean,
-            isExpanded: Boolean = true,
-        ) = toUiNetworksModel(
+        private fun ManagedCryptoCurrency.Token.mapNetworks(isExpanded: Boolean = true) = toUiNetworksModel(
             isExpanded = isExpanded,
             isItemsEditable = true,
-            isNetworksRankingEnabled = isNetworksRankingEnabled,
             updates = CurrencyUpdates(),
             onSelectedStateChange = { _, _ -> },
             onLongTap = {},
@@ -119,7 +108,6 @@ internal class CurrencyNetworksMapperTest {
 
     data class OrderModel(
         val availableNetworks: List<SourceNetwork>,
-        val isNetworksRankingEnabled: Boolean,
         val expectedOrder: List<String>,
     )
 

@@ -45,6 +45,7 @@ import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -113,6 +114,63 @@ internal class StakingModelTransactionTest : StakingModelTestBase() {
 
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN staking fee error WHEN getFee THEN fee error shown as refresh notification instead of alert`() =
+        runTest {
+            // Arrange
+            stubNotificationUseCases()
+            stubCurrencyCheckWithoutWarnings()
+            every { messageSender.send(any()) } just Runs
+            arrangeFeeLoader { _, onStakingFeeError, _, _ -> onStakingFeeError(StakingError.DomainError("d")) }
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val transformers = mutableListOf<Transformer<StakingUiState>>()
+            every { stateController.update(capture(transformers)) } just Runs
+
+            // Act
+            model.getFee()
+            advanceUntilIdle()
+
+            // Assert
+            val confirmation = transformers.filterIsInstance<AddStakingNotificationsTransformer>().single()
+                .transform(createAssentConfirmationUiState()).confirmationState as StakingStates.ConfirmationState.Data
+            assertThat(confirmation.notifications.filterIsInstance<NotificationUM.Warning.NetworkFeeUnreachable>())
+                .hasSize(1)
+            assertThat(transformers).contains(AddStakingErrorTransformer)
+            assertThat(transformers.none { it is SetConfirmationStateResetAssentTransformer }).isTrue()
+            verify(exactly = 0) { messageSender.send(any()) }
+
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN staking fee error followed by fee WHEN getFee THEN fee error notification cleared`() = runTest {
+        // Arrange
+        stubNotificationUseCases()
+        stubCurrencyCheckWithoutWarnings()
+        arrangeTransactionSender()
+        arrangeFeeLoader { onStakingFee, onStakingFeeError, _, _ ->
+            onStakingFeeError(StakingError.DomainError("d"))
+            onStakingFee(ethFee(BigDecimal("0.01")), false)
+        }
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val transformers = mutableListOf<Transformer<StakingUiState>>()
+        every { stateController.update(capture(transformers)) } just Runs
+
+        // Act
+        model.getFee()
+        advanceUntilIdle()
+
+        // Assert
+        val confirmation = transformers.filterIsInstance<AddStakingNotificationsTransformer>().last()
+            .transform(createAssentConfirmationUiState()).confirmationState as StakingStates.ConfirmationState.Data
+        assertThat(confirmation.notifications.filterIsInstance<NotificationUM.Warning.NetworkFeeUnreachable>())
+            .isEmpty()
+
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN fee loader reports approval fee WHEN getFee THEN notifications recomputed`() = runTest {
@@ -430,6 +488,12 @@ internal class StakingModelTransactionTest : StakingModelTestBase() {
     companion object {
         private val enter = StakingActionCommonType.Enter(shouldSkipEnterAmount = false)
         private val exit = StakingActionCommonType.Exit(isPartiallyUnstakeDisabled = false)
+        private val notEnoughFeeStatus = currencyStatus(amount = BigDecimal.ZERO)
+        private val notEnoughFeeEvent = StakingAnalyticsEvent.NotEnoughFee(
+            token = notEnoughFeeStatus.currency.symbol,
+            blockchain = notEnoughFeeStatus.currency.network.name,
+            balance = AnalyticsParam.TokenBalanceState.Empty,
+        )
 
         @JvmStatic
         fun provideTestModels() = listOf(
@@ -984,72 +1048,91 @@ internal class StakingModelTransactionTest : StakingModelTestBase() {
         }
 
     @Test
-    fun `GIVEN TON currency WHEN onActivateTonAccountNotificationShow THEN UninitializedAddress analytics sent with token`() =
+    fun `GIVEN not enough fee WHEN fee loaded and transaction validated THEN NotEnoughFee sent once`() = runTest {
+        // Arrange
+        val uiState = arrangeNotEnoughFeeConfirmation()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        uiState.value = notEnoughFeeConfirmationState(clickIntents = model)
+
+        // Act
+        model.getFee()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(notEnoughFeeEvent) }
+
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN NotEnoughFee sent WHEN user goes back and returns with the same error THEN NotEnoughFee sent again`() =
         runTest {
             // Arrange
-            val (testCryptoCurrencyStatus, testAccountCurrencyStatus) = createMockedAccountCurrencyStatus()
-            every { testCryptoCurrencyStatus.currency.symbol } returns "TON"
-            every {
-                getAccountCurrencyStatusUseCase(testUserWalletId, testCryptoCurrency)
-            } returns flowOf(testAccountCurrencyStatus)
-            coEvery {
-                getFeePaidCryptoCurrencyStatusSyncUseCase(testUserWalletId, testCryptoCurrencyStatus)
-            } returns Either.Right(mockk(relaxed = true))
-            coEvery {
-                getMinimumTransactionAmountSyncUseCase(testUserWalletId, testCryptoCurrencyStatus)
-            } returns Either.Left(mockk())
-
+            val uiState = arrangeNotEnoughFeeConfirmation()
             val model = createModel(testScope = this)
+            advanceUntilIdle()
+            uiState.value = notEnoughFeeConfirmationState(clickIntents = model)
+            model.getFee()
             advanceUntilIdle()
 
             // Act
-            model.onActivateTonAccountNotificationShow()
+            model.onPrevClick()
+            model.getFee()
+            advanceUntilIdle()
 
             // Assert
-            verify {
-                analyticsEventHandler.send(StakingAnalyticsEvent.UninitializedAddress(token = "TON"))
-            }
+            verify(exactly = 2) { analyticsEventHandler.send(notEnoughFeeEvent) }
 
             model.onDestroy()
         }
 
     @Test
-    fun `GIVEN SOL currency with zero balance WHEN onNotEnoughFeeNotificationShow THEN NotEnoughFee analytics sent with token`() =
+    fun `GIVEN not enough fee in confirmation WHEN balance updated on amount step THEN NotEnoughFee not sent`() =
         runTest {
             // Arrange
-            val (testCryptoCurrencyStatus, testAccountCurrencyStatus) = createMockedAccountCurrencyStatus()
-            every { testCryptoCurrencyStatus.currency.symbol } returns "SOL"
-            every { testCryptoCurrencyStatus.currency.network.name } returns "solana"
-            every { testCryptoCurrencyStatus.value.amount } returns BigDecimal.ZERO
-            every {
-                getAccountCurrencyStatusUseCase(testUserWalletId, testCryptoCurrency)
-            } returns flowOf(testAccountCurrencyStatus)
-            coEvery {
-                getFeePaidCryptoCurrencyStatusSyncUseCase(testUserWalletId, testCryptoCurrencyStatus)
-            } returns Either.Right(mockk(relaxed = true))
-            coEvery {
-                getMinimumTransactionAmountSyncUseCase(testUserWalletId, testCryptoCurrencyStatus)
-            } returns Either.Left(mockk())
-
+            val uiState = arrangeNotEnoughFeeConfirmation()
+            val statuses = MutableStateFlow(accountCurrencyStatusOf(notEnoughFeeStatus))
+            every { getAccountCurrencyStatusUseCase(testUserWalletId, testCryptoCurrency) } returns statuses
             val model = createModel(testScope = this)
             advanceUntilIdle()
+            uiState.value = notEnoughFeeConfirmationState(clickIntents = model).copy(currentStep = StakingStep.Amount)
 
             // Act
-            model.onNotEnoughFeeNotificationShow()
+            statuses.value = accountCurrencyStatusOf(currencyStatus(amount = BigDecimal.ZERO, fiatRate = BigDecimal.ONE))
+            advanceUntilIdle()
 
             // Assert
-            verify {
-                analyticsEventHandler.send(
-                    StakingAnalyticsEvent.NotEnoughFee(
-                        token = "SOL",
-                        blockchain = "solana",
-                        balance = AnalyticsParam.TokenBalanceState.Empty,
-                    ),
-                )
-            }
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<StakingAnalyticsEvent.NotEnoughFee>()) }
 
             model.onDestroy()
         }
+
+    private fun arrangeNotEnoughFeeConfirmation(): MutableStateFlow<StakingUiState> {
+        coEvery { getBalanceNotEnoughForFeeWarningUseCase(any(), any(), any(), any()) } returns Either.Right(null)
+        stubCurrencyCheckWithoutWarnings()
+        coEvery { isAmountSubtractAvailableUseCase(testUserWalletId, any()) } returns Either.Right(true)
+        every {
+            getAccountCurrencyStatusUseCase(testUserWalletId, testCryptoCurrency)
+        } returns flowOf(accountCurrencyStatusOf(notEnoughFeeStatus))
+        arrangeFeeLoader { onStakingFee, _, _, _ -> onStakingFee(ethFee(BigDecimal("0.01")), false) }
+        arrangeTransactionSender()
+        val uiState = MutableStateFlow(stakingUiState(actionType = exit))
+        every { stateController.uiState } returns uiState
+        every { stateController.update(any<Transformer<StakingUiState>>()) } answers {
+            val transformer = firstArg<Transformer<StakingUiState>>()
+            if (transformer is AddStakingNotificationsTransformer) uiState.update(transformer::transform)
+        }
+        return uiState
+    }
+
+    private fun notEnoughFeeConfirmationState(clickIntents: StakingClickIntents) = stakingUiState(
+        currentStep = StakingStep.Confirmation,
+        actionType = exit,
+        clickIntents = clickIntents,
+        amountState = amountData(cryptoAmount = BigDecimal.ONE),
+        confirmationState = confirmationData(feeState = feeContent(ethFee(BigDecimal("0.01")))),
+    )
 
     @Test
     fun `GIVEN sendTransaction returns Left WHEN onActivateTonAccountClick THEN error dialog sent`() = runTest {

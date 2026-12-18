@@ -21,6 +21,8 @@ import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.navigation.EarnRoute
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnApyHistory
+import com.tangem.features.earn.product.api.product.EarnHeroVideo
+import com.tangem.features.earn.product.api.product.EarnLegal
 import com.tangem.features.earn.product.api.product.EarnPeriod
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
@@ -28,6 +30,8 @@ import com.tangem.features.earn.product.api.product.EarnProvider
 import com.tangem.features.earn.product.api.product.EarnSummaries
 import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.features.earn.product.api.session.EarnFlowAction
+import com.tangem.features.earn.vault.impl.analytics.VAULT_ANALYTICS
+import com.tangem.features.earn.vault.impl.analytics.vaultAnalytics
 import com.tangem.features.earn.vault.impl.apy.VaultApyHistoryLoader
 import com.tangem.features.earn.vault.impl.session.VaultUnwrap
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
@@ -35,26 +39,21 @@ import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
 import com.tangem.features.earn.vault.impl.supplier.VaultSupplier
-import com.tangem.features.earn.vault.impl.supplier.lastKnown
+import com.tangem.features.earn.vault.impl.supplier.unitsLockedUntil
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withTimeoutOrNull
-import java.math.BigDecimal
 import javax.inject.Inject
 import com.tangem.core.ui.R as CoreUiR
 
@@ -63,7 +62,6 @@ internal class VaultEarnProduct @Inject constructor(
     private val vaultSupplier: VaultSupplier,
     private val vaultFetcher: VaultFetcher,
     private val apyHistoryLoader: VaultApyHistoryLoader,
-    private val minDeposit: VaultMinDeposit,
     private val toggles: EarnFeatureToggles,
     private val stateMapper: VaultStateMapper,
     private val summaryConverter: VaultSummaryConverter,
@@ -74,22 +72,37 @@ internal class VaultEarnProduct @Inject constructor(
 
     override val rank: Int = 2
 
-    override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Success
+    override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Info
 
     override val title: TextReference = resourceReference(R.string.common_vaults)
 
     override val provider: EarnProvider = EarnProvider(
-        title = stringReference("Gauntlet"),
-        icon = ImageReference.Res(CoreUiR.drawable.ic_yield_32),
+        title = stringReference(CURATOR_NAME),
+        icon = ImageReference.Res(CoreUiR.drawable.img_yield_gauntlet_40),
     )
 
-    override val analytics: EarnProductAnalytics = EarnProductAnalytics(category = "Vault", product = "Vault")
+    override val analytics: EarnProductAnalytics = VAULT_ANALYTICS
+
+    override val legal: EarnLegal = EarnLegal.CuratorTerms(
+        curatorName = CURATOR_NAME,
+        curatorTermsUrl = CURATOR_TERMS_URL,
+        tangemTermsUrl = TANGEM_TERMS_URL,
+    )
 
     override val hasVariants: Boolean = true
+
+    override val heroVideo: EarnHeroVideo = EarnHeroVideo(
+        lightUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-gauntlet-vault-light-1796399780844-2d71f3296902.mp4",
+        darkUrl = "https://s3.eu-central-1.amazonaws.com/tangem.api/stories/assets/" +
+            "earn-gauntlet-vault-dark-1796399764513-d2c48847d180.mp4",
+    )
 
     /** The registry feeds the overview headline, so a switched-off product must stay silent */
     private val isOffered: Boolean
         get() = toggles.isGauntletVaultEnabled
+
+    override fun analytics(params: EarnProduct.Params): EarnProductAnalytics = vaultAnalytics(params)
 
     override fun flowAction(id: String): EarnFlowAction? = VaultUnwrap.takeIf { isOffered && id == it.id }
 
@@ -122,11 +135,10 @@ internal class VaultEarnProduct @Inject constructor(
                 .distinctUntilChanged()
                 .shareIn(scope = this, started = SharingStarted.Eagerly, replay = 1)
 
-            combine(lookups, minimumOf(lookups, params), lockTicksOf(lookups)) { lookup, minimum, _ ->
-                when {
-                    lookup !is MarketLookup.Done -> EarnProductState.Loading
-                    lookup.state != null && minimum == Minimum.Pending -> EarnProductState.Loading
-                    else -> stateMapper.map(lookup.state, (minimum as? Minimum.Known)?.value)
+            combine(lookups, lockTicksOf(lookups)) { lookup, _ ->
+                when (lookup) {
+                    MarketLookup.Loading -> EarnProductState.Loading
+                    is MarketLookup.Done -> stateMapper.map(lookup.state)
                 }
             }
                 .distinctUntilChanged()
@@ -136,24 +148,9 @@ internal class VaultEarnProduct @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun lockTicksOf(lookups: Flow<MarketLookup>): Flow<Unit> = lookups
-        .map { (it as? MarketLookup.Done)?.state?.position?.lastKnown()?.unitsLockedUntil }
+        .map { (it as? MarketLookup.Done)?.state?.unitsLockedUntil }
         .distinctUntilChanged()
         .flatMapLatest(lockTicks::of)
-
-    /** Pending until the first answer, which [VaultMinDeposit] gives within its timeout; retried while unknown */
-    private fun minimumOf(lookups: Flow<MarketLookup>, params: EarnProduct.Params): Flow<Minimum> = lookups
-        .filter { (it as? MarketLookup.Done)?.state != null }
-        .conflate()
-        .transformWhile<MarketLookup, Minimum> {
-            val minimum = minDeposit.of(params.userWalletId, params.currency)
-            emit(Minimum.Known(minimum))
-            minimum == null
-        }
-        .catch { error ->
-            TangemLogger.e("Vault minimum deposit failed", error)
-            emit(Minimum.Known(null))
-        }
-        .onStart { emit(Minimum.Pending) }
 
     override suspend fun apyHistory(params: EarnProduct.Params, period: EarnPeriod): Either<Throwable, EarnApyHistory> {
         val key = marketKeyOf(params) ?: return NO_APY_HISTORY.right()
@@ -195,14 +192,12 @@ internal class VaultEarnProduct @Inject constructor(
         data class Done(val state: VaultMarketState?) : MarketLookup
     }
 
-    private sealed interface Minimum {
-        data object Pending : Minimum
-        data class Known(val value: BigDecimal?) : Minimum
-    }
-
     companion object {
         val ID = EarnProductId(VAULT_PRODUCT_KEY)
 
         private val NO_APY_HISTORY = EarnApyHistory(points = emptyList(), average = null)
+        internal const val CURATOR_NAME = "Gauntlet"
+        private const val CURATOR_TERMS_URL = "https://www.gauntlet.xyz/tos"
+        private const val TANGEM_TERMS_URL = "https://tangem.com/tangem_tos.html"
     }
 }

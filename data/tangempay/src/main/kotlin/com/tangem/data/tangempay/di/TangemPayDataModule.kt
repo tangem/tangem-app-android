@@ -20,6 +20,7 @@ import com.tangem.data.tangempay.store.CashbackSummaryStore
 import com.tangem.data.tangempay.store.DefaultAccountRecentsStore
 import com.tangem.data.tangempay.store.DefaultBankWithdrawAttemptStore
 import com.tangem.data.tangempay.store.DefaultKycAdditionalInfoPopupStore
+import com.tangem.data.tangempay.store.DefaultMoonpayWithdrawDraftStore
 import com.tangem.data.tangempay.store.DefaultTangemPayKycStore
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
 import com.tangem.data.tangempay.store.TangemPayStorage
@@ -50,7 +51,6 @@ import com.tangem.domain.tangempay.GetTangemPayCustomerIdUseCase
 import com.tangem.domain.tangempay.TangemPayWithdrawUseCase
 import com.tangem.domain.tangempay.TangemPayWithdrawWithSwapUseCase
 import com.tangem.feature.swap.domain.api.SwapRepository
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.spend.datasource.tangempay.store.entity.CashbackSummaryDM
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
@@ -58,12 +58,15 @@ import com.tangem.spend.datasource.tangempay.entity.PaymentAccountStatusValueDM
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.data.tangempay.store.DefaultLocallyCompletedOrderStepsStore
 import com.tangem.data.tangempay.store.DefaultOrdersStore
+import com.tangem.domain.tangempay.order.LocallyCompletedOrderStepsStore
 import com.tangem.domain.tangempay.order.ActiveOrdersRegistry
 import com.tangem.domain.tangempay.usecase.order.ApplyActiveOrdersUseCase
 import com.tangem.domain.tangempay.order.OrderPoller
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
+import com.tangem.domain.tangempay.usecase.order.CancelOrderUseCase
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import dagger.Binds
@@ -286,6 +289,34 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        @Singleton
+        fun provideProduceTangemPayHotInitialDataUseCase(
+            repository: OnboardingRepository,
+        ): ProduceTangemPayHotInitialDataUseCase {
+            return ProduceTangemPayHotInitialDataUseCase(repository = repository)
+        }
+
+        @Provides
+        @Singleton
+        fun provideIsTangemPaySyncRequiredUseCase(
+            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
+            paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+        ): IsTangemPaySyncRequiredUseCase {
+            return IsTangemPaySyncRequiredUseCase(
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideStoreTangemPayInitialDataUseCase(
+            repository: OnboardingRepository,
+        ): StoreTangemPayInitialDataUseCase {
+            return StoreTangemPayInitialDataUseCase(repository = repository)
+        }
+
+        @Provides
         fun provideChangeCardFrozenStateUseCase(
             cardDetailsRepository: TangemPayCardDetailsRepository,
             startOrderUseCase: StartOrderUseCase,
@@ -314,6 +345,31 @@ internal interface TangemPayDataModule {
             @NetworkJson json: Json,
         ): BankWithdrawAttemptStore {
             return DefaultBankWithdrawAttemptStore(
+                prefs = prefs,
+                spendPreferencesKeys = spendPreferencesKeys,
+                json = json,
+            )
+        }
+
+        @Provides
+        fun provideReportMoonpayTransferSentUseCase(
+            orderRepository: TangemPayOrderRepository,
+            moonpayWithdrawDraftStore: MoonpayWithdrawDraftStore,
+        ): ReportMoonpayTransferSentUseCase {
+            return ReportMoonpayTransferSentUseCase(
+                orderRepository = orderRepository,
+                draftStore = moonpayWithdrawDraftStore,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideMoonpayWithdrawDraftStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+            @NetworkJson json: Json,
+        ): MoonpayWithdrawDraftStore {
+            return DefaultMoonpayWithdrawDraftStore(
                 prefs = prefs,
                 spendPreferencesKeys = spendPreferencesKeys,
                 json = json,
@@ -362,14 +418,12 @@ internal interface TangemPayDataModule {
             ordersStore: OrdersStore,
             orderPoller: OrderPoller,
             onboardingRepository: OnboardingRepository,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
         ): RestoreOrdersUseCase {
             return RestoreOrdersUseCase(
                 orderRepository = orderRepository,
                 ordersStore = ordersStore,
                 orderPoller = orderPoller,
                 onboardingRepository = onboardingRepository,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
             )
         }
 
@@ -382,6 +436,25 @@ internal interface TangemPayDataModule {
                 orderRepository = orderRepository,
                 orderPoller = orderPoller,
             )
+        }
+
+        @Provides
+        fun provideCancelOrderUseCase(
+            orderRepository: TangemPayOrderRepository,
+            startOrderUseCase: StartOrderUseCase,
+        ): CancelOrderUseCase {
+            return CancelOrderUseCase(
+                orderRepository = orderRepository,
+                startOrderUseCase = startOrderUseCase,
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideGetPlasticCardDeliveryDatesUseCase(
+            orderRepository: TangemPayOrderRepository,
+        ): GetPlasticCardDeliveryDatesUseCase {
+            return GetPlasticCardDeliveryDatesUseCase(orderRepository = orderRepository)
         }
 
         @Provides
@@ -525,14 +598,12 @@ internal interface TangemPayDataModule {
             customerOrderRepository: CustomerOrderRepository,
             issueCardRepository: TangemPayIssueCardRepository,
             startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
             appCoroutineScope: AppCoroutineScope,
         ): RestoreActiveCardOrdersUseCase {
             return RestoreActiveCardOrdersUseCase(
                 customerOrderRepository = customerOrderRepository,
                 issueCardRepository = issueCardRepository,
                 startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
                 appCoroutineScope = appCoroutineScope,
             )
         }
@@ -572,42 +643,13 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
-        @Suppress("LongParameterList")
-        fun provideReissuePlasticCardUseCase(
-            startOrderUseCase: StartOrderUseCase,
-            customerOrderRepository: CustomerOrderRepository,
-            reissueCardRepository: TangemPayReissueCardRepository,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
-            appCoroutineScope: AppCoroutineScope,
-        ): ReissuePlasticCardUseCase {
-            return ReissuePlasticCardUseCase(
-                startOrderUseCase = startOrderUseCase,
-                customerOrderRepository = customerOrderRepository,
-                reissueCardRepository = reissueCardRepository,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
-                appCoroutineScope = appCoroutineScope,
-            )
+        fun provideReissuePlasticCardUseCase(startOrderUseCase: StartOrderUseCase): ReissuePlasticCardUseCase {
+            return ReissuePlasticCardUseCase(startOrderUseCase = startOrderUseCase)
         }
 
         @Provides
-        fun provideActivatePlasticCardUseCase(
-            startOrderUseCase: StartOrderUseCase,
-            customerOrderRepository: CustomerOrderRepository,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
-            appCoroutineScope: AppCoroutineScope,
-        ): ActivatePlasticCardUseCase {
-            return ActivatePlasticCardUseCase(
-                startOrderUseCase = startOrderUseCase,
-                customerOrderRepository = customerOrderRepository,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
-                appCoroutineScope = appCoroutineScope,
-            )
+        fun provideActivatePlasticCardUseCase(startOrderUseCase: StartOrderUseCase): ActivatePlasticCardUseCase {
+            return ActivatePlasticCardUseCase(startOrderUseCase = startOrderUseCase)
         }
 
         @Provides
@@ -674,8 +716,23 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
-        fun provideResolveMoneyAccountStatusFromSummaryUseCase(): ResolveMoneyAccountStatusFromSummaryUseCase {
-            return ResolveMoneyAccountStatusFromSummaryUseCase()
+        @Singleton
+        fun provideLocallyCompletedOrderStepsStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+        ): LocallyCompletedOrderStepsStore {
+            return DefaultLocallyCompletedOrderStepsStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys)
+        }
+
+        @Provides
+        fun provideResolveMoneyAccountStatusFromSummaryUseCase(
+            orderRepository: TangemPayOrderRepository,
+            locallyCompletedOrderStepsStore: LocallyCompletedOrderStepsStore,
+        ): ResolveMoneyAccountStatusFromSummaryUseCase {
+            return ResolveMoneyAccountStatusFromSummaryUseCase(
+                orderRepository = orderRepository,
+                locallyCompletedOrderStepsStore = locallyCompletedOrderStepsStore,
+            )
         }
 
         @Provides

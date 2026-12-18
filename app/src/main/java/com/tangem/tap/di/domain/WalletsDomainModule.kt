@@ -27,7 +27,6 @@ import com.tangem.domain.yield.supply.YieldSupplyRepository
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyFlowUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyUpdateUseCase
-import com.tangem.feature.wallet.presentation.wallet.domain.IsWalletNFTEnabledSyncUseCase
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletNameMigrationUseCase
 import com.tangem.operations.attestation.CardArtworksProvider
 import com.tangem.tap.domain.DefaultUserWalletSelectedHandler
@@ -295,12 +294,6 @@ internal object WalletsDomainModule {
 
     @Provides
     @Singleton
-    fun providesIsWalletNFTEnabledSyncUseCase(walletsRepository: WalletsRepository): IsWalletNFTEnabledSyncUseCase {
-        return IsWalletNFTEnabledSyncUseCase(walletsRepository = walletsRepository)
-    }
-
-    @Provides
-    @Singleton
     fun providesUpdateRemoteWalletsInfoUseCase(
         walletsRepository: WalletsRepository,
         userWalletsSyncDelegate: UserWalletsSyncDelegate,
@@ -354,26 +347,6 @@ internal object WalletsDomainModule {
         return EnableAddressesSharingUseCase(
             walletsRepository = walletsRepository,
             accountsCRUDRepository = accountsCRUDRepository,
-        )
-    }
-
-    @Provides
-    @Singleton
-    fun providesGetWalletNotificationsEnabledUseCase(
-        walletsRepository: WalletsRepository,
-    ): GetWalletNotificationsEnabledUseCase {
-        return GetWalletNotificationsEnabledUseCase(
-            walletsRepository = walletsRepository,
-        )
-    }
-
-    @Provides
-    @Singleton
-    fun providesGetIsNotificationsEnabledUseCase(
-        walletsRepository: WalletsRepository,
-    ): GetIsNotificationsEnabledUseCase {
-        return GetIsNotificationsEnabledUseCase(
-            walletsRepository = walletsRepository,
         )
     }
 
@@ -450,18 +423,6 @@ internal object WalletsDomainModule {
     fun provideYieldSupplyApyUpdateUseCase(yieldSupplyRepository: YieldSupplyRepository): YieldSupplyApyUpdateUseCase {
         return YieldSupplyApyUpdateUseCase(
             yieldSupplyRepository = yieldSupplyRepository,
-        )
-    }
-
-    @Provides
-    @Singleton
-    fun provideGetWalletsForAutomaticallyPushEnablingUseCase(
-        userWalletsListRepository: UserWalletsListRepository,
-        dispatcherProvider: CoroutineDispatcherProvider,
-    ): GetWalletsForAutomaticallyPushEnablingUseCase {
-        return GetWalletsForAutomaticallyPushEnablingUseCase(
-            userWalletsListRepository = userWalletsListRepository,
-            dispatchers = dispatcherProvider,
         )
     }
 

@@ -1,6 +1,7 @@
 package com.tangem.features.tangempay.withdraw.bank.amount.state
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -8,7 +9,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -138,6 +138,24 @@ internal class BankWithdrawRailTextTest {
             minDays = 1,
             maxDays = 3,
             expected = resourceReference(R.string.tangempay_order_type_delivery_eta_range, wrappedList(1, 3)),
+        ),
+        EtaModel(
+            rail = BankRail.SEPA,
+            minDays = 0,
+            maxDays = 1,
+            expected = resourceReference(R.string.tangempay_withdraw_bank_eta_sepa),
+        ),
+        EtaModel(
+            rail = BankRail.SEPA,
+            minDays = 0,
+            maxDays = 0,
+            expected = resourceReference(R.string.tangempay_withdraw_bank_eta_sepa),
+        ),
+        EtaModel(
+            rail = BankRail.SEPA,
+            minDays = 2,
+            maxDays = 5,
+            expected = resourceReference(R.string.tangempay_withdraw_bank_eta_sepa),
         ),
     )
 

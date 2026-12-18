@@ -20,7 +20,6 @@ import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.staking.GetStakingTargetsByAddressUseCase
 import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
 import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
-import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.list.HistoryTxListManager
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.domain.txhistory.usecase.GetCachedTokenInfoUseCase
@@ -65,7 +64,6 @@ internal class TxHistoryDetailsModelAnalyticsTest : TxDetailsConverterTestBase()
     private val balanceHidingSettings: GetBalanceHidingSettingsUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk(relaxed = true)
-    private val txHistoryFeatureToggles: TxHistoryFeatureToggles = mockk(relaxed = true)
     private val isAddressBookCompatibleUseCase: IsAddressBookCompatibleUseCase = mockk()
     private val getCachedTokenInfoUseCase: GetCachedTokenInfoUseCase = mockk()
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk()
@@ -236,7 +234,6 @@ internal class TxHistoryDetailsModelAnalyticsTest : TxDetailsConverterTestBase()
             balanceHidingSettings = balanceHidingSettings,
             router = router,
             getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
-            txHistoryFeatureToggles = txHistoryFeatureToggles,
             isAddressBookCompatibleUseCase = isAddressBookCompatibleUseCase,
             getCachedTokenInfoUseCase = getCachedTokenInfoUseCase,
             getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,

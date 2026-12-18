@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.math.BigInteger
 
 internal class DefaultVaultTransactionsTest {
 
@@ -47,6 +48,10 @@ internal class DefaultVaultTransactionsTest {
     private val market = createMarket()
     private val state = createState(address = OWNER)
     private val amount = BigDecimal.ONE
+    private val amountUnits = BigInteger.TEN.pow(18)
+    private val depositExpectation = VaultBatchExpectation.Deposit(owner = OWNER, amount = amountUnits)
+    private val instantExpectation = VaultBatchExpectation.InstantWithdrawal(owner = OWNER, minAmount = amountUnits)
+    private val queuedExpectation = VaultBatchExpectation.QueuedWithdrawal(owner = OWNER)
 
     private val transactions = DefaultVaultTransactions(repository, contractReader, verifier, builder)
 
@@ -59,10 +64,10 @@ internal class DefaultVaultTransactionsTest {
     @Test
     fun `GIVEN valid deposit WHEN prepareDeposit THEN prepare, provisioner read and verify run in order`() = runTest {
         // Arrange
-        val preparation = EarnVaultDepositPreparation(createBatch(emptyList()), amount)
+        val preparation = EarnVaultDepositPreparation(createBatch(emptyList()), amount, amountUnits)
         stubProvisioner()
         coEvery { repository.prepareDeposit(walletId, market.id, OWNER, amount) } returns preparation.right()
-        every { verifier.verify(preparation.batch, VaultBatchRule.DEPOSIT, market, PROVISIONER) } returns
+        every { verifier.verify(preparation.batch, market, PROVISIONER, depositExpectation) } returns
             Unit.right()
 
         // Act
@@ -74,7 +79,7 @@ internal class DefaultVaultTransactionsTest {
         coVerifyOrder {
             repository.prepareDeposit(walletId, market.id, OWNER, amount)
             contractReader.getProvisioner(walletId, currency.network, market.vaultAddress)
-            verifier.verify(preparation.batch, VaultBatchRule.DEPOSIT, market, PROVISIONER)
+            verifier.verify(preparation.batch, market, PROVISIONER, depositExpectation)
         }
     }
 
@@ -82,7 +87,7 @@ internal class DefaultVaultTransactionsTest {
     fun `GIVEN provisioner read fails WHEN prepareDeposit THEN ProvisionerUnavailable and verifier not called`() =
         runTest {
             // Arrange
-            val preparation = EarnVaultDepositPreparation(createBatch(emptyList()), amount)
+            val preparation = EarnVaultDepositPreparation(createBatch(emptyList()), amount, amountUnits)
             coEvery { repository.prepareDeposit(any(), any(), any(), any()) } returns preparation.right()
             coEvery { contractReader.getProvisioner(any(), any(), any()) } returns EarnVaultError.VaultUnavailable.left()
 
@@ -114,7 +119,7 @@ internal class DefaultVaultTransactionsTest {
         val rejection = VaultTxError.Unverified("bad")
         stubProvisioner()
         coEvery { repository.prepareDeposit(any(), any(), any(), any()) } returns
-            EarnVaultDepositPreparation(createBatch(emptyList()), amount).right()
+            EarnVaultDepositPreparation(createBatch(emptyList()), amount, amountUnits).right()
         every { verifier.verify(any(), any(), any(), any()) } returns rejection.left()
 
         // Act
@@ -145,7 +150,7 @@ internal class DefaultVaultTransactionsTest {
     }
 
     @Test
-    fun `GIVEN queued withdrawal WHEN prepareWithdraw THEN verified with QUEUED_WITHDRAWAL`() = runTest {
+    fun `GIVEN queued withdrawal WHEN prepareWithdraw THEN verified against a queued expectation`() = runTest {
         // Arrange
         val preparation = createWithdrawPreparation(EarnVaultMode.QUEUED)
         stubProvisioner()
@@ -164,12 +169,17 @@ internal class DefaultVaultTransactionsTest {
         )
         assertThat(actual).isEqualTo(expected.right())
         verify(exactly = 1) {
-            verifier.verify(preparation.batch, VaultBatchRule.QUEUED_WITHDRAWAL, market, PROVISIONER)
+            verifier.verify(
+                preparation.batch,
+                market,
+                PROVISIONER,
+                queuedExpectation,
+            )
         }
     }
 
     @Test
-    fun `GIVEN instant withdrawal WHEN prepareWithdraw THEN verified with INSTANT_WITHDRAWAL`() = runTest {
+    fun `GIVEN instant withdrawal WHEN prepareWithdraw THEN verified against the prepared minimum`() = runTest {
         // Arrange
         val preparation = createWithdrawPreparation(EarnVaultMode.INSTANT)
         stubProvisioner()
@@ -181,8 +191,48 @@ internal class DefaultVaultTransactionsTest {
 
         // Assert
         verify(exactly = 1) {
-            verifier.verify(preparation.batch, VaultBatchRule.INSTANT_WITHDRAWAL, market, PROVISIONER)
+            verifier.verify(
+                preparation.batch,
+                market,
+                PROVISIONER,
+                instantExpectation,
+            )
         }
+    }
+
+    @Test
+    fun `GIVEN withdraw min amount in minimal units WHEN prepareWithdraw THEN expectation carries those units`() =
+        runTest {
+            // Arrange
+            val minUnits = BigInteger.valueOf(2_500_000)
+            val preparation = createWithdrawPreparation(EarnVaultMode.INSTANT).copy(minAmountUnits = minUnits)
+            stubProvisioner()
+            coEvery { repository.prepareWithdraw(any(), any(), any(), any()) } returns preparation.right()
+            every { verifier.verify(any(), any(), any(), any()) } returns Unit.right()
+
+            // Act
+            transactions.prepareWithdraw(userWallet, state, amount)
+
+            // Assert
+            val expectation = VaultBatchExpectation.InstantWithdrawal(owner = OWNER, minAmount = minUnits)
+            verify(exactly = 1) { verifier.verify(preparation.batch, market, PROVISIONER, expectation) }
+        }
+
+    @Test
+    fun `GIVEN deposit amount in minimal units WHEN prepareDeposit THEN expectation carries those units`() = runTest {
+        // Arrange
+        val units = BigInteger.valueOf(2_500_000)
+        val preparation = EarnVaultDepositPreparation(createBatch(emptyList()), amount, units)
+        stubProvisioner()
+        coEvery { repository.prepareDeposit(any(), any(), any(), any()) } returns preparation.right()
+        every { verifier.verify(any(), any(), any(), any()) } returns Unit.right()
+
+        // Act
+        transactions.prepareDeposit(userWallet, state, amount)
+
+        // Assert
+        val expectation = VaultBatchExpectation.Deposit(owner = OWNER, amount = units)
+        verify(exactly = 1) { verifier.verify(preparation.batch, market, PROVISIONER, expectation) }
     }
 
     @Test
@@ -337,6 +387,7 @@ internal class DefaultVaultTransactionsTest {
         batch = createBatch(emptyList(), mode),
         expectedAmount = amount,
         minAmount = amount,
+        minAmountUnits = amountUnits,
         unwrapAmount = null,
     )
 

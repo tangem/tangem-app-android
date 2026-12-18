@@ -1,9 +1,9 @@
 package com.tangem.features.onboarding.v2.common.ui
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
-import com.tangem.features.onboarding.v2.impl.R
 
 internal fun exitOnboardingDialog(onConfirm: () -> Unit): DialogMessage {
     return DialogMessage(

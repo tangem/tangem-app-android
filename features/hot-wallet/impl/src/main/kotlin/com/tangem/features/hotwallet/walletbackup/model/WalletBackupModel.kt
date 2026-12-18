@@ -3,14 +3,13 @@ package com.tangem.features.hotwallet.walletbackup.model
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.components.label.entity.LabelStyle
 import com.tangem.core.ui.components.label.entity.LabelUM
@@ -49,6 +48,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList", "LargeClass")
 @ModelScoped
@@ -415,7 +415,7 @@ internal class WalletBackupModel @Inject constructor(
         uiMessageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Warning
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -453,7 +453,7 @@ internal class WalletBackupModel @Inject constructor(
         uiMessageSender.send(
             bottomSheetMessage {
                 infoBlock {
-                    icon(R.drawable.ic_alert_triangle_20) {
+                    icon(CoreUiR.drawable.ic_alert_triangle_20) {
                         type = MessageBottomSheetUM.Icon.Type.Warning
                         backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                     }
@@ -585,7 +585,7 @@ internal class WalletBackupModel @Inject constructor(
                     uiMessageSender.send(
                         SnackbarMessage(
                             message = resourceReference(R.string.hw_cloud_backup_removed),
-                            startIconId = R.drawable.ic_check_24,
+                            startIconId = CoreUiR.drawable.ic_check_24,
                         ),
                     )
                 },
@@ -652,11 +652,11 @@ internal class WalletBackupModel @Inject constructor(
  * `Action Required`: in both cases the wallet is locally marked as backed up but the file could not be
  * confirmed. Transient states carry no value.
  */
-private fun BackupStatus.toAnalyticsState(): AnalyticsParam.CloudBackupState? = when (this) {
-    BackupStatus.Done -> AnalyticsParam.CloudBackupState.Done
-    BackupStatus.NoBackup -> AnalyticsParam.CloudBackupState.Incomplete
+private fun BackupStatus.toAnalyticsState(): WalletSettingsAnalyticEvents.CloudBackupState? = when (this) {
+    BackupStatus.Done -> WalletSettingsAnalyticEvents.CloudBackupState.Done
+    BackupStatus.NoBackup -> WalletSettingsAnalyticEvents.CloudBackupState.Incomplete
     BackupStatus.NetworkError,
     is BackupStatus.ActionRequired,
-    -> AnalyticsParam.CloudBackupState.ActionRequired
+    -> WalletSettingsAnalyticEvents.CloudBackupState.ActionRequired
     BackupStatus.Loading, BackupStatus.ComingSoon -> null
 }

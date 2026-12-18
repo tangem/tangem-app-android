@@ -152,7 +152,7 @@ private fun CallProtectionBanner(onClick: () -> Unit, modifier: Modifier = Modif
             modifier = Modifier.size(16.dp),
             imageVector = Icons.ic_warning_16_filled,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
         )
         Text(
             modifier = Modifier.weight(weight = 1f, fill = false),
@@ -164,7 +164,7 @@ private fun CallProtectionBanner(onClick: () -> Unit, modifier: Modifier = Modif
             modifier = Modifier.size(16.dp),
             imageVector = Icons.ic_chevron_right_16,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
         )
     }
 }

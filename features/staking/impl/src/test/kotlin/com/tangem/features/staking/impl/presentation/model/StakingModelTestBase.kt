@@ -30,7 +30,9 @@ import com.tangem.domain.staking.*
 import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.model.stakekit.Yield
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.tokens.*
+import com.tangem.domain.tokens.model.warnings.CryptoCurrencyCheck
 import com.tangem.domain.transaction.usecase.*
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.staking.api.StakingComponent
@@ -115,10 +117,12 @@ internal abstract class StakingModelTestBase {
     protected val innerRouter: InnerStakingRouter = mockk()
     protected val messageSender: UiMessageSender = mockk()
     protected val tangemBlogUrlBuilder: TangemBlogUrlBuilder = mockk()
+    protected val stakingFeatureToggles: StakingFeatureToggles = mockk()
 
     @BeforeEach
     fun setUp() {
-        clearMocks(testCryptoCurrencyStatus, testAccountCurrencyStatus, mockBalanceUpdater)
+        clearMocks(testCryptoCurrencyStatus, testAccountCurrencyStatus, mockBalanceUpdater, stakingFeatureToggles)
+        every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns false
         every { testAccountCurrencyStatus.component1() } returns mockk(relaxed = true)
         every { testAccountCurrencyStatus.component2() } returns testCryptoCurrencyStatus
 
@@ -204,6 +208,7 @@ internal abstract class StakingModelTestBase {
             innerRouter = innerRouter,
             messageSender = messageSender,
             router = router,
+            stakingFeatureToggles = stakingFeatureToggles,
         )
     }
 
@@ -221,6 +226,20 @@ internal abstract class StakingModelTestBase {
         coEvery {
             getCurrencyCheckUseCase(any(), any(), any(), any(), any(), any(), any())
         } returns mockk(relaxed = true)
+    }
+
+    protected fun stubCurrencyCheckWithoutWarnings() {
+        coEvery {
+            getCurrencyCheckUseCase(any(), any(), any(), any(), any(), any(), any())
+        } returns CryptoCurrencyCheck(
+            dustValue = null,
+            reserveAmount = null,
+            minimumSendAmount = null,
+            existentialDeposit = null,
+            utxoAmountLimit = null,
+            isAccountFunded = true,
+            rentWarning = null,
+        )
     }
 
     protected fun createMockedAccountCurrencyStatus(): Pair<CryptoCurrencyStatus, AccountCryptoCurrencyStatus> {

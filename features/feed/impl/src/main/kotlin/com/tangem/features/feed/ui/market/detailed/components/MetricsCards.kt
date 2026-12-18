@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.progressbar.TangemLinearProgressIndicator
@@ -29,12 +30,12 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.LocalIsInDarkTheme
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.components.MetricsCard
 import com.tangem.features.feed.ui.market.detailed.state.MetricItemUM
 import com.tangem.features.feed.ui.market.detailed.state.MarketRatingChange24H
 import com.tangem.features.feed.ui.market.detailed.state.MarketRatingType
 import com.tangem.features.feed.ui.market.detailed.state.TrendingVolumeLiquidityType
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun MarketCapCard(item: MetricItemUM.MarketCap) {
@@ -281,7 +282,7 @@ private fun metricValueColor(hasData: Boolean): Color {
 private fun MarketPositionValue(position: TextReference?, ratingColor: Color) {
     if (position != null) {
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_big_laurel_left_20),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_big_laurel_left_20),
             tint = ratingColor,
             contentDescription = null,
         )
@@ -293,7 +294,7 @@ private fun MarketPositionValue(position: TextReference?, ratingColor: Color) {
             maxLines = 1,
         )
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_big_laurel_right_20),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_big_laurel_right_20),
             tint = ratingColor,
             contentDescription = null,
         )
@@ -306,13 +307,13 @@ private fun MarketPositionValue(position: TextReference?, ratingColor: Color) {
 private fun RatingChangeIndicator(change: MarketRatingChange24H) {
     when (change) {
         is MarketRatingChange24H.Up -> RatingChangeContent(
-            iconRes = R.drawable.ic_arrow_up_8,
+            iconRes = CoreUiR.drawable.ic_arrow_up_8,
             iconTint = TangemTheme.colors3.icon.accent.blue,
             changeValue = change.changeValue.toString(),
             textColor = TangemTheme.colors3.text.status.info,
         )
         is MarketRatingChange24H.Down -> RatingChangeContent(
-            iconRes = R.drawable.ic_arrow_down_8,
+            iconRes = CoreUiR.drawable.ic_arrow_down_8,
             iconTint = TangemTheme.colors3.icon.accent.red,
             changeValue = change.changeValue.toString(),
             textColor = TangemTheme.colors3.text.status.error,

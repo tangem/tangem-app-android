@@ -36,6 +36,7 @@ import com.tangem.feature.tester.presentation.excludedblockchains.state.Blockcha
 import com.tangem.feature.tester.presentation.excludedblockchains.state.ExcludedBlockchainsScreenUM
 import com.tangem.feature.tester.presentation.excludedblockchains.state.mapper.toUiModels
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun ExcludedBlockchainsScreen(state: ExcludedBlockchainsScreenUM, modifier: Modifier = Modifier) {
@@ -47,7 +48,7 @@ internal fun ExcludedBlockchainsScreen(state: ExcludedBlockchainsScreenUM, modif
                 title = resourceReference(R.string.excluded_blockchains),
                 startButton = TopAppBarButtonUM.Back(onBackClicked = state.popBack),
                 endButton = TopAppBarButtonUM.Icon(
-                    iconRes = R.drawable.ic_refresh_24,
+                    iconRes = CoreUiR.drawable.ic_refresh_24,
                     onClicked = state.onRecoverClick,
                 ),
             )
@@ -113,7 +114,7 @@ private fun TogglesNotification(appVersion: String, isVisible: Boolean, modifier
                     id = R.string.feature_toggles_custom_setup_warning_description,
                     wrappedList(appVersion),
                 ),
-                iconResId = R.drawable.ic_alert_triangle_20,
+                iconResId = CoreUiR.drawable.ic_alert_triangle_20,
                 title = resourceReference(id = R.string.custom_setup_warning_title),
             ),
         )

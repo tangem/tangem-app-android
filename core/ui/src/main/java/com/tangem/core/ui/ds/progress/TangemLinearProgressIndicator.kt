@@ -151,7 +151,7 @@ private fun LinearProgressIndicator_Preview() {
                     .fillMaxWidth()
                     .height(6.dp),
                 dotColor = TangemTheme.colors3.bg.accent.blue,
-                backgroundColor = TangemTheme.colors3.icon.staticDark,
+                backgroundColor = TangemTheme.colors3.icon.staticDark.primary,
             )
         }
     }

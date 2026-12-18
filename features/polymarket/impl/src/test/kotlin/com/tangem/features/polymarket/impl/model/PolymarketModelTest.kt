@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.model
 
 import arrow.core.left
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
@@ -19,7 +20,6 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.every
@@ -51,6 +51,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
 import com.tangem.features.polymarket.api.PolymarketComponent
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsWalletContext
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
@@ -69,7 +70,6 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PolymarketModelTest {
 
-    private val featureToggles: PolymarketFeatureToggles = mockk()
     private val observeOutcome: ObservePolymarketSessionKeyOutcomeUseCase = mockk()
     private val acknowledgeOutcome: AcknowledgePolymarketSessionKeyOutcomeUseCase = mockk()
     private val observeOperation: ObservePolymarketSessionKeyOperationUseCase = mockk()
@@ -94,7 +94,6 @@ internal class PolymarketModelTest {
     @BeforeEach
     fun setup() {
         clearMocks(
-            featureToggles,
             observeOutcome,
             acknowledgeOutcome,
             observeOperation,
@@ -104,7 +103,6 @@ internal class PolymarketModelTest {
             router,
             messageSender,
         )
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns true
         fastTrading.value = fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable)
         every { observeFastTrading(any()) } returns fastTrading
         onboardingFastTrading = PolymarketOnboardingFastTradingHandover(startSessionKeyOperation)
@@ -324,22 +322,6 @@ internal class PolymarketModelTest {
             verify(exactly = 0) { acknowledgeOutcome(USER_WALLET_ID, any()) }
             verify(exactly = 1) { acknowledgeOutcome(OTHER_WALLET_ID, OTHER_REVOKE_FAILED.id) }
         }
-
-    @Test
-    fun `GIVEN toggle off WHEN outcome arrives THEN nothing is observed sent or acknowledged`() = runTest {
-        // Arrange
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-        createVisibleModel(USER_WALLET_ID)
-
-        // Act
-        finish(USER_WALLET_ID, REVOKE_FAILED)
-
-        // Assert
-        verify(exactly = 0) { observeOutcome(any()) }
-        verify(exactly = 0) { observeOperation(any()) }
-        verify(exactly = 0) { messageSender.send(any()) }
-        verify(exactly = 0) { acknowledgeOutcome(any(), any()) }
-    }
 
     @Test
     fun `GIVEN no settled wallet WHEN host becomes visible THEN outcomes are not observed`() = runTest {
@@ -769,20 +751,6 @@ internal class PolymarketModelTest {
         sentModal()
     }
 
-    @Test
-    fun `GIVEN toggle off WHEN fast trading failed at onboarding THEN nothing is sent`() = runTest {
-        // Arrange
-        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
-        createVisibleModel(USER_WALLET_ID)
-
-        // Act
-        onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
-        advanceUntilIdle()
-
-        // Assert
-        verify(exactly = 0) { messageSender.send(any()) }
-    }
-
     private fun sentMessages(): List<UiMessage> {
         val sent = mutableListOf<UiMessage>()
         verify(atLeast = 0) { messageSender.send(capture(sent)) }
@@ -830,38 +798,85 @@ internal class PolymarketModelTest {
         }
 
     @Test
-    fun `GIVEN deeplink params WHEN consume called twice THEN returns Deeplink once and null afterwards`() = runTest {
-        // Arrange
-        val model = createModel(isFromDeeplink = true)
+    fun `GIVEN entry source params WHEN consume called twice THEN returns source once and Other afterwards`() =
+        runTest {
+            // Arrange
+            val model = createModel(entrySource = PolymarketEntrySource.DEEPLINK)
 
-        // Act
-        val first = model.consume()
-        val second = model.consume()
+            // Act
+            val first = model.consume()
+            val second = model.consume()
 
-        // Assert
-        assertThat(first).isEqualTo(PredictionsAnalytics.EntrySource.Deeplink)
-        assertThat(second).isNull()
-        model.onDestroy()
-    }
+            // Assert
+            assertThat(first).isEqualTo(PredictionsAnalytics.EntrySource.Deeplink)
+            assertThat(second).isEqualTo(PredictionsAnalytics.EntrySource.Other)
+            model.onDestroy()
+        }
 
     @Test
-    fun `GIVEN normal params WHEN consume called THEN returns null`() = runTest {
+    fun `GIVEN default params WHEN consume called THEN returns Other`() = runTest {
         // Arrange
-        val model = createModel(isFromDeeplink = false)
+        val model = createModel()
 
         // Act
         val actual = model.consume()
 
         // Assert
-        assertThat(actual).isNull()
+        assertThat(actual).isEqualTo(PredictionsAnalytics.EntrySource.Other)
         model.onDestroy()
     }
 
-    private fun TestScope.createModel(isFromDeeplink: Boolean = false) = PolymarketModel(
+    @Test
+    fun `GIVEN consumed source WHEN setNext Onboarding THEN next consume returns Onboarding once and Other afterwards`() =
+        runTest {
+            // Arrange
+            val model = createModel(entrySource = PolymarketEntrySource.ALL_SERVICES)
+            assertThat(model.consume()).isEqualTo(PredictionsAnalytics.EntrySource.AllServices)
+
+            // Act
+            model.setNext(PredictionsAnalytics.EntrySource.Onboarding)
+            val afterOnboarding = model.consume()
+            val afterConsumed = model.consume()
+
+            // Assert
+            assertThat(afterOnboarding).isEqualTo(PredictionsAnalytics.EntrySource.Onboarding)
+            assertThat(afterConsumed).isEqualTo(PredictionsAnalytics.EntrySource.Other)
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN no welcome-first source WHEN model created THEN the stack starts at the wallet entry`() = runTest {
+        // Act
+        val model = createModel()
+
+        // Assert
+        assertThat(model.initialRoute).isEqualTo(PolymarketRoute.Entry)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a welcome-first source WHEN model created THEN the stack starts at the wallet-less Welcome`() =
+        runTest {
+            // Act
+            val model = createModel(welcomeFirstSource = AnalyticsParam.ScreensSources.AllServices)
+
+            // Assert
+            assertThat(model.initialRoute)
+                .isEqualTo(PolymarketRoute.Welcome(source = AnalyticsParam.ScreensSources.AllServices))
+            model.onDestroy()
+        }
+
+    private fun TestScope.createModel(
+        entrySource: PolymarketEntrySource = PolymarketEntrySource.OTHER,
+        welcomeFirstSource: AnalyticsParam.ScreensSources? = null,
+    ) = PolymarketModel(
         paramsContainer = MutableParamsContainer(
-            PolymarketComponent.Params(userWalletId = null, isFromDeeplink = isFromDeeplink),
+            PolymarketComponent.Params(
+                userWalletId = null,
+                entrySource = entrySource,
+                welcomeFirstSource = welcomeFirstSource,
+            ),
         ),
-        featureToggles = featureToggles,
         observeSessionKeyOutcome = observeOutcome,
         acknowledgeSessionKeyOutcome = acknowledgeOutcome,
         observeSessionKeyOperation = observeOperation,

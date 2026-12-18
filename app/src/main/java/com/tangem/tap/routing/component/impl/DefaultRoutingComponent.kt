@@ -7,13 +7,13 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.subscribe
+import com.tangem.core.res.R
 import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
@@ -27,6 +27,7 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.hotWalletsCount
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.wallets.usecase.GetCompletedBackupsUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
@@ -41,6 +42,7 @@ import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
 import com.tangem.features.hotwallet.accesscoderequest.proxy.HotWalletPasswordRequesterProxy
 import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.WalletLinkComponent
@@ -62,11 +64,11 @@ import com.tangem.tap.routing.RootContent
 import com.tangem.tap.routing.component.RoutingComponent
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
+import com.tangem.tap.routing.utils.CardSdkSupportChatRouter
 import com.tangem.tap.routing.utils.PromoPageRouter
 import com.tangem.tap.routing.utils.recoverStack
 import com.tangem.tap.routing.utils.RootDeepLinkDispatcher
 import com.tangem.utils.logging.TangemLogger
-import com.tangem.wallet.R
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -93,6 +95,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val onboardingRepository: OnboardingRepository,
     private val appsFlyerDeeplinkRouter: AppsFlyerDeeplinkRouter,
     private val promoPageRouter: PromoPageRouter,
+    private val cardSdkSupportChatRouter: CardSdkSupportChatRouter,
     private val lockUserWalletsTimer: LockUserWalletsTimer,
     private val trackingContextProxy: TrackingContextProxy,
     private val scanFailsComponentFactory: ScanFailsComponent.Factory,
@@ -101,6 +104,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val globalPortfolioSelectorComponentFactory: GlobalPortfolioSelectorComponent.Factory,
     private val callProtectionComponentFactory: CallProtectionComponent.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
     private val backupServiceProvider: BackupServiceProvider,
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
@@ -196,6 +200,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         appsFlyerDeeplinkRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
         promoPageRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
         lockUserWalletsTimer.observe(scope = componentScope, router = router)
+        cardSdkSupportChatRouter.observe(scope = componentScope, router = router)
     }
 
     /** Startup screens come before the user is in a wallet, where a WalletConnect request has nothing to act on. */
@@ -354,7 +359,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             val unfinishedBackup = onboardingRepository.getUnfinishedFinalizeOnboarding() ?: return@launch
             cardRepository.finishCardActivation(cardId = unfinishedBackup.card.cardId, hasBackupError = true)
             onboardingRepository.clearUnfinishedFinalizeOnboarding()
-            analyticsEventHandler.send(OnboardingAnalyticsEvent.Onboarding.Finished())
+            analyticsEventHandler.send(onboardingAnalyticsEvents.onboardingFinished())
         }
     }
 
@@ -366,6 +371,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             event = Basic.SignedIn(
                 signInType = AnalyticsParam.SignInType.NoSecurity,
                 walletsCount = userWallets.size,
+                mobileWalletsCount = userWallets.hotWalletsCount(),
                 isImported = selectedWallet.isImported(),
                 isBackedUp = isWalletBackedUpUseCase(selectedWallet),
                 completedBackups = getCompletedBackupsUseCase(selectedWallet),

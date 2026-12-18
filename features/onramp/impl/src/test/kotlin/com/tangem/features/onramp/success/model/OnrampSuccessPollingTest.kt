@@ -79,7 +79,7 @@ internal class OnrampSuccessPollingTest : OnrampModelTestBase() {
         coVerify(exactly = 2) { getStatus(wallet, "tx") }
         coVerify(exactly = 1) { removeTransaction("tx") }
         verify(exactly = 1) {
-            analyticsEventHandler.send(OnrampAnalyticsEvent.SuccessScreenOpened("Provider", "USD", "ETH", "US", "card"))
+            analyticsEventHandler.send(OnrampAnalyticsEvent.SuccessScreenOpened("Provider", "USD", "ETH", "Ethereum", "US", "card"))
         }
         verify(exactly = 0) { messages.send(any()) }
         model.onDestroy()
@@ -192,6 +192,7 @@ internal class OnrampSuccessPollingTest : OnrampModelTestBase() {
         every { cryptoCurrency.name } returns "Ethereum"
         every { cryptoCurrency.symbol } returns "ETH"
         every { cryptoCurrency.decimals } returns 18
+        every { cryptoCurrency.network.name } returns "Ethereum"
         val account = MockAccounts.createAccount(0, cryptoCurrencies = listOf(cryptoCurrency), userWalletId = userWalletId)
         val accountList = AccountList(userWalletId, listOf(account), 1, 0, 0).getOrNull()!!
         coEvery { getTransaction("tx") } returns createTransaction().right()

@@ -7,7 +7,6 @@ import androidx.compose.ui.test.swipeDown
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
-import com.tangem.core.ui.test.MoneyAccountTestTags
 import io.github.kakaocup.compose.intercept.operation.ComposeOperationType
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -30,12 +29,7 @@ class MoneyAccountAddFundsSheetPageObject(semanticsProvider: SemanticsNodeIntera
 
     val bankTransferOption: KNode = sheetText(CoreResR.string.tangempay_topup_bank_transfer_title)
 
-    val bankTransferOptionDescription: KNode = sheetText(CoreResR.string.tangempay_topup_bank_transfer_body)
-
-    val bankTransferLoader: KNode = child {
-        hasTestTag(MoneyAccountTestTags.ADD_FUNDS_OPTION_LOADER)
-        useUnmergedTree = true
-    }
+    val bankTransferAchAndSpeiDescription: KNode = sheetText(CoreResR.string.money_account_add_funds_bank_description)
 
     private val container: KNode = child {
         hasTestTag(BaseBottomSheetTestTags.CONTAINER)

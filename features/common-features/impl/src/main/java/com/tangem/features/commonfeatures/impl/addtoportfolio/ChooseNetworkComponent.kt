@@ -11,9 +11,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.markets.TokenMarketInfo
 import com.tangem.features.commonfeatures.api.addtoportfolio.SelectedPortfolio
 import com.tangem.features.commonfeatures.impl.addtoportfolio.model.ChooseNetworkModel
-import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.ChooseNetworkContent
 import com.tangem.features.commonfeatures.impl.addtoportfolio.ui.ChooseNetworkContentDs
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -21,20 +19,14 @@ import dagger.assisted.AssistedInject
 internal class ChooseNetworkComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted private val params: Params,
-    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : AppComponentContext by context, ComposableContentComponent {
 
     private val model: ChooseNetworkModel = getOrCreateModel(params)
-    private val isRedesignEnabled = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
-        if (isRedesignEnabled) {
-            ChooseNetworkContentDs(state = state, modifier = modifier)
-        } else {
-            ChooseNetworkContent(state)
-        }
+        ChooseNetworkContentDs(state = state, modifier = modifier)
     }
 
     /**

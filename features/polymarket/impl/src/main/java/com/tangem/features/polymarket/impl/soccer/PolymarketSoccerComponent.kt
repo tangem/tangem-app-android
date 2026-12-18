@@ -65,6 +65,9 @@ internal class PolymarketSoccerComponent(
             onOutcomeClick = model::onOutcomeClick,
             onRules = model::onRules,
             onPositionChange = model::onPositionChange,
+            onCashOutClick = model::onCashOutClick,
+            onMyBetsClick = model::onMyBetsClick,
+            onMyBetsDismiss = model::onMyBetsDismiss,
             onReadMore = model::onReadMore,
             onOpenUrl = model::onOpenUrl,
             modifier = modifier,
@@ -77,7 +80,11 @@ internal class PolymarketSoccerComponent(
         val eventId: String,
         val userWalletId: UserWalletId,
         val sport: PolymarketMatchSport,
-        val analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        val analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        val analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(
+            id = eventId,
+            type = sport.value,
+        ),
         val isAnalyticsOpenedReported: Boolean = false,
     )
 }

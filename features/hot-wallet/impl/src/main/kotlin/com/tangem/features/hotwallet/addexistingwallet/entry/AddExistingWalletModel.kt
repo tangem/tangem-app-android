@@ -3,7 +3,6 @@ package com.tangem.features.hotwallet.addexistingwallet.entry
 import com.arkivanov.decompose.router.stack.*
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
@@ -11,7 +10,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
@@ -25,9 +24,11 @@ import com.tangem.features.hotwallet.addexistingwallet.entry.routing.AddExisting
 import com.tangem.features.hotwallet.addexistingwallet.im.port.AddExistingWalletImportComponent
 import com.tangem.features.hotwallet.restorecloudbackup.RestoreCloudBackupComponent
 import com.tangem.features.hotwallet.manualbackup.completed.ManualBackupCompletedComponent
+import com.tangem.features.hotwallet.restoresync.HotWalletRestoreSyncer
 import com.tangem.features.hotwallet.accesscode.AccessCodeComponent
 import com.tangem.features.hotwallet.setupfinished.MobileWalletSetupFinishedComponent
 import com.tangem.features.hotwallet.stepper.api.HotWalletStepperComponent
+import com.tangem.features.onboarding.v2.analytics.ExternalOnboardingAnalyticsEvents
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.features.wallet.WalletFeatureEntry
@@ -48,6 +49,8 @@ internal class AddExistingWalletModel @Inject constructor(
     private val trackingContextProxy: TrackingContextProxy,
     private val setAccessCodeSkippedUseCase: SetAccessCodeSkippedUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val onboardingAnalyticsEvents: ExternalOnboardingAnalyticsEvents,
+    private val hotWalletRestoreSyncer: HotWalletRestoreSyncer,
 ) : Model() {
 
     private val params = paramsContainer.require<AddExistingWalletComponent.Params>()
@@ -75,7 +78,7 @@ internal class AddExistingWalletModel @Inject constructor(
         trackingContextProxy.addHotWalletContext()
         // After the context: interceptors run when the event is processed, so it carries Product Type only this way.
         if (params.shouldSendOnboardingStarted) {
-            analyticsEventHandler.send(OnboardingAnalyticsEvent.Onboarding.Started())
+            analyticsEventHandler.send(onboardingAnalyticsEvents.onboardingStarted())
         }
     }
 
@@ -133,6 +136,7 @@ internal class AddExistingWalletModel @Inject constructor(
                             modelScope.launch(NonCancellable) {
                                 setAccessCodeSkippedUseCase(userWalletId, true)
                             }
+                            hotWalletRestoreSyncer.onAuthSettled(userWalletId, accessCode = null)
                         }
                         navigateToPushNotificationsOrNext()
                     },
@@ -176,7 +180,7 @@ internal class AddExistingWalletModel @Inject constructor(
 
     private fun sendImportCompletedEvent(backupType: AnalyticsParam.BackupType) {
         analyticsEventHandler.send(
-            event = OnboardingAnalyticsEvent.Backup.ImportCompletedScreenOpened(backupType = backupType),
+            event = onboardingAnalyticsEvents.importCompletedScreenOpened(backupType = backupType),
         )
     }
 
@@ -203,8 +207,9 @@ internal class AddExistingWalletModel @Inject constructor(
             hotWalletStepperComponentModelCallback.canSkip = false
         }
 
-        override fun onAccessCodeUpdated(userWalletId: UserWalletId) {
+        override fun onAccessCodeUpdated(userWalletId: UserWalletId, accessCode: String) {
             hotWalletStepperComponentModelCallback.canSkip = true
+            hotWalletRestoreSyncer.onAuthSettled(userWalletId, accessCode.toCharArray())
             navigateToPushNotificationsOrNext()
         }
     }

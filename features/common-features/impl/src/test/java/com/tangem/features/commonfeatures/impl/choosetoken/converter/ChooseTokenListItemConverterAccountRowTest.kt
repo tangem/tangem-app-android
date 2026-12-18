@@ -3,6 +3,7 @@ package com.tangem.features.commonfeatures.impl.choosetoken.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.account.toAvatarState
 import com.tangem.common.ui.tokens.TokenConverterParams
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.pluralReference
@@ -26,7 +27,6 @@ import com.tangem.features.commonfeatures.api.choosetoken.PaymentAccountTokens
 import com.tangem.features.commonfeatures.api.choosetoken.model.BalanceFilter
 import com.tangem.features.commonfeatures.api.choosetoken.model.TokenListUMData
 import com.tangem.features.commonfeatures.api.choosetoken.model.TokenRowItemUM
-import com.tangem.features.commonfeatures.impl.R
 import com.tangem.test.mock.MockAccounts
 import io.mockk.mockk
 import org.junit.jupiter.api.Test

@@ -1,7 +1,6 @@
 package com.tangem.domain.tangempay
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.analytics.models.AnalyticsParam
 import org.junit.jupiter.api.Test
 
 internal class TangemPayUnknownTransactionTypeEventTest {
@@ -15,8 +14,8 @@ internal class TangemPayUnknownTransactionTypeEventTest {
         assertThat(event.category).isEqualTo("Visa Screen")
         assertThat(event.event).isEqualTo("Errors")
         assertThat(event.params).containsExactly(
-            AnalyticsParam.ERROR_DESCRIPTION, "Unknown Transaction Type",
-            AnalyticsParam.Key.TYPE, "transfer",
+            "Error Description", "Unknown Transaction Type",
+            "Type", "transfer",
         )
     }
 
@@ -26,6 +25,6 @@ internal class TangemPayUnknownTransactionTypeEventTest {
         val event = TangemPayAnalyticsEvents.UnknownTransactionType(type = null)
 
         // Assert
-        assertThat(event.params[AnalyticsParam.Key.TYPE]).isEqualTo("missing")
+        assertThat(event.params["Type"]).isEqualTo("missing")
     }
 }

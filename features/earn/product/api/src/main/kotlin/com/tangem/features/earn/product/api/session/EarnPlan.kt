@@ -21,6 +21,10 @@ interface EarnPlan {
     val notice: TextReference?
 
     val isEstimate: Boolean
+
+    /** The symbol of [expectedAmount] when the operation pays out another token than the flow's currency */
+    val amountSymbol: String?
+        get() = null
 }
 
 sealed interface WithdrawMode {

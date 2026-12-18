@@ -3,6 +3,7 @@ package com.tangem.core.ui.ds2.button
 import androidx.compose.animation.*
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -44,7 +45,8 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.animation.TangemAnimationSpec
 import com.tangem.core.ui.ds2.animation.TangemTransition
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -221,17 +223,19 @@ internal fun TangemButtonInternal(
     val loaderAlpha by animateFloatAsState(if (isLoaderOverlay) 1f else 0f, label = "loaderAlpha")
     val loaderColor = if (isEnabled) colorTokens.iconTint else colorTokens.disabledIconTint
 
+    // Animated rather than switched, so the pill follows its slots when a label comes or goes. Fixing the
+    // icon-only width instead would snap the surface while the slots are still animating.
+    val minContainerWidth by animateDpAsState(
+        targetValue = if (isIconOnly) sizeTokens.minSizeIconOnly else sizeTokens.minWidth,
+        animationSpec = TangemAnimationSpec.Width,
+        label = "minContainerWidth",
+    )
+
     Box(
         modifier = modifier
             .testTag(BaseButtonTestTags.BUTTON)
-            .conditionalCompose(
-                condition = isIconOnly,
-                otherModifier = {
-                    height(sizeTokens.minHeight)
-                        .widthIn(min = sizeTokens.minWidth)
-                },
-                modifier = { size(sizeTokens.minSizeIconOnly) },
-            ),
+            .height(sizeTokens.minHeight)
+            .widthIn(min = minContainerWidth),
         contentAlignment = Alignment.Center,
     ) {
         ContentRow(
@@ -497,7 +501,7 @@ internal fun TangemButton.Variant.tokens(): ColorTokens {
         TangemButton.Variant.Brand -> ColorTokens(
             backgroundColor = TangemTheme.colors3.bg.brand,
             textColor = TangemTheme.colors3.text.staticDark.primary,
-            iconTint = TangemTheme.colors3.icon.staticDark,
+            iconTint = TangemTheme.colors3.icon.staticDark.primary,
             disabledBackgroundColor = TangemTheme.colors3.bg.disabled,
             disabledTextColor = TangemTheme.colors3.text.tertiary,
             disabledIconTint = TangemTheme.colors3.icon.tertiary,
@@ -506,7 +510,7 @@ internal fun TangemButton.Variant.tokens(): ColorTokens {
         TangemButton.Variant.Primary -> ColorTokens(
             backgroundColor = TangemTheme.colors3.bg.inverse,
             textColor = TangemTheme.colors3.text.inverse.primary,
-            iconTint = TangemTheme.colors3.icon.inverse,
+            iconTint = TangemTheme.colors3.icon.inverse.primary,
             disabledBackgroundColor = TangemTheme.colors3.bg.disabled,
             disabledTextColor = TangemTheme.colors3.text.tertiary,
             disabledIconTint = TangemTheme.colors3.icon.tertiary,
@@ -556,10 +560,10 @@ internal fun TangemButton.Variant.tokens(): ColorTokens {
         TangemButton.Variant.Success -> ColorTokens(
             backgroundColor = TangemTheme.colors3.bg.status.success,
             textColor = TangemTheme.colors3.text.staticDark.primary,
-            iconTint = TangemTheme.colors3.icon.staticDark,
+            iconTint = TangemTheme.colors3.icon.staticDark.primary,
             disabledBackgroundColor = TangemTheme.colors3.bg.status.success,
             disabledTextColor = TangemTheme.colors3.text.staticDark.primary,
-            disabledIconTint = TangemTheme.colors3.icon.staticDark,
+            disabledIconTint = TangemTheme.colors3.icon.staticDark.primary,
             focusRingColor = TangemTheme.colors3.interaction.focusRing.default,
             disabledAlpha = 0.4f,
         )

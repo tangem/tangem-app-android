@@ -36,7 +36,7 @@ internal class PolymarketEventUMConverterTest {
 
     private val converter = PolymarketEventUMConverter(
         onEventClick = { clickedEvents += it },
-        onOutcomeClick = { eventId, marketId, assetId -> clickedOutcomes += Triple(eventId, marketId, assetId) },
+        onOutcomeClick = { event, marketId, assetId -> clickedOutcomes += Triple(event.id, marketId, assetId) },
         isPhaseTwoEnabled = false,
         isSportsEnabled = false,
     )
@@ -354,7 +354,7 @@ internal class PolymarketEventUMConverterTest {
 
         private val windowConverter = PolymarketEventUMConverter(
             onEventClick = { clickedEvents += it },
-            onOutcomeClick = { eventId, marketId, assetId -> clickedOutcomes += Triple(eventId, marketId, assetId) },
+            onOutcomeClick = { event, marketId, assetId -> clickedOutcomes += Triple(event.id, marketId, assetId) },
             isPhaseTwoEnabled = false,
             isSportsEnabled = false,
             cryptoWindowClock = { duringCryptoWindow(index = 1) },

@@ -1,5 +1,8 @@
 package com.tangem.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
@@ -34,6 +37,11 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
         useUnmergedTree = true
     }
 
+    val limitationsTitle: KNode = child {
+        hasText(getResourceString(CoreResR.string.tangempay_bank_transfer_details_limitations))
+        useUnmergedTree = true
+    }
+
     val minimumDepositTitle: KNode = child {
         hasTestTag(VirtualAccountRequisitesBottomSheetTestTags.MINIMUM_DEPOSIT_TITLE)
         useUnmergedTree = true
@@ -49,8 +57,28 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
         useUnmergedTree = true
     }
 
+    val loadErrorMessage: KNode = child {
+        hasText(getResourceString(CoreResR.string.tangempay_va_banking_details_error_title))
+        useUnmergedTree = true
+    }
+
+    val reloadButton: KNode = child {
+        hasContentDescription(getResourceString(CoreResR.string.warning_button_refresh))
+        hasClickAction()
+    }
+
     val swiftWarning: KNode = child {
         hasText(getResourceString(CoreResR.string.tangempay_bank_transfer_swift_warning))
+        useUnmergedTree = true
+    }
+
+    fun tab(currency: String): KNode = child {
+        hasText(currency)
+        addSemanticsMatcher(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+    }
+
+    fun textContaining(text: String): KNode = child {
+        hasText(text, substring = true)
         useUnmergedTree = true
     }
 
@@ -82,6 +110,7 @@ class VirtualAccountRequisitesBottomSheetPageObject(semanticsProvider: Semantics
         const val BANK_ADDRESS = "Bank address"
         const val ACCOUNT_NUMBER = "Account number"
         const val ROUTING_NUMBER = "Routing number"
+        const val CLABE = "CLABE"
     }
 }
 

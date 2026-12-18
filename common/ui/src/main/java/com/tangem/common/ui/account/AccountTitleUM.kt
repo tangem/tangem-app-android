@@ -1,9 +1,10 @@
 package com.tangem.common.ui.account
 
 import androidx.compose.runtime.Immutable
-import com.tangem.common.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.models.account.MoneyAccountCurrency
 
 /**
  * A sealed interface representing the title of an account, which can be either a simple text
@@ -48,11 +49,14 @@ sealed interface AccountTitleUM {
                 )
             }
 
-            fun moneyAccount(prefixText: TextReference = TextReference.EMPTY): Account {
+            fun moneyAccount(currency: MoneyAccountCurrency, prefixText: TextReference = TextReference.EMPTY): Account {
                 return Account(
                     prefixText = prefixText,
-                    name = resourceReference(R.string.money_account_main_name),
-                    icon = AccountIconUM.Money,
+                    name = when (currency) {
+                        MoneyAccountCurrency.USD -> resourceReference(R.string.money_account_main_name)
+                        MoneyAccountCurrency.EUR -> resourceReference(R.string.money_account_eur_main_name)
+                    },
+                    icon = AccountIconUM.Money(currency),
                 )
             }
         }

@@ -34,7 +34,8 @@ import com.tangem.domain.sociallogin.usecase.DeleteSocialBackupAfterUpgradeUseCa
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import io.mockk.verify
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent.Backup.AccessCodeSource
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
@@ -44,8 +45,11 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBack
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.AccessCodePasswordSaver
+import com.tangem.sdk.api.AccessCodeSaveResult
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.CoroutineStart
@@ -58,7 +62,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import com.tangem.test.core.ProvideTestModels
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class MultiWalletFinalizeModelTest {
@@ -83,8 +91,8 @@ internal class MultiWalletFinalizeModelTest {
     private val derivationsHelper: DerivationsHelper = mockk(relaxUnitFun = true)
     private val deleteSocialBackupAfterUpgradeUseCase: DeleteSocialBackupAfterUpgradeUseCase = mockk(relaxed = true)
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase = mockk()
-    private val accessCodePasswordSaver: AccessCodePasswordSaver = mockk(relaxUnitFun = true)
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk()
+    private val accessCodePasswordSaver: AccessCodePasswordSaver = mockk()
+    private val simpleRestoreExperiments: SimpleRestoreExperiments = mockk()
     private val paramsContainer: ParamsContainer = mockk()
 
     private val coldUserWallet: UserWallet.Cold = mockk(relaxed = true) {
@@ -152,7 +160,8 @@ internal class MultiWalletFinalizeModelTest {
         every { backupService.currentState } returns BackupService.State.FinalizingPrimaryCard
         coEvery { onboardingRepository.saveUnfinishedFinalizeOnboarding(any()) } just Runs
         every { backupValidator.isValidBackupStatus(any()) } returns true
-        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns false
+        every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns false
+        coEvery { accessCodePasswordSaver.offerToSave(any(), any(), any()) } returns AccessCodeSaveResult.Saved
         multiWalletStateFlow.value = multiWalletStateFlow.value.copy(accessCode = null)
     }
 
@@ -618,7 +627,7 @@ internal class MultiWalletFinalizeModelTest {
         verify { tangemSdkManager.changeProductType(true) }
         verify {
             backupService.proceedBackup(
-                iconScanRes = com.tangem.features.onboarding.v2.impl.R.drawable.img_hand_scan_ring,
+                iconScanRes = com.tangem.sdk.R.drawable.img_hand_scan_ring,
                 callback = any(),
             )
         }
@@ -846,12 +855,12 @@ internal class MultiWalletFinalizeModelTest {
         }
 
     @Test
-    fun `GIVEN new user code flows on AND access code set WHEN backup finishes THEN saving the code is offered`() =
+    fun `GIVEN access code screens experiment on AND access code set WHEN backup finishes THEN saving the code is offered`() =
         runTest {
             // Arrange
             arrangeHotWalletUpgrade()
             coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
-            every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+            every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
             multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
                 accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
             )
@@ -875,7 +884,7 @@ internal class MultiWalletFinalizeModelTest {
         // Arrange
         arrangeHotWalletUpgrade()
         coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
-        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+        every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
         every { primaryCardDto.batchId } returns RING_BATCH_ID_AC17
         multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
             accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
@@ -895,7 +904,7 @@ internal class MultiWalletFinalizeModelTest {
     }
 
     @Test
-    fun `GIVEN new user code flows off WHEN backup finishes THEN saving the code is not offered`() = runTest {
+    fun `GIVEN access code screens experiment off WHEN backup finishes THEN saving the code is not offered`() = runTest {
         // Arrange
         arrangeHotWalletUpgrade()
         coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
@@ -915,7 +924,7 @@ internal class MultiWalletFinalizeModelTest {
         // Arrange
         arrangeHotWalletUpgrade()
         coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
-        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+        every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
 
         // Act
         finishBackupAsUpgrade()
@@ -968,6 +977,150 @@ internal class MultiWalletFinalizeModelTest {
         return "$space*$space*$space*$space$last4"
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AccessCodeSetEvent {
+
+        @BeforeEach
+        fun resetAnalytics() {
+            clearMocks(analyticsEventHandler, answers = false)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN mode WHEN primary card is finalized THEN access code set is sent with its source`(
+            model: SourceModel,
+        ) = runTest {
+            // Arrange
+            every { parentParams.mode } returns model.mode
+            val callback = captureProceedBackup()
+            createModel(this).uiState.value.onScanClick.invoke()
+            advanceUntilIdle()
+
+            // Act
+            callback.captured.invoke(CompletionResult.Success(mockk(relaxed = true)))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    eq(OnboardingEvent.Backup.AccessCodeSet(model.expectedSource)),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN primary card WHEN finalize fails THEN access code set is not sent`() = runTest {
+            // Arrange
+            val callback = captureProceedBackup()
+            createModel(this).uiState.value.onScanClick.invoke()
+            advanceUntilIdle()
+
+            // Act
+            callback.captured.invoke(CompletionResult.Failure(TangemSdkError.UserCancelled()))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<OnboardingEvent.Backup.AccessCodeSet>()) }
+        }
+
+        @Test
+        fun `GIVEN backup card WHEN it is finalized THEN access code set is not sent`() = runTest {
+            // Arrange
+            multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+                startFromFinalize = OnboardingMultiWalletState.FinalizeStage.ScanBackupFirstCard,
+            )
+            every { backupService.currentState } returns BackupService.State.FinalizingBackupCard(index = 1)
+            val callback = captureProceedBackup()
+            createModel(this).uiState.value.onScanClick.invoke()
+            advanceUntilIdle()
+
+            // Act
+            callback.captured.invoke(CompletionResult.Success(mockk(relaxed = true)))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<OnboardingEvent.Backup.AccessCodeSet>()) }
+        }
+
+        private fun captureProceedBackup(): CapturingSlot<(CompletionResult<Card>) -> Unit> {
+            val callbackSlot = slot<(CompletionResult<Card>) -> Unit>()
+            every { backupService.proceedBackup(iconScanRes = null, callback = capture(callbackSlot)) } just Runs
+            return callbackSlot
+        }
+
+        private fun provideTestModels() = listOf(
+            SourceModel(OnboardingMultiWalletComponent.Mode.Onboarding, AccessCodeSource.Onboarding),
+            SourceModel(OnboardingMultiWalletComponent.Mode.AddBackup, AccessCodeSource.WalletSettingsBackup),
+            SourceModel(OnboardingMultiWalletComponent.Mode.ContinueFinalize, AccessCodeSource.Onboarding),
+            SourceModel(
+                mode = OnboardingMultiWalletComponent.Mode.UpgradeHotWallet(UPGRADED_WALLET_ID),
+                expectedSource = AccessCodeSource.Onboarding,
+            ),
+        )
+    }
+
+    data class SourceModel(val mode: OnboardingMultiWalletComponent.Mode, val expectedSource: AccessCodeSource)
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SavePasswordRequestedEvent {
+
+        @BeforeEach
+        fun arrangeOffer() {
+            clearMocks(analyticsEventHandler, answers = false)
+            arrangeHotWalletUpgrade()
+            coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
+            every { simpleRestoreExperiments.isAccessCodeScreensEnabled } returns true
+            multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+                accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
+            )
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN the user answers the save prompt WHEN backup finishes THEN save password requested is sent`(
+            model: SaveResultModel,
+        ) = runTest {
+            // Arrange
+            coEvery { accessCodePasswordSaver.offerToSave(any(), any(), any()) } returns model.offerResult
+
+            // Act
+            finishBackupAsUpgrade()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    eq(SavePasswordRequested(SavePasswordRequested.Trigger.Create, model.expectedResult)),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN the save prompt was not shown WHEN backup finishes THEN save password requested is not sent`() =
+            runTest {
+                // Arrange
+                coEvery { accessCodePasswordSaver.offerToSave(any(), any(), any()) } returns
+                    AccessCodeSaveResult.NotShown
+
+                // Act
+                finishBackupAsUpgrade()
+
+                // Assert
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<SavePasswordRequested>()) }
+            }
+
+        private fun provideTestModels() = listOf(
+            SaveResultModel(AccessCodeSaveResult.Saved, SavePasswordRequested.SaveResult.Saved),
+            SaveResultModel(AccessCodeSaveResult.Dismissed, SavePasswordRequested.SaveResult.Dismissed),
+        )
+    }
+
+    data class SaveResultModel(
+        val offerResult: AccessCodeSaveResult,
+        val expectedResult: SavePasswordRequested.SaveResult,
+    )
+
     private fun createModel(testScope: TestScope): MultiWalletFinalizeModel {
         return MultiWalletFinalizeModel(
             paramsContainer = paramsContainer,
@@ -992,7 +1145,7 @@ internal class MultiWalletFinalizeModelTest {
             deleteSocialBackupAfterUpgradeUseCase = deleteSocialBackupAfterUpgradeUseCase,
             isSocialBackupCompletedUseCase = isSocialBackupCompletedUseCase,
             accessCodePasswordSaver = accessCodePasswordSaver,
-            onboardingV2FeatureToggles = onboardingV2FeatureToggles,
+            simpleRestoreExperiments = simpleRestoreExperiments,
         )
     }
 

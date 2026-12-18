@@ -7,7 +7,6 @@ import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.test.StatusScreenTestTags
 import com.tangem.core.ui.test.TransactionSuccessScreenTestTags
-import com.tangem.features.onramp.impl.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
@@ -40,7 +39,7 @@ class OnrampSuccessPageObject(semanticsProvider: SemanticsNodeInteractionsProvid
     }
 
     val footer: KNode = child {
-        hasText(getResourceString(R.string.onramp_transaction_status_footer_text))
+        hasText(getResourceString(CoreResR.string.onramp_transaction_status_footer_text))
         useUnmergedTree = true
     }
 

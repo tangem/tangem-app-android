@@ -1,6 +1,7 @@
 package com.tangem.features.promobanners.impl.campaigns.v2.converters
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -9,7 +10,6 @@ import com.tangem.domain.promo.models.PromoDescriptionBlock.Cell
 import com.tangem.domain.promo.models.PromoDescriptionBlock.Item
 import com.tangem.domain.promo.models.PromoLink
 import com.tangem.domain.promo.models.PromoValue
-import com.tangem.features.promobanners.impl.R
 import com.tangem.features.promobanners.impl.campaigns.v2.PROMO_IMAGE_URL
 import com.tangem.features.promobanners.impl.campaigns.v2.PROMO_TNC_URL
 import com.tangem.features.promobanners.impl.campaigns.v2.createPromoCampaign

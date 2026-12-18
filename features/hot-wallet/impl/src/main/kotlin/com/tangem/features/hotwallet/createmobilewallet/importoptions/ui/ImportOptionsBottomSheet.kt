@@ -17,6 +17,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.PrimaryButton
 import com.tangem.core.ui.components.SecondaryButton
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -31,7 +32,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_download_24
 import com.tangem.features.hotwallet.createmobilewallet.importoptions.entity.ImportOptionsBottomSheetUM
-import com.tangem.features.hotwallet.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun ImportOptionsBottomSheet(state: ImportOptionsBottomSheetUM) {
@@ -107,7 +108,7 @@ private fun ErrorContent(content: ImportOptionsBottomSheetUM.Content.Error, modi
             body = content.body.resolveReference(),
         ) {
             StatusIconCircle(
-                painter = painterResource(id = R.drawable.ic_alert_triangle_20),
+                painter = painterResource(id = CoreUiR.drawable.ic_alert_triangle_20),
                 tint = if (content.isWarning) {
                     TangemTheme.colors3.icon.status.warning
                 } else {

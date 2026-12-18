@@ -1,5 +1,6 @@
 package com.tangem.features.promobanners.impl.campaigns.v2.converters
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -11,7 +12,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_info_28
 import com.tangem.core.ui.res.generated.icons.ic_warning_28
 import com.tangem.domain.promo.models.PromoCampaign
-import com.tangem.features.promobanners.impl.R
 
 /** The v2 campaign status sheets, rendered by `MessageModal`. */
 internal object PromoCampaignMessages {

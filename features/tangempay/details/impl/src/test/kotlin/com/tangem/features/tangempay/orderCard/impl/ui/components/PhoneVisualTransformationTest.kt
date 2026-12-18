@@ -135,6 +135,7 @@ internal class PhoneVisualTransformationTest {
         MaskedTextModel(raw = "", expected = "+1 (___) ___-____"),
         MaskedTextModel(raw = "234", expected = "+1 (234) ___-____"),
         MaskedTextModel(raw = "2345678901", expected = "+1 (234) 567-8901"),
+        MaskedTextModel(raw = "23456789012", expected = "+1 (234) 567-89012"),
     )
 
     private fun spanStyleCases() = listOf(
@@ -156,6 +157,10 @@ internal class PhoneVisualTransformationTest {
             raw = "2345678901",
             expected = listOf(AnnotatedString.Range(SpanStyle(color = enteredColor), 0, 17)),
         ),
+        SpanStyleModel(
+            raw = "23456789012",
+            expected = listOf(AnnotatedString.Range(SpanStyle(color = enteredColor), 0, 18)),
+        ),
     )
 
     private fun originalToTransformedCases() = listOf(
@@ -165,6 +170,8 @@ internal class PhoneVisualTransformationTest {
         OffsetModel(raw = "2345678901", offset = 3, expected = 7),
         OffsetModel(raw = "2345678901", offset = 10, expected = 17),
         OffsetModel(raw = "234", offset = 3, expected = 7),
+        OffsetModel(raw = "23456789012", offset = 10, expected = 17),
+        OffsetModel(raw = "23456789012", offset = 11, expected = 18),
     )
 
     private fun transformedToOriginalCases() = listOf(
@@ -174,7 +181,10 @@ internal class PhoneVisualTransformationTest {
         OffsetModel(raw = "2345678901", offset = 17, expected = 10),
         OffsetModel(raw = "234", offset = 100, expected = 3),
         OffsetModel(raw = "2345678901", offset = -5, expected = 0),
+        OffsetModel(raw = "23456789012", offset = 17, expected = 10),
+        OffsetModel(raw = "23456789012", offset = 18, expected = 11),
+        OffsetModel(raw = "23456789012", offset = 100, expected = 11),
     )
 
-    private fun boundsCases() = listOf("", "2", "234", "2345678901")
+    private fun boundsCases() = listOf("", "2", "234", "2345678901", "23456789012", "23456789012345")
 }

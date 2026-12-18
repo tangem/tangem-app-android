@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
@@ -36,7 +35,6 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultAdOfferServiceTest {
 
-    private val featureToggles: AdOfferFeatureToggles = mockk()
     private val loader: AdOfferLoader = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val userWallets = MutableStateFlow<List<UserWallet>?>(null)
@@ -46,8 +44,7 @@ internal class DefaultAdOfferServiceTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(featureToggles, loader, userWalletsListRepository)
-        every { featureToggles.isAdLinkOfferEnabled } returns true
+        clearMocks(loader, userWalletsListRepository)
         every { userWalletsListRepository.userWallets } returns userWallets
         coEvery { loader.load(FIRST_KEY) } returns AdOfferLoadResult.Loaded(offer(FIRST_KEY))
         coEvery { loader.load(SECOND_KEY) } returns AdOfferLoadResult.Loaded(offer(SECOND_KEY))
@@ -62,21 +59,6 @@ internal class DefaultAdOfferServiceTest {
 
     @Nested
     inner class Start {
-
-        @Test
-        fun `GIVEN toggle off and stored key WHEN start THEN nothing is requested and the key is kept`() = runTest {
-            // Arrange
-            every { featureToggles.isAdLinkOfferEnabled } returns false
-            keyStore.save(FIRST_KEY)
-
-            // Act
-            val service = startService()
-
-            // Assert
-            assertThat(service.state.value).isEqualTo(AdOfferState.Idle)
-            assertThat(keyStore.get()).isEqualTo(FIRST_KEY)
-            coVerify(exactly = 0) { loader.load(any()) }
-        }
 
         @Test
         fun `GIVEN no stored key WHEN start THEN nothing is requested`() = runTest {
@@ -494,14 +476,6 @@ internal class DefaultAdOfferServiceTest {
         }
 
         private fun provideTestModels() = listOf(
-            NoStartScreenOfferModel(
-                name = "toggle off with a stored key",
-                createService = {
-                    every { featureToggles.isAdLinkOfferEnabled } returns false
-                    keyStore.save(FIRST_KEY)
-                    startService()
-                },
-            ),
             NoStartScreenOfferModel(name = "no key", createService = { startService() }),
             NoStartScreenOfferModel(
                 name = "loading",
@@ -659,12 +633,6 @@ internal class DefaultAdOfferServiceTest {
 
         private fun provideTestModels() = listOf(
             AwaitStartOfferModel(
-                name = "toggle off",
-                arrange = { every { featureToggles.isAdLinkOfferEnabled } returns false },
-                expectedTime = 0,
-                expectedState = AdOfferState.Idle,
-            ),
-            AwaitStartOfferModel(
                 name = "no key, AppsFlyer responds at 300 ms",
                 arrange = { service ->
                     backgroundScope.launch {
@@ -786,7 +754,6 @@ internal class DefaultAdOfferServiceTest {
     }
 
     private fun TestScope.createService() = DefaultAdOfferService(
-        featureToggles = featureToggles,
         keyStore = keyStore,
         loader = loader,
         userWalletsListRepository = userWalletsListRepository,

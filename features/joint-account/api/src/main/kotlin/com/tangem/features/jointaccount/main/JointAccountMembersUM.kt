@@ -2,7 +2,7 @@ package com.tangem.features.jointaccount.main
 
 import androidx.compose.runtime.Immutable
 import com.tangem.common.ui.account.AccountIconUM
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.account.CryptoPortfolioIcon

@@ -32,14 +32,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         runTest {
             // Arrange
             coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
-            val amountModel = createAmountModel(testScope = this)
+            val orderModel = createOrderModel(testScope = this)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
             // Act
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
             advanceUntilIdle()
 
             // Assert
@@ -56,14 +56,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
                 null.right(),
                 createPosition().right(),
             )
-            val amountModel = createAmountModel(testScope = this)
+            val orderModel = createOrderModel(testScope = this)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
             // Act
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
             runCurrent()
             val whileIndexing = model.viewPosition.value
             advanceTimeBy(delayTimeMillis = PolymarketConst.POSITION_INDEXING_RETRY_MILLIS + 1)
@@ -79,14 +79,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         // Arrange
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns null.right()
-        val amountModel = createAmountModel(testScope = this)
+        val orderModel = createOrderModel(testScope = this)
         advanceUntilIdle()
-        amountModel.onResume()
-        amountModel.onAmountChange(value = "10")
+        orderModel.onResume()
+        orderModel.onAmountChange(value = "10")
         advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
         // Act
-        val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+        val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
         advanceUntilIdle()
 
         // Assert
@@ -103,14 +103,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
             coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
             coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returnsMany
                 List(size = 11) { null.right() } + createPosition().right()
-            val amountModel = createAmountModel(testScope = this)
+            val orderModel = createOrderModel(testScope = this)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
             // Act
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
             advanceUntilIdle()
 
             // Assert
@@ -125,14 +125,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
             coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
             coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
                 createPosition().copy(resolutionStatus = PolymarketResolutionStatus.RESOLVED).right()
-            val amountModel = createAmountModel(testScope = this)
+            val orderModel = createOrderModel(testScope = this)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
             // Act
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
             advanceUntilIdle()
 
             // Assert
@@ -149,14 +149,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
                 PolymarketPositionsError.Unknown(httpCode = 502, detail = null).left(),
                 createPosition().right(),
             )
-            val amountModel = createAmountModel(testScope = this)
+            val orderModel = createOrderModel(testScope = this)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
             // Act
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
             advanceUntilIdle()
 
             // Assert
@@ -167,14 +167,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN the market has no condition id WHEN a buy fills THEN view position is hidden AND nothing is read`() =
         runTest {
             // Arrange
-            val amountModel = createAmountModel(testScope = this)
+            val orderModel = createOrderModel(testScope = this)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
             // Act
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
             advanceUntilIdle()
 
             // Assert
@@ -188,14 +188,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
         coEvery { placeOrderUseCase(any(), any(), any()) } returns
             PredictionPlaceOrderError.NoLiquidity(detail = "no orders found to match with FAK order").left()
-        val amountModel = createAmountModel(testScope = this)
+        val orderModel = createOrderModel(testScope = this)
         advanceUntilIdle()
-        amountModel.onResume()
-        amountModel.onAmountChange(value = "10")
+        orderModel.onResume()
+        orderModel.onAmountChange(value = "10")
         advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
         // Act
-        val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+        val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
         advanceUntilIdle()
 
         // Assert
@@ -207,14 +207,14 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
     fun `GIVEN a sell fills WHEN place clicked THEN view position is hidden`() = runTest {
         // Arrange
         coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
-        val amountModel = createAmountModel(testScope = this, params = SELL_PARAMS)
+        val orderModel = createOrderModel(testScope = this, params = SELL_PARAMS)
         advanceUntilIdle()
-        amountModel.onResume()
-        amountModel.onAmountChange(value = "12.80")
+        orderModel.onResume()
+        orderModel.onAmountChange(value = "12.80")
         advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
 
         // Act
-        val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+        val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
         advanceUntilIdle()
 
         // Assert
@@ -226,12 +226,12 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         runTest {
             // Arrange
             coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
-            val amountModel = createAmountModel(testScope = this)
+            val orderModel = createOrderModel(testScope = this)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "10")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "10")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
             advanceUntilIdle()
 
             // Act
@@ -252,12 +252,12 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         // Arrange
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns null.right()
-        val amountModel = createAmountModel(testScope = this)
+        val orderModel = createOrderModel(testScope = this)
         advanceUntilIdle()
-        amountModel.onResume()
-        amountModel.onAmountChange(value = "10")
+        orderModel.onResume()
+        orderModel.onAmountChange(value = "10")
         advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-        val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+        val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
         runCurrent()
 
         // Act
@@ -270,12 +270,12 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
     @Test
     fun `GIVEN a buy fills WHEN close clicked THEN the order flow closes back to where it was opened`() = runTest {
         // Arrange
-        val amountModel = createAmountModel(testScope = this)
+        val orderModel = createOrderModel(testScope = this)
         advanceUntilIdle()
-        amountModel.onResume()
-        amountModel.onAmountChange(value = "10")
+        orderModel.onResume()
+        orderModel.onAmountChange(value = "10")
         advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-        val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+        val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
 
         // Act
         model.onCloseClick()
@@ -292,12 +292,12 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
             coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
             coEvery { placeOrderUseCase(any(), any(), any()) } returns
                 createPlaceResult(makingAmount = BigDecimal("12.8"), takingAmount = BigDecimal("11.01")).right()
-            val amountModel = createAmountModel(testScope = this, params = SELL_PARAMS)
+            val orderModel = createOrderModel(testScope = this, params = SELL_PARAMS)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "12.80")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = "12.80")
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
 
             // Act
             model.onCloseClick()
@@ -308,19 +308,22 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN a sell closes the whole position WHEN close clicked THEN main is shown instead of the sold position`() =
+    fun `GIVEN a sell from position details closes the whole position WHEN close clicked THEN main is shown`() =
         runTest {
             // Arrange
             val held = BigDecimal("51.234567")
             coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote(shares = held).right()
             coEvery { placeOrderUseCase(any(), any(), any()) } returns
                 createPlaceResult(makingAmount = held, takingAmount = BigDecimal("43.55")).right()
-            val amountModel = createAmountModel(testScope = this, params = SELL_PARAMS)
+            val orderModel = createOrderModel(
+                testScope = this,
+                params = SELL_PARAMS.copy(shouldReturnToMainOnFullClose = true),
+            )
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = held.toPlainString())
+            orderModel.onResume()
+            orderModel.onAmountChange(value = held.toPlainString())
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
 
             // Act
             model.onCloseClick()
@@ -333,42 +336,37 @@ internal class PlacePredictionStatusModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN the position shrank before signing WHEN a sell takes the rest AND close clicked THEN main is shown`() =
+    fun `GIVEN a sell from outside position details closes the whole position WHEN close clicked THEN it pops back`() =
         runTest {
             // Arrange
-            val rest = BigDecimal("12.8")
-            coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote(shares = rest).right()
+            val held = BigDecimal("51.234567")
+            coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote(shares = held).right()
             coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                createPlaceResult(makingAmount = rest, takingAmount = BigDecimal("11.01")).right()
-            val amountModel = createAmountModel(testScope = this, params = SELL_PARAMS)
+                createPlaceResult(makingAmount = held, takingAmount = BigDecimal("43.55")).right()
+            val orderModel = createOrderModel(testScope = this, params = SELL_PARAMS)
             advanceUntilIdle()
-            amountModel.onResume()
-            amountModel.onAmountChange(value = "12.80")
+            orderModel.onResume()
+            orderModel.onAmountChange(value = held.toPlainString())
             advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
-            coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
-                createPosition(size = rest).right()
-            val model = placeAndCreateStatusModel(testScope = this, amountModel = amountModel)
+            val model = placeAndCreateStatusModel(testScope = this, orderModel = orderModel)
 
             // Act
             model.onCloseClick()
 
             // Assert
-            verify(exactly = 1) {
-                router.popTo(PolymarketRoute.Main(userWalletId = USER_WALLET_ID), onComplete = any())
-            }
+            verify(exactly = 1) { router.pop(onComplete = any()) }
+            verify(exactly = 0) { router.popTo(any<PolymarketRoute.Main>(), onComplete = any()) }
         }
 
     private fun placeAndCreateStatusModel(
         testScope: TestScope,
-        amountModel: PlacePredictionAmountModel,
+        orderModel: PlacePredictionOrderModel,
     ): PlacePredictionStatusModel {
-        val summary = createSummaryModel(testScope = testScope, amountModel = amountModel)
         val route = slot<PlacePredictionRoute.Status>()
         every { router.replaceAll(capture(route), onComplete = any()) } returns Unit
-        summary.tapPlace()
+        orderModel.tapPlace()
         testScope.runCurrent()
-        summary.onDestroy()
-        amountModel.onDestroy()
+        orderModel.onDestroy()
         return createStatusModel(testScope = testScope, params = route.captured)
     }
 }

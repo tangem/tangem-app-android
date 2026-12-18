@@ -2,6 +2,8 @@ package com.tangem.features.onboarding.v2.multiwallet.impl.model
 
 import arrow.core.right
 import com.tangem.common.card.Card
+import com.tangem.core.res.R
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingAnalyticsEvent
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.common.card.FirmwareVersion as SdkFirmwareVersion
@@ -23,14 +25,13 @@ import com.tangem.domain.onboarding.repository.OnboardingRepository
 import com.tangem.domain.wallets.usecase.GetCardImageUseCase
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.onboarding.v2.TitleProvider
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.operations.attestation.ArtworkSize
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.BackupServiceProvider
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,6 +41,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
 import java.util.Date
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -117,12 +119,38 @@ internal class OnboardingMultiWalletModelTest {
         every { artworkUMConverter.convert(artwork1Model) } returns artwork1Um
     }
 
-    @Test
-    fun `WHEN model is created THEN OnboardingEvent Started is sent`() = runTest {
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN onboarding start mode WHEN model is created THEN Onboarding Started is sent`(
+        mode: OnboardingMultiWalletComponent.Mode,
+    ) = runTest {
+        // Arrange
+        clearMocks(analyticsHandler)
+        every { params.mode } returns mode
+
+        // Act
         createModel(this)
         advanceUntilIdle()
 
-        verify { analyticsHandler.send(match<OnboardingAnalyticsEvent.Onboarding.Started> { true }) }
+        // Assert
+        verify(exactly = 1) { analyticsHandler.send(OnboardingAnalyticsEvent.Onboarding.Started()) }
+    }
+
+    @Test
+    fun `GIVEN AddressSync mode WHEN model is created THEN Onboarding Started is not sent`() = runTest {
+        // Arrange
+        clearMocks(analyticsHandler)
+        every { params.mode } returns OnboardingMultiWalletComponent.Mode.AddressSync(
+            userWalletId = UserWalletId("011"),
+            isWalletStarted = false,
+        )
+
+        // Act
+        createModel(this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analyticsHandler.send(ofType<OnboardingAnalyticsEvent.Onboarding.Started>()) }
     }
 
     @Test
@@ -499,6 +527,16 @@ internal class OnboardingMultiWalletModelTest {
             appScope = TestAppCoroutineScope(testScope),
             deleteWalletCloudBackupUseCase = deleteWalletCloudBackupUseCase,
             hotWalletFeatureToggles = hotWalletFeatureToggles,
+        )
+    }
+
+    private companion object {
+        @JvmStatic
+        fun provideTestModels() = listOf(
+            OnboardingMultiWalletComponent.Mode.Onboarding,
+            OnboardingMultiWalletComponent.Mode.AddBackup,
+            OnboardingMultiWalletComponent.Mode.ContinueFinalize,
+            OnboardingMultiWalletComponent.Mode.UpgradeHotWallet(userWalletId = UserWalletId("011")),
         )
     }
 }

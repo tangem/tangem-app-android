@@ -1,9 +1,9 @@
 package com.tangem.features.yield.supply.impl.incentives.claim.entity
 
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.yield.supply.impl.R
 
 internal object YieldSupplyClaimNotificationUM {
 

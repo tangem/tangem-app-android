@@ -9,6 +9,7 @@ import kotlinx.collections.immutable.ImmutableList
  * @property currentRate the rate the header shows, the same one the Info screen headlines
  * @property scale vertical axis range and grid step, sized to the tallest and the lowest bar
  * @property xLabels month names, oldest first; the UI spreads them evenly under the plot
+ * @property emptyStartBars leading 0% bars before the product's history
  * @property selectedBar index into [bars] while a finger is down on the chart, `null` otherwise
  * @property onCalculatorClick `null` hides the calculator button
  */
@@ -25,6 +26,8 @@ internal data class EarnApyChartUM(
     val isLoading: Boolean,
     val onBarSelected: (Int?) -> Unit,
     val onCalculatorClick: (() -> Unit)?,
+    val isAverageInHeader: Boolean = true,
+    val emptyStartBars: Int = 0,
 )
 
 /** @property value rate of the point in percent, `5.12` is 5.12% */

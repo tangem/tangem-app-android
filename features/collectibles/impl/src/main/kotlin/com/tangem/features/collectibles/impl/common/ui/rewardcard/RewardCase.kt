@@ -61,7 +61,9 @@ internal fun rewardCaseSize(maxWidth: Dp, maxHeight: Dp, cardAspect: Float): DpS
  * The card in its case. The case and its glow stay still; only the card inside turns.
  *
  * @param isInteractive a tap turns the card over and a hold tilts it under a glare
- * @param onFrontAspectLoaded the loaded front face's height to width, for a host that sizes the case by it
+ * @param frontPlaceholderUrl an image already in the memory cache to show while the front face loads
+ * @param onFrontAspectLoaded the front face's height to width, from its placeholder or the loaded face, for a host
+ *   that sizes the case by it
  */
 @Suppress("LongParameterList")
 @Composable
@@ -73,6 +75,7 @@ internal fun RewardCase(
     cameraDistance: Float,
     accent: RewardCardAccent = RewardCardAccent.Neutral,
     isInteractive: Boolean = progress.settle >= 1f,
+    frontPlaceholderUrl: String? = null,
     onFrontAspectLoaded: ((Float) -> Unit)? = null,
     onTap: () -> Unit = {},
 ) {
@@ -121,6 +124,7 @@ internal fun RewardCase(
             frontImageUrl = frontImageUrl,
             backImageUrl = backImageUrl,
             isInteractive = isInteractive,
+            frontPlaceholderUrl = frontPlaceholderUrl,
             onFrontAspectLoaded = onFrontAspectLoaded,
             onTap = onTap,
             modifier = place,

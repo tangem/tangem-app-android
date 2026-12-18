@@ -12,6 +12,15 @@ internal class UnderscoreAnalyticsEventConverter {
         }.toMap()
     }
 
+    fun convertNumericEventParams(params: Map<String, Double>): Map<String, Double> {
+        return params.mapKeys { (key, _) -> convertString(key, FIREBASE_EVENT_NAME_MAX_LENGTH) }
+    }
+
+    fun mergeEventParams(params: Map<String, String>, numericParams: Map<String, Double>): Map<String, Any> = buildMap {
+        putAll(convertEventParams(params))
+        putAll(convertNumericEventParams(numericParams).filterValues(Double::isFinite))
+    }
+
     private fun convertString(string: String, maxLength: Int): String {
         return string
             .replace(REPLACING_PATTERN.toRegex(), WORD_SEPARATOR)

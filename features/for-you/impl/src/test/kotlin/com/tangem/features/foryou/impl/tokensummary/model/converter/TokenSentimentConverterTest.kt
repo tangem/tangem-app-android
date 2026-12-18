@@ -2,8 +2,8 @@ package com.tangem.features.foryou.impl.tokensummary.model.converter
 
 import androidx.annotation.StringRes
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.badge.TangemBadge
-import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -14,7 +14,6 @@ import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.CoinIndicators.Reading.Signal
 import com.tangem.domain.markets.CoinIndicators.Reading.Timeframe
 import com.tangem.domain.markets.CoinIndicators.Reading.Type
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.tokensummary.entity.IndicatorType
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSentimentUM
@@ -367,8 +366,10 @@ internal class TokenSentimentConverterTest {
         val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
-        assertThat((actual as TokenSentimentUM.Content).lastUpdate)
-            .isEqualTo(expectedLastUpdate(DateTime(2026, 1, 20, 21, 24, DateTimeZone.UTC)))
+        val content = actual as TokenSentimentUM.Content
+        val latest = DateTime(2026, 1, 20, 21, 24, DateTimeZone.UTC)
+        assertThat(content.lastUpdate).isEqualTo(expectedLastUpdate(latest))
+        assertThat(content.lastUpdateDate).isEqualTo(latest.millis.formatAsDateTime(DateTimeFormatters.dateDDMMYYYY))
     }
 
     @Test
@@ -382,7 +383,9 @@ internal class TokenSentimentConverterTest {
         val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
-        assertThat((actual as TokenSentimentUM.Content).lastUpdate).isEqualTo(TextReference.EMPTY)
+        val content = actual as TokenSentimentUM.Content
+        assertThat(content.lastUpdate).isEqualTo(TextReference.EMPTY)
+        assertThat(content.lastUpdateDate).isNull()
     }
 
     @Test
@@ -459,7 +462,7 @@ internal class TokenSentimentConverterTest {
             // Assert
             val notEnough = actual as TokenSentimentUM.Empty.NotEnoughIndicators
             assertThat(notEnough.message)
-                .isEqualTo(resourceReference(CoreUiR.string.token_summary_not_enough_indicators))
+                .isEqualTo(resourceReference(R.string.token_summary_not_enough_indicators))
             assertThat(notEnough.hasScale).isFalse()
             assertThat(notEnough.indicators.map { it is TokenIndicatorUM.Content })
                 .containsExactly(true, true, false, false, false)
@@ -495,7 +498,9 @@ internal class TokenSentimentConverterTest {
 
             // Assert
             val cantLoad = actual as TokenSentimentUM.Empty.CantLoadData
-            assertThat(cantLoad.message).isEqualTo(resourceReference(CoreUiR.string.token_summary_can_not_load_token))
+            assertThat(cantLoad.message).isEqualTo(resourceReference(R.string.token_summary_can_not_load_token))
+            assertThat(cantLoad.cardMessage)
+                .isEqualTo(resourceReference(R.string.token_summary_can_not_load_data_of_token))
             assertThat(cantLoad.hasScale).isFalse()
             assertThat(cantLoad.indicators.map { it.indicatorType }).containsExactlyElementsIn(IndicatorType.entries)
             assertThat(cantLoad.indicators.all { it is TokenIndicatorUM.NoData }).isTrue()

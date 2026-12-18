@@ -6,7 +6,6 @@ import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.OtelIncludedEvent
-import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.data.markets.analytics.MarketsDataAnalyticsEvent
 import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
@@ -90,7 +89,7 @@ internal class OtelIncludedEventsContractTest {
                 isCustomToken = false,
                 isCustomFeeToken = false,
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.BLOCKCHAIN, AnalyticsParam.MEMO),
+            expectedDroppedParams = setOf("Blockchain", "Memo"),
         ),
         ContractModel(
             event = Basic.TransactionSent(
@@ -105,15 +104,16 @@ internal class OtelIncludedEventsContractTest {
                 isCustomToken = true,
                 isCustomFeeToken = true,
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.BLOCKCHAIN, AnalyticsParam.MEMO),
+            expectedDroppedParams = setOf("Blockchain", "Memo"),
             expectedParamOverrides = mapOf(
-                AnalyticsParam.TOKEN_PARAM to OtelIncludedEvent.CUSTOM_TOKEN,
-                AnalyticsParam.FEE_TOKEN to OtelIncludedEvent.CUSTOM_TOKEN,
+                "Token" to OtelIncludedEvent.CUSTOM_TOKEN,
+                "Fee Token" to OtelIncludedEvent.CUSTOM_TOKEN,
             ),
         ),
         ContractModel(
             event = WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
                 hasMobileWallet = true,
+                mobileWalletsCount = 1,
                 accountsCount = 1,
                 isBackedUp = true,
                 completedBackups = setOf(AnalyticsParam.BackupType.Manual),
@@ -124,16 +124,17 @@ internal class OtelIncludedEventsContractTest {
             ),
             expectedDroppedParams = setOf(
                 "Mobile Wallet",
+                "Mobile Wallets Count",
                 "Accounts Count",
                 "App Theme",
-                AnalyticsParam.WALLET_TYPE,
+                "Wallet Type",
                 "App Currency",
-                AnalyticsParam.BACKUPED,
-                AnalyticsParam.COMPLETED_BACKUPS,
-                AnalyticsParam.REFERRAL,
-                AnalyticsParam.REFERRAL_ID,
+                "Backuped",
+                "Completed Backups",
+                "Referral",
+                "Referral_ID",
             ),
-            expectedInterceptorParams = setOf(AnalyticsParam.PRODUCT_TYPE),
+            expectedInterceptorParams = setOf("Product Type"),
         ),
         ContractModel(
             event = SwapEvents.SwapInProgressScreen(
@@ -151,16 +152,16 @@ internal class OtelIncludedEventsContractTest {
             ),
             expectedDroppedParams = setOf(
                 "Commission",
-                AnalyticsParam.SEND_TOKEN,
-                AnalyticsParam.RECEIVE_TOKEN,
-                AnalyticsParam.SEND_BLOCKCHAIN,
-                AnalyticsParam.RECEIVE_BLOCKCHAIN,
-                AnalyticsParam.ACCOUNT_DERIVATION_FROM,
-                AnalyticsParam.ACCOUNT_DERIVATION_TO,
-                AnalyticsParam.FEE_TOKEN,
-                AnalyticsParam.FEE_ASSET_TYPE,
-                AnalyticsParam.REFERRAL,
-                AnalyticsParam.REFERRAL_ID,
+                "Send Token",
+                "Receive Token",
+                "Send Blockchain",
+                "Receive Blockchain",
+                "Account Derivation (from)",
+                "Account Derivation (to)",
+                "Fee Token",
+                "Fee Asset Type",
+                "Referral",
+                "Referral_ID",
             ),
         ),
         ContractModel(
@@ -172,9 +173,9 @@ internal class OtelIncludedEventsContractTest {
                 errorMessage = "error",
             ),
             expectedDroppedParams = setOf(
-                AnalyticsParam.SEND_TOKEN,
-                AnalyticsParam.RECEIVE_TOKEN,
-                AnalyticsParam.ERROR_MESSAGE,
+                "Send Token",
+                "Receive Token",
+                "Error Message",
             ),
         ),
         ContractModel(
@@ -182,10 +183,11 @@ internal class OtelIncludedEventsContractTest {
                 providerName = "Mercuryo",
                 currency = "USD",
                 tokenSymbol = "BTC",
+                blockchain = "Bitcoin",
                 residence = "Germany",
                 paymentMethod = "Card",
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.TOKEN_PARAM, AnalyticsParam.RESIDENCE, "Currency Type"),
+            expectedDroppedParams = setOf("Token", "Blockchain", "Residence", "Currency Type"),
         ),
         ContractModel(
             event = OnrampAnalyticsEvent.Errors(
@@ -197,30 +199,12 @@ internal class OtelIncludedEventsContractTest {
         ),
         ContractModel(
             event = StakingAnalyticsEvent.TransactionError(errorCode = "42"),
-            expectedInterceptorParams = setOf(AnalyticsParam.TOKEN_PARAM),
+            expectedInterceptorParams = setOf("Token"),
         ),
         ContractModel(
             event = StakingAnalyticsEvent.DomainError(StakingError.DomainError(message = "boom")),
-            expectedDroppedParams = setOf(AnalyticsParam.ERROR_DESCRIPTION),
-            expectedInterceptorParams = setOf(AnalyticsParam.TOKEN_PARAM),
-        ),
-        ContractModel(
-            event = OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully(
-                creationType = AnalyticsParam.WalletCreationType.PrivateKey,
-                seedPhraseLength = 12,
-                passPhraseState = AnalyticsParam.EmptyFull.Empty,
-                referralId = "referral",
-                source = AnalyticsParam.ScreensSources.Onboarding,
-            ),
-            expectedDroppedParams = setOf(
-                "Creation Type",
-                "Passphrase",
-                "Seed Phrase Length",
-                AnalyticsParam.SOURCE,
-                AnalyticsParam.REFERRAL,
-                AnalyticsParam.REFERRAL_ID,
-            ),
-            expectedInterceptorParams = setOf(AnalyticsParam.PRODUCT_TYPE),
+            expectedDroppedParams = setOf("Error Description"),
+            expectedInterceptorParams = setOf("Token"),
         ),
         ContractModel(
             event = MarketsDataAnalyticsEvent.List.Error(
@@ -228,7 +212,7 @@ internal class OtelIncludedEventsContractTest {
                 errorCode = 500,
                 errorMessage = "boom",
             ),
-            expectedDroppedParams = setOf(AnalyticsParam.ERROR_TYPE, AnalyticsParam.ERROR_MESSAGE),
+            expectedDroppedParams = setOf("Error Type", "Error Message"),
         ),
         ContractModel(
             event = MarketsDataAnalyticsEvent.Details.Error(
@@ -239,10 +223,10 @@ internal class OtelIncludedEventsContractTest {
                 errorMessage = "boom",
             ),
             expectedDroppedParams = setOf(
-                AnalyticsParam.SOURCE,
-                AnalyticsParam.TOKEN_PARAM,
-                AnalyticsParam.ERROR_TYPE,
-                AnalyticsParam.ERROR_MESSAGE,
+                "Source",
+                "Token",
+                "Error Type",
+                "Error Message",
             ),
         ),
         ContractModel(
@@ -251,7 +235,7 @@ internal class OtelIncludedEventsContractTest {
                 errorType = MarketsDataAnalyticsEvent.Type.Custom,
                 errorCode = null,
             ),
-            expectedDroppedParams = setOf("Request path", AnalyticsParam.ERROR_TYPE, AnalyticsParam.ERROR_MESSAGE),
+            expectedDroppedParams = setOf("Request path", "Error Type", "Error Message"),
         ),
         ContractModel(
             event = WcAnalyticEvents.SignatureRequestFailed(
@@ -273,13 +257,13 @@ internal class OtelIncludedEventsContractTest {
                 accountDerivation = 0,
             ),
             expectedDroppedParams = setOf(
-                AnalyticsParam.DAPP_NAME,
-                AnalyticsParam.DAPP_URL,
-                AnalyticsParam.METHOD_NAME,
-                AnalyticsParam.BLOCKCHAIN,
-                AnalyticsParam.ERROR_CODE,
-                AnalyticsParam.ERROR_DESCRIPTION,
-                AnalyticsParam.ACCOUNT_DERIVATION,
+                "DApp Name",
+                "DApp Url",
+                "Method Name",
+                "Blockchain",
+                "Error Code",
+                "Error Description",
+                "Account Derivation",
             ),
         ),
     )

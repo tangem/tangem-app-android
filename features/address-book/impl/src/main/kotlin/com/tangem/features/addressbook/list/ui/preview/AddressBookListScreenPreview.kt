@@ -12,6 +12,7 @@ import com.tangem.features.addressbook.list.ui.state.AddressBookListUM
 import com.tangem.features.addressbook.list.ui.state.ContactUM
 import com.tangem.features.addressbook.list.ui.state.ContentMode
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.res.R as CoreResR
 
 internal data class AddressBookListPreviewScenario(
     val title: String,
@@ -27,7 +28,7 @@ internal object AddressBookListPreviewFixtures {
             chips = persistentListOf(
                 AddressBookChipUM(
                     id = "all",
-                    text = resourceReference(R.string.common_all),
+                    text = resourceReference(CoreResR.string.common_all),
                     isSelected = true,
                     onClick = {},
                 ),
@@ -82,7 +83,7 @@ internal object AddressBookListPreviewFixtures {
     )
 
     private fun searchBar(query: String) = TangemSearch.State(
-        placeholderText = resourceReference(R.string.common_search),
+        placeholderText = resourceReference(CoreResR.string.common_search),
         query = query,
         onQueryChange = {},
         isActive = false,

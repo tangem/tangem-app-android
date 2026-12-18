@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.kotlin.serialization)
     id("configuration")
@@ -53,11 +54,10 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Core modules */
     api(projects.core.analytics)
-    api(projects.core.analytics.models)
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)
@@ -87,7 +87,6 @@ dependencies {
     api(projects.domain.mcp)
     api(projects.domain.models)
     api(projects.domain.moneyAccount)
-    api(projects.domain.moneyAccount.models)
     api(projects.domain.networks)
     api(projects.domain.nft)
     api(projects.domain.notifications)
@@ -144,6 +143,7 @@ dependencies {
     api(projects.features.polymarket.api)
     api(projects.features.promoBanners.api)
     api(projects.features.pushNotifications.api)
+    implementation(projects.features.referral.api)
     api(projects.features.send.api)
     implementation(projects.features.survey.api)
     api(projects.features.tangempay.details.api)
@@ -156,6 +156,7 @@ dependencies {
     implementation(projects.features.staking.api)
     implementation(projects.features.details.api)
     implementation(projects.features.forceUpdate.api)
+    implementation(projects.features.welcome.api)
     implementation(projects.features.onramp.api)
     implementation(projects.features.manageTokens.api)
     implementation(projects.features.moneyAccount.details.api)

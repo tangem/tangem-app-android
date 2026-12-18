@@ -30,7 +30,7 @@ internal class UpdateOpportunitiesStateTransformer(
                     val newItems = list
                         .sortedWith(
                             compareByDescending<EarnTokenWithCurrency> {
-                                it.earnToken.apy.parseBigDecimalOrNull() ?: BigDecimal.ZERO
+                                it.earnToken.apy?.parseBigDecimalOrNull() ?: BigDecimal.ZERO
                             }.thenBy { it.earnToken.tokenName },
                         )
                         .map(converter::convert)

@@ -1,11 +1,11 @@
 package com.tangem.features.send.mcp.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.transaction.models.SendIntent
-import com.tangem.features.send.impl.R
 import com.tangem.features.send.mcp.createSendIntent
 import com.tangem.features.send.mcp.createToken
 import org.junit.jupiter.api.AfterEach

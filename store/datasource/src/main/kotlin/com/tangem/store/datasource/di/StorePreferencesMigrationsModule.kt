@@ -2,7 +2,9 @@ package com.tangem.store.datasource.di
 
 import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.tangem.datasource.appcurrency.DefaultAppCurrencyResponseStore
+import com.tangem.datasource.local.preferences.migration.CleanupKeyMigration
 import com.tangem.datasource.local.preferences.migration.SharedPreferencesKeyMigrationFactory
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
 import dagger.Module
@@ -76,5 +78,17 @@ internal object StorePreferencesMigrationsModule {
             legacyKeyName = "key",
             keyName = keys.balanceHidingSettingsKey.name,
         )
+    }
+
+    @Provides
+    @IntoSet
+    fun provideWalletsScrollPreviewCleanupMigration(): DataMigration<Preferences> {
+        return CleanupKeyMigration(key = booleanPreferencesKey(name = "walletsScrollPreview"))
+    }
+
+    @Provides
+    @IntoSet
+    fun provideGoogleServicesAvailabilityCleanupMigration(): DataMigration<Preferences> {
+        return CleanupKeyMigration(key = booleanPreferencesKey(name = "isGoogleServicesAvailable"))
     }
 }

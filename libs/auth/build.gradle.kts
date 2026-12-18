@@ -1,7 +1,6 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     alias(deps.plugins.ksp)
@@ -23,7 +22,7 @@ dependencies {
 
     // region DI
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
     // endregion
 
     // region Kotlin
@@ -49,7 +48,7 @@ dependencies {
 
     // region Core modules
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
+    implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.remote)
     implementation(projects.core.utils)

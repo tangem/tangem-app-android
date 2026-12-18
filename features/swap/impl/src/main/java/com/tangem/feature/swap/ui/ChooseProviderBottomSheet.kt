@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
@@ -43,9 +44,9 @@ import com.tangem.domain.express.models.ProviderFilterType
 import com.tangem.feature.swap.models.states.ChooseProviderBottomSheetConfig
 import com.tangem.feature.swap.models.states.PercentDifference
 import com.tangem.feature.swap.models.states.ProviderState
-import com.tangem.feature.swap.presentation.R
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun ChooseProviderTitle(content: ChooseProviderBottomSheetConfig, onCloseClick: () -> Unit) {
@@ -243,16 +244,16 @@ private fun ProviderIcon(iconUrl: String, isGrayscale: Boolean, isBestRate: Bool
             contentDescription = null,
             alpha = alpha,
             colorFilter = colorFilter,
-            error = painterResource(R.drawable.ic_custom_token_44),
+            error = painterResource(CoreUiR.drawable.ic_custom_token_44),
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(8.dp)),
         )
         if (isBestRate) {
             Icon(
-                painter = painterResource(R.drawable.ic_rounded_star_24),
+                painter = painterResource(CoreUiR.drawable.ic_rounded_star_24),
                 contentDescription = null,
-                tint = TangemTheme.colors3.icon.staticLight,
+                tint = TangemTheme.colors3.icon.staticLight.primary,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = 3.dp, y = (-3).dp)

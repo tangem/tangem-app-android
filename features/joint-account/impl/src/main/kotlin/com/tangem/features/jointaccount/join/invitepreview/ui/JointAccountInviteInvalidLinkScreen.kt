@@ -8,14 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.jointaccount.impl.R
 import com.tangem.features.jointaccount.join.invitepreview.ui.state.JointAccountInvitePreviewUM
-import com.tangem.core.ui.R as CoreUiR
 
 /**
  * A dead end: the invite cannot be joined (missing, redeemed, or this wallet already holds a slot). There is
@@ -39,7 +38,7 @@ internal fun JointAccountInviteInvalidLinkScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
-                text = resourceReference(CoreUiR.string.common_got_it),
+                text = resourceReference(R.string.common_got_it),
                 onClick = state.onGotItClick,
             )
         },

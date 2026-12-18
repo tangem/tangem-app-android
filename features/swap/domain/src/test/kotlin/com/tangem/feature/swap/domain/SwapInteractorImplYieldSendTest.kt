@@ -62,7 +62,6 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
 
     @BeforeEach
     fun setup() {
-        every { isDemoCardUseCase(any()) } returns false
         coEvery { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), any()) } returns mockk<
             com.tangem.domain.models.currency.CryptoCurrencyStatus,
             >(relaxed = true).right()
@@ -446,7 +445,6 @@ internal class SwapInteractorImplYieldSendTest : SwapInteractorImplTestBase() {
         isTangemPayWithdrawal = false,
     )
 
-    /** Backed by an explicit [UserWallet.Hot] mock so the `is UserWallet.Cold` demo check is false. */
     private fun tokenStatus(yieldSupplyActive: Boolean): SwapCurrencyStatus {
         val hotWallet = mockk<UserWallet.Hot>(relaxed = true)
         return buildSwapCurrencyStatus(

@@ -3,7 +3,9 @@ package com.tangem.features.allservices.impl.entries.model
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.core.navigation.Router
+import com.tangem.core.res.R
 import com.tangem.domain.models.earn.PreselectedEarnType
+import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.tangem.features.feed.entry.components.FeedFeatureEntry
@@ -15,7 +17,6 @@ import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.allservices.impl.R
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -27,6 +28,7 @@ import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -40,10 +42,12 @@ internal class EarnOfferEntryModelTest {
     private val getBestEarnOfferUseCase: GetBestEarnOfferUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val allServicesFeatureToggles: AllServicesFeatureToggles = mockk()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getBestEarnOfferUseCase, router, analyticsEventHandler)
+        clearMocks(getBestEarnOfferUseCase, router, analyticsEventHandler, allServicesFeatureToggles)
+        every { allServicesFeatureToggles.isPhaseTwoEnabled } returns false
     }
 
     @Test
@@ -126,6 +130,7 @@ internal class EarnOfferEntryModelTest {
     ) = runTest {
         // Arrange
         coEvery { getBestEarnOfferUseCase(model.type) } returns Either.Right(null)
+        every { allServicesFeatureToggles.isPhaseTwoEnabled } returns model.isPhaseTwoEnabled
         val entryModel = createModel(type = model.type, testScope = this)
 
         // Act
@@ -138,6 +143,7 @@ internal class EarnOfferEntryModelTest {
                 FeedFeatureEntry.Earn(
                     preselectedEarnType = model.preselectedType,
                     isTypeLocked = true,
+                    shouldContinueInFeed = model.isPhaseTwoEnabled,
                     source = ScreensSources.AllServices,
                 ),
             )
@@ -145,23 +151,37 @@ internal class EarnOfferEntryModelTest {
         entryModel.onDestroy()
     }
 
-    private fun provideTestModels() = listOf(
-        ClickModel(EarnType.STAKING, PreselectedEarnType.Staking, AllServicesAnalyticsEvent.Item.Staking),
-        ClickModel(EarnType.YIELD, PreselectedEarnType.Yield, AllServicesAnalyticsEvent.Item.YieldMode),
-    )
+    private fun provideTestModels() = listOf(false, true).flatMap { isPhaseTwoEnabled ->
+        listOf(
+            ClickModel(
+                type = EarnType.STAKING,
+                preselectedType = PreselectedEarnType.Staking,
+                item = AllServicesAnalyticsEvent.Item.Staking,
+                isPhaseTwoEnabled = isPhaseTwoEnabled,
+            ),
+            ClickModel(
+                type = EarnType.YIELD,
+                preselectedType = PreselectedEarnType.Yield,
+                item = AllServicesAnalyticsEvent.Item.YieldMode,
+                isPhaseTwoEnabled = isPhaseTwoEnabled,
+            ),
+        )
+    }
 
     internal data class ClickModel(
         val type: EarnType,
         val preselectedType: PreselectedEarnType,
         val item: AllServicesAnalyticsEvent.Item,
+        val isPhaseTwoEnabled: Boolean,
     )
 
     private fun createModel(type: EarnType, testScope: TestScope) = EarnOfferEntryModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         paramsContainer = MutableParamsContainer(value = type),
         router = router,
-        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
+        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler, mockk(relaxed = true)),
         getBestEarnOfferUseCase = getBestEarnOfferUseCase,
+        allServicesFeatureToggles = allServicesFeatureToggles,
     )
 
     private fun earnToken(apy: String) = EarnToken(

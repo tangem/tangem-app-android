@@ -2,9 +2,9 @@ package com.tangem.screens
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.R
-import com.tangem.core.ui.test.BaseBottomSheetTestTags
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.ChooseNetworkBottomSheetTestTags
+import com.tangem.core.ui.test.TopNavigationTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
@@ -15,8 +15,13 @@ class ChooseNetworkBottomSheetPageObject(semanticsProvider: SemanticsNodeInterac
     ComposeScreen<ChooseNetworkBottomSheetPageObject>(semanticsProvider = semanticsProvider) {
 
     val title: KNode = child {
-        hasTestTag(BaseBottomSheetTestTags.TITLE)
+        hasTestTag(TopNavigationTestTags.TITLE)
         hasText(getResourceString(R.string.common_choose_network))
+        useUnmergedTree = true
+    }
+
+    val closeButton: KNode = child {
+        hasTestTag(TopNavigationTestTags.CLOSE_BUTTON)
         useUnmergedTree = true
     }
 
@@ -24,7 +29,7 @@ class ChooseNetworkBottomSheetPageObject(semanticsProvider: SemanticsNodeInterac
         hasTestTag(ChooseNetworkBottomSheetTestTags.NETWORK_ITEM)
         hasAnyDescendant(withText(name))
         if (!type.isNullOrBlank()) {
-            hasAnyDescendant(withText(type))
+            hasAnyDescendant(withText(type, ignoreCase = true))
         }
         useUnmergedTree = true
     }

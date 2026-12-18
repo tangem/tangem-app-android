@@ -119,6 +119,8 @@ class GiveApprovalModelTest {
     private fun createParams(
         amount: String,
         isTronGaslessSupported: Boolean = false,
+        isExactApprovalOnly: Boolean = false,
+        isFeePaidOnlyInToken: Boolean = false,
     ): GiveApprovalComponent.Params = GiveApprovalComponent.Params(
         userWalletId = userWalletId,
         cryptoCurrencyStatus = cryptoCurrencyStatus,
@@ -128,16 +130,22 @@ class GiveApprovalModelTest {
         amountFooter = TextReference.EMPTY,
         feeFooter = TextReference.EMPTY,
         isTronGaslessSupported = isTronGaslessSupported,
+        isExactApprovalOnly = isExactApprovalOnly,
+        isFeePaidOnlyInToken = isFeePaidOnlyInToken,
         callback = mockk(relaxed = true),
     )
 
     private fun createModel(
         amount: String = "10",
         isTronGaslessSupported: Boolean = false,
+        isExactApprovalOnly: Boolean = false,
+        isFeePaidOnlyInToken: Boolean = false,
     ): GiveApprovalModel = GiveApprovalModel(
         tangemBlogUrlBuilder = mockk(),
         dispatchers = TestingCoroutineDispatcherProvider(),
-        paramsContainer = MutableParamsContainer(createParams(amount, isTronGaslessSupported)),
+        paramsContainer = MutableParamsContainer(
+            createParams(amount, isTronGaslessSupported, isExactApprovalOnly, isFeePaidOnlyInToken),
+        ),
         createApprovalTransactionUseCase = createApprovalTransactionUseCase,
         getAllowanceInfoUseCase = getAllowanceInfoUseCase,
         sendTransactionUseCase = sendTransactionUseCase,
@@ -168,6 +176,15 @@ class GiveApprovalModelTest {
     fun `GIVEN Tron gasless supported WHEN model created THEN only the exact approval is offered`() {
         // Act
         val model = createModel(isTronGaslessSupported = true)
+
+        // Assert
+        assertThat(model.uiState.value.approveItems).containsExactly(ApproveType.LIMITED)
+    }
+
+    @Test
+    fun `GIVEN exact approval only WHEN model created THEN only the exact approval is offered`() {
+        // Act
+        val model = createModel(isExactApprovalOnly = true)
 
         // Assert
         assertThat(model.uiState.value.approveItems).containsExactly(ApproveType.LIMITED)
@@ -305,6 +322,31 @@ class GiveApprovalModelTest {
                 requiredAmount = any(),
             )
         }
+    }
+
+    @Test
+    fun `GIVEN fee paid only in token WHEN loadFee THEN network coin fee is refused`() = runTest {
+        // Arrange
+        val model = createModel(isFeePaidOnlyInToken = true)
+
+        // Act
+        val result = model.loadFee()
+
+        // Assert
+        assertThat(result).isEqualTo(GetFeeError.UnknownError.left())
+        coVerify(exactly = 0) { getFeeUseCase(transactionData = any(), userWallet = any(), network = any()) }
+    }
+
+    @Test
+    fun `GIVEN fee paid only in token WHEN loadFeeExtended THEN token fee is loaded`() = runTest {
+        // Arrange
+        val model = createModel(isFeePaidOnlyInToken = true)
+
+        // Act
+        val result = model.loadFeeExtended(maybeToken = null)
+
+        // Assert
+        assertThat(result).isEqualTo(transactionFeeExtended.right())
     }
 
     @Test

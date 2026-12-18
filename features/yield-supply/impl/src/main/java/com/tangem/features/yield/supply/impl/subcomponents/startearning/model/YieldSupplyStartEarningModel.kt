@@ -9,12 +9,14 @@ import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyEnterCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.unwrapYieldModuleUpgrade
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.common.ui.cosign.CosignRequestBannerUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -40,7 +42,6 @@ import com.tangem.domain.yield.supply.usecase.*
 import com.tangem.features.send.api.subcomponents.feeSelector.callbacks.FeeSelectorModelCallback
 import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelectorParams
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
-import com.tangem.features.yield.supply.impl.R
 import com.tangem.features.yield.supply.impl.common.YieldSupplyAlertFactory
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
 import com.tangem.features.yield.supply.impl.common.YieldSupplyFeeCurrencyChoice
@@ -53,7 +54,11 @@ import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyActionUM
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
 import com.tangem.features.yield.supply.impl.common.entity.transformer.YieldSupplyTransactionInProgressTransformer
 import com.tangem.features.yield.supply.impl.common.entity.transformer.YieldSupplyTransactionReadyTransformer
+import com.tangem.features.yield.supply.impl.common.createYieldSupplyFeeSelectorParams
 import com.tangem.features.yield.supply.impl.common.feeAssetType
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointRequestDelegate
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointFee
+import com.tangem.features.yield.supply.impl.common.joint.YieldSupplyJointSwitch
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsUpdateTrigger
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.entity.YieldSupplyNotificationData
@@ -97,6 +102,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
     private val yieldSupplySmartGas: YieldSupplySmartGas,
     isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val yieldSupplyTxHistoryUpdater: YieldSupplyTxHistoryUpdater,
+    val jointRequestDelegate: YieldSupplyJointRequestDelegate,
 ) : Model(), YieldSupplyNotificationsComponent.ModelCallback {
 
     private val params: YieldSupplyStartEarningComponent.Params = paramsContainer.require()
@@ -149,7 +155,12 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
     private val feeLoads = YieldSupplyFeeLoads()
     private var pickedFeeCurrencyStatus: CryptoCurrencyStatus? = null
     private var feeCurrencyChoice: YieldSupplyFeeCurrencyChoice? = null
-    private var enteringYieldTokenId: CryptoCurrency.ID? = null
+    private var hiddenFeeTokenId: CryptoCurrency.ID? = null
+
+    /** A joint account creates a request for signatures instead of sending the transaction itself */
+    val isJointRequest = jointRequestDelegate.isRequired(cryptoCurrency)
+    val jointBanner: StateFlow<CosignRequestBannerUM?> = observeJointBanner()
+    private var jointFee: YieldSupplyJointFee? = null
     private val isSmartGasNetwork = isEvmGaslessFeeSupportedForNetwork(cryptoCurrency.network)
 
     init {
@@ -178,7 +189,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         ).getOrElse { BigDecimal.ZERO }
     }
 
-    private suspend fun onLoadFee(load: Int) {
+    private suspend fun onLoadFee(load: Int, isJointRequestRebuilt: Boolean = false) {
         if (cryptoCurrencyStatus.value is CryptoCurrencyStatus.Loading || uiState.value.isTransactionSending) return
         if (!feeLoads.takeOver(load, currentCoroutineContext().job)) return
 
@@ -200,6 +211,11 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
 
         if (estimatedFee == null || maxFee == null) {
             showFeeUnknownError()
+            return
+        }
+
+        if (isJointRequest) {
+            loadJointRequestFee(maxFee = maxFee, estimatedFee = estimatedFee, isRebuilt = isJointRequestRebuilt)
             return
         }
 
@@ -242,8 +258,9 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         maxFee: YieldSupplyMaxFee,
         estimatedFee: YieldSupplyFee,
     ) {
-        enteringYieldTokenId = resolveEnteringYieldTokenId(updatedTransactionList)
-        if (enteringYieldTokenId == null && pickedFeeCurrencyStatus?.currency?.id == cryptoCurrency.id) {
+        val hiddenTokenId = resolveHiddenFeeTokenId(updatedTransactionList)
+        hiddenFeeTokenId = hiddenTokenId
+        if (hiddenTokenId != null && pickedFeeCurrencyStatus?.currency?.id == hiddenTokenId) {
             pickedFeeCurrencyStatus = null
         }
         updateFeeCurrencySelectable()
@@ -264,7 +281,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             calls = updatedTransactionList,
             feeCurrencyId = feeCryptoCurrencyStatusFlow.value.currency.id,
             gaslessFee = smartGasFee?.fee,
-            enteringYieldTokenId = enteringYieldTokenId,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
 
         uiState.update(
@@ -417,9 +434,9 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
 
     /**
      * As on iOS, the entered token is offered for the fee only when its module takes an enter amount; whether the
-     * balance then covers the fee is shown once it is picked.
+     * balance then covers the fee is shown once it is picked. Returns the entered token's id when it must be hidden.
      */
-    private suspend fun resolveEnteringYieldTokenId(calls: List<TransactionData.Uncompiled>): CryptoCurrency.ID? {
+    private suspend fun resolveHiddenFeeTokenId(calls: List<TransactionData.Uncompiled>): CryptoCurrency.ID? {
         val token = cryptoCurrency as? CryptoCurrency.Token ?: return null
         if (!isSmartGasNetwork) return null
         val isSupported = yieldSupplyApplyEnterAmountUseCase.supportsEnterAmount(
@@ -427,19 +444,30 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             token = token,
             calls = calls,
         )
-        return token.id.takeIf { isSupported }
+        return token.id.takeUnless { isSupported }
     }
 
     private suspend fun updateFeeCurrencySelectable() {
         val isSelectable = isSmartGasNetwork && yieldSupplySmartGas.hasFeeCurrencyChoice(
             userWallet = userWallet,
             cryptoCurrencyStatus = cryptoCurrencyStatus,
-            enteringYieldTokenId = enteringYieldTokenId,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
         uiState.update { it.copy(isFeeCurrencySelectable = isSelectable) }
     }
 
     fun createFeeSelectorParams(callback: FeeSelectorModelCallback): FeeSelectorParams.FeeSelectorDetailsParams? {
+        jointFee?.let { joint ->
+            return createYieldSupplyFeeSelectorParams(
+                userWalletId = userWalletId,
+                shownFee = joint.extended,
+                nativeFee = joint.extended.nativeFee ?: joint.extended.transactionFee,
+                cryptoCurrencyStatus = cryptoCurrencyStatus,
+                nativeFeeCurrencyStatus = joint.feeCoinStatus,
+                callback = callback,
+            )
+        }
+
         return feeCurrencyChoice?.toFeeSelectorParams(
             userWalletId = userWalletId,
             cryptoCurrencyStatus = cryptoCurrencyStatus,
@@ -465,6 +493,11 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         )
 
         uiState.update(YieldSupplyTransactionInProgressTransformer)
+        if (isJointRequest) {
+            createJointRequest()
+            return
+        }
+
         modelScope.launch(dispatchers.default) {
             yieldSupplySmartGas.sendTransactions(
                 userWallet = userWallet,
@@ -690,7 +723,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
             calls = calls,
             feeCurrencyId = pickedStatus.currency.id,
             gaslessFee = null,
-            enteringYieldTokenId = enteringYieldTokenId,
+            hiddenFeeTokenId = hiddenFeeTokenId,
         )
         feeCryptoCurrencyStatusFlow.update { pickedStatus }
         val shownError = error.toPickedFeeCurrencyError()
@@ -730,6 +763,81 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         val tokenFiatRate = pickedStatus.value.fiatRate?.takeIf { it.signum() > 0 } ?: return null
         val nativeFee = calls.sumOf { it.fee?.amount?.value.orZero() }
         return nativeFee.multiply(nativeFiatRate).divide(tokenFiatRate, pickedToken.decimals, RoundingMode.UP)
+    }
+
+    private fun observeJointBanner(): StateFlow<CosignRequestBannerUM?> {
+        val token = cryptoCurrency as? CryptoCurrency.Token
+        if (token == null || !isJointRequest) return MutableStateFlow(null)
+
+        return jointRequestDelegate
+            .banner(userWalletId = userWalletId, token = token, switch = YieldSupplyJointSwitch.Enable)
+            .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
+    }
+
+    private suspend fun loadJointRequestFee(
+        maxFee: YieldSupplyMaxFee,
+        estimatedFee: YieldSupplyFee,
+        isRebuilt: Boolean,
+    ) {
+        val loaded = jointRequestDelegate.loadFee(
+            userWalletId = userWalletId,
+            switch = YieldSupplyJointSwitch.Enable,
+            tokenStatus = cryptoCurrencyStatus,
+            maxNetworkFee = maxFee.tokenMaxFee.movePointRight(cryptoCurrency.decimals).toBigInteger(),
+            pickedFeeCurrencyStatus = pickedFeeCurrencyStatus,
+            isRebuilt = isRebuilt,
+        )
+        val fee = loaded.getOrNull()
+        jointFee = fee
+        if (fee == null) {
+            feeCryptoCurrencyStatusFlow.update { pickedFeeCurrencyStatus ?: nativeFeeCurrencyStatus }
+            uiState.update { it.copy(yieldSupplyFeeUM = YieldSupplyFeeUM.Error) }
+            jointRequestDelegate.notifyAboutFee(loaded)
+            return
+        }
+
+        nativeFeeCurrencyStatus = fee.feeCoinStatus
+        updateFeeCurrencySelectable()
+        feeCryptoCurrencyStatusFlow.update { fee.feeCurrencyStatus }
+        uiState.update(
+            YieldSupplyStartEarningFeeContentTransformer(
+                cryptoCurrencyStatus = cryptoCurrencyStatusFlow.value,
+                feeCryptoCurrencyStatus = fee.feeCurrencyStatus,
+                appCurrency = appCurrency,
+                updatedTransactionList = emptyList(),
+                feeValue = fee.feeValue,
+                maxNetworkFee = maxFee,
+                estimatedFeeValueInTokenCurrency = estimatedFee.value,
+                minAmount = minAmount,
+                gaslessFee = fee.tokenFee,
+            ),
+        )
+        // The notifications check the fee against the fee currency, so they hear of the fee once it is taken
+        jointRequestDelegate.notifyAboutFee(loaded, isProcessorFeeHigh = estimatedFee.isHighFee)
+    }
+
+    private fun createJointRequest() {
+        val fee = jointFee?.takeIf(YieldSupplyJointFee::isCovered)
+        if (fee == null) {
+            uiState.update(YieldSupplyTransactionReadyTransformer)
+            return
+        }
+
+        jointRequestDelegate.create(
+            scope = modelScope,
+            userWallet = userWallet,
+            switch = YieldSupplyJointSwitch.Enable,
+            tokenStatus = cryptoCurrencyStatus,
+            fee = fee,
+            onCreated = params.callback::onTransactionSent,
+            onNotCreated = { uiState.update(YieldSupplyTransactionReadyTransformer) },
+            onStateMoved = ::onJointRequestStateMoved,
+        )
+    }
+
+    private fun onJointRequestStateMoved() {
+        val load = feeLoads.start()
+        modelScope.launch { onLoadFee(load = load, isJointRequestRebuilt = true) }
     }
 
     private suspend fun showFeeUnknownError() {

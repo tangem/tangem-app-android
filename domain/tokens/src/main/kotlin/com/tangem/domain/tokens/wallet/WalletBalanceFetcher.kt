@@ -171,11 +171,12 @@ class WalletBalanceFetcher internal constructor(
             error("UserWallet doesn't contain crypto-currencies: $userWalletId")
         }
 
-        fetchExpressAssets(userWallet = userWallet, currencies = currencies)
+        val balanceErrors = coroutineScope {
+            // Balances don't depend on Express assets, so the network requests must not wait for them
+            launch { fetchExpressAssets(userWallet = userWallet, currencies = currencies) }
 
-        coroutineScope {
             // Fetch balance sources in parallel
-            val balanceErrors = fetchingSources.filterIsInstance<WalletFetchingSource.Balance>()
+            fetchingSources.filterIsInstance<WalletFetchingSource.Balance>()
                 .map { source ->
                     async {
                         balanceFetchingOperations.fetchAll(
@@ -187,12 +188,12 @@ class WalletBalanceFetcher internal constructor(
                 }
                 .awaitAll()
                 .fold(emptyMap<String, Throwable>()) { acc, map -> acc + map }
+        }
 
-            check(balanceErrors.isEmpty()) {
-                val message = FetchErrorFormatter.format(userWalletId, balanceErrors)
-                TangemLogger.e(message)
-                message
-            }
+        check(balanceErrors.isEmpty()) {
+            val message = FetchErrorFormatter.format(userWalletId, balanceErrors)
+            TangemLogger.e(message)
+            message
         }
     }
 

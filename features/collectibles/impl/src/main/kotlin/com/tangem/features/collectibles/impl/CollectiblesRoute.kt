@@ -8,8 +8,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal sealed interface CollectiblesRoute : Route {
 
+    /** @property userWalletId `null` until the user chooses the wallet on the onboarding itself */
     @Serializable
-    data class Onboarding(val userWalletId: UserWalletId) : CollectiblesRoute
+    data class Onboarding(val userWalletId: UserWalletId?) : CollectiblesRoute
 
     @Serializable
     data object Stories : CollectiblesRoute

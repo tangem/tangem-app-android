@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.userwallet.UserWalletItemRow
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
@@ -30,7 +31,6 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.promobanners.impl.R
 import com.tangem.features.promobanners.impl.campaigns.v2.entity.PromoCampaignStatusUM
 
 @Composable

@@ -11,6 +11,7 @@ import com.tangem.common.extensions.ByteArrayKey
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.common.extensions.toMapKey
 import com.tangem.core.error.ext.tangemError
+import com.tangem.crypto.hdWallet.DerivationPath
 import com.tangem.crypto.hdWallet.bip32.ExtendedPublicKey
 import com.tangem.domain.card.common.tangempay.TangemPayUtilities
 import com.tangem.domain.models.wallet.UserWallet
@@ -36,64 +37,104 @@ internal class TangemPayHotSdkManager @Inject constructor(
 ) {
 
     suspend fun produceInitialData(hotWallet: UserWallet.Hot): Either<Throwable, TangemPayInitialData> =
-        withUnlockedHotWallet(hotWallet) { unlockHotWallet ->
-            val initialCredentials = authorize(
-                hotWallet = hotWallet,
+        withUnlockedHotWallet(hotWallet) { unlockHotWallet -> initialData(hotWallet, unlockHotWallet) }
+
+    suspend fun produceInitialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): Either<Throwable, TangemPayInitialData> = either {
+        catch(
+            block = { initialData(hotWallet, unlockHotWallet) },
+            catch = { raise(it) },
+        )
+    }
+
+    private suspend fun Raise<Throwable>.initialData(
+        hotWallet: UserWallet.Hot,
+        unlockHotWallet: UnlockHotWallet,
+    ): TangemPayInitialData {
+        val initialCredentials = authorize(
+            hotWallet = hotWallet,
+            unlockHotWallet = unlockHotWallet,
+            extendedPublicKey = getExtendedPublicKey(
                 unlockHotWallet = unlockHotWallet,
-                extendedPublicKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet),
-            )
-            val (seedKey, moneyAccountKey) = deriveMoneyAccountKey(unlockHotWallet = unlockHotWallet)
-
-            TangemPayInitialData(
-                initialCredentials = initialCredentials,
-                moneyAccountDerivedKeys = moneyAccountDerivedKeys(
-                    seedKey = seedKey,
-                    extendedPublicKey = moneyAccountKey,
-                ),
-            )
-        }
-
-    suspend fun produceMoneyAccountData(hotWallet: UserWallet.Hot): Either<Throwable, MoneyAccountActivationData> =
-        withUnlockedHotWallet(hotWallet) { unlockHotWallet ->
-            val (seedKey, extendedPublicKey) = deriveMoneyAccountKey(unlockHotWallet = unlockHotWallet)
-
-            val customerWalletKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet)
-            val initialCredentials = authorize(
-                hotWallet = hotWallet,
+                derivationPath = TangemPayUtilities.customDerivationPath,
+            ),
+        )
+        return TangemPayInitialData(
+            initialCredentials = initialCredentials,
+            moneyAccountDerivedKeys = deriveMoneyAccountKeys(
                 unlockHotWallet = unlockHotWallet,
-                extendedPublicKey = customerWalletKey,
-            )
+                derivationPaths = TangemPayUtilities.moneyAccountDerivationPaths,
+            ),
+        )
+    }
 
-            val address = TangemPayUtilities.generateAddressFromExtendedKey(extendedPublicKey)
-            val content = TangemPayUtilities.moneyAccountDepositAddressMessage(depositAddress = address)
-            val signature = getSignature(
-                unlockHotWallet = unlockHotWallet,
-                hash = TangemPayUtilities.hashPersonalMessage(content.toByteArray(Charsets.UTF_8)),
-                extendedPublicKey = customerWalletKey,
-            )
+    suspend fun produceMoneyAccountData(
+        hotWallet: UserWallet.Hot,
+        derivationPath: DerivationPath,
+    ): Either<Throwable, MoneyAccountActivationData> = withUnlockedHotWallet(hotWallet) { unlockHotWallet ->
+        val derivedKeys = deriveMoneyAccountKeys(
+            unlockHotWallet = unlockHotWallet,
+            derivationPaths = listOf(derivationPath),
+        )
+        val extendedPublicKey = derivedKeys.values.single().getValue(derivationPath)
 
-            MoneyAccountActivationData(
-                address = address,
-                signature = signature,
-                derivedKeys = moneyAccountDerivedKeys(seedKey = seedKey, extendedPublicKey = extendedPublicKey),
-                initialCredentials = initialCredentials,
-            )
-        }
+        val customerWalletKey = getExtendedPublicKey(
+            unlockHotWallet = unlockHotWallet,
+            derivationPath = TangemPayUtilities.customDerivationPath,
+        )
+        val initialCredentials = authorize(
+            hotWallet = hotWallet,
+            unlockHotWallet = unlockHotWallet,
+            extendedPublicKey = customerWalletKey,
+        )
+
+        val address = TangemPayUtilities.generateAddressFromExtendedKey(extendedPublicKey)
+        val content = TangemPayUtilities.moneyAccountDepositAddressMessage(depositAddress = address)
+        val signature = getSignature(
+            unlockHotWallet = unlockHotWallet,
+            hash = TangemPayUtilities.hashPersonalMessage(content.toByteArray(Charsets.UTF_8)),
+            extendedPublicKey = customerWalletKey,
+            derivationPath = TangemPayUtilities.customDerivationPath,
+        )
+
+        MoneyAccountActivationData(
+            address = address,
+            signature = signature,
+            derivedKeys = derivedKeys,
+            initialCredentials = initialCredentials,
+        )
+    }
 
     suspend fun getWithdrawalSignature(
         hotWallet: UserWallet.Hot,
         hash: String,
+    ): Either<Throwable, WithdrawalSignatureResult> = signHash(
+        hotWallet = hotWallet,
+        hash = hash,
+        derivationPath = TangemPayUtilities.customDerivationPath,
+    )
+
+    suspend fun signHash(
+        hotWallet: UserWallet.Hot,
+        hash: String,
+        derivationPath: DerivationPath,
     ): Either<Throwable, WithdrawalSignatureResult> = withUnlockedHotWallet(hotWallet) { unlockHotWallet ->
         val signature = getSignature(
             unlockHotWallet = unlockHotWallet,
             hash = hash.hexToBytes(),
-            extendedPublicKey = getExtendedPublicKey(unlockHotWallet = unlockHotWallet),
+            extendedPublicKey = getExtendedPublicKey(
+                unlockHotWallet = unlockHotWallet,
+                derivationPath = derivationPath,
+            ),
+            derivationPath = derivationPath,
         )
 
         WithdrawalSignatureResult.Success(signature)
     }.recover { error ->
         // Dismissing the password/access-code prompt is an expected outcome, not an error —
-        // mirrors the cold-wallet path in DefaultTangemSdkManager.getWithdrawalSignature
+        // mirrors the cold-wallet path in DefaultTangemSdkManager.signTangemPayHash
         if (error is TangemSdkError.UserCancelled) WithdrawalSignatureResult.Cancelled else raise(error)
     }
 
@@ -114,6 +155,7 @@ internal class TangemPayHotSdkManager @Inject constructor(
             unlockHotWallet = unlockHotWallet,
             hash = hash,
             extendedPublicKey = extendedPublicKey,
+            derivationPath = TangemPayUtilities.customDerivationPath,
         )
 
         val authTokens = tangemPayAuthRemoteDataSource.getTokenWithCustomerWallet(
@@ -128,52 +170,48 @@ internal class TangemPayHotSdkManager @Inject constructor(
         )
     }
 
-    private suspend fun Raise<Throwable>.deriveMoneyAccountKey(
+    private suspend fun Raise<Throwable>.deriveMoneyAccountKeys(
         unlockHotWallet: UnlockHotWallet,
-    ): Pair<ByteArrayKey, ExtendedPublicKey> {
+        derivationPaths: List<DerivationPath>,
+    ): Map<ByteArrayKey, ExtendedPublicKeysMap> {
         val response = tangemHotSdk.derivePublicKey(
             unlockHotWallet = unlockHotWallet,
             request = DeriveWalletRequest(
                 requests = listOf(
                     DeriveWalletRequest.Request(
                         curve = TangemPayUtilities.curve,
-                        paths = listOf(TangemPayUtilities.moneyAccountDerivationPath),
+                        paths = derivationPaths,
                     ),
                 ),
             ),
         )
         val curveResponse = response.responses.firstOrNull { it.curve == TangemPayUtilities.curve }
             ?: raise(TangemPayActivationError.MissingWallet.tangemError)
-        val extendedPublicKey = curveResponse.publicKeys[TangemPayUtilities.moneyAccountDerivationPath]
-            ?: raise(TangemPayActivationError.MissingWallet.tangemError)
+        val extendedPublicKeys = derivationPaths.associateWith { derivationPath ->
+            curveResponse.publicKeys[derivationPath] ?: raise(TangemPayActivationError.MissingWallet.tangemError)
+        }
 
-        return curveResponse.seedKey.publicKey.toMapKey() to extendedPublicKey
+        return mapOf(curveResponse.seedKey.publicKey.toMapKey() to ExtendedPublicKeysMap(extendedPublicKeys))
     }
 
-    private fun moneyAccountDerivedKeys(
-        seedKey: ByteArrayKey,
-        extendedPublicKey: ExtendedPublicKey,
-    ): Map<ByteArrayKey, ExtendedPublicKeysMap> {
-        return mapOf(
-            seedKey to ExtendedPublicKeysMap(mapOf(TangemPayUtilities.moneyAccountDerivationPath to extendedPublicKey)),
-        )
-    }
-
-    private suspend fun Raise<Throwable>.getExtendedPublicKey(unlockHotWallet: UnlockHotWallet): ExtendedPublicKey {
+    private suspend fun Raise<Throwable>.getExtendedPublicKey(
+        unlockHotWallet: UnlockHotWallet,
+        derivationPath: DerivationPath,
+    ): ExtendedPublicKey {
         val publicKeyResponse = tangemHotSdk.derivePublicKey(
             unlockHotWallet = unlockHotWallet,
             request = DeriveWalletRequest(
                 requests = listOf(
                     DeriveWalletRequest.Request(
                         curve = TangemPayUtilities.curve,
-                        paths = listOf(TangemPayUtilities.customDerivationPath),
+                        paths = listOf(derivationPath),
                     ),
                 ),
             ),
         )
         return publicKeyResponse.responses
             .firstOrNull { it.curve == TangemPayUtilities.curve }
-            ?.publicKeys[TangemPayUtilities.customDerivationPath]
+            ?.publicKeys[derivationPath]
             ?: raise(TangemPayActivationError.MissingWallet.tangemError)
     }
 
@@ -181,13 +219,14 @@ internal class TangemPayHotSdkManager @Inject constructor(
         unlockHotWallet: UnlockHotWallet,
         hash: ByteArray,
         extendedPublicKey: ExtendedPublicKey,
+        derivationPath: DerivationPath,
     ): String {
         val signedHashes = tangemHotSdk.signHashes(
             unlockHotWallet = unlockHotWallet,
             dataToSign = listOf(
                 DataToSign(
                     curve = TangemPayUtilities.curve,
-                    derivationPath = TangemPayUtilities.customDerivationPath,
+                    derivationPath = derivationPath,
                     hashes = listOf(hash),
                 ),
             ),

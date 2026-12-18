@@ -7,6 +7,7 @@ import androidx.compose.ui.text.withStyle
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.notifications.MessageBannerUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.notifications.CurrencyNotificationConfig
 import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -17,7 +18,6 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.tokendetails.impl.R
 
 @Immutable
 internal sealed interface ExchangeStatusNotification {

@@ -31,6 +31,7 @@ import com.tangem.domain.news.model.NewsListConfig
 import com.tangem.features.feed.model.news.list.NewsListModel
 import com.tangem.features.feed.ui.news.list.NewsListContent
 import kotlinx.serialization.Serializable
+import com.tangem.core.res.R as CoreResR
 
 internal class DefaultNewsListComponent(
     appComponentContext: AppComponentContext,
@@ -45,7 +46,7 @@ internal class DefaultNewsListComponent(
         val state by newsListModel.state.collectAsStateWithLifecycle()
         TangemTopBar(
             modifier = Modifier.background(background.copy(alpha = .95f)),
-            title = resourceReference(R.string.common_news),
+            title = resourceReference(CoreResR.string.common_news),
             type = TangemTopBarType.Default,
             startContent = {
                 Icon(

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
@@ -19,17 +21,23 @@ import com.tangem.features.collectibles.impl.common.ui.CollectiblesBottomSheetPr
 
 @Composable
 internal fun CollectiblesLowInventorySheet(
+    isTurboEnabled: Boolean,
     onEnableTurboModeClick: () -> Unit,
     onExplorePacksClick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     CollectiblesBottomSheet(onDismiss = onDismiss) {
-        LowInventoryContent(onEnableTurboModeClick = onEnableTurboModeClick, onExplorePacksClick = onExplorePacksClick)
+        LowInventoryContent(
+            isTurboEnabled = isTurboEnabled,
+            onEnableTurboModeClick = onEnableTurboModeClick,
+            onExplorePacksClick = onExplorePacksClick,
+        )
     }
 }
 
 @Composable
 private fun LowInventoryContent(
+    isTurboEnabled: Boolean,
     onEnableTurboModeClick: () -> Unit,
     onExplorePacksClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -38,15 +46,23 @@ private fun LowInventoryContent(
         variant = TangemModalStatus.Variant.Error,
         icon = Icons.ic_error_28,
         title = resourceReference(R.string.collectibles_low_inventory_title),
-        description = resourceReference(R.string.collectibles_low_inventory_subtitle),
+        description = resourceReference(
+            if (isTurboEnabled) {
+                R.string.collectibles_low_inventory_turbo_mode_subtitle
+            } else {
+                R.string.collectibles_low_inventory_subtitle
+            },
+        ),
         modifier = modifier,
     ) {
-        TangemButton(
-            variant = TangemButton.Variant.Secondary,
-            size = TangemButton.Size.X12,
-            text = resourceReference(R.string.collectibles_low_inventory_enable_turbo_mode),
-            onClick = onEnableTurboModeClick,
-        )
+        if (!isTurboEnabled) {
+            TangemButton(
+                variant = TangemButton.Variant.Secondary,
+                size = TangemButton.Size.X12,
+                text = resourceReference(R.string.collectibles_low_inventory_enable_turbo_mode),
+                onClick = onEnableTurboModeClick,
+            )
+        }
         CollectiblesBottomSheetPrimaryButton(
             text = resourceReference(R.string.collectibles_low_inventory_explore_packs),
             onClick = onExplorePacksClick,
@@ -57,12 +73,19 @@ private fun LowInventoryContent(
 @Preview(widthDp = 360, showBackground = true)
 @Preview(widthDp = 360, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun CollectiblesLowInventorySheet_Preview() {
+private fun CollectiblesLowInventorySheet_Preview(
+    @PreviewParameter(TurboEnabledProvider::class) isTurboEnabled: Boolean,
+) {
     TangemThemePreviewRedesign {
         LowInventoryContent(
+            isTurboEnabled = isTurboEnabled,
             onEnableTurboModeClick = {},
             onExplorePacksClick = {},
             modifier = Modifier.background(TangemTheme.colors3.bg.primary),
         )
     }
+}
+
+private class TurboEnabledProvider : PreviewParameterProvider<Boolean> {
+    override val values = sequenceOf(false, true)
 }

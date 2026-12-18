@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.styledStringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
@@ -90,7 +91,12 @@ internal class VaultHowItWorksTest {
                         description = withLock(withdrawal = takeItBack(72), lock = "1h"),
                     ),
                 ),
-                footnote = resourceReference(R.string.earn_vault_how_it_works_curated_by, wrappedList("Curator")),
+                footnote = resourceReference(
+                    id = R.string.earn_vault_how_it_works_curated_by,
+                    formatArgs = wrappedList(
+                        styledStringReference(value = "Curator", spanStyleReference = VaultTexts.curatorNameStyle),
+                    ),
+                ),
                 learnMore = TangemBlogUrlBuilder.Post.EthEnhancedYield,
             ),
         )

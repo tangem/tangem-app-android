@@ -1,15 +1,16 @@
 package com.tangem.tests.main
 
 import com.tangem.common.BaseTestCase
+import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.extractText
 import com.tangem.common.extensions.parseNumericBalance
-import com.tangem.common.extensions.pullToRefresh
-import com.tangem.common.extensions.tapBackButton
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.scenarios.openTokenDetailsFromTokenList
 import com.tangem.scenarios.openMainScreen
+import com.tangem.scenarios.pullToRefreshMainScreen
+import com.tangem.scenarios.pullToRefreshTokenDetails
 import com.tangem.scenarios.synchronizeAddresses
-import com.tangem.screens.onMainScreen
+import com.tangem.scenarios.waitForWalletUpdateDebounce
 import com.tangem.screens.onOutdatedDataBanner
 import com.tangem.screens.onTokenDetailsScreen
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -47,16 +48,12 @@ class BalanceCachingTest : BaseTestCase() {
             step("Set WireMock scenario: '$bitcoinBalanceScenario' to state: '$bitcoinBalanceState'") {
                 setWireMockScenarioState(bitcoinBalanceScenario, bitcoinBalanceState)
             }
+            step("Wait until the wallet can be updated again") { waitForWalletUpdateDebounce() }
             step("Pull to refresh to trigger a failing balance update over cached data") {
-                pullToRefresh()
+                pullToRefreshMainScreen()
             }
-            step("Assert 'Balances may be outdated' notification is displayed") {
-                flakySafely {
-                    onOutdatedDataBanner {
-                        title.assertIsDisplayed()
-                        message.assertIsDisplayed()
-                    }
-                }
+            step("Assert outdated balances notification is displayed") {
+                flakySafely { onOutdatedDataBanner { message.assertIsDisplayed() } }
             }
         }
     }
@@ -69,7 +66,7 @@ class BalanceCachingTest : BaseTestCase() {
         val bitcoinBalanceState = "BalanceError"
         val providersScenario = "networks_providers"
         val bitcoinMockOnlyState = "BitcoinMockOnly"
-        val bitcoinBalanceDefaultState = "Started"
+        val bitcoinBalanceUpdatedState = "Balance"
         val tokenWithOutdatedBalance = "Bitcoin"
 
         // Bitcoin has five providers: a failing mock alone just makes the SDK fall through to the real ones.
@@ -88,8 +85,9 @@ class BalanceCachingTest : BaseTestCase() {
             step("Set WireMock scenario: '$bitcoinBalanceScenario' to state: '$bitcoinBalanceState'") {
                 setWireMockScenarioState(bitcoinBalanceScenario, bitcoinBalanceState)
             }
+            step("Wait until the wallet can be updated again") { waitForWalletUpdateDebounce() }
             step("Pull to refresh to trigger a failing balance update over cached data") {
-                pullToRefresh()
+                pullToRefreshMainScreen()
             }
             step("Click on '$tokenWithOutdatedBalance' token with outdated balance") {
                 openTokenDetailsFromTokenList(tokenWithOutdatedBalance)
@@ -102,17 +100,26 @@ class BalanceCachingTest : BaseTestCase() {
                     }
                 }
             }
-            step("Return to the 'Main screen'") {
-                tapBackButton()
-                onMainScreen { screenContainer.assertIsDisplayed() }
+            var outdatedFiatBalance = ""
+            step("Read the outdated '$tokenWithOutdatedBalance' balance on 'Token details' screen") {
+                onTokenDetailsScreen { outdatedFiatBalance = fiatBalance.extractText() }
             }
-            step("Set WireMock scenario: '$bitcoinBalanceScenario' to state: '$bitcoinBalanceDefaultState'") {
-                setWireMockScenarioState(bitcoinBalanceScenario, bitcoinBalanceDefaultState)
+            step("Set WireMock scenario: '$bitcoinBalanceScenario' to state: '$bitcoinBalanceUpdatedState'") {
+                setWireMockScenarioState(bitcoinBalanceScenario, bitcoinBalanceUpdatedState)
             }
-            step("Pull to refresh to trigger a balance update") {
-                pullToRefresh()
+            step("Wait until the wallet can be updated again") { waitForWalletUpdateDebounce() }
+            step("Pull to refresh 'Token details' screen until the balance is updated") {
+                flakySafely(WAIT_UNTIL_TIMEOUT_LONG, intervalMs = 2_000) {
+                    pullToRefreshTokenDetails()
+                    onTokenDetailsScreen {
+                        val current = fiatBalance.extractText()
+                        if (current == outdatedFiatBalance) {
+                            throw AssertionError("Balance is still '$current' — the refresh has not landed yet")
+                        }
+                    }
+                }
             }
-            step("Assert 'Balances may be outdated' banner is NOT displayed on 'Main' screen") {
+            step("Assert 'Balances may be outdated' banner is not displayed on 'Token details' screen") {
                 flakySafely {
                     onOutdatedDataBanner {
                         title.assertDoesNotExist()

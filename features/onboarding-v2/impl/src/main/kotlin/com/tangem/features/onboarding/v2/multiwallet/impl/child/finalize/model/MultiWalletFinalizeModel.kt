@@ -16,7 +16,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.card.BackupValidator
-import com.tangem.domain.card.common.TapWorkarounds.isTestCard
+import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
@@ -41,11 +41,11 @@ import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
 import com.tangem.domain.wallets.usecase.UpdateWalletUseCase
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
-import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
+import com.tangem.features.onboarding.v2.multiwallet.impl.child.accessCodeSource
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.MultiWalletFinalizeComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.ui.state.MultiWalletFinalizeUM
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBackupReporter
@@ -55,9 +55,13 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiW
 import com.tangem.features.onboarding.v2.util.ResetCardsComponent
 import com.tangem.operations.backup.BackupService
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
+import com.tangem.sdk.R
 import com.tangem.sdk.api.AccessCodePasswordSaver
+import com.tangem.sdk.api.AccessCodeSaveResult
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.analytics.AccessCodeAnalyticsEvent.SavePasswordRequested
+import com.tangem.sdk.api.experiments.SimpleRestoreExperiments
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -99,7 +103,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
     private val deleteSocialBackupAfterUpgradeUseCase: DeleteSocialBackupAfterUpgradeUseCase,
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase,
     private val accessCodePasswordSaver: AccessCodePasswordSaver,
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
+    private val simpleRestoreExperiments: SimpleRestoreExperiments,
 ) : Model() {
 
     private val params = paramsContainer.require<MultiWalletChildParams>()
@@ -207,6 +211,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
         backupService.proceedBackup(iconScanRes = iconScanRes) { result ->
             when (result) {
                 is CompletionResult.Success -> {
+                    analyticsEventHandler.send(OnboardingEvent.Backup.AccessCodeSet(params.accessCodeSource))
                     reportFinalizedCard(role = WalletCardBackup.Role.PRIMARY, card = CardDTO(result.data))
 
                     modelScope.launch {
@@ -242,7 +247,8 @@ internal class MultiWalletFinalizeModel @Inject constructor(
         val iconScanRes = if (isRing) R.drawable.img_hand_scan_ring else null
         if (isRing) hasRing = true
 
-        val primaryCard = multiWalletState.value.currentScanResponse.card
+        val primaryScanResponse = multiWalletState.value.currentScanResponse
+        val primaryCard = primaryScanResponse.card
         // Derivation via defaultDerivations is needed only for V8+ cards (publicKey is null before
         // backup, so keys can't be derived at wallet creation); for older firmware the default keys
         // are already derived in CreateProductWalletTask
@@ -252,7 +258,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
             derivationsHelper.getDefaultDerivationsWithCurves(
                 derivationStyleProvider = primaryCard.derivationStyleProvider,
                 cardId = primaryCard.cardId,
-                isTestCard = primaryCard.isTestCard,
+                isTestCard = primaryScanResponse.cardTypesResolver.isTestCard(),
                 curves = backupService.primaryCreatedCurves,
             )
         } else {
@@ -434,13 +440,19 @@ internal class MultiWalletFinalizeModel @Inject constructor(
 
     // after an app restart mid-finalize the code is no longer in memory, so nothing is offered
     private suspend fun offerToSaveAccessCode(primaryCard: CardDTO) {
-        if (!onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled) return
+        if (!simpleRestoreExperiments.isAccessCodeScreensEnabled) return
         val accessCode = multiWalletState.value.accessCode?.accessCode ?: return
-        accessCodePasswordSaver.offerToSave(
+        val offerResult = accessCodePasswordSaver.offerToSave(
             cardId = primaryCard.cardId,
             isRing = isRing(primaryCard.batchId),
             accessCode = accessCode,
         )
+        val saveResult = when (offerResult) {
+            AccessCodeSaveResult.Saved -> SavePasswordRequested.SaveResult.Saved
+            AccessCodeSaveResult.Dismissed -> SavePasswordRequested.SaveResult.Dismissed
+            AccessCodeSaveResult.NotShown -> return
+        }
+        analyticsEventHandler.send(SavePasswordRequested(SavePasswordRequested.Trigger.Create, saveResult))
     }
 
     private suspend fun deleteSocialBackupAfterUpgrade(walletId: UserWalletId) {

@@ -10,6 +10,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.components.bottomsheets.message.icon
 import com.tangem.core.ui.components.bottomsheets.message.infoBlock
@@ -36,7 +37,6 @@ import com.tangem.features.hotwallet.HotWalletFeatureEntry.WalletHardwareBackup
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
-import com.tangem.features.hotwallet.impl.R
 import com.tangem.features.hotwallet.wallethardwarebackup.entity.WalletHardwareBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 @ModelScoped
@@ -106,7 +107,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
     }
 
     private fun saveSeedPhraseBeforeUpgradeBS(
-        cloudBackupState: AnalyticsParam.CloudBackupState?,
+        cloudBackupState: WalletSettingsAnalyticEvents.CloudBackupState?,
         isSocialBackedUp: Boolean,
     ) = run {
         analyticsEventHandler.send(
@@ -120,7 +121,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
         )
         bottomSheetMessage {
             infoBlock {
-                icon(R.drawable.ic_backup_repeat_24) {
+                icon(CoreUiR.drawable.ic_backup_repeat_24) {
                     type = MessageBottomSheetUM.Icon.Type.Accent
                     backgroundType = MessageBottomSheetUM.Icon.BackgroundType.SameAsTint
                 }
@@ -195,7 +196,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
         }
     }
 
-    private suspend fun resolveCloudBackupState(): AnalyticsParam.CloudBackupState? {
+    private suspend fun resolveCloudBackupState(): WalletSettingsAnalyticEvents.CloudBackupState? {
         if (!hotWalletFeatureToggles.isGoogleDriveBackupEnabled) return null
 
         return getCloudBackupStatusUseCase(params.userWalletId.stringValue).toAnalyticsState()

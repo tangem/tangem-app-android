@@ -8,6 +8,8 @@ internal data class MultiWalletAccessCodeUM(
     val accessCodeSecond: TextFieldValue = TextFieldValue(""),
     val hasCodesNotMatchError: Boolean = false,
     val hasAtLeast4CharError: Boolean = false,
+    val hasEdgeSpacesWarning: Boolean = false,
+    val isPasteAllowed: Boolean = true,
     val onAccessCodeFirstChange: (TextFieldValue) -> Unit = {},
     val onAccessCodeSecondChange: (TextFieldValue) -> Unit = {},
     val onContinue: () -> Unit = {},

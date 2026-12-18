@@ -5,4 +5,5 @@ enum class CollectiblesEntrySource {
     Shtorka,
     MainScreen,
     Deeplink,
+    AllServices,
 }

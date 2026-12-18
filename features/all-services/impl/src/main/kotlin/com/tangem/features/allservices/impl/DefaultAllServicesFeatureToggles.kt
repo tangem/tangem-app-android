@@ -11,7 +11,7 @@ import kotlinx.coroutines.async
 
 /**
  * TWI-1720: the test is split by device, and All Services is shown for every wallet on the device as soon as any of
- * them is in treatment, hence [ABTestTarget.AnyWallet]. The toggle stays a kill switch in front of the test.
+ * them is in treatment, hence [ABTestTarget.AnyWallet].
  */
 internal class DefaultAllServicesFeatureToggles(
     private val featureTogglesManager: FeatureTogglesManager,
@@ -32,14 +32,14 @@ internal class DefaultAllServicesFeatureToggles(
         isTreatment = variant == TREATMENT_VALUE
     }
 
-    private val isToggleEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1720_ALL_SERVICES_ENABLED)
-
     override val isAllServicesEnabled: Boolean
-        get() = isToggleEnabled && isTreatment
+        get() = isTreatment
+
+    override val isPhaseTwoEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_2020_ALL_SERVICES_PHASE_TWO_ENABLED)
 
     override suspend fun fetchAllServicesVariant() {
-        if (isToggleEnabled) variantFetch.await()
+        variantFetch.await()
     }
 
     private companion object {

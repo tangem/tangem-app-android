@@ -7,9 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.features.managetokens.component.OnboardingManageTokensComponent
-import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import com.tangem.features.managetokens.model.OnboardingManageTokensModel
-import com.tangem.features.managetokens.ui.OnboardingManageTokensContent
 import com.tangem.features.managetokens.ui.OnboardingManageTokensContentDs
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -20,11 +18,9 @@ internal class DefaultOnboardingManageTokensComponent @AssistedInject constructo
     @Assisted context: AppComponentContext,
     @Assisted params: OnboardingManageTokensComponent.Params,
     @Assisted onDone: () -> Unit,
-    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : OnboardingManageTokensComponent, AppComponentContext by context {
 
     private val model: OnboardingManageTokensModel = getOrCreateModel(params)
-    private val isRedesignEnabled = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     init {
         componentScope.launch {
@@ -36,11 +32,7 @@ internal class DefaultOnboardingManageTokensComponent @AssistedInject constructo
     override fun Content(modifier: Modifier) {
         val state by model.state.collectAsStateWithLifecycle()
 
-        if (isRedesignEnabled) {
-            OnboardingManageTokensContentDs(modifier = modifier, state = state)
-        } else {
-            OnboardingManageTokensContent(modifier = modifier, state = state)
-        }
+        OnboardingManageTokensContentDs(modifier = modifier, state = state)
     }
 
     @AssistedFactory

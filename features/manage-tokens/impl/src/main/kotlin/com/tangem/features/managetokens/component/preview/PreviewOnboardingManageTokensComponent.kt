@@ -3,6 +3,7 @@ package com.tangem.features.managetokens.component.preview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
 import com.tangem.core.ui.extensions.resourceReference
@@ -12,10 +13,10 @@ import com.tangem.features.managetokens.component.OnboardingManageTokensComponen
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
 import com.tangem.features.managetokens.entity.item.CurrencyNetworkUM
 import com.tangem.features.managetokens.entity.managetokens.OnboardingManageTokensUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.ui.OnboardingManageTokensContent
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.core.res.R as CoreResR
 
 internal class PreviewOnboardingManageTokensComponent(
     private val isLoading: Boolean = false,
@@ -28,7 +29,7 @@ internal class PreviewOnboardingManageTokensComponent(
         loadMore = { false },
         onBack = {},
         search = SearchBarUM(
-            placeholderText = resourceReference(R.string.manage_tokens_search_placeholder),
+            placeholderText = resourceReference(CoreResR.string.manage_tokens_search_placeholder),
             query = "",
             onQueryChange = {},
             isActive = false,

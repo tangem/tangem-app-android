@@ -2,13 +2,9 @@ package com.tangem.features.send.send.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_FROM
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACCOUNT_DERIVATION_TO
 import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ENS_ADDRESS
 import com.tangem.core.analytics.models.AnalyticsParam.Key.FEE_TOKEN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.FEE_TYPE
-import com.tangem.core.analytics.models.AnalyticsParam.Key.NONCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.ui.extensions.capitalize
@@ -52,8 +48,8 @@ internal sealed class SendAnalyticEvents(
             put(ENS_ADDRESS, ensAddress)
             put(FEE_TOKEN, feeToken)
             put(AnalyticsParam.FEE_ASSET_TYPE, feeAssetType.value)
-            put(AnalyticsParam.ACCOUNT_TYPE_FROM, fromAccountType.value)
-            toAccountType?.let { put(AnalyticsParam.ACCOUNT_TYPE_TO, it.value) }
+            put(ACCOUNT_TYPE_FROM, fromAccountType.value)
+            toAccountType?.let { put(ACCOUNT_TYPE_TO, it.value) }
             jointComposition?.let { composition ->
                 put(AnalyticsParam.MEMBERS_COUNT, composition.membersCount.toString())
                 put(AnalyticsParam.THRESHOLD, composition.threshold.toString())
@@ -87,3 +83,10 @@ internal sealed class SendAnalyticEvents(
         ),
     )
 }
+
+private const val NONCE = "Nonce"
+private const val ENS_ADDRESS = "ENS Address"
+private const val ACCOUNT_TYPE_FROM = "Account Type (from)"
+private const val ACCOUNT_TYPE_TO = "Account Type (to)"
+private const val ACCOUNT_DERIVATION_FROM = "Account Derivation (from)"
+private const val ACCOUNT_DERIVATION_TO = "Account Derivation (to)"

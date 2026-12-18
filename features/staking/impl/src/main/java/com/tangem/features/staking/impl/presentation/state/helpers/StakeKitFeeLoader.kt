@@ -13,10 +13,12 @@ import com.tangem.domain.staking.model.PendingAction
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.staking.EstimateGasUseCase
 import com.tangem.domain.staking.model.StakeKitIntegration
+import com.tangem.domain.staking.model.StakingApproval
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.model.stakekit.transaction.ActionParams
 import com.tangem.domain.staking.model.stakekit.transaction.StakingGasEstimate
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.CreateApprovalTransactionUseCase
 import com.tangem.domain.transaction.usecase.GetFeeUseCase
@@ -44,6 +46,7 @@ internal class StakeKitFeeLoader @AssistedInject constructor(
     private val estimateGasUseCase: EstimateGasUseCase,
     private val isFeeApproximateUseCase: IsFeeApproximateUseCase,
     private val createApprovalTransactionUseCase: CreateApprovalTransactionUseCase,
+    private val stakingFeatureToggles: StakingFeatureToggles,
     @Assisted private val cryptoCurrencyStatusProvider: Provider<CryptoCurrencyStatus>,
     @Assisted private val userWallet: UserWallet,
     @Assisted private val integration: StakeKitIntegration,
@@ -243,7 +246,7 @@ internal class StakeKitFeeLoader @AssistedInject constructor(
             userWalletId = userWallet.walletId,
             amount = amount,
             contractAddress = tokenCurrency.contractAddress,
-            spenderAddress = validatorAddress,
+            spenderAddress = approvalSpenderAddress(validatorAddress),
         ).getOrElse {
             return onApprovalFeeError(GetFeeError.DataError(it))
         }
@@ -256,6 +259,12 @@ internal class StakeKitFeeLoader @AssistedInject constructor(
             ifRight = onApprovalFee,
             ifLeft = onApprovalFeeError,
         )
+    }
+
+    // The approval actually signed grants the integration's staking contract, not the validator
+    private fun approvalSpenderAddress(validatorAddress: String): String {
+        if (!stakingFeatureToggles.isTransactionValidationV2Enabled) return validatorAddress
+        return (integration.integrationId.approval as? StakingApproval.Needed)?.spenderAddress ?: validatorAddress
     }
 
     private suspend fun estimateGasRetry(

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.onboarding.OnboardingHeadline
 import com.tangem.common.ui.onboarding.OnboardingHero
 import com.tangem.core.media.VideoSurfaceState
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.ProvideHaze
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -43,6 +43,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_document_20
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.core.ui.R as CoreUiR
 
 private const val HERO_TINT_START_Y = 380f
 private const val HERO_TINT_END_Y = 532f
@@ -163,10 +164,10 @@ private fun UnifiedOnboardingContent(scrollState: ScrollState, contentPadding: P
             ),
     ) {
         OnboardingHero(
-            imageResId = R.drawable.ill_tangem_pay_onboarding_bg,
+            imageResId = CoreUiR.drawable.ill_tangem_pay_onboarding_bg,
             tintStartY = HERO_TINT_START_Y,
             tintEndY = HERO_TINT_END_Y,
-            foregroundImageResId = R.drawable.img_hot_wallet_onboarding,
+            foregroundImageResId = CoreUiR.drawable.img_hot_wallet_onboarding,
         ) {
             UnifiedOnboardingBody()
         }

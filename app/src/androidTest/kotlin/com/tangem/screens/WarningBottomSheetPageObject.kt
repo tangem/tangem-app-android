@@ -5,7 +5,7 @@ import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
-import com.tangem.core.ui.R
+import com.tangem.core.ui.test.ModalStatusTestTags
 import com.tangem.core.ui.test.WarningBottomSheetTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -16,40 +16,46 @@ class WarningBottomSheetPageObject(private val semanticsProvider: SemanticsNodeI
     ComposeScreen<WarningBottomSheetPageObject>(semanticsProvider = semanticsProvider) {
 
     val icon: KNode = child {
-        hasTestTag(WarningBottomSheetTestTags.ICON)
+        addSemanticsMatcher(
+            withTestTag(WarningBottomSheetTestTags.ICON) or withTestTag(ModalStatusTestTags.ICON),
+        )
         useUnmergedTree = true
     }
 
     fun title(title: String): KNode = child {
-        hasTestTag(WarningBottomSheetTestTags.TITLE)
-        hasText(title)
+        addSemanticsMatcher(
+            (withTestTag(WarningBottomSheetTestTags.TITLE) or withTestTag(ModalStatusTestTags.TITLE)) and
+                withText(title),
+        )
         useUnmergedTree = true
     }
 
     fun message(message: String): KNode = child {
-        hasTestTag(WarningBottomSheetTestTags.MESSAGE)
-        hasText(message)
+        addSemanticsMatcher(
+            (withTestTag(WarningBottomSheetTestTags.MESSAGE) or withTestTag(ModalStatusTestTags.DESCRIPTION)) and
+                withText(message),
+        )
         useUnmergedTree = true
     }
 
     val okGotItButton: KNode = child {
         hasTestTag(WarningBottomSheetTestTags.BUTTON_SECONDARY)
-        hasText(getResourceString(R.string.warning_button_ok))
+        hasText(getResourceString(CoreResR.string.warning_button_ok))
     }
 
     val gotItButton: KNode = child {
         hasTestTag(WarningBottomSheetTestTags.BUTTON_PRIMARY)
-        hasText(getResourceString(R.string.common_got_it))
+        hasText(getResourceString(CoreResR.string.common_got_it))
     }
 
     val cancelButton: KNode = child {
         hasTestTag(WarningBottomSheetTestTags.BUTTON_PRIMARY)
-        hasText(getResourceString(R.string.common_cancel))
+        hasText(getResourceString(CoreResR.string.common_cancel))
     }
 
     val connectAnywayButton: KNode = child {
         hasTestTag(WarningBottomSheetTestTags.BUTTON_SECONDARY)
-        hasText(getResourceString(R.string.wc_alert_connect_anyway))
+        hasText(getResourceString(CoreResR.string.wc_alert_connect_anyway))
     }
 
     val forgetWalletButton: KNode = child {

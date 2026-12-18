@@ -7,6 +7,8 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.core.res.R
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -77,7 +79,6 @@ import com.tangem.feature.swap.models.TransactionCardType
 import com.tangem.feature.swap.models.UiActions
 import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.feature.swap.models.PredictionTopUpLimits
-import com.tangem.feature.swap.presentation.R
 import com.tangem.feature.swap.router.SwapRoute
 import com.tangem.feature.swap.ui.transfer.SwapTransferNotificationsFactory
 import com.tangem.feature.swap.ui.transfer.SwapTransferStateBuilder
@@ -109,6 +110,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
@@ -459,17 +461,20 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
     @ParameterizedTest
     @MethodSource("provideProviderFilters")
-    fun `GIVEN an account flow and a pair source WHEN providers are filtered THEN only the allowed types are kept`(
+    fun `GIVEN an account flow and a pair source WHEN providers are filtered THEN only the allowed ones are kept`(
         filter: ProviderFilter,
     ) = runTest {
         // Arrange
         val model = createModel(accountFlow = filter.accountFlow)
-        val cexProvider = swapProvider(id = "cex-1", type = ExchangeProviderType.CEX)
-        val dexProvider = swapProvider(id = "dex-1", type = ExchangeProviderType.DEX)
         val pair = SwapPairLeast(
             from = LeastTokenInfo(contractAddress = "0xfrom", network = "ethereum"),
             to = LeastTokenInfo(contractAddress = "0xto", network = "ethereum"),
-            providers = listOf(cexProvider, dexProvider),
+            providers = listOf(
+                swapProvider(id = CEX_ID, type = ExchangeProviderType.CEX),
+                swapProvider(id = DEX_ID, type = ExchangeProviderType.DEX),
+                swapProvider(id = DEX_BRIDGE_ID, type = ExchangeProviderType.DEX_BRIDGE),
+                swapProvider(id = NOT_RELAYED_DEX_ID, type = ExchangeProviderType.DEX_BRIDGE),
+            ),
         )
         val from = swapCurrencyStatus(account = filter.createSourceAccount(userWalletId))
         val to = swapCurrencyStatus()
@@ -486,7 +491,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         )
 
         // Assert
-        assertThat(result.single().providers.map(SwapProvider::type)).containsExactlyElementsIn(filter.expectedTypes)
+        assertThat(result.single().providers.map(SwapProvider::providerId))
+            .containsExactlyElementsIn(filter.expectedProviderIds)
         model.onDestroy()
     }
 
@@ -1034,33 +1040,88 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             model.onDestroy()
         }
 
+    @ParameterizedTest
+    @EnumSource(MoneyAccountCurrency::class)
+    fun `GIVEN a money top-up WHEN the state is built THEN the receive card shows the money account icon`(
+        currency: MoneyAccountCurrency,
+    ) = runTest {
+        // Arrange
+        val (_, destination) = stubResolvedAccountPair(toAccount = Account.Money(userWalletId, currency))
+
+        // Act
+        val model = createModel(accountFlow = AccountFlow.MoneyTopUp)
+        advanceUntilIdle()
+
+        // Assert
+        val receiveCard = model.uiState.receiveCardData as SwapCardState.SwapCardData
+        assertThat(receiveCard.currencyIconState).isEqualTo(CurrencyIconState.MoneyAccount(currency))
+        assertThat(receiveCard.isSelectionLocked).isTrue()
+        assertThat(receiveCard.fiatSymbolOverride).isNull()
+        assertThat(receiveCard.tokenSymbol).isEqualTo(stringReference(destination.currency.symbol))
+        model.onDestroy()
+    }
+
     @Test
-    fun `GIVEN a money withdraw WHEN the state is built THEN the account is a locked source titled Withdraw`() =
+    fun `GIVEN a money top-up WHEN the destination is not a money account THEN the receive card keeps its token icon`() =
         runTest {
             // Arrange
-            stubResolvedAccountPair(
-                fromAccount = Account.Money(userWalletId),
-                toAccount = Account.Personal.createMainAccount(userWalletId),
-            )
+            stubResolvedAccountPair(toAccount = Account.Personal.createMainAccount(userWalletId))
 
             // Act
-            val model = createModel(accountFlow = AccountFlow.MoneyWithdraw)
+            val model = createModel(accountFlow = AccountFlow.MoneyTopUp)
             advanceUntilIdle()
 
             // Assert
-            val sendCard = model.uiState.sendCardData as SwapCardState.SwapCardData
-            assertThat(sendCard.isSelectionLocked).isTrue()
-            assertThat(sendCard.type.accountTitleUM).isEqualTo(
-                AccountTitleUM.Account(
-                    prefixText = resourceReference(R.string.swapping_from_account_title),
-                    name = resourceReference(R.string.money_account_main_name),
-                    icon = AccountIconUM.Money,
-                ),
-            )
-            assertThat(model.uiState.titleId).isEqualTo(R.string.tangempay_card_details_withdraw)
-            assertThat(model.uiState.changeCardsButtonState).isEqualTo(ChangeCardsButtonState.HIDDEN)
+            val receiveCard = model.uiState.receiveCardData as SwapCardState.SwapCardData
+            assertThat(receiveCard.currencyIconState).isNotInstanceOf(CurrencyIconState.MoneyAccount::class.java)
+            assertThat(receiveCard.isSelectionLocked).isTrue()
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN a money top-up WHEN the destination is unresolved THEN the empty receive card is still locked`() =
+        runTest {
+            // Arrange
+            stubUnresolvedDestination()
+
+            // Act
+            val model = createModel(accountFlow = AccountFlow.MoneyTopUp)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat((model.uiState.receiveCardData as SwapCardState.Empty).isSelectionLocked).isTrue()
+            model.onDestroy()
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideMoneyWithdrawTitles")
+    fun `GIVEN a money withdraw WHEN the state is built THEN the account is a locked source titled Withdraw`(
+        title: MoneyWithdrawTitle,
+    ) = runTest {
+        // Arrange
+        stubResolvedAccountPair(
+            fromAccount = Account.Money(userWalletId, title.currency),
+            toAccount = Account.Personal.createMainAccount(userWalletId),
+        )
+
+        // Act
+        val model = createModel(accountFlow = AccountFlow.MoneyWithdraw(title.currency))
+        advanceUntilIdle()
+
+        // Assert
+        val sendCard = model.uiState.sendCardData as SwapCardState.SwapCardData
+        assertThat(sendCard.isSelectionLocked).isTrue()
+        assertThat(sendCard.type.accountTitleUM).isEqualTo(
+            AccountTitleUM.Account(
+                prefixText = resourceReference(R.string.swapping_from_account_title),
+                name = resourceReference(title.nameId),
+                icon = AccountIconUM.Money(title.currency),
+            ),
+        )
+        assertThat(model.uiState.titleId).isEqualTo(R.string.tangempay_card_details_withdraw)
+        assertThat(model.uiState.changeCardsButtonState).isEqualTo(ChangeCardsButtonState.HIDDEN)
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN a money withdraw WHEN the tokens resolve THEN the fee is paid in the account token`() = runTest {
@@ -1071,7 +1132,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         )
 
         // Act
-        val model = createModel(accountFlow = AccountFlow.MoneyWithdraw)
+        val model = createModel(accountFlow = USD_MONEY_WITHDRAW)
         advanceUntilIdle()
 
         // Assert
@@ -1093,7 +1154,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         stubTransferState()
         stubTransferStateBuilderPassthrough()
         coEvery { swapTransferInteractor.loadFee(any(), any(), any()) } returns mockk<TransactionFee>().right()
-        val model = createModel(accountFlow = AccountFlow.MoneyWithdraw, dispatchers = deferredDispatchers())
+        val model = createModel(accountFlow = USD_MONEY_WITHDRAW, dispatchers = deferredDispatchers())
         advanceUntilIdle()
         model.enterAmount("5")
         advanceUntilIdle()
@@ -1111,7 +1172,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
     fun `GIVEN a money withdraw WHEN the transfer is sent THEN the account and its history are read again`() = runTest {
         // Arrange
         val model = createTopUpTransferModel(
-            accountFlow = AccountFlow.MoneyWithdraw,
+            accountFlow = USD_MONEY_WITHDRAW,
             toAccount = Account.Personal.createMainAccount(userWalletId),
             fromAccount = Account.Money(userWalletId),
         )
@@ -2526,6 +2587,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         onProviderClick = {},
     )
 
+    data class MoneyWithdrawTitle(val currency: MoneyAccountCurrency, val nameId: Int)
+
     class AccountTopUp(
         val accountFlow: AccountFlow,
         val nameId: Int,
@@ -3000,16 +3063,27 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
     }
 
     class ProviderFilter(
-        val accountFlow: AccountFlow,
+        val accountFlow: AccountFlow?,
         val source: String,
         val createSourceAccount: (UserWalletId) -> Account,
-        val expectedTypes: List<ExchangeProviderType>,
+        val expectedProviderIds: List<String>,
         val isPairSourceMatched: Boolean = true,
     ) {
         override fun toString(): String = "$accountFlow from $source"
     }
 
     private companion object {
+        const val CEX_ID = "changelly"
+        const val DEX_ID = "1inch"
+        const val DEX_BRIDGE_ID = "li-fi"
+        const val NOT_RELAYED_DEX_ID = "swapkit"
+
+        val ALL_PROVIDER_IDS = listOf(CEX_ID, DEX_ID, DEX_BRIDGE_ID, NOT_RELAYED_DEX_ID)
+        val RELAYED_PROVIDER_IDS = listOf(CEX_ID, DEX_ID, DEX_BRIDGE_ID)
+
+        val USD_MONEY_WITHDRAW = AccountFlow.MoneyWithdraw(MoneyAccountCurrency.USD)
+        val EUR_MONEY_WITHDRAW = AccountFlow.MoneyWithdraw(MoneyAccountCurrency.EUR)
+
         @JvmStatic
         fun provideTransferFeeTypes() = listOf(
             AnalyticsParam.FeeType.Normal,
@@ -3018,7 +3092,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         )
 
         @JvmStatic
-        fun provideWithdrawFlows() = listOf(AccountFlow.Withdraw, AccountFlow.MoneyWithdraw)
+        fun provideWithdrawFlows() = listOf(AccountFlow.Withdraw, USD_MONEY_WITHDRAW)
 
         @JvmStatic
         fun provideWithdrawalRefusals() = listOf(
@@ -3046,33 +3120,76 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
                 accountFlow = AccountFlow.Withdraw,
                 source = "portfolio",
                 createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX),
+                expectedProviderIds = listOf(CEX_ID),
             ),
             ProviderFilter(
                 accountFlow = AccountFlow.TopUp,
                 source = "portfolio",
                 createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX, ExchangeProviderType.DEX),
+                expectedProviderIds = ALL_PROVIDER_IDS,
             ),
             ProviderFilter(
                 accountFlow = AccountFlow.MoneyTopUp,
                 source = "portfolio",
                 createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX, ExchangeProviderType.DEX),
+                expectedProviderIds = ALL_PROVIDER_IDS,
             ),
             ProviderFilter(
-                accountFlow = AccountFlow.MoneyWithdraw,
-                source = "money account",
-                createSourceAccount = { userWalletId -> Account.Money(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX),
+                accountFlow = USD_MONEY_WITHDRAW,
+                source = "USD account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.USD) },
+                expectedProviderIds = listOf(CEX_ID),
             ),
             ProviderFilter(
-                accountFlow = AccountFlow.MoneyWithdraw,
-                source = "money account the pair does not match",
-                createSourceAccount = { userWalletId -> Account.Money(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX),
+                accountFlow = USD_MONEY_WITHDRAW,
+                source = "USD account the pair does not match",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.USD) },
+                expectedProviderIds = listOf(CEX_ID),
                 isPairSourceMatched = false,
             ),
+            ProviderFilter(
+                accountFlow = EUR_MONEY_WITHDRAW,
+                source = "EUR account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
+                expectedProviderIds = RELAYED_PROVIDER_IDS,
+            ),
+            ProviderFilter(
+                accountFlow = EUR_MONEY_WITHDRAW,
+                source = "EUR account the pair does not match",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
+                expectedProviderIds = RELAYED_PROVIDER_IDS,
+                isPairSourceMatched = false,
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "USD account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.USD) },
+                expectedProviderIds = listOf(CEX_ID),
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "EUR account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
+                expectedProviderIds = RELAYED_PROVIDER_IDS,
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "Payment account",
+                createSourceAccount = { userWalletId -> Account.Payment(userWalletId) },
+                expectedProviderIds = listOf(CEX_ID),
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "portfolio",
+                createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
+                expectedProviderIds = ALL_PROVIDER_IDS,
+            ),
+        )
+
+        @JvmStatic
+        fun provideMoneyWithdrawTitles() = listOf(
+            MoneyWithdrawTitle(currency = MoneyAccountCurrency.USD, nameId = R.string.money_account_main_name),
+            MoneyWithdrawTitle(currency = MoneyAccountCurrency.EUR, nameId = R.string.money_account_eur_main_name),
         )
 
         @JvmStatic
@@ -3096,10 +3213,18 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             AccountTopUp(
                 accountFlow = AccountFlow.MoneyTopUp,
                 nameId = R.string.money_account_main_name,
-                icon = AccountIconUM.Money,
+                icon = AccountIconUM.Money(MoneyAccountCurrency.USD),
                 collectiblesReads = 0,
                 moneyReads = 1,
                 createAccount = { userWalletId -> Account.Money(userWalletId) },
+            ),
+            AccountTopUp(
+                accountFlow = AccountFlow.MoneyTopUp,
+                nameId = R.string.money_account_eur_main_name,
+                icon = AccountIconUM.Money(MoneyAccountCurrency.EUR),
+                collectiblesReads = 0,
+                moneyReads = 1,
+                createAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
             ),
         )
 

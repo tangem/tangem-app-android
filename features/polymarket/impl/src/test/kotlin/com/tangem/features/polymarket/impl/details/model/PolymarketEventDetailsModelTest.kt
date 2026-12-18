@@ -1,5 +1,9 @@
 package com.tangem.features.polymarket.impl.details.model
 
+import com.tangem.core.res.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
+import com.tangem.domain.polymarket.model.PolymarketHeldPositions
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -18,11 +22,23 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
+import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbabilityChart
+import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.positions.model.createHeldShares
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketHistoryToken
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.domain.polymarket.model.PolymarketPricePoint
+import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
-import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
@@ -42,7 +58,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.onCompletion
+import java.math.BigDecimal
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -65,6 +85,14 @@ internal class PolymarketEventDetailsModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val heldPositions = MutableStateFlow(PolymarketHeldPositions())
+    private val observeHeldPositions: ObservePolymarketHeldPositionsUseCase = mockk {
+        every { this@mockk(any(), any()) } returns heldPositions
+    }
+    private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
+        every { this@mockk(any()) } returns emptyFlow()
+    }
+    private var quickOrders: FakeSlotHost<PolymarketQuickOrderConfig>? = null
 
     private var model: PolymarketEventDetailsModel? = null
 
@@ -340,10 +368,174 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     marketId = "market-1",
                     assetId = "asset-1",
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createEvent()),
                 ),
                 onComplete = any(),
             )
         }
+    }
+
+    @Test
+    fun `GIVEN a live event WHEN outcome clicked THEN the quick order opens`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true)
+        advanceUntilIdle()
+
+        // Act
+        model.market().outcomes.single().onClick()
+
+        // Assert
+        assertThat(quickOrders?.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = UserWalletId("011"),
+                    eventId = "event-1",
+                    marketId = "market-1",
+                    assetId = "asset-1",
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
+                ),
+                eventTitle = "Market question",
+                windowEndMillis = null,
+            ),
+        )
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+    }
+
+    @Test
+    fun `GIVEN a held live outcome WHEN cashed out THEN the quick sale opens`() = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+        val content = model.uiState.value as PolymarketEventDetailsUM.Content
+
+        // Act
+        content.onCashOutClick(content.activeMarkets.single().bets.single())
+
+        // Assert
+        assertThat(quickOrders?.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Sell(
+                    userWalletId = UserWalletId("011"),
+                    positionId = LIVE_POSITION,
+                    marketId = "market-1",
+                    orderOrigin = PredictionsAnalytics.Origin.eventDetails(PredictionsAnalytics.Category.None),
+                    analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
+                ),
+                eventTitle = "Market question",
+                windowEndMillis = null,
+            ),
+        )
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+        model.onPause()
+    }
+
+    @Test
+    fun `GIVEN a held live bet whose sale is confirming WHEN cashed out THEN nothing opens`() = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+        val model = createModel(testScope = this, sportsEnabled = true)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+        val content = model.uiState.value as PolymarketEventDetailsUM.Content
+        val shownBet = content.activeMarkets.single().bets.single()
+        heldPositions.value = heldPositions.value.copy(pendingIds = setOf(LIVE_POSITION))
+        runCurrent()
+
+        // Act
+        content.onCashOutClick(shownBet)
+
+        // Assert
+        assertThat(quickOrders?.configuration).isNull()
+        verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a live event with a held bet WHEN a refresh ends it THEN bets clear and outcome opens order screen`() =
+        runTest {
+            // Arrange
+            holdLiveOutcome()
+            coEvery { getEventUseCase(any(), eventId = "event-1") } returnsMany listOf(
+                createLiveEvent().right(),
+                createLiveEvent().copy(isLive = false).right(),
+            )
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            runCurrent()
+            assertThat(model.market().bets).isNotEmpty()
+
+            // Act
+            advanceTimeBy(POLL_INTERVAL_MILLIS)
+            runCurrent()
+            model.market().outcomes.single().onClick()
+
+            // Assert
+            assertThat(model.market().bets).isEmpty()
+            assertThat(quickOrders?.configuration).isNull()
+            verify(exactly = 1) {
+                router.push(
+                    route = PolymarketRoute.PlacePrediction(
+                        userWalletId = UserWalletId("011"),
+                        eventId = "event-1",
+                        marketId = "market-1",
+                        assetId = "asset-1",
+                        analyticsEvent = PredictionsAnalytics.EventProperties.from(createLiveEvent()),
+                    ),
+                    onComplete = any(),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN a held outcome of a live event WHEN resumed THEN it is marked AND its bet is shown`() =
+        runTest {
+            // Arrange
+            holdLiveOutcome()
+            coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().right()
+            val model = createModel(testScope = this, sportsEnabled = true)
+            advanceUntilIdle()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.market().outcomes.single().hasPrediction).isTrue()
+            assertThat(model.market().bets.map { it.assetId to it.isCashOutEnabled }).containsExactly("asset-1" to true)
+            model.onPause()
+        }
+
+    @ParameterizedTest
+    @CsvSource("false, true", "true, false")
+    fun `GIVEN sports off or not live WHEN resumed THEN no positions AND the order screen opens`(
+        sportsEnabled: Boolean,
+        isLive: Boolean,
+    ) = runTest {
+        // Arrange
+        holdLiveOutcome()
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createLiveEvent().copy(isLive = isLive).right()
+        val model = createModel(testScope = this, sportsEnabled = sportsEnabled)
+        advanceUntilIdle()
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.market().outcomes.single().onClick()
+
+        // Assert
+        verify(exactly = 0) { observeHeldPositions(any(), any()) }
+        assertThat(model.market().bets).isEmpty()
+        assertThat(quickOrders?.configuration).isNull()
+        verify { router.push(route = any<PolymarketRoute.PlacePrediction>(), onComplete = any()) }
+        model.onPause()
     }
 
     @Test
@@ -751,11 +943,14 @@ internal class PolymarketEventDetailsModelTest {
     @Test
     fun `GIVEN event details opened WHEN resumed and retried THEN EventScreenOpened is sent once`() = runTest {
         // Arrange
-        val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.POLITICS)
+        val origin = PredictionsAnalytics.Origin.discovery(
+            PredictionsAnalytics.Category.from(PolymarketCategoryIcon.POLITICS),
+        )
+        val eventProps = PredictionsAnalytics.EventProperties(id = "event-1", slug = "event-slug", type = "politics")
         coEvery { getEventUseCase(any(), any()) } returns createEvent().right()
 
         // Act
-        val model = createModel(this, analyticsCategory = category)
+        val model = createModel(this, analyticsOrigin = origin, analyticsEvent = eventProps)
         model.onResume()
         runCurrent()
         model.onPause()
@@ -764,7 +959,9 @@ internal class PolymarketEventDetailsModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(PredictionsAnalyticsEvent.EventScreenOpened(category = category))
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.EventScreenOpened(origin = origin, event = eventProps),
+            )
         }
         model.onDestroy()
     }
@@ -787,12 +984,13 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN event details with category WHEN outcome clicked THEN place prediction receives EventDetails origin`() =
+    fun `GIVEN event details with category WHEN outcome clicked THEN place prediction receives EventDetails origin and event properties`() =
         runTest {
             // Arrange
             val category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO)
-            coEvery { getEventUseCase(any(), any()) } returns createEvent().right()
-            val model = createModel(this, analyticsCategory = category)
+            val loaded = createEvent()
+            coEvery { getEventUseCase(any(), any()) } returns loaded.right()
+            val model = createModel(this, analyticsOrigin = PredictionsAnalytics.Origin.discovery(category))
             model.onResume()
             runCurrent()
             val content = model.uiState.value as PolymarketEventDetailsUM.Content
@@ -808,7 +1006,8 @@ internal class PolymarketEventDetailsModelTest {
                         eventId = "event-1",
                         marketId = "market-1",
                         assetId = "asset-1",
-                        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(category),
+                        orderOrigin = PredictionsAnalytics.Origin.eventDetails(category),
+                        analyticsEvent = PredictionsAnalytics.EventProperties.from(loaded),
                     ),
                     any(),
                 )
@@ -816,17 +1015,446 @@ internal class PolymarketEventDetailsModelTest {
             model.onDestroy()
         }
 
+    @Test
+    fun `GIVEN live event with sports enabled WHEN quotes arrive THEN outcome price updates and stale falls back to REST`() =
+        runTest {
+            // Arrange
+            val quotesFlow = MutableStateFlow<Map<String, PolymarketLiveQuote>>(emptyMap())
+            every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+            coEvery { getEventUseCase(any(), any()) } returns createLiveEvent(restPrice = BigDecimal("0.50")).right()
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            quotesFlow.value = mapOf(
+                "asset-1" to PolymarketLiveQuote(
+                    assetId = "asset-1",
+                    bestBid = BigDecimal("0.60"),
+                    bestAsk = BigDecimal("0.64"),
+                    lastTradePrice = null,
+                    updatedAtMillis = 1L,
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            )
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+            val livePrice = model.market().outcomes.single().price
+
+            quotesFlow.value = mapOf(
+                "asset-1" to PolymarketLiveQuote(
+                    assetId = "asset-1",
+                    bestBid = BigDecimal("0.60"),
+                    bestAsk = BigDecimal("0.64"),
+                    lastTradePrice = null,
+                    updatedAtMillis = 1L,
+                    status = PolymarketLiveQuote.Status.STALE,
+                ),
+            )
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+
+            // Assert
+            assertThat(livePrice).isEqualTo(stringReference("64¢"))
+            assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("50¢"))
+            verify(exactly = 1) { observeQuotes(setOf("asset-1")) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN live event WHEN paused and resumed THEN unsubscribes on pause and restores quotes on resume`() =
+        runTest {
+            // Arrange
+            var cancelledCount = 0
+            val quotesFlow = MutableStateFlow(
+                mapOf(
+                    "asset-1" to PolymarketLiveQuote(
+                        assetId = "asset-1",
+                        bestBid = BigDecimal("0.70"),
+                        bestAsk = BigDecimal("0.72"),
+                        lastTradePrice = null,
+                        updatedAtMillis = 1L,
+                        status = PolymarketLiveQuote.Status.LIVE,
+                    ),
+                ),
+            )
+            every { observeQuotes(setOf("asset-1")) } returns quotesFlow.onCompletion { cancelledCount++ }
+            coEvery { getEventUseCase(any(), any()) } returns createLiveEvent(restPrice = BigDecimal("0.50")).right()
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+            assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("72¢"))
+
+            // Act
+            model.onPause()
+            runCurrent()
+            val pausedPrice = model.market().outcomes.single().price
+            model.onResume()
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+
+            // Assert
+            assertThat(cancelledCount).isEqualTo(1)
+            assertThat(pausedPrice).isEqualTo(stringReference("50¢"))
+            assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("72¢"))
+            verify(exactly = 2) { observeQuotes(setOf("asset-1")) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN live event WHEN REST poll keeps same tradable assets THEN quotes subscription is not restarted`() =
+        runTest {
+            // Arrange
+            val quotesFlow = MutableStateFlow<Map<String, PolymarketLiveQuote>>(emptyMap())
+            every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+            coEvery { getEventUseCase(any(), any()) } returns createLiveEvent(restPrice = BigDecimal("0.50")).right()
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(POLL_INTERVAL_MILLIS)
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) { observeQuotes(setOf("asset-1")) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN live event WHEN REST refresh marks it ended THEN quotes stop and REST price is shown`() = runTest {
+        // Arrange
+        var isCancelled = false
+        val quotesFlow = MutableStateFlow(
+            mapOf(
+                "asset-1" to PolymarketLiveQuote(
+                    assetId = "asset-1",
+                    bestBid = BigDecimal("0.80"),
+                    bestAsk = BigDecimal("0.83"),
+                    lastTradePrice = null,
+                    updatedAtMillis = 1L,
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            ),
+        )
+        every { observeQuotes(setOf("asset-1")) } returns quotesFlow.onCompletion { isCancelled = true }
+        coEvery { getEventUseCase(any(), any()) } returnsMany listOf(
+            createLiveEvent(restPrice = BigDecimal("0.50")).right(),
+            createLiveEvent(restPrice = BigDecimal("0.50")).copy(isEnded = true).right(),
+        )
+        val model = createModel(testScope = this, sportsEnabled = true)
+        model.onResume()
+        advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+        runCurrent()
+        assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("83¢"))
+
+        // Act
+        advanceTimeBy(POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        // Assert
+        assertThat(isCancelled).isTrue()
+        assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("50¢"))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live soccer match redirected to own screen WHEN loaded THEN quotes are not observed`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().copy(isLive = true).right()
+        val model = createModel(testScope = this, sportsEnabled = true, soccerMatchEnabled = true)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event WHEN paused before load finishes THEN quotes are not observed`() = runTest {
+        // Arrange
+        val deferred = CompletableDeferred<PolymarketEvent>()
+        coEvery { getEventUseCase(any(), any()) } coAnswers { deferred.await().right() }
+        val model = createModel(testScope = this, sportsEnabled = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.onPause()
+        deferred.complete(createLiveEvent(restPrice = BigDecimal("0.50")))
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event WHEN REST refresh closes one market THEN quotes switch to remaining tradable assets`() =
+        runTest {
+            // Arrange
+            val market1 = createPolymarketMarket(
+                id = "m1",
+                eventId = "event-1",
+                outcomes = listOf(createPolymarketOutcome(assetId = "a1", probability = BigDecimal("0.40"))),
+            )
+            val market2 = createPolymarketMarket(
+                id = "m2",
+                eventId = "event-1",
+                outcomes = listOf(createPolymarketOutcome(assetId = "a2", probability = BigDecimal("0.60"))),
+            )
+            val twoMarkets = createPolymarketEvent(isLive = true, markets = listOf(market1, market2))
+            val oneClosed = twoMarkets.copy(markets = listOf(market1, market2.copy(status = PolymarketStatus.CLOSED)))
+            val reducedQuotes = MutableStateFlow(
+                mapOf(
+                    "a1" to PolymarketLiveQuote(
+                        assetId = "a1",
+                        bestBid = BigDecimal("0.45"),
+                        bestAsk = BigDecimal("0.47"),
+                        lastTradePrice = null,
+                        updatedAtMillis = 2L,
+                        status = PolymarketLiveQuote.Status.LIVE,
+                    ),
+                ),
+            )
+            every { observeQuotes(setOf("a1", "a2")) } returns MutableStateFlow(emptyMap())
+            every { observeQuotes(setOf("a1")) } returns reducedQuotes
+            coEvery { getEventUseCase(any(), any()) } returnsMany listOf(twoMarkets.right(), oneClosed.right())
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(POLL_INTERVAL_MILLIS)
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) { observeQuotes(setOf("a1", "a2")) }
+            verify(exactly = 1) { observeQuotes(setOf("a1")) }
+            assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("47¢"))
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN live crypto window event with crypto toggle off WHEN resumed THEN quotes are not observed`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createCryptoEvent(index = 0).copy(isLive = true).right()
+        val model = createModel(testScope = this, sportsEnabled = true, cryptoUpDownEnabled = false)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @CsvSource("false, true", "true, false")
+    fun `GIVEN non live event or sports disabled WHEN resumed THEN quotes are not observed`(
+        isLive: Boolean,
+        isSportsEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createEvent().copy(isLive = isLive).right()
+        val model = createModel(testScope = this, sportsEnabled = isSportsEnabled)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event with chart WHEN WS quote arrives THEN button uses bestAsk and chart tail uses midpoint`() =
+        runTest {
+            // Arrange
+            val now = 1_790_000_000_000L
+            advanceTimeBy(now)
+            val history = listOf(
+                PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+                PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+            )
+            coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+                secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+            }
+            val quotesFlow = MutableStateFlow<Map<String, PolymarketLiveQuote>>(emptyMap())
+            every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+            coEvery { getEventUseCase(any(), any()) } returns createLiveEvent(restPrice = BigDecimal("0.50")).right()
+            val model = createModel(testScope = this, sportsEnabled = true)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(5_000L)
+            quotesFlow.value = mapOf(
+                "asset-1" to PolymarketLiveQuote(
+                    assetId = "asset-1",
+                    bestBid = BigDecimal("0.60"),
+                    bestAsk = BigDecimal("0.64"),
+                    lastTradePrice = BigDecimal("0.90"),
+                    updatedAtMillis = now + 5_000L,
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            )
+            advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+            runCurrent()
+
+            // Assert
+            val chart = model.chartState.value?.chart as PolymarketProbabilityChart.State.Content
+            assertThat(model.market().outcomes.single().price).isEqualTo(stringReference("64¢"))
+            assertThat(chart.series.single().points.last())
+                .isEqualTo(PolymarketProbabilityChart.Point(now + 5_000L, 0.62))
+            coVerify(exactly = 1) { getEventUseCase(any(), any()) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN live event with sports disabled WHEN loaded THEN chart uses REST without observing quotes`() = runTest {
+        // Arrange
+        val now = 1_790_000_000_000L
+        advanceTimeBy(now)
+        val history = listOf(
+            PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+            PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+        )
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+            secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+        }
+        coEvery { getEventUseCase(any(), any()) } returnsMany listOf(
+            createLiveEvent(restPrice = BigDecimal("0.50")).right(),
+            createLiveEvent(restPrice = BigDecimal("0.58")).right(),
+        )
+        val model = createModel(testScope = this, sportsEnabled = false)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        advanceTimeBy(POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        // Assert
+        val chart = model.chartState.value?.chart as PolymarketProbabilityChart.State.Content
+        assertThat(chart.series.single().points.last())
+            .isEqualTo(PolymarketProbabilityChart.Point(now + POLL_INTERVAL_MILLIS, 0.58))
+        verify(exactly = 0) { observeQuotes(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event with chart WHEN paused THEN WS quotes do not advance chart until resumed`() = runTest {
+        // Arrange
+        val now = 1_790_000_000_000L
+        advanceTimeBy(now)
+        val history = listOf(
+            PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+            PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+        )
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+            secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+        }
+        val quotesFlow = MutableStateFlow<Map<String, PolymarketLiveQuote>>(emptyMap())
+        every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+        coEvery { getEventUseCase(any(), any()) } returns createLiveEvent(restPrice = BigDecimal("0.50")).right()
+        val model = createModel(testScope = this, sportsEnabled = true)
+        model.onResume()
+        runCurrent()
+        val beforePause = (model.chartState.value?.chart as PolymarketProbabilityChart.State.Content)
+            .series.single().points
+
+        // Act
+        model.onPause()
+        advanceTimeBy(5_000L)
+        quotesFlow.value = mapOf(
+            "asset-1" to PolymarketLiveQuote(
+                assetId = "asset-1",
+                bestBid = BigDecimal("0.70"),
+                bestAsk = BigDecimal("0.74"),
+                lastTradePrice = null,
+                updatedAtMillis = now + 5_000L,
+                status = PolymarketLiveQuote.Status.LIVE,
+            ),
+        )
+        advanceTimeBy(QUOTE_SAMPLE_MILLIS)
+        runCurrent()
+
+        // Assert
+        val whilePaused = (model.chartState.value?.chart as PolymarketProbabilityChart.State.Content)
+            .series.single().points
+        assertThat(whilePaused).isEqualTo(beforePause)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN live event with chart WHEN REST refresh marks it ended THEN chart stops streaming live tail`() = runTest {
+        // Arrange
+        val now = 1_790_000_000_000L
+        advanceTimeBy(now)
+        val history = listOf(
+            PolymarketPricePoint(now - 120_000L, BigDecimal("0.40")),
+            PolymarketPricePoint(now - 60_000L, BigDecimal("0.50")),
+        )
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } coAnswers {
+            secondArg<Set<PolymarketHistoryToken>>().associateWith { history.right() }
+        }
+        val quotesFlow = MutableStateFlow(
+            mapOf(
+                "asset-1" to PolymarketLiveQuote(
+                    assetId = "asset-1",
+                    bestBid = BigDecimal("0.60"),
+                    bestAsk = BigDecimal("0.64"),
+                    lastTradePrice = null,
+                    updatedAtMillis = now + 1_000L,
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            ),
+        )
+        every { observeQuotes(setOf("asset-1")) } returns quotesFlow
+        coEvery { getEventUseCase(any(), any()) } returnsMany listOf(
+            createLiveEvent(restPrice = BigDecimal("0.50")).right(),
+            createLiveEvent(restPrice = BigDecimal("0.50")).copy(isEnded = true).right(),
+        )
+        val model = createModel(testScope = this, sportsEnabled = true)
+        model.onResume()
+        advanceTimeBy(1_000L + QUOTE_SAMPLE_MILLIS)
+        runCurrent()
+        val beforeEnd = (model.chartState.value?.chart as PolymarketProbabilityChart.State.Content)
+            .series.single().points
+
+        // Act
+        advanceTimeBy(POLL_INTERVAL_MILLIS)
+        runCurrent()
+
+        // Assert
+        val endedChart = model.chartState.value?.chart as PolymarketProbabilityChart.State.Content
+        assertThat(model.chartState.value?.content?.isLive).isFalse()
+        assertThat(endedChart.latestMarker).isEqualTo(PolymarketProbabilityChart.LatestMarker.Still)
+        assertThat(endedChart.series.single().points).isEqualTo(beforeEnd)
+        model.onDestroy()
+    }
+
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         categoryLabel: String? = null,
-        analyticsCategory: PredictionsAnalytics.Category = PredictionsAnalytics.Category.None,
+        analyticsOrigin: PredictionsAnalytics.Origin = PredictionsAnalytics.Origin.Other,
+        analyticsEvent: PredictionsAnalytics.EventProperties = PredictionsAnalytics.EventProperties(id = "event-1"),
         isAnalyticsOpenedReported: Boolean = false,
         phaseTwoEnabled: Boolean = false,
         soccerMatchEnabled: Boolean = phaseTwoEnabled,
         americanFootballMatchEnabled: Boolean = false,
         kind: PolymarketEventKind? = null,
         cryptoUpDownEnabled: Boolean = false,
+        sportsEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
             paramsContainer = MutableParamsContainer(
@@ -834,7 +1462,8 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     userWalletId = UserWalletId("011"),
                     categoryLabel = categoryLabel,
-                    analyticsCategory = analyticsCategory,
+                    analyticsOrigin = analyticsOrigin,
+                    analyticsEvent = analyticsEvent,
                     isAnalyticsOpenedReported = isAnalyticsOpenedReported,
                     kind = kind,
                 ),
@@ -851,20 +1480,48 @@ internal class PolymarketEventDetailsModelTest {
                 every { isPolymarketSoccerMatchEnabled } returns soccerMatchEnabled
                 every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatchEnabled
                 every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
+                every { isPolymarketSportsEnabled } returns sportsEnabled
             },
             getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },
             analyticsEventHandler = analyticsEventHandler,
-        ).also { model = it }
+            observeHeldPositions = observeHeldPositions,
+            observeQuotes = observeQuotes,
+        ).also {
+            model = it
+            quickOrders = FakeSlotHost(it.quickOrderNavigation)
+        }
     }
 
     private fun createEvent(title: String = "Event title"): PolymarketEvent = createPolymarketEvent(title = title)
+
+    private fun createLiveEvent(restPrice: BigDecimal? = null): PolymarketEvent = createPolymarketEvent(
+        isLive = true,
+        markets = listOf(
+            createPolymarketMarket(
+                eventId = "event-1",
+                conditionId = "condition",
+                outcomes = listOf(createPolymarketOutcome(assetId = "asset-1", probability = restPrice)),
+            ),
+        ),
+    )
+
+    private fun holdLiveOutcome() {
+        heldPositions.value = PolymarketHeldPositions(
+            shares = mapOf(LIVE_POSITION to createHeldShares(LIVE_POSITION)),
+        )
+    }
+
+    private fun PolymarketEventDetailsModel.market() =
+        (uiState.value as PolymarketEventDetailsUM.Content).activeMarkets.single()
 
     private fun createSoccerMatch(): PolymarketEvent =
         createEvent().copy(eventType = "soccer", teams = createSoccerMatchTeams())
 
     private companion object {
+        val LIVE_POSITION = PolymarketPositionId(conditionId = "condition", assetId = "asset-1")
         const val POLL_INTERVAL_MILLIS = 10_000L
         const val RETRY_DELAY_MILLIS = 2_000L
+        const val QUOTE_SAMPLE_MILLIS = 300L
     }
 }

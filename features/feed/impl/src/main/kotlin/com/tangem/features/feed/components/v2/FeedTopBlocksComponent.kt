@@ -8,13 +8,17 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
+import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.ds2.shtorka.ShtorkaExpansion
 import com.tangem.feature.walletsettings.component.AddAccountTypeComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.components.v2.blocks.*
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
+import com.tangem.features.feed.components.v2.blocks.analytics.FeedProductCardsByBlockKey
+import com.tangem.features.feed.components.v2.blocks.analytics.shownProductCards
+import com.tangem.features.feed.components.v2.blocks.order.FeedTopBlocksSessionModel
+import com.tangem.features.feed.components.v2.blocks.order.leadingProductCardOnceSeen
 import com.tangem.features.feed.ui.v2.FeedTopBlocksContent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -23,10 +27,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.take
 
 /**
  * "Part 1" of the Shtorka 2.0 feed: the horizontally scrollable row of top blocks.
@@ -35,7 +41,9 @@ import kotlinx.coroutines.flow.stateIn
  * component of its own that decides when it is shown and what it draws (see [FeedBlock]), so a new
  * card touches only its own files and the list below.
  *
- * Order is the declaration order of [blocks] — a host decision, like `FeedTabsOrder` for the tabs.
+ * Order is the declaration order of [blocks] — a host decision, like `FeedTabsOrder` for the tabs — except for the
+ * product cards (Pay, Earn, Predict, Packs, Referral), which follow it shifted to start after the card the previous
+ * session led with (see [FeedTopBlocksSessionModel]).
  */
 @Stable
 internal class FeedTopBlocksComponent(
@@ -47,8 +55,16 @@ internal class FeedTopBlocksComponent(
     private val onUse: () -> Unit,
 ) : ComposableContentComponent, AppComponentContext by context {
 
+    private val sessionModel: FeedTopBlocksSessionModel = getOrCreateModel()
+
     private val blocksOnScreen = MutableStateFlow<Set<String>>(emptySet())
     private val isRowSettled = MutableStateFlow(false)
+    private val isAutoScrollHintAllowed = combine(
+        blocksAnalytics.shtorkaExpansion,
+        isRowSettled,
+    ) { expansion, isSettled ->
+        expansion != ShtorkaExpansion.PILL && isSettled
+    }.stateIn(scope = componentScope, started = SharingStarted.Eagerly, initialValue = false)
 
     private val blocks: List<FeedBlock> = listOf(
         ForYouBlockComponent(
@@ -80,25 +96,48 @@ internal class FeedTopBlocksComponent(
             shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
             isOnScreen = blocksOnScreen.map { keys -> PredictionsBlockComponent.KEY in keys },
             isRowSettled = isRowSettled,
+            blocksAnalytics = blocksAnalytics,
+        ),
+        CollectiblesBlockComponent(
+            context = child(key = CollectiblesBlockComponent.KEY),
+            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
+            shtorkaExpansion = blocksAnalytics.shtorkaExpansion,
+            isOnScreen = blocksOnScreen.map { keys -> CollectiblesBlockComponent.KEY in keys },
+            isRowSettled = isRowSettled,
+            blocksAnalytics = blocksAnalytics,
         ),
         ReferralBlockComponent(
             context = child(key = ReferralBlockComponent.KEY),
             portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
             blocksAnalytics = blocksAnalytics,
         ),
-        CollectiblesBlockComponent(
-            context = child(key = CollectiblesBlockComponent.KEY),
-            portfolioSelectorComponentFactory = portfolioSelectorComponentFactory,
-        ),
     )
 
+    // Held back until the session order is known, so the row never reshuffles under the user
     private val visibleBlocks: StateFlow<ImmutableList<FeedBlock>> = combine(
-        flows = blocks.map { it.isVisible },
-    ) { visibility ->
-        blocks.filterIndexed { index, _ -> visibility[index] }.toImmutableList()
+        flow = combine(flows = blocks.map { it.isVisible }) { visibility ->
+            blocks.filterIndexed { index, _ -> visibility[index] }
+        },
+        flow2 = sessionModel.productCardKeys.filterNotNull(),
+    ) { visible, productCardKeys ->
+        val (productCards, others) = visible.partition { it.key in FeedProductCardsByBlockKey }
+        (others + productCards.sortedBy { productCardKeys.indexOf(it.key) }).toImmutableList()
     }.stateIn(scope = componentScope, started = SharingStarted.Eagerly, initialValue = persistentListOf())
 
     init {
+        // The leader counts once the user actually sees product cards, not when the row is merely assembled
+        combine(blocksOnScreen, blocksAnalytics.shtorkaExpansion, visibleBlocks) { onScreen, expansion, visible ->
+            leadingProductCardOnceSeen(
+                visibleBlockKeys = visible.map { it.key },
+                blockKeysOnScreen = onScreen,
+                expansion = expansion,
+            )
+        }
+            .filterNotNull()
+            .take(1)
+            .onEach(sessionModel::onFirstProductCardShown)
+            .launchIn(componentScope)
+
         combine(blocksOnScreen, blocksAnalytics.shtorkaExpansion, ::shownProductCards)
             .onEach { productCards -> productCards.forEach(blocksAnalytics::onProductCardShown) }
             .launchIn(componentScope)
@@ -108,19 +147,16 @@ internal class FeedTopBlocksComponent(
         isRowSettled.value = isSettled
     }
 
-    private fun shownProductCards(keysOnScreen: Set<String>, expansion: ShtorkaExpansion): List<ProductCard> {
-        if (expansion == ShtorkaExpansion.PILL) return emptyList()
-
-        return blocks.filter { it.key in keysOnScreen }.mapNotNull { it.productCard }
-    }
-
     @Composable
     override fun Content(modifier: Modifier) {
         val visible by visibleBlocks.collectAsStateWithLifecycle()
+        val isHintAllowed by isAutoScrollHintAllowed.collectAsStateWithLifecycle()
 
         FeedTopBlocksContent(
             blocks = visible,
             onBlocksOnScreenChange = { keys -> blocksOnScreen.value = keys },
+            isAutoScrollHintAllowed = isHintAllowed,
+            useAutoScrollHint = sessionModel::useAutoScrollHint,
             onUse = onUse,
             modifier = modifier,
         )

@@ -77,7 +77,7 @@ internal fun TangemWalletIconContent(
     val colors = WalletIconColors(
         neutral = TangemTheme.colors3.icon.accent.neutral,
         border = TangemTheme.colors3.border.tertiary,
-        letter = TangemTheme.colors3.icon.staticDark,
+        letter = TangemTheme.colors3.icon.staticDark.primary,
     )
 
     if (state is TangemWalletIcon.UiState.MobileWallet) {

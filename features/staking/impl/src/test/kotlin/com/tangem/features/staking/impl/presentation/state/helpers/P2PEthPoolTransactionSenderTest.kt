@@ -3,9 +3,11 @@ package com.tangem.features.staking.impl.presentation.state.helpers
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.domain.staking.model.NetworkType
+import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.CheckStakingTransactionUseCase
 import com.tangem.domain.staking.StakingTransactionVerdict
 import com.tangem.domain.staking.model.ethpool.P2PEthPoolBroadcastResult
@@ -13,6 +15,7 @@ import com.tangem.domain.staking.model.ethpool.P2PEthPoolNetwork
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.repositories.P2PEthPoolRepository
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.usecase.PrepareForSendUseCase
 import com.tangem.domain.txhistory.models.TxStatusError
@@ -32,6 +35,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 internal class P2PEthPoolTransactionSenderTest {
@@ -43,6 +48,7 @@ internal class P2PEthPoolTransactionSenderTest {
     private val getExplorerTransactionUrlUseCase: GetExplorerTransactionUrlUseCase = mockk()
     private val repository: P2PEthPoolRepository = mockk()
     private val checkStakingTransactionUseCase: CheckStakingTransactionUseCase = mockk()
+    private val stakingFeatureToggles: StakingFeatureToggles = mockk()
     private val integration = p2pIntegration()
 
     private val broadcastResult = P2PEthPoolBroadcastResult(
@@ -67,16 +73,13 @@ internal class P2PEthPoolTransactionSenderTest {
             getExplorerTransactionUrlUseCase,
             repository,
             checkStakingTransactionUseCase,
+            stakingFeatureToggles,
         )
-        every { transactionCreator.extractParams(any()) } returns P2PEthPoolTransactionCreator.TransactionParams(
-            actionType = StakingActionCommonType.Enter(shouldSkipEnterAmount = false),
-            amount = BigDecimal.ONE,
-            vaultAddress = MockStaking.VAULT_ADDRESS,
-            sourceAddress = SOURCE_ADDRESS,
-        )
-        coEvery { transactionCreator.createTransaction(any()) } returns unsignedTx().right()
+        every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns false
+        every { transactionCreator.extractParams(any(), any()) } returns enterParams(amount = BigDecimal.ONE)
+        coEvery { transactionCreator.createTransaction(any(), any()) } returns unsignedTx().right()
         coEvery {
-            checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
+            checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any(), integrationId = any())
         } returns StakingTransactionVerdict.SAFE
         coEvery {
             prepareForSendUseCase(transactionData = any<TransactionData>(), userWallet = any(), network = any())
@@ -95,7 +98,7 @@ internal class P2PEthPoolTransactionSenderTest {
         @Test
         fun `GIVEN params missing WHEN validate THEN SAFE and no security check`() = runTest {
             // Arrange
-            every { transactionCreator.extractParams(any()) } returns null
+            every { transactionCreator.extractParams(any(), any()) } returns null
 
             // Act
             val actual = createSender().validate()
@@ -111,13 +114,14 @@ internal class P2PEthPoolTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             ) }
         }
 
         @Test
         fun `GIVEN creator left WHEN validate THEN SAFE and no security check`() = runTest {
             // Arrange
-            coEvery { transactionCreator.createTransaction(any()) } returns StakingError.DomainError("x").left()
+            coEvery { transactionCreator.createTransaction(any(), any()) } returns StakingError.DomainError("x").left()
 
             // Act
             val actual = createSender().validate()
@@ -133,6 +137,7 @@ internal class P2PEthPoolTransactionSenderTest {
                 token = any(),
                 blockchain = any(),
                 provider = any(),
+                integrationId = any(),
             ) }
         }
 
@@ -141,7 +146,7 @@ internal class P2PEthPoolTransactionSenderTest {
             runTest {
                 // Arrange
                 coEvery {
-                    checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
+                    checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any(), integrationId = any())
                 } returns StakingTransactionVerdict.WARNING
 
                 // Act
@@ -157,6 +162,7 @@ internal class P2PEthPoolTransactionSenderTest {
                         token = "ETH",
                         blockchain = "Ethereum",
                         provider = "p2p-ethereum-pooled",
+                        integrationId = StakingIntegrationID.P2PEthPool,
                     )
                 }
             }
@@ -165,11 +171,11 @@ internal class P2PEthPoolTransactionSenderTest {
         fun `GIVEN odd length hex values WHEN validate THEN hex padded to even length`() = runTest {
             // Arrange
             coEvery {
-                transactionCreator.createTransaction(any())
+                transactionCreator.createTransaction(any(), any())
             } returns unsignedTx(value = BigDecimal.ZERO, gasLimit = BigDecimal("15")).right()
             val unsignedSlot = slot<String>()
             coEvery {
-                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = capture(unsignedSlot), token = any(), blockchain = any(), provider = any())
+                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = capture(unsignedSlot), token = any(), blockchain = any(), provider = any(), integrationId = any())
             } returns StakingTransactionVerdict.SAFE
 
             // Act
@@ -212,7 +218,7 @@ internal class P2PEthPoolTransactionSenderTest {
             createSender().send(recorder.callbacks)
 
             // Assert
-            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) {
                 checkStakingTransactionUseCase(
                     network = NetworkType.ETHEREUM,
@@ -221,6 +227,7 @@ internal class P2PEthPoolTransactionSenderTest {
                     token = "ETH",
                     blockchain = "Ethereum",
                     provider = "p2p-ethereum-pooled",
+                    integrationId = StakingIntegrationID.P2PEthPool,
                 )
             }
             assertThat(recorder.constructErrors).containsExactly(BLOCKED_ERROR)
@@ -244,10 +251,115 @@ internal class P2PEthPoolTransactionSenderTest {
             }
         }
 
+        @Test
+        fun `GIVEN validated UNSAFE and amount changed before send WHEN send THEN new transaction checked again`() =
+            runTest {
+                // Arrange
+                givenVerdict(StakingTransactionVerdict.UNSAFE)
+                val sender = createSender()
+                sender.validate()
+                every { transactionCreator.extractParams(any(), any()) } returns enterParams(amount = BigDecimal("0.9"))
+                givenVerdict(StakingTransactionVerdict.SAFE)
+                val recorder = Recorder()
+
+                // Act
+                sender.send(recorder.callbacks)
+
+                // Assert
+                assertThat(recorder.constructErrors).isEmpty()
+                assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
+                coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
+            }
+
         private fun givenVerdict(verdict: StakingTransactionVerdict) {
             coEvery {
-                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any())
+                checkStakingTransactionUseCase(network = any(), accountAddress = any(), unsignedTransaction = any(), token = any(), blockchain = any(), provider = any(), integrationId = any())
             } returns verdict
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class TransactionValidationV2 {
+
+        @BeforeEach
+        fun givenValidatedThenRebuiltTx() {
+            coEvery { transactionCreator.createTransaction(any(), any()) } returnsMany listOf(
+                unsignedTx(nonce = 5).right(),
+                unsignedTx(nonce = 6).right(),
+            )
+        }
+
+        @Test
+        fun `GIVEN v2 enabled WHEN send THEN rebuilt tx checked and signed`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns true
+            val sender = createSender()
+            sender.validate()
+            val recorder = Recorder()
+
+            // Act
+            sender.send(recorder.callbacks)
+
+            // Assert
+            assertThat(recorder.constructErrors).isEmpty()
+            assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
+            coVerify(exactly = 2) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) {
+                checkStakingTransactionUseCase(
+                    network = NetworkType.ETHEREUM,
+                    accountAddress = SOURCE_ADDRESS,
+                    unsignedTransaction = REBUILT_JSON,
+                    token = "ETH",
+                    blockchain = "Ethereum",
+                    provider = "p2p-ethereum-pooled",
+                    integrationId = StakingIntegrationID.P2PEthPool,
+                )
+            }
+            coVerify(exactly = 1) {
+                prepareForSendUseCase(
+                    transactionData = TransactionData.Compiled(
+                        value = TransactionData.Compiled.Data.RawString(REBUILT_JSON),
+                    ),
+                    userWallet = realUserWallet,
+                    network = ethereumCoin.network,
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN v2 enabled and rebuilt tx UNSAFE WHEN send THEN blocked and nothing signed`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns true
+            coEvery {
+                checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any())
+            } returnsMany listOf(StakingTransactionVerdict.SAFE, StakingTransactionVerdict.UNSAFE)
+            val sender = createSender()
+            sender.validate()
+            val recorder = Recorder()
+
+            // Act
+            sender.send(recorder.callbacks)
+
+            // Assert
+            assertThat(recorder.constructErrors).containsExactly(BLOCKED_ERROR)
+            coVerify(exactly = 0) { prepareForSendUseCase(transactionData = any<TransactionData>(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN v2 disabled and same params WHEN send THEN validated verdict reused`() = runTest {
+            // Arrange
+            every { stakingFeatureToggles.isTransactionValidationV2Enabled } returns false
+            val sender = createSender()
+            sender.validate()
+            val recorder = Recorder()
+
+            // Act
+            sender.send(recorder.callbacks)
+
+            // Assert
+            assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
+            coVerify(exactly = 1) { checkStakingTransactionUseCase(any(), any(), any(), any(), any(), any(), any()) }
         }
     }
 
@@ -258,7 +370,7 @@ internal class P2PEthPoolTransactionSenderTest {
         @Test
         fun `GIVEN params missing WHEN send THEN invalid state construct error`() = runTest {
             // Arrange
-            every { transactionCreator.extractParams(any()) } returns null
+            every { transactionCreator.extractParams(any(), any()) } returns null
             val recorder = Recorder()
 
             // Act
@@ -268,14 +380,14 @@ internal class P2PEthPoolTransactionSenderTest {
             assertThat(
                 recorder.constructErrors,
             ).containsExactly(StakingError.DomainError("Invalid state for transaction"))
-            coVerify(exactly = 0) { transactionCreator.createTransaction(any()) }
+            coVerify(exactly = 0) { transactionCreator.createTransaction(any(), any()) }
         }
 
         @Test
         fun `GIVEN creator left WHEN send THEN creator error forwarded as construct error`() = runTest {
             // Arrange
             coEvery {
-                transactionCreator.createTransaction(any())
+                transactionCreator.createTransaction(any(), any())
             } returns StakingError.DomainError("p2p failed").left()
             val recorder = Recorder()
 
@@ -386,22 +498,101 @@ internal class P2PEthPoolTransactionSenderTest {
         }
     }
 
-    private fun createSender() = P2PEthPoolTransactionSender(
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AmountSubtraction {
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN subtract flag WHEN validate and send THEN transaction built with the flag`(
+            isAmountSubtractAvailable: Boolean,
+        ) = runTest {
+            // Arrange
+            val sender = createSender(isAmountSubtractAvailable = isAmountSubtractAvailable)
+
+            // Act
+            sender.validate()
+            sender.send(Recorder().callbacks)
+
+            // Assert
+            verify(exactly = 2) { transactionCreator.extractParams(any(), isAmountSubtractAvailable) }
+            coVerify(exactly = 2) { transactionCreator.createTransaction(any(), isAmountSubtractAvailable) }
+            verify(exactly = 0) { transactionCreator.extractParams(any(), !isAmountSubtractAvailable) }
+            coVerify(exactly = 0) { transactionCreator.createTransaction(any(), !isAmountSubtractAvailable) }
+        }
+
+        @Test
+        fun `GIVEN built value plus fee above balance WHEN send THEN fee increased with built fee and nothing signed`() =
+            runTest {
+                // Arrange
+                givenBuilt(value = "990000000000000000", maxFeePerGas = "200000000000")
+                val recorder = Recorder()
+
+                // Act
+                createSender(isAmountSubtractAvailable = true, balance = BigDecimal.ONE).send(recorder.callbacks)
+
+                // Assert
+                val expectedFee = Fee.Common(
+                    Amount(currencySymbol = "ETH", value = BigDecimal("0.020000000000000000"), decimals = 18),
+                )
+                assertThat(recorder.increasedFees).containsExactly(expectedFee to false)
+                assertThat(recorder.constructErrors).isEmpty()
+                coVerify(exactly = 0) { prepareForSendUseCase(transactionData = any<TransactionData>(), any(), any()) }
+                coVerify(exactly = 0) { repository.broadcastTransaction(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN built value plus fee equal to balance WHEN send THEN broadcast without fee increase`() = runTest {
+            // Arrange
+            givenBuilt(value = "990000000000000000", maxFeePerGas = "100000000000")
+            val recorder = Recorder()
+
+            // Act
+            createSender(isAmountSubtractAvailable = true, balance = BigDecimal.ONE).send(recorder.callbacks)
+
+            // Assert
+            assertThat(recorder.increasedFees).isEmpty()
+            assertThat(recorder.successUrls).containsExactly("https://etherscan.io/tx/0xhash")
+        }
+
+        private fun givenBuilt(value: String, maxFeePerGas: String) {
+            coEvery { transactionCreator.createTransaction(any(), any()) } returns unsignedTx(
+                value = BigDecimal(value),
+                gasLimit = BigDecimal("100000"),
+                maxFeePerGas = BigDecimal(maxFeePerGas),
+            ).right()
+        }
+    }
+
+    private fun enterParams(amount: BigDecimal) = P2PEthPoolTransactionCreator.TransactionParams(
+        actionType = StakingActionCommonType.Enter(shouldSkipEnterAmount = false),
+        amount = amount,
+        vaultAddress = MockStaking.VAULT_ADDRESS,
+        sourceAddress = SOURCE_ADDRESS,
+    )
+
+    private fun createSender(
+        isAmountSubtractAvailable: Boolean = false,
+        balance: BigDecimal = BigDecimal.TEN,
+    ) = P2PEthPoolTransactionSender(
         transactionCreator = transactionCreator,
         stakingBalanceUpdater = balanceUpdaterFactory,
         prepareForSendUseCase = prepareForSendUseCase,
         getExplorerTransactionUrlUseCase = getExplorerTransactionUrlUseCase,
         p2pEthPoolRepository = repository,
         checkStakingTransactionUseCase = checkStakingTransactionUseCase,
-        cryptoCurrencyStatusProvider = Provider { status(currency = ethereumCoin) },
+        stakingFeatureToggles = stakingFeatureToggles,
+        cryptoCurrencyStatusProvider = Provider { status(currency = ethereumCoin, balance = balance) },
         userWallet = realUserWallet,
         integration = integration,
+        isAmountSubtractAvailable = isAmountSubtractAvailable,
     )
 
     private class Recorder {
         val constructErrors = mutableListOf<StakingError>()
         val sendErrors = mutableListOf<SendTransactionError>()
         val successUrls = mutableListOf<String>()
+        val increasedFees = mutableListOf<Pair<Fee, Boolean>>()
         var constructSuccessCalls = 0
 
         val callbacks = StakingTransactionSender.Callbacks(
@@ -409,7 +600,7 @@ internal class P2PEthPoolTransactionSenderTest {
             onConstructError = { constructErrors += it },
             onSendSuccess = { successUrls += it },
             onSendError = { sendErrors += it },
-            onFeeIncreased = { _: Fee, _: Boolean -> },
+            onFeeIncreased = { fee, isApproximate -> increasedFees += fee to isApproximate },
             onTransactionExpired = {},
         )
     }
@@ -419,6 +610,10 @@ internal class P2PEthPoolTransactionSenderTest {
 
         const val EXPECTED_JSON = "{\"from\":\"0xsource\",\"gasLimit\":\"0x5208\",\"value\":\"0x0de0b6b3a7640000\"," +
             "\"to\":\"0xto\",\"data\":\"0xdeadbeef\",\"nonce\":5,\"type\":2,\"maxFeePerGas\":\"0x06fc23ac00\"," +
+            "\"maxPriorityFeePerGas\":\"0x59682f00\",\"chainId\":1}"
+
+        const val REBUILT_JSON = "{\"from\":\"0xsource\",\"gasLimit\":\"0x5208\",\"value\":\"0x0de0b6b3a7640000\"," +
+            "\"to\":\"0xto\",\"data\":\"0xdeadbeef\",\"nonce\":6,\"type\":2,\"maxFeePerGas\":\"0x06fc23ac00\"," +
             "\"maxPriorityFeePerGas\":\"0x59682f00\",\"chainId\":1}"
     }
 }

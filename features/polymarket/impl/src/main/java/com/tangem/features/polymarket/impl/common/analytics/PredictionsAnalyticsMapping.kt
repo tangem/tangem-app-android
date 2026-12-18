@@ -10,11 +10,21 @@ import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
+import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
+import com.tangem.features.polymarket.api.PolymarketEntrySource
 import com.tangem.features.polymarket.impl.main.model.PredictionWithdrawAvailability
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import java.math.BigDecimal
+
+internal fun PolymarketEntrySource.toAnalyticsEntrySource(): PredictionsAnalytics.EntrySource = when (this) {
+    PolymarketEntrySource.TANGEM_FEED -> PredictionsAnalytics.EntrySource.TangemFeed
+    PolymarketEntrySource.ALL_SERVICES -> PredictionsAnalytics.EntrySource.AllServices
+    PolymarketEntrySource.ACCOUNT_ROW -> PredictionsAnalytics.EntrySource.AccountRow
+    PolymarketEntrySource.DEEPLINK -> PredictionsAnalytics.EntrySource.Deeplink
+    PolymarketEntrySource.OTHER -> PredictionsAnalytics.EntrySource.Other
+}
 
 internal fun PolymarketCategory?.toAnalyticsCategory(): PredictionsAnalytics.Category =
     PredictionsAnalytics.Category.from(this)
@@ -92,12 +102,13 @@ private fun PolymarketOnboardingError.toAnalyticsErrorCode(): PredictionsAnalyti
 }
 
 internal fun PredictionOrderSide.toAnalyticsAction(): PredictionsAnalytics.OrderAction = when (this) {
-    PredictionOrderSide.BUY -> PredictionsAnalytics.OrderAction.Buy
-    PredictionOrderSide.SELL -> PredictionsAnalytics.OrderAction.Sell
+    PredictionOrderSide.BUY -> PredictionsAnalytics.OrderAction.Open
+    PredictionOrderSide.SELL -> PredictionsAnalytics.OrderAction.Close
 }
 
 internal fun PlaceResultUM.toOrderResultAnalyticsEvent(
     order: PredictionsAnalytics.Order,
+    quote: PredictionOrderQuote,
 ): PredictionsAnalyticsEvent.OrderResult = PredictionsAnalyticsEvent.OrderResult(
     order = order,
     result = when (this) {
@@ -106,13 +117,15 @@ internal fun PlaceResultUM.toOrderResultAnalyticsEvent(
         is PlaceResultUM.NotFilled -> PredictionsAnalytics.OrderResult.NotFilled
         is PlaceResultUM.StillProcessing -> PredictionsAnalytics.OrderResult.Processing
     },
+    amounts = PredictionsAnalytics.OrderAmounts.from(quote = quote, action = order.action),
 )
 
 internal fun PredictionSubmitOrderError.toOrderResultAnalyticsEvent(
     order: PredictionsAnalytics.Order,
+    quote: PredictionOrderQuote,
 ): PredictionsAnalyticsEvent.OrderResult? = when (this) {
     is PredictionSubmitOrderError.NotSigned -> failure.toOrderResultAnalyticsEvent(order = order)
-    is PredictionSubmitOrderError.NotPlaced -> error.toOrderResultAnalyticsEvent(order = order)
+    is PredictionSubmitOrderError.NotPlaced -> error.toOrderResultAnalyticsEvent(order = order, quote = quote)
     PredictionSubmitOrderError.SessionKeyUnavailable,
     is PredictionSubmitOrderError.Unanswered,
     -> null
@@ -140,19 +153,25 @@ internal fun PredictionOrderFailure.toOrderResultAnalyticsEvent(
 
 internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
     order: PredictionsAnalytics.Order,
+    quote: PredictionOrderQuote,
 ): PredictionsAnalyticsEvent.OrderResult = when (this) {
     is PredictionPlaceOrderError.NoLiquidity -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
         result = PredictionsAnalytics.OrderResult.NotFilled,
+        amounts = PredictionsAnalytics.OrderAmounts.from(quote = quote, action = order.action),
     )
     is PredictionPlaceOrderError.Ambiguous -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
         result = PredictionsAnalytics.OrderResult.Processing,
+        amounts = PredictionsAnalytics.OrderAmounts.from(quote = quote, action = order.action),
     )
-    is PredictionPlaceOrderError.Rejected -> PredictionsAnalyticsEvent.OrderResult(
+    is PredictionPlaceOrderError.Rejected,
+    is PredictionPlaceOrderError.InsufficientBalance,
+    -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
         result = PredictionsAnalytics.OrderResult.Failed,
         errorCode = PredictionsAnalytics.OrderErrorCode.Rejected,
+        amounts = PredictionsAnalytics.OrderAmounts.from(quote = quote, action = order.action),
     )
     is PredictionPlaceOrderError.NotSent,
     PredictionPlaceOrderError.NoConnection,

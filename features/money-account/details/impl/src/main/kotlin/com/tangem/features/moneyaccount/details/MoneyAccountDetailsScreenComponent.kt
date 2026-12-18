@@ -22,6 +22,7 @@ import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAdd
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
+import com.tangem.features.tangempay.components.TangemPayPendingWithdrawalsComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.txhistory.component.TxHistoryComponent
 import com.tangem.features.yield.supply.api.YieldSupplyComponent
@@ -41,6 +42,7 @@ internal class MoneyAccountDetailsScreenComponent(
     private val bankingDetailsErrorComponentFactory: TangemPayBankingDetailsErrorComponent.Factory,
     private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     yieldSupplyComponentFactory: YieldSupplyComponent.Factory,
+    pendingWithdrawalsComponentFactory: TangemPayPendingWithdrawalsComponent.Factory,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: MoneyAccountDetailsModel = getOrCreateModel(params = params)
@@ -83,6 +85,25 @@ internal class MoneyAccountDetailsScreenComponent(
         },
     )
 
+    private val pendingWithdrawalsSlotNavigation = SlotNavigation<String>()
+
+    private val pendingWithdrawalsSlot = childSlot(
+        key = "pendingWithdrawalsSlot",
+        source = pendingWithdrawalsSlotNavigation,
+        serializer = null,
+        childFactory = { productInstanceId, ctx ->
+            pendingWithdrawalsComponentFactory.create(
+                context = childByContext(ctx),
+                params = TangemPayPendingWithdrawalsComponent.Params(
+                    userWalletId = params.userWalletId,
+                    productInstanceId = productInstanceId,
+                    refreshRequests = model.pendingWithdrawalsRefreshes,
+                    callback = model,
+                ),
+            )
+        },
+    )
+
     private val bottomSheetSlot = childSlot(
         key = "bottomSheetSlot",
         source = model.bottomSheetNavigation,
@@ -104,6 +125,12 @@ internal class MoneyAccountDetailsScreenComponent(
             .distinctUntilChanged()
             .onEach { currency -> yieldSupplySlotNavigation.activate(currency) }
             .launchIn(componentScope)
+
+        model.uiState
+            .mapNotNull { state -> state.pendingWithdrawalsProductInstanceId }
+            .distinctUntilChanged()
+            .onEach { productInstanceId -> pendingWithdrawalsSlotNavigation.activate(productInstanceId) }
+            .launchIn(componentScope)
     }
 
     @Composable
@@ -112,11 +139,13 @@ internal class MoneyAccountDetailsScreenComponent(
         val txHistorySlotState by txHistorySlot.subscribeAsState()
         val bottomSheet by bottomSheetSlot.subscribeAsState()
         val yieldSupplySlotState by yieldSupplySlot.subscribeAsState()
+        val pendingWithdrawalsSlotState by pendingWithdrawalsSlot.subscribeAsState()
         val txHistoryComponent = txHistorySlotState.child?.instance
         MoneyAccountDetailsScreen(
             state = state,
             txHistoryComponent = txHistoryComponent,
             yieldSupplyComponent = yieldSupplySlotState.child?.instance,
+            pendingWithdrawalsComponent = pendingWithdrawalsSlotState.child?.instance,
             modifier = modifier,
         )
         txHistoryComponent?.Content(modifier)
@@ -134,6 +163,7 @@ internal class MoneyAccountDetailsScreenComponent(
                 params = MoneyAccountAddFundsOptionsComponent.Params(
                     userWalletId = params.userWalletId,
                     depositAddress = navigation.depositAddress,
+                    product = navigation.product,
                     listener = model,
                 ),
             )

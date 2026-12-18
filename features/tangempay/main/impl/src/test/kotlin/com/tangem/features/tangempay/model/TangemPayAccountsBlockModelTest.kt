@@ -12,8 +12,10 @@ import com.tangem.core.ui.ds2.modal.TangemModalContentUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.ModalMessage
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
+import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.NoMailAppError
@@ -21,10 +23,14 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
+import com.tangem.domain.models.TokensGroupType
+import com.tangem.domain.models.TokensSortType
+import com.tangem.domain.models.TotalFiatBalance
 import com.tangem.domain.models.kyc.KycCase
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.tangempay.TangemPayCustomerResidency
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -34,6 +40,7 @@ import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayKycStatusComponent
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.MockAccounts
 import arrow.core.left
@@ -41,12 +48,19 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -57,6 +71,10 @@ internal class TangemPayAccountsBlockModelTest {
 
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
     private val expandedAccountsHolder: MainExpandedAccountsHolder = mockk(relaxUnitFun = true)
+    private val userWalletsListRepository: UserWalletsListRepository = mockk()
+    private val userWallet: UserWallet = mockk<UserWallet.Hot> {
+        every { walletId } returns MockAccounts.userWalletId
+    }
     private val onboardingRepository: OnboardingRepository = mockk()
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
@@ -70,6 +88,7 @@ internal class TangemPayAccountsBlockModelTest {
         clearMocks(
             singleAccountStatusListSupplier,
             expandedAccountsHolder,
+            userWalletsListRepository,
             onboardingRepository,
             paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase,
@@ -79,6 +98,7 @@ internal class TangemPayAccountsBlockModelTest {
             callback,
         )
         coEvery { onboardingRepository.disableTangemPay(any()) } returns TangemPayApiError.UnknownWithoutCode.left()
+        every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
     }
 
     @Test
@@ -128,6 +148,58 @@ internal class TangemPayAccountsBlockModelTest {
         verify(exactly = 1) { expandedAccountsHolder.collapseAccount(accountId) }
         verify(exactly = 0) { callback.onGroupExpanded() }
         model.onDestroy()
+    }
+
+    @Nested
+    inner class State {
+
+        @Test
+        fun `GIVEN loaded state WHEN collected again after a pause without subscribers THEN loaded state kept`() =
+            runTest {
+                // Arrange
+                val accountStatusLists = MutableSharedFlow<AccountStatusList>()
+                every { singleAccountStatusListSupplier(MockAccounts.userWalletId) } returns accountStatusLists
+                every { expandedAccountsHolder.expandedAccounts(MockAccounts.userWalletId) } returns flowOf(emptySet())
+                val model = createModel(scope = this)
+                val state = model.state(MockAccounts.userWalletId)
+                val firstCollection = backgroundScope.launch { state.collect {} }
+                runCurrent()
+                accountStatusLists.emit(paymentAccountStatusList())
+                runCurrent()
+                val loadedState = state.value
+                firstCollection.cancel()
+                advanceTimeBy(PAUSE_WITHOUT_SUBSCRIBERS_MILLIS)
+
+                // Act
+                backgroundScope.launch { state.collect {} }
+                runCurrent()
+
+                // Assert
+                assertThat(state.value.payment).isInstanceOf(TangemPayMainUM.Content::class.java)
+                assertThat(state.value).isEqualTo(loadedState)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN collected state WHEN wallet removed THEN account statuses unsubscribed`() = runTest {
+            // Arrange
+            val accountStatusLists = MutableStateFlow(paymentAccountStatusList())
+            val userWallets = MutableStateFlow<List<UserWallet>?>(listOf(userWallet))
+            every { singleAccountStatusListSupplier(MockAccounts.userWalletId) } returns accountStatusLists
+            every { expandedAccountsHolder.expandedAccounts(MockAccounts.userWalletId) } returns flowOf(emptySet())
+            every { userWalletsListRepository.userWallets } returns userWallets
+            val model = createModel(scope = this)
+            backgroundScope.launch { model.state(MockAccounts.userWalletId).collect {} }
+            runCurrent()
+
+            // Act
+            userWallets.value = emptyList()
+            runCurrent()
+
+            // Assert
+            assertThat(accountStatusLists.subscriptionCount.value).isEqualTo(0)
+            model.onDestroy()
+        }
     }
 
     @Nested
@@ -362,12 +434,23 @@ internal class TangemPayAccountsBlockModelTest {
         return tracked
     }
 
+    private fun paymentAccountStatusList() = AccountStatusList(
+        userWalletId = MockAccounts.userWalletId,
+        accountStatuses = listOf(MockAccounts.createPaymentAccountStatus()),
+        totalAccounts = 1,
+        totalArchivedAccounts = 0,
+        totalFiatBalance = TotalFiatBalance.Loading,
+        sortType = TokensSortType.NONE,
+        groupType = TokensGroupType.NONE,
+    )
+
     private fun createModel(scope: TestScope): TangemPayAccountsBlockModel {
         return TangemPayAccountsBlockModel(
             paramsContainer = MutableParamsContainer(TangemPayAccountsBlockComponent.Params(callback = callback)),
             dispatchers = scope.createTestingCoroutineDispatcherProvider(),
             singleAccountStatusListSupplier = singleAccountStatusListSupplier,
             expandedAccountsHolder = expandedAccountsHolder,
+            userWalletsListRepository = userWalletsListRepository,
             onboardingRepository = onboardingRepository,
             paymentAccountStatusFetcher = paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
@@ -381,6 +464,7 @@ internal class TangemPayAccountsBlockModelTest {
     private companion object {
         const val CUSTOMER_ID = "customer"
         const val SUPPORT_ADDRESS = "support@tangempay.com"
+        const val PAUSE_WITHOUT_SUBSCRIBERS_MILLIS = 6_000L
         val REJECTED_SHEET_ORIGIN = KycOrigin(source = KycSource.REJECTED_SHEET, kycCase = KycCase.DECLINED)
     }
 }

@@ -281,6 +281,7 @@ internal fun createEarnOverviews(
     isActive: Boolean = false,
     route: Route? = null,
     hasBanner: Boolean = true,
+    productCount: Int = 1,
 ): EarnOverviews {
     val productRate = rate?.let { EarnProductRate(fraction = it, type = EarnRateType.APY) }
     val overview = EarnOverview(
@@ -296,7 +297,7 @@ internal fun createEarnOverviews(
             bestProductId = null,
             activeCount = if (isActive) 1 else 0,
             totalPosition = null,
-            productCount = 1,
+            productCount = productCount,
         ).takeIf { hasBanner },
     )
     return EarnOverviews(byCurrency = mapOf(currency.id to overview), source = StatusSource.ACTUAL)

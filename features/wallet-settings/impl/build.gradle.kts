@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -18,7 +19,6 @@ dependencies {
     api(projects.features.wallet.api)
     api(projects.features.walletSettings.api)
     implementation(projects.features.hotWallet.api)
-    implementation(projects.features.pushNotifications.api)
     implementation(projects.features.account.api)
     implementation(projects.features.introduction.api)
     implementation(projects.features.manageTokens.api)
@@ -32,8 +32,8 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.utils)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.common.ui)
 
     /* Project - Data */
@@ -46,7 +46,6 @@ dependencies {
     api(projects.domain.appCurrency)
     api(projects.domain.assetsdiscovery)
     api(projects.domain.balanceHiding)
-    api(projects.domain.demo)
     implementation(projects.domain.cloudBackup)
     implementation(projects.domain.socialLogin)
     api(projects.domain.nft)
@@ -57,6 +56,8 @@ dependencies {
     implementation(projects.domain.common)
     implementation(projects.domain.models)
     implementation(projects.domain.notifications.models)
+    implementation(projects.domain.txhistory)
+    implementation(projects.domain.txhistory.models)
     implementation(projects.domain.wallets.models)
 
     /* AndroidX */
@@ -73,7 +74,7 @@ dependencies {
 
     /* DI */
     implementation(deps.hilt.android)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /* Other */
     implementation(deps.arrow.core)
@@ -81,6 +82,7 @@ dependencies {
     implementation(deps.kotlin.immutable.collections)
     implementation(deps.kotlin.serialization.core)
     implementation(deps.haze)
+    implementation(deps.jodatime)
 
     /** Tangem libraries */
     implementation(tangemDeps.hot.core)

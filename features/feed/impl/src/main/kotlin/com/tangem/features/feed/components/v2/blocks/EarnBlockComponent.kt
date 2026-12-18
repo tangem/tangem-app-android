@@ -9,22 +9,20 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.ambient.TangemAmbientBackground
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_chart_line_vertical_24
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
-import com.tangem.features.feed.components.v2.blocks.analytics.ProductCard
 import com.tangem.features.feed.components.v2.blocks.model.EarnBlockModel
-import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedPromoCard
 import com.tangem.features.feed.ui.v2.state.EarnBlockUM
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Earn pitch. Always in the row; what it says and where it leads come from [EarnBlockModel]. */
+/** Earn pitch. Whether it shows, what it says and where it leads come from [EarnBlockModel]. */
 internal class EarnBlockComponent(
     context: AppComponentContext,
     callbacks: FeedBlockModalCallbacks,
@@ -35,9 +33,7 @@ internal class EarnBlockComponent(
 
     override val size: FeedBlock.Size = FeedBlock.Size.Large
 
-    override val productCard: ProductCard = ProductCard.Earn
-
-    override val isVisible: StateFlow<Boolean> = MutableStateFlow(true)
+    override val isVisible: StateFlow<Boolean> = model.isVisible
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -45,14 +41,16 @@ internal class EarnBlockComponent(
 
         // The line under the title is left out entirely until a rate is known — it cannot be phrased
         // without one.
-        val description = when (val pitch = state.pitch) {
-            is EarnBlockUM.Pitch.Growth -> stringResourceSafe(
-                id = R.string.feed_promo_earn_active_description,
-                pitch.apy,
-                pitch.tokenSymbol,
+        val description = when (val rewards = state.rewards) {
+            is EarnBlockUM.Rewards.Potential -> stringResourceSafe(
+                id = R.string.feed_promo_earn_potential_description,
+                rewards.yearlyAmount,
             )
-            is EarnBlockUM.Pitch.Onboarding -> stringResourceSafe(R.string.feed_promo_earn_description, pitch.apy)
-            EarnBlockUM.Pitch.Plain -> null
+            is EarnBlockUM.Rewards.Remaining -> stringResourceSafe(
+                id = R.string.feed_promo_earn_remaining_description,
+                rewards.yearlyAmount,
+            )
+            null -> pitchDescription(state.pitch)
         }
 
         val title = when (state.pitch) {
@@ -72,9 +70,21 @@ internal class EarnBlockComponent(
         )
     }
 
+    @Composable
+    private fun pitchDescription(pitch: EarnBlockUM.Pitch): String? {
+        return when (pitch) {
+            is EarnBlockUM.Pitch.Growth -> stringResourceSafe(
+                id = R.string.feed_promo_earn_active_description,
+                pitch.apy,
+                pitch.tokenSymbol,
+            )
+            is EarnBlockUM.Pitch.Onboarding -> stringResourceSafe(R.string.feed_promo_earn_description, pitch.apy)
+            EarnBlockUM.Pitch.Plain -> null
+        }
+    }
+
     private fun onClick() {
-        blocksAnalytics.onProductCardClicked(productCard)
-        model.onClick()
+        blocksAnalytics.onProductCardClick(blockKey = KEY, open = model::onClick)
     }
 
     companion object {
@@ -88,7 +98,7 @@ private fun EarnIcon() {
         Icon(
             imageVector = Icons.ic_chart_line_vertical_24,
             contentDescription = null,
-            tint = TangemTheme.colors3.icon.staticDark,
+            tint = TangemTheme.colors3.icon.staticDark.primary,
             modifier = Modifier.size(size = 24.dp),
         )
     }

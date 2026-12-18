@@ -176,7 +176,7 @@ fun TangemCheckmark(
                 Icon(
                     imageVector = Icons.ic_control_checkmark_24,
                     contentDescription = null,
-                    tint = TangemTheme.colors3.icon.inverse,
+                    tint = TangemTheme.colors3.icon.inverse.primary,
                 )
             } else {
                 Box(Modifier.size(24.dp))

@@ -3,6 +3,7 @@ package com.tangem.data.tangempay.util
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.tangempay.model.AmountLimits
 import com.tangem.domain.tangempay.model.FeeCalculationType
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOptions
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.model.bankofframp.OfframpEta
@@ -15,6 +16,7 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
@@ -216,9 +218,83 @@ internal class BankOfframpOptionsConverterTest {
     }
 
     @Test
+    fun `GIVEN EUR account options WHEN convert THEN EURC on Base and the SEPA destination mapped`() {
+        // Arrange
+        val source = BankOfframpOptionsResponse.Source(
+            name = "base",
+            isTestnet = false,
+            chainId = 8453L,
+            tokens = listOf(BankOfframpOptionsResponse.Token(symbol = "EURC", contractAddress = EURC_CONTRACT)),
+        )
+        val sepa = destination(
+            rail = "sepa",
+            currency = "EUR",
+            feeName = "SEPA",
+            feeCurrency = "EUR",
+            feeDescription = "SEPA offramp fee",
+            amountLimits = AmountLimitsResponse(min = BigDecimal("10"), max = null, currency = "EUR"),
+            isThirdPartyEnabled = false,
+            isBusinessEnabled = false,
+        )
+
+        // Act
+        val actual = BankOfframpOptionsConverter.convert(result(sources = listOf(source), destinations = listOf(sepa)))
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            BankOfframpOptions(
+                sources = listOf(
+                    OfframpSource(
+                        networkName = "base",
+                        isTestnet = false,
+                        chainId = 8453L,
+                        tokens = listOf(OfframpToken(symbol = "EURC", contractAddress = EURC_CONTRACT)),
+                    ),
+                ),
+                destinations = listOf(
+                    OfframpDestination(
+                        rail = BankRail.SEPA,
+                        currency = "EUR",
+                        fee = OfframpFee(
+                            name = "SEPA",
+                            calculationType = FeeCalculationType.FIXED,
+                            amount = BigDecimal("1.50"),
+                            currency = "EUR",
+                            description = "SEPA offramp fee",
+                        ),
+                        eta = OfframpEta(minDays = 1, maxDays = 3),
+                        amountLimits = AmountLimits(min = BigDecimal("10"), max = null, currency = "EUR"),
+                        isThirdPartyEnabled = false,
+                        isBusinessEnabled = false,
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideRecipientFlagModels")
+    fun `GIVEN recipient flags WHEN convert THEN a flag the rail does not set reads as not accepted`(
+        model: RecipientFlagsModel,
+    ) {
+        // Arrange
+        val destination = destination(
+            isThirdPartyEnabled = model.isThirdPartyEnabled,
+            isBusinessEnabled = model.isBusinessEnabled,
+        )
+
+        // Act
+        val actual = BankOfframpOptionsConverter.convert(result(destinations = listOf(destination)))
+
+        // Assert
+        val converted = actual.destinations.single()
+        assertThat(converted.isThirdPartyEnabled to converted.isBusinessEnabled).isEqualTo(model.expected)
+    }
+
+    @Test
     fun `GIVEN unknown rail WHEN convert THEN destination dropped`() {
         // Act
-        val actual = BankOfframpOptionsConverter.convert(result(destinations = listOf(destination(rail = "SEPA"))))
+        val actual = BankOfframpOptionsConverter.convert(result(destinations = listOf(destination(rail = "BACS"))))
 
         // Assert
         assertThat(actual.destinations).isEmpty()
@@ -289,9 +365,12 @@ internal class BankOfframpOptionsConverterTest {
         currency: String? = "USD",
         feeName: String? = "ACH",
         calculationType: String? = "FIXED",
+        feeCurrency: String = "USD",
         feeDescription: String? = "ACH offramp fee",
         fixedAmount: BigDecimal? = null,
         amountLimits: AmountLimitsResponse? = AmountLimitsResponse(min = BigDecimal("10"), max = null, currency = "USD"),
+        isThirdPartyEnabled: Boolean? = null,
+        isBusinessEnabled: Boolean? = null,
         hasFee: Boolean = true,
         hasEta: Boolean = true,
     ) = BankOfframpOptionsResponse.Destination(
@@ -302,11 +381,13 @@ internal class BankOfframpOptionsConverterTest {
             calculationType = calculationType,
             amount = BigDecimal("1.50"),
             fixedAmount = fixedAmount,
-            currency = "USD",
+            currency = feeCurrency,
             description = feeDescription,
         ).takeIf { hasFee },
         eta = BankOfframpOptionsResponse.Eta(minDays = 1, maxDays = 3).takeIf { hasEta },
         amountLimits = amountLimits,
+        isThirdPartyEnabled = isThirdPartyEnabled,
+        isBusinessEnabled = isBusinessEnabled,
     )
 
     private fun provideTestModels() = listOf(
@@ -321,7 +402,21 @@ internal class BankOfframpOptionsConverterTest {
         val expected: FeeCalculationType?,
     )
 
+    private fun provideRecipientFlagModels() = listOf(
+        RecipientFlagsModel(isThirdPartyEnabled = true, isBusinessEnabled = true, expected = true to true),
+        RecipientFlagsModel(isThirdPartyEnabled = true, isBusinessEnabled = false, expected = true to false),
+        RecipientFlagsModel(isThirdPartyEnabled = false, isBusinessEnabled = false, expected = false to false),
+        RecipientFlagsModel(isThirdPartyEnabled = null, isBusinessEnabled = null, expected = false to false),
+    )
+
+    internal data class RecipientFlagsModel(
+        val isThirdPartyEnabled: Boolean?,
+        val isBusinessEnabled: Boolean?,
+        val expected: Pair<Boolean, Boolean>,
+    )
+
     private companion object {
         const val CONTRACT = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
+        const val EURC_CONTRACT = "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42"
     }
 }

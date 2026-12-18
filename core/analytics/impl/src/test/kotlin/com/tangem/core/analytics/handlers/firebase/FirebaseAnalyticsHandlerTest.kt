@@ -1,5 +1,6 @@
 package com.tangem.core.analytics.handlers.firebase
 
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
 import io.mockk.clearMocks
@@ -16,6 +17,25 @@ internal class FirebaseAnalyticsHandlerTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(client)
+    }
+
+    @Test
+    fun `GIVEN event with numeric params WHEN send THEN forwards params and numeric params`() {
+        // Arrange
+        val event = AnalyticsEvent(
+            category = "Predictions",
+            event = "Order Result",
+            params = mapOf("Result" to "Filled"),
+            numericParams = mapOf("Amount USD" to 5.0),
+        )
+
+        // Act
+        handler.send(event)
+
+        // Assert
+        verify(exactly = 1) {
+            client.logEvent("[Predictions] Order Result", mapOf("Result" to "Filled"), mapOf("Amount USD" to 5.0))
+        }
     }
 
     @Test

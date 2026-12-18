@@ -15,6 +15,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.ZeroBalanceActionsUM
+import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.R as CoreR
 
 @Composable
@@ -27,22 +28,22 @@ internal fun ZeroBalanceActionsBlock(state: ZeroBalanceActionsUM, modifier: Modi
     ) {
         ActionRow(
             iconRes = CoreR.drawable.ic_credit_card_20,
-            title = resourceReference(CoreR.string.common_buy),
-            description = resourceReference(CoreR.string.quick_action_buy_description),
+            title = resourceReference(CoreResR.string.common_buy),
+            description = resourceReference(CoreResR.string.quick_action_buy_description),
             row = (state as? ZeroBalanceActionsUM.Content)?.buy,
             isLoading = state is ZeroBalanceActionsUM.Loading,
         )
         ActionRow(
             iconRes = CoreR.drawable.ic_exchange_mini_24,
-            title = resourceReference(CoreR.string.common_swap),
-            description = resourceReference(CoreR.string.quick_action_swap_description),
+            title = resourceReference(CoreResR.string.common_swap),
+            description = resourceReference(CoreResR.string.quick_action_swap_description),
             row = (state as? ZeroBalanceActionsUM.Content)?.swap,
             isLoading = state is ZeroBalanceActionsUM.Loading,
         )
         ActionRow(
             iconRes = CoreR.drawable.ic_qrcode_new_24,
-            title = resourceReference(CoreR.string.common_receive),
-            description = resourceReference(CoreR.string.quick_action_receive_description),
+            title = resourceReference(CoreResR.string.common_receive),
+            description = resourceReference(CoreResR.string.quick_action_receive_description),
             row = (state as? ZeroBalanceActionsUM.Content)?.receive,
             isLoading = state is ZeroBalanceActionsUM.Loading,
         )

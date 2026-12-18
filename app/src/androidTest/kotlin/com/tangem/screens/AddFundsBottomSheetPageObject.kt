@@ -8,8 +8,9 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.performScrollToIndex
 import com.tangem.common.BaseTestCase
 import com.tangem.common.utils.LazyListItemNode
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
+import com.tangem.core.ui.test.TopNavigationTestTags
 import com.tangem.core.ui.test.BuyTokenScreenTestTags
 import com.tangem.core.ui.test.MarketsTestTags
 import com.tangem.core.ui.test.TokenActionsTestTags
@@ -45,7 +46,7 @@ class AddFundsBottomSheetPageObject(private val provider: SemanticsNodeInteracti
     }
 
     val closeButton: KNode = child {
-        hasTestTag(BaseBottomSheetTestTags.CLOSE_BUTTON)
+        hasTestTag(TopNavigationTestTags.CLOSE_BUTTON)
         useUnmergedTree = true
     }
 

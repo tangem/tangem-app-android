@@ -23,7 +23,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tangem.common.ui.account.AccountTitle
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerH4
 import com.tangem.core.ui.components.SpacerW16
@@ -41,6 +41,7 @@ import com.tangem.feature.swap.models.SwapCardState
 import com.tangem.feature.swap.models.TransactionCardType
 import com.tangem.feature.swap.models.states.SwapSlippageUM
 import com.tangem.feature.swap.ui.preview.SwapTransactionCardPreview
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun TransactionCardSimple(
@@ -255,7 +256,7 @@ private fun SimpleTransactionCardLoading(modifier: Modifier = Modifier) {
             SecondarySmallButton(
                 config = SmallButtonConfig(
                     text = resourceReference(R.string.common_choose_token),
-                    icon = TangemButtonIconPosition.End(R.drawable.ic_chevron_24),
+                    icon = TangemButtonIconPosition.End(CoreUiR.drawable.ic_chevron_24),
                     isEnabled = false,
                     onClick = {},
                 ),

@@ -41,6 +41,7 @@ import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorSheetCompo
 import com.tangem.features.earn.impl.widgets.calculator.EarnCalculatorSheetConfig
 import com.tangem.features.earn.impl.widgets.chart.EarnApyChartComponent
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.analytics.toAnalyticsApy
 import com.tangem.features.earn.product.api.navigation.EarnFlowOpener
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
@@ -49,11 +50,13 @@ import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnHorizon
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnPeriod
+import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProjection
 import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.toUM
 import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -79,6 +82,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
@@ -177,6 +181,7 @@ internal class EarnInfoModel @Inject constructor(
         onBlocked = uiMessageSender::showReason,
         onInfoClick = ::onInfoClick,
         onLinkClick = urlOpener::openUrl,
+        onDetailRowClick = ::onDetailRowClick,
         onHowItWorksClick = ::onHowItWorksClick,
         onClose = ::onClose,
     )
@@ -186,6 +191,7 @@ internal class EarnInfoModel @Inject constructor(
             onUnknownProduct()
         } else {
             observe(product)
+            if (params.isAfterDeposit) refreshAfterDeposit(product)
         }
     }
 
@@ -203,6 +209,8 @@ internal class EarnInfoModel @Inject constructor(
             reloads = chartReloads,
             hasCalculator = ready.projection != null,
             callback = this,
+            // The Info page labels the mean on the plot only, next to the current rate the header shows
+            isAverageInHeader = false,
         )
     }
 
@@ -293,7 +301,8 @@ internal class EarnInfoModel @Inject constructor(
         }
     }
 
-    private fun onReady(product: EarnProduct, ready: EarnProductState.Ready, frame: Frame) {
+    private fun onReady(product: EarnProduct, readyState: EarnProductState.Ready, frame: Frame) {
+        val ready = readyState.withPositionAfterDeposit(params.isAfterDeposit)
         if (ready.position !is EarnPositionState.Known) {
             redirectToPicker()
             return
@@ -348,15 +357,16 @@ internal class EarnInfoModel @Inject constructor(
         val position = (ready.position as? EarnPositionState.Known)?.position ?: return
         if (!isOpenedSent.compareAndSet(false, true)) return
 
+        val analytics = product.analytics(productParams)
         modelScope.launch {
             analyticsEventHandler.send(
                 EarnInfoAnalyticsEvent.InfoScreenOpened(
-                    category = product.analytics.category,
+                    category = analytics.category,
                     source = params.source,
                     positionBucket = usdValuation.bucket(params.cryptoCurrency, position.cryptoAmount),
                     earnedBucket = position.earned?.let { usdValuation.bucket(params.cryptoCurrency, it) },
                     currentApy = ready.rate?.toAnalyticsApy(),
-                ),
+                ).withOfferParams(analytics),
             )
         }
     }
@@ -379,13 +389,13 @@ internal class EarnInfoModel @Inject constructor(
     }
 
     private fun sendInfoEvent(event: (category: String) -> EarnAnalyticsEvent) {
-        val category = product?.analytics?.category ?: return
-        analyticsEventHandler.send(event(category))
+        val analytics = product?.analytics(productParams) ?: return
+        analyticsEventHandler.send(event(analytics.category).withOfferParams(analytics))
     }
 
     private fun sendProductEvent(event: (product: String) -> EarnAnalyticsEvent) {
-        val name = product?.analytics?.product ?: return
-        analyticsEventHandler.send(event(name))
+        val analytics = product?.analytics(productParams) ?: return
+        analyticsEventHandler.send(event(analytics.product).withOfferParams(analytics))
     }
 
     private fun activateChartOnce(ready: EarnProductState.Ready) {
@@ -394,10 +404,19 @@ internal class EarnInfoModel @Inject constructor(
         }
     }
 
+    private fun refreshAfterDeposit(product: EarnProduct) {
+        appScope.launch {
+            product.refresh(productParams)
+                .onLeft { error ->
+                    TangemLogger.e("Earn info: refresh after deposit of ${product.id.value} failed", error)
+                }
+        }
+    }
+
     private fun redirectToPicker() {
         if (isRedirected.compareAndSet(false, true)) {
             router.redirect(
-                current = EarnInfoRoute(params.productId),
+                current = EarnInfoRoute(params.productId, params.isAfterDeposit),
                 replacement = EarnPickerRoute(preselected = params.productId, shouldRedirectToActive = false),
             )
         }
@@ -410,6 +429,10 @@ internal class EarnInfoModel @Inject constructor(
 
     private fun onInfoClick(info: EarnRowInfo) {
         rowInfo.value = info.toUM()
+    }
+
+    private fun onDetailRowClick(row: EarnRowKind?) {
+        sendProductEvent { name -> EarnPickerAnalyticsEvent.DetailRow(product = name, row = row) }
     }
 
     fun onRowInfoDismiss() {
@@ -449,3 +472,23 @@ internal class EarnInfoModel @Inject constructor(
         val isBalanceHidden: Boolean,
     )
 }
+
+/**
+ * Right after a deposit the provider may still report no position: the screen shows an empty one until the refresh
+ * started on open brings the deposit, instead of sending the user to the picker
+ */
+private fun EarnProductState.Ready.withPositionAfterDeposit(isAfterDeposit: Boolean): EarnProductState.Ready =
+    if (isAfterDeposit && position !is EarnPositionState.Known) {
+        copy(position = EarnPositionState.Known(EMPTY_POSITION))
+    } else {
+        this
+    }
+
+private val EMPTY_POSITION = EarnPosition(
+    cryptoAmount = BigDecimal.ZERO,
+    earned = null,
+    description = null,
+    rows = emptyList(),
+    rewards = null,
+    freshness = null,
+)

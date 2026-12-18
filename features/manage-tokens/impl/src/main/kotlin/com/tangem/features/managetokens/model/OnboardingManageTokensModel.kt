@@ -7,6 +7,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
 import com.tangem.core.ui.event.consumedEvent
 import com.tangem.core.ui.event.triggeredEvent
@@ -19,7 +20,6 @@ import com.tangem.features.managetokens.component.ManageTokensSource
 import com.tangem.features.managetokens.component.OnboardingManageTokensComponent
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
 import com.tangem.features.managetokens.entity.managetokens.OnboardingManageTokensUM
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.list.ChangedCurrencies
 import com.tangem.features.managetokens.utils.list.ManageTokensListManager
 import com.tangem.features.managetokens.utils.list.ManageTokensUseCasesFacade
@@ -249,7 +249,7 @@ internal class OnboardingManageTokensModel @Inject constructor(
         },
     ) {
         val event = ManageTokensAnalyticEvent.TokenAdded(
-            tokensCount = manageTokensListManager.currenciesToAdd.value.values.sumOf { it.size },
+            currenciesToAdd = manageTokensListManager.currenciesToAdd.value,
             source = ManageTokensSource.ONBOARDING,
         )
         analyticsEventHandler.send(event)

@@ -9,6 +9,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
 import com.tangem.domain.polymarket.interactor.PredictionClaimFailure
@@ -21,6 +22,8 @@ import com.tangem.features.polymarket.impl.positionresult.PolymarketPositionResu
 import com.tangem.features.polymarket.impl.positionresult.ui.state.PolymarketPositionResultUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -38,12 +41,19 @@ internal class PolymarketPositionResultModel @Inject constructor(
     private val messageSender: UiMessageSender,
     private val router: Router,
     private val walletLinkRetry: PolymarketWalletLinkRetry,
+    getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketPositionResultComponent.Params>()
 
     val uiState: StateFlow<PolymarketPositionResultUM>
         field = MutableStateFlow(PolymarketPositionResultConverter().convert(params.position))
+
+    init {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isBalanceHidden -> uiState.update { it.copy(isBalanceHidden = isBalanceHidden) } }
+            .launchIn(modelScope)
+    }
 
     fun onActionClick() {
         when (val action = uiState.value.action) {

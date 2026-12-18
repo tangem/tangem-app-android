@@ -27,7 +27,6 @@ import com.tangem.domain.tangempay.usecase.ResolvePaymentAccountStatusFromSummar
 import com.tangem.domain.tangempay.utils.TangemPayCustomerStateConverter
 import com.tangem.domain.tangempay.utils.isKycAdditionalInfoRequested
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.security.DeviceSecurityInfoProvider
 import com.tangem.security.isSecurityExposed
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -58,14 +57,12 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
     private val dispatchers: CoroutineDispatcherProvider,
     private val tangemPayCurrencyFactory: TangemPayCurrencyFactory,
     private val eligibilityManager: TangemPayEligibilityManager,
-    private val reissueCardRepository: TangemPayReissueCardRepository,
     private val getTangemPayFiatRateUseCase: GetTangemPayFiatRateUseCase,
     private val cardDetailsRepository: TangemPayCardDetailsRepository,
     private val issueCardRepository: TangemPayIssueCardRepository,
     private val getTangemPayTariffPlanStateUseCase: GetTangemPayTariffPlanStateUseCase,
     private val resolvePaymentAccountStatusFromSummaryUseCase: ResolvePaymentAccountStatusFromSummaryUseCase,
     private val getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) : PaymentAccountStatusFetcher {
 
     private val logger = TangemLogger.withTag(TAG)
@@ -181,12 +178,11 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
 
     private suspend fun CustomerInfo.mapToPaymentAccountStatus(userWalletId: UserWalletId): PaymentAccountStatusValue {
         val fiatRate = getTangemPayFiatRateUseCase()
-        val isDeactivated = paymentAccountProductInstance?.status == CustomerInfo.ProductInstance.Status.DEACTIVATED
         val isFormer = state == CustomerInfo.State.FORMER
         val multichainNetworkStatuses = tangemPayCurrencyFactory.createNetworkStatuses(userWalletId, networks, fiatRate)
         val resolved = resolveBalance(userWalletId)
         return when {
-            isDeactivated || isFormer -> {
+            isFormer -> {
                 PaymentAccountStatusValue.Deactivated(
                     source = resolved.source,
                     customerId = customerId,
@@ -241,19 +237,12 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
         val source: StatusSource,
     )
 
-    private suspend fun CustomerInfo.resolveCards(userWalletId: UserWalletId): List<TangemPayCard> {
+    private fun CustomerInfo.resolveCards(): List<TangemPayCard> {
         val cardsById = cards.associateBy { it.cardId }
-        val activatingProductInstanceIds = resolveActivatingProductInstanceIds(userWalletId, cardsById)
         return cardProductInstances.mapNotNull { productInstance ->
             val cardId = productInstance.cardId.ifEmpty { return@mapNotNull null }
             val cardInfo = cardsById[cardId]
-            val cardState = resolveCardState(
-                cardInfo = cardInfo,
-                productInstance = productInstance,
-                cardId = cardId,
-                userWalletId = userWalletId,
-                isActivating = productInstance.id in activatingProductInstanceIds,
-            )
+            val cardState = resolveCardState(cardInfo = cardInfo, productInstance = productInstance)
             TangemPayCard(
                 id = cardId,
                 productInstanceId = productInstance.id,
@@ -284,7 +273,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
         isPaymentAccountIssuing: Boolean,
         isKycAdditionalInfoRequired: Boolean,
     ): PaymentAccountStatusValue {
-        val cards = resolveCards(userWalletId)
+        val cards = resolveCards()
 
         val issuingCards = buildIssuingCards(
             userWalletId = userWalletId,
@@ -422,69 +411,15 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
             .orEmpty()
     }
 
-    private suspend fun resolveCardState(
+    private fun resolveCardState(
         cardInfo: CustomerInfo.CardInfo?,
         productInstance: CustomerInfo.ProductInstance,
-        cardId: String,
-        userWalletId: UserWalletId,
-        isActivating: Boolean,
     ): TangemPayCardState {
-        val hintedState = getCardState(cardId = cardId, userWalletId = userWalletId)
-        if (hintedState != TangemPayCardState.Active) return hintedState
-
         val isAwaitingActivation = cardInfo != null && PlasticCardStateResolver.isAwaitingActivation(
             cardInfo = cardInfo,
             productInstance = productInstance,
         )
-        return when {
-            isAwaitingActivation && isActivating -> TangemPayCardState.Activating
-            isAwaitingActivation -> TangemPayCardState.Delivering
-            else -> TangemPayCardState.Active
-        }
-    }
-
-    /**
-     * Product instances whose delivered physical card has an activation order still in flight. `findOrders`
-     * is the source of truth: the card stays `INACTIVE` until the order completes, so without this the card
-     * would fall back to the "enter the last 4 digits" state while its activation is still being processed —
-     * and the in-memory poller does not survive a force close.
-     *
-     * The request is skipped entirely unless some card is awaiting activation, and the response is
-     * re-filtered client-side, so that an order of any other type for the same product instance cannot pin
-     * the card to activating if the backend ignored the type filter.
-     */
-    private suspend fun CustomerInfo.resolveActivatingProductInstanceIds(
-        userWalletId: UserWalletId,
-        cardsById: Map<String, CustomerInfo.CardInfo>,
-    ): Set<String> {
-        val hasCardAwaitingActivation = cardProductInstances.any { productInstance ->
-            val cardInfo = cardsById[productInstance.cardId] ?: return@any false
-            PlasticCardStateResolver.isAwaitingActivation(cardInfo = cardInfo, productInstance = productInstance)
-        }
-        if (!hasCardAwaitingActivation || tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) return emptySet()
-
-        return customerOrderRepository.findOrders(
-            userWalletId = userWalletId,
-            types = setOf(OrderType.CARD_ACTIVATION_PLASTIC_RAIN),
-            statuses = OrderStatus.activeStatuses,
-        ).getOrNull()
-            ?.filter { it.type == OrderType.CARD_ACTIVATION_PLASTIC_RAIN && it.status.isActive }
-            ?.mapNotNullTo(mutableSetOf()) { it.productInstanceId }
-            .orEmpty()
-    }
-
-    private suspend fun getCardState(cardId: String, userWalletId: UserWalletId): TangemPayCardState {
-        if (tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) return TangemPayCardState.Active
-
-        val reissueOrderId = reissueCardRepository.getReissueOrderId(userWalletId, cardId).getOrNull()
-            ?: return TangemPayCardState.Active
-        val order = cardDetailsRepository.getOrderInfo(userWalletId, reissueOrderId).getOrNull()
-        return if (order != null && order.orderStatus.isTerminal) {
-            reissueCardRepository.removeReissueOrderId(cardId)
-            TangemPayCardState.Active
-        } else {
-            TangemPayCardState.Reissuing
-        }
+        return if (isAwaitingActivation) TangemPayCardState.Delivering else TangemPayCardState.Active
     }
 
     /**

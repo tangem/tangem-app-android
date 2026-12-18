@@ -189,9 +189,6 @@ internal fun TangemAvatar.AccountKind.icon(): ImageVector = when (this) {
     TangemAvatar.AccountKind.Money -> Icons.il_account_safe
 }
 
-internal val TangemAvatar.AccountKind.isTinted: Boolean
-    get() = this == TangemAvatar.AccountKind.Visa || this == TangemAvatar.AccountKind.Money
-
 /** Figma maps the transaction states onto four of the [TangemAvatar.Appearance] colour schemes. */
 internal fun TangemAvatar.Status.toAppearance(): TangemAvatar.Appearance = when (this) {
     TangemAvatar.Status.Progress -> TangemAvatar.Appearance.Info

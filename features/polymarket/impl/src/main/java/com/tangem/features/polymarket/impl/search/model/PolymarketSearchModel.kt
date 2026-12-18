@@ -13,10 +13,10 @@ import com.tangem.domain.polymarket.model.PolymarketSearchConfig
 import com.tangem.domain.polymarket.model.PolymarketSearchUpdateRequest
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
-import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedClock
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedOrders
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedWindowReload
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketWindowList
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
@@ -45,6 +45,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.tangem.domain.polymarket.model.PolymarketSportsState
+import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedQuotes
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedSports
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /**
@@ -59,11 +66,13 @@ internal class PolymarketSearchModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val router: Router,
     override val dispatchers: CoroutineDispatcherProvider,
-    private val messageSender: UiMessageSender,
-    private val regionAccess: PredictionRegionAccess,
+    messageSender: UiMessageSender,
+    regionAccess: PredictionRegionAccess,
     searchPolymarketEventsUseCase: SearchPolymarketEventsUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
     serverClock: PolymarketServerClock,
+    observeSports: ObservePolymarketSportsStateUseCase,
+    observeQuotes: ObservePolymarketLiveQuotesUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketSearchComponent.Params>()
@@ -81,13 +90,33 @@ internal class PolymarketSearchModel @Inject constructor(
     private val cryptoWindowClock = serverClock.takeIf { polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled }
     private val isResumed = MutableStateFlow(false)
     private val visibleEventIds = MutableStateFlow(emptySet<String>())
+    private val isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled
+    private val sports = PolymarketFeedSports(observeSports, isSportsEnabled)
+    private val quotes = PolymarketFeedQuotes(
+        observeQuotes = observeQuotes,
+        isSportsEnabled = isSportsEnabled,
+        isCryptoUpDownEnabled = cryptoWindowClock != null,
+    )
+
+    private val orders = PolymarketFeedOrders(
+        userWalletId = params.userWalletId,
+        router = router,
+        messageSender = messageSender,
+        regionAccess = regionAccess,
+        toggles = polymarketFeatureToggles,
+        orderOrigin = { PredictionsAnalytics.Origin.Search },
+    )
+
+    val quickOrderNavigation = orders.quickOrderNavigation
 
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
-        onOutcomeClick = ::onOutcomeClick,
+        onOutcomeClick = orders::buy,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
-        isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled,
+        isSportsEnabled = isSportsEnabled,
         cryptoWindowClock = cryptoWindowClock,
+        onGameOutcomeClick = orders::buyInGame,
+        onCryptoOutcomeClick = orders::buyInCryptoWindow,
     )
 
     // Replays the latest action: a Reload can be dispatched while the pagination is still subscribing,
@@ -106,6 +135,8 @@ internal class PolymarketSearchModel @Inject constructor(
         override val events: Flow<List<PolymarketEvent>> = searchBatchFlow.state
             .map { state -> state.data.flatMap { it.data }.distinctBy(PolymarketEvent::id) }
 
+        override val loadedEvents: Flow<List<PolymarketEvent>> = events.distinctUntilChanged()
+
         override val visibleEventIds: StateFlow<Set<String>> = this@PolymarketSearchModel.visibleEventIds
 
         override val isLiveWindowsList = false
@@ -114,6 +145,8 @@ internal class PolymarketSearchModel @Inject constructor(
         override var windowsReadAtMillis: Long? = null
 
         override fun reloadPages() = reloadShownResults()
+
+        override fun refreshAfterReconnect() = reloadShownResults()
     }
 
     init {
@@ -184,18 +217,29 @@ internal class PolymarketSearchModel @Inject constructor(
         val eventsNearScreen = combine(results.events, visibleEventIds) { events, visibleIds ->
             events.nearScreen(visibleIds)
         }
-        val redraws = PolymarketFeedClock(cryptoWindowClock).observeEvents(eventsNearScreen, isResumed)
-        combine(searchBatchFlow.state, redraws) { batchState, _ -> batchState }
-            .onEach { batchState ->
-                val transformer = PolymarketSearchContentTransformer(
-                    batchListState = batchState,
-                    isQueryActive = uiState.value.query.trim().length >= MIN_QUERY_LENGTH,
-                    eventUMConverter = eventUMConverter,
-                    onReloadClick = ::reloadCurrentQuery,
-                    onNextPageRetryClick = ::onLoadMore,
-                )
-                uiState.update(transformer::transform)
-            }
+        val now = PolymarketFeedClock(cryptoWindowClock).observeEvents(eventsNearScreen, isResumed)
+            .flowOn(dispatchers.default)
+            .stateIn(modelScope, SharingStarted.Eagerly, initialValue = cryptoWindowClock?.nowMillis() ?: 0L)
+        val games = sports.observe(flowOf(results), isResumed)
+            .flowOn(dispatchers.default)
+            .stateIn(modelScope, SharingStarted.Eagerly, initialValue = PolymarketSportsState(emptyMap()))
+        combine(
+            flow = searchBatchFlow.state,
+            flow2 = games,
+            flow3 = quotes.observe(feed = results, sports = games, isResumed = isResumed, now = now),
+            flow4 = now,
+        ) { batchState, gamesState, livePrices, _ ->
+            PolymarketSearchContentTransformer(
+                batchListState = batchState,
+                isQueryActive = uiState.value.query.trim().length >= MIN_QUERY_LENGTH,
+                eventUMConverter = eventUMConverter,
+                onReloadClick = ::reloadCurrentQuery,
+                onNextPageRetryClick = ::onLoadMore,
+                sports = gamesState,
+                quotes = livePrices,
+            )
+        }
+            .onEach { transformer -> uiState.update(transformer::transform) }
             // Building the whole results UM is list-sized work; keep it off the main thread.
             .flowOn(dispatchers.default)
             .launchIn(modelScope)
@@ -241,20 +285,8 @@ internal class PolymarketSearchModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 kind = event.kind,
                 isCryptoUpDown = event.cryptoWindow != null,
-            ),
-        )
-    }
-
-    private fun onOutcomeClick(eventId: String, marketId: String, assetId: String) {
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
-
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                eventId = eventId,
-                userWalletId = params.userWalletId,
-                marketId = marketId,
-                assetId = assetId,
-                orderOrigin = PredictionsAnalytics.OrderOrigin.Search,
+                analyticsOrigin = PredictionsAnalytics.Origin.Search,
+                analyticsEvent = PredictionsAnalytics.EventProperties.from(event),
             ),
         )
     }

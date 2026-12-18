@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.tangem.core.remote.config.ApiEnvironment
 import com.tangem.core.remote.config.managers.ApiConfigsManager
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.currency.MoneyAccountCurrencyFactory
@@ -59,7 +60,7 @@ internal class MockAwareCustomerSummaryRepository @Inject constructor(
         // Concurrent fetches would each request the access code, and the second prompt is never dismissed
         derivationMutex.withLock {
             runSuspendCatching {
-                val currency = moneyAccountCurrencyFactory.create(userWalletId)
+                val currency = moneyAccountCurrencyFactory.create(userWalletId, MoneyAccountCurrency.USD)
                 val missing = derivationsRepository.findMissingDerivations(userWalletId, listOf(currency))
                 if (missing.isNotEmpty()) {
                     derivationsRepository.derivePublicKeysByNetworks(userWalletId, listOf(currency.network))

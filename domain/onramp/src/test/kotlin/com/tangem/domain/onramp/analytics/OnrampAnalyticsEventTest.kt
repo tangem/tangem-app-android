@@ -57,7 +57,7 @@ internal class OnrampAnalyticsEventTest {
     fun `GIVEN tracked events WHEN created THEN metric attributes and AppsFlyer contracts are preserved`() {
         // Act
         val opened = OnrampAnalyticsEvent.ScreenOpened(OnrampSource.MARKETS, "BTC")
-        val success = OnrampAnalyticsEvent.SuccessScreenOpened("Provider", "USD", "BTC", "US", "Card")
+        val success = OnrampAnalyticsEvent.SuccessScreenOpened("Provider", "USD", "BTC", "Bitcoin", "US", "Card")
         val errors = OnrampAnalyticsEvent.Errors("BTC", "E1", null, null)
 
         // Assert
@@ -151,9 +151,16 @@ internal class OnrampAnalyticsEventTest {
             mapOf("Provider" to "Provider", "Currency Type" to "USD", "Token" to "BTC"),
         ),
         Arguments.of(
-            OnrampAnalyticsEvent.SuccessScreenOpened("Provider", "USD", "BTC", "US", "Card"),
+            OnrampAnalyticsEvent.SuccessScreenOpened("Provider", "USD", "BTC", "Bitcoin", "US", "Card"),
             "[Onramp] Buying In Progress Screen Opened",
-            mapOf("Provider" to "Provider", "Currency Type" to "USD", "Token" to "BTC", "Residence" to "US", "Payment Method" to "Card"),
+            mapOf(
+                "Provider" to "Provider",
+                "Currency Type" to "USD",
+                "Token" to "BTC",
+                "Blockchain" to "Bitcoin",
+                "Residence" to "US",
+                "Payment Method" to "Card",
+            ),
         ),
         Arguments.of(
             OnrampAnalyticsEvent.MinAmountError(),

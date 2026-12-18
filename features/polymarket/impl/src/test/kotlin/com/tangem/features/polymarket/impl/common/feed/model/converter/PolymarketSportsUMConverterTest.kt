@@ -7,6 +7,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.PolymarketOutcomePresentation
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
@@ -30,13 +31,13 @@ internal class PolymarketSportsUMConverterTest {
         val game = createGame()
 
         // Act
-        val actual = PolymarketSportsUMConverter(false) { _, _, _ -> }.convert(createEvent(), game)
+        val actual = PolymarketSportsUMConverter(false) { _, _, _, _, _ -> }.convert(createEvent(), game)
 
         // Assert
         assertThat(actual).isEqualTo(PolymarketSportsUM(
             home = PolymarketSportsUM.Team(stringReference("São Paulo"), "home.png"),
             away = PolymarketSportsUM.Team(stringReference("Away"), "away.png"),
-            homeScore = "1", awayScore = "2", period = "Q3", isLive = true,
+            homeScore = "1", awayScore = "2", period = "Q3", isLiveBadgeShown = true,
         ))
     }
 
@@ -55,9 +56,9 @@ internal class PolymarketSportsUMConverterTest {
         val homeUM = PolymarketSportsUM.Team(stringReference("São Paulo"), "home.png")
         val awayUM = PolymarketSportsUM.Team(stringReference("Away"), "away.png")
         val expectedSports = if (model.isAwayLeading) {
-            PolymarketSportsUM(awayUM, homeUM, homeScore = "2", awayScore = "1", period = "Q3", isLive = true)
+            PolymarketSportsUM(awayUM, homeUM, homeScore = "2", awayScore = "1", period = "Q3", isLiveBadgeShown = true)
         } else {
-            PolymarketSportsUM(homeUM, awayUM, homeScore = "1", awayScore = "2", period = "Q3", isLive = true)
+            PolymarketSportsUM(homeUM, awayUM, homeScore = "1", awayScore = "2", period = "Q3", isLiveBadgeShown = true)
         }
         val expectedAssets = if (model.isAwayLeading) listOf("away", "home") else listOf("home", "away")
         val expectedTitles = if (model.isAwayLeading) listOf("AWY", "SAO1") else listOf("SAO1", "AWY")
@@ -65,7 +66,7 @@ internal class PolymarketSportsUMConverterTest {
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
             onEventClick = {},
-            onOutcomeClick = { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) },
+            onOutcomeClick = { event, marketId, assetId -> clicks += Triple(event.id, marketId, assetId) },
             isPhaseTwoEnabled = true,
             isSportsEnabled = true,
         )
@@ -91,7 +92,7 @@ internal class PolymarketSportsUMConverterTest {
         val game = createGame().copy(score = null)
 
         // Act
-        val actual = PolymarketSportsUMConverter(false) { _, _, _ -> }.convert(createEvent(), game)
+        val actual = PolymarketSportsUMConverter(false) { _, _, _, _, _ -> }.convert(createEvent(), game)
 
         // Assert
         assertThat(actual.homeScore).isNull()
@@ -130,7 +131,7 @@ internal class PolymarketSportsUMConverterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["CAN", "POST", "INT", "AB", "int", "Post"])
+    @ValueSource(strings = ["CAN", "POST", "INT", "AB", "SUS", "int", "Post", "sus"])
     fun `GIVEN stopped provider period WHEN mapped THEN only the Live badge is hidden`(period: String) {
         // Arrange
         val game = createGame().copy(period = period)
@@ -139,7 +140,7 @@ internal class PolymarketSportsUMConverterTest {
         val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(createEvent(), game)
 
         // Assert
-        assertThat(actual.sports?.isLive).isFalse()
+        assertThat(actual.sports?.isLiveBadgeShown).isFalse()
         assertThat(actual.sports?.period).isEqualTo(period)
         assertThat(actual.rows.single().outcomes).hasSize(2)
     }
@@ -152,7 +153,7 @@ internal class PolymarketSportsUMConverterTest {
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
             onEventClick = {},
-            onOutcomeClick = { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) },
+            onOutcomeClick = { event, marketId, assetId -> clicks += Triple(event.id, marketId, assetId) },
             isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
@@ -237,7 +238,7 @@ internal class PolymarketSportsUMConverterTest {
             },
         )
         val converter = PolymarketEventUMConverter(
-            {}, { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
+            {}, { event, marketId, assetId -> clicks += Triple(event.id, marketId, assetId) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
         // Act
@@ -260,6 +261,101 @@ internal class PolymarketSportsUMConverterTest {
             assertThat(actual.sports).isNull()
             assertThat(actual.rows).hasSize(3)
         }
+    }
+
+    @Test
+    fun `GIVEN a game outcome click WHEN a score card outcome tapped THEN it gets the event, game and presentation`() {
+        // Arrange
+        val clicks = mutableListOf<Triple<String, PolymarketSportsState.Game, PolymarketOutcomePresentation>>()
+        val event = createEvent()
+        val game = createGame()
+        val converter = PolymarketEventUMConverter(
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
+            isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
+            onGameOutcomeClick = { clickedEvent, clickedGame, _, assetId, presentation ->
+                clicks += Triple(assetId, clickedGame, presentation)
+                assertThat(clickedEvent).isEqualTo(event)
+            },
+        )
+
+        // Act
+        converter.convert(event, game).rows.single().outcomes.forEach { it.onClick() }
+
+        // Assert
+        assertThat(clicks).containsExactly(
+            Triple("home", game, PolymarketOutcomePresentation(stringReference("SAO1"), PolymarketOutcomeAccent.Info)),
+            Triple("away", game, PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Error)),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN away leading non soccer live card WHEN outcomes tapped THEN presentation follows reversed team order`() {
+        // Arrange
+        val picks = mutableListOf<Pair<String, PolymarketOutcomePresentation>>()
+        val event = createEvent().copy(eventType = "american_football")
+        val game = createGame()
+        val converter = PolymarketEventUMConverter(
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
+            isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
+            onGameOutcomeClick = { _, _, _, assetId, presentation -> picks += assetId to presentation },
+        )
+
+        // Act
+        converter.convert(event, game).rows.single().outcomes.forEach { it.onClick() }
+
+        // Assert
+        assertThat(picks).containsExactly(
+            "away" to PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Info),
+            "home" to PolymarketOutcomePresentation(stringReference("SAO1"), PolymarketOutcomeAccent.Error),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN a three-way live score card WHEN outcomes tapped THEN each click gets its picked title and accent`() {
+        // Arrange
+        val picks = mutableListOf<Pair<String, PolymarketOutcomePresentation>>()
+        val draw = "Draw (São Paulo vs Away)"
+        val event = createEvent().copy(
+            totalMarketsCount = 3,
+            markets = listOf("Away", draw, "São Paulo").mapIndexed { index, label ->
+                createPolymarketMarket(
+                    id = label,
+                    groupItemTitle = label,
+                    outcomes = listOf(
+                        createPolymarketOutcome(
+                            assetId = "$label-yes",
+                            title = "Yes",
+                            probability = BigDecimal(index + 1).movePointLeft(1),
+                        ),
+                        createPolymarketOutcome(assetId = "$label-no", title = "No"),
+                    ),
+                )
+            },
+        )
+        val converter = PolymarketEventUMConverter(
+            onEventClick = {},
+            onOutcomeClick = { _, _, _ -> error("not a score card outcome") },
+            isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
+            onGameOutcomeClick = { _, _, _, assetId, presentation -> picks += assetId to presentation },
+        )
+
+        // Act
+        converter.convert(event, createGame()).rows.single().outcomes.forEach { it.onClick() }
+
+        // Assert
+        assertThat(picks).containsExactly(
+            "São Paulo-yes" to PolymarketOutcomePresentation(stringReference("SAO1"), PolymarketOutcomeAccent.Info),
+            "$draw-yes" to PolymarketOutcomePresentation(
+                resourceReference(R.string.prediction_sports_draw),
+                PolymarketOutcomeAccent.Neutral,
+            ),
+            "Away-yes" to PolymarketOutcomePresentation(stringReference("AWY"), PolymarketOutcomeAccent.Error),
+        ).inOrder()
     }
 
     private fun provideTestModels() = listOf(

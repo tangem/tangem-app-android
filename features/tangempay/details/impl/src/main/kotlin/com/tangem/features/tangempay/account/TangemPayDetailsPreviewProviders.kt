@@ -2,6 +2,7 @@ package com.tangem.features.tangempay.account
 
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
@@ -16,10 +17,10 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_down_24
 import com.tangem.core.ui.res.generated.icons.ic_error_20
 import com.tangem.domain.models.tangempay.TangemPayCardType
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.txhistory.PreviewTangemPayTxHistoryComponent
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryUM
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 private val previewTopBarConfig = TangemPayDetailsTopBarConfig(
     onBackClick = {},
@@ -133,7 +134,7 @@ internal class TangemPayDetailsUMProvider : CollectionPreviewParameterProvider<T
                         text = TextReference.Str("Error btn text"),
                         onClick = {},
                         iconEnd = TangemIconUM.Icon(
-                            iconRes = R.drawable.ic_tangem_24,
+                            iconRes = CoreUiR.drawable.ic_tangem_24,
                             tintReference = { TangemTheme.colors3.icon.primary },
                         ),
                     ),

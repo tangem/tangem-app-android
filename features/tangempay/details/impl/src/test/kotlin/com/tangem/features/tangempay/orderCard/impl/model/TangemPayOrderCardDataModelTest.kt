@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCard
@@ -25,7 +26,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.OUTCOME_UNKNOWN_ERRORS
 import com.tangem.features.tangempay.TangemPayModelTestBase
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.orderCard.api.TangemPayOrderCardIntent
 import com.tangem.features.tangempay.orderCard.impl.TangemPayOrderCardDataComponent
 import com.tangem.features.tangempay.orderCard.impl.ui.state.OrderFieldError
@@ -56,6 +56,7 @@ import org.junit.jupiter.params.provider.ValueSource
 private const val COUNTRY = "US"
 private const val EMAIL = "j.silverhand@gmail.com"
 private const val PHONE_MASK = "+1 (###) ###-####"
+private const val NZ_PHONE_MASK = "+64 ## ### ####"
 private const val SLOW_LOAD_MS = 1_000L
 private const val SOURCE_PRODUCT_INSTANCE_ID = "pi_source_0001"
 private const val SOURCE_CARD_ID = "card_source_0001"
@@ -457,29 +458,51 @@ internal class TangemPayOrderCardDataModelTest : TangemPayModelTestBase() {
         }
 
         @Test
-        fun `GIVEN a complete number WHEN one more digit typed THEN the number is unchanged`() = runTest {
+        fun `GIVEN a number longer than the mask WHEN entered THEN all digits are kept`() = runTest {
             // Arrange
+            coEvery { onboardingRepository.getCustomerInfo(userWalletId) } returns
+                customerInfo(phoneMask = NZ_PHONE_MASK).right()
             val model = createLoadedModel()
-            model.form.phone.onValueChange("2345678901")
+            model.form.phone.onValueChange("211234567")
 
             // Act
-            model.form.phone.onValueChange("23456789019")
+            model.form.phone.onValueChange("2112345678")
 
             // Assert
-            assertThat(model.form.phone.value).isEqualTo("2345678901")
+            assertThat(model.form.phone.value).isEqualTo("2112345678")
         }
 
         @Test
-        fun `GIVEN phone digits beyond the mask WHEN entered THEN value is capped and non-digits stripped`() = runTest {
+        fun `GIVEN a number longer than the mask WHEN order clicked THEN all digits submitted`() = runTest {
             // Arrange
+            coEvery { onboardingRepository.getCustomerInfo(userWalletId) } returns
+                customerInfo(phoneMask = NZ_PHONE_MASK).right()
             val model = createLoadedModel()
+            model.fillValidForm(phoneDigits = "2112345678")
+            model.form.phone.onFocusChange(false)
 
             // Act
-            model.form.phone.onValueChange("(234) 567-8901234")
+            model.form.onOrderClick()
+            advanceUntilIdle()
 
             // Assert
-            assertThat(model.form.phone.value).isEqualTo("2345678901")
+            assertThat(model.form.phone.error).isNull()
+            assertThat(model.form.isOrderEnabled).isTrue()
+            assertThat(submitted?.shippingAddress?.phone).isEqualTo("+642112345678")
         }
+
+        @Test
+        fun `GIVEN phone digits beyond the E164 length WHEN entered THEN value is capped and non-digits stripped`() =
+            runTest {
+                // Arrange
+                val model = createLoadedModel()
+
+                // Act
+                model.form.phone.onValueChange("(234) 567-8901234567")
+
+                // Assert
+                assertThat(model.form.phone.value).isEqualTo("23456789012345")
+            }
     }
 
     @Nested

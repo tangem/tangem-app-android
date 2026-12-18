@@ -27,7 +27,7 @@ internal class AppsFlyerAnalyticsHandlerTest {
         handler.send(OnlyEvent(params))
 
         // Assert
-        verify(exactly = 1) { client.logEvent("[Test] Only", params) }
+        verify(exactly = 1) { client.logEvent("[Test] Only", params, emptyMap()) }
     }
 
     @Test
@@ -36,7 +36,7 @@ internal class AppsFlyerAnalyticsHandlerTest {
         handler.send(IncludedEvent(replacedEvent = null, params = params))
 
         // Assert
-        verify(exactly = 1) { client.logEvent("[Test] Included", params) }
+        verify(exactly = 1) { client.logEvent("[Test] Included", params, emptyMap()) }
     }
 
     @Test
@@ -45,7 +45,7 @@ internal class AppsFlyerAnalyticsHandlerTest {
         handler.send(IncludedEvent(replacedEvent = "Replaced", params = params))
 
         // Assert
-        verify(exactly = 1) { client.logEvent("[Test] Replaced", params) }
+        verify(exactly = 1) { client.logEvent("[Test] Replaced", params, emptyMap()) }
     }
 
     @Test
@@ -54,7 +54,7 @@ internal class AppsFlyerAnalyticsHandlerTest {
         handler.send(AnalyticsEvent(category = "Test", event = "Plain"))
 
         // Assert
-        verify(exactly = 0) { client.logEvent(any(), any()) }
+        verify(exactly = 0) { client.logEvent(any(), any(), any()) }
     }
 
     @Test

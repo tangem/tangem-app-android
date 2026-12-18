@@ -20,6 +20,7 @@ internal class DefaultJointAccountComponentFactory @Inject constructor(
                 params = JointAccountCreationComponent.Params(
                     userWalletId = entry.userWalletId,
                     source = entry.source,
+                    isShortFlow = entry.isShortFlow,
                 ),
             )
             is JointAccountFeatureEntry.JointAccountMembers -> jointAccountMembersComponentFactory.create(

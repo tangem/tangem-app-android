@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -40,9 +41,9 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cross_20
 import com.tangem.core.ui.test.MarketTooltipTestTags
 import com.tangem.core.ui.utils.toPx
-import com.tangem.feature.wallet.impl.R
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import com.tangem.core.ui.R as CoreUiR
 
 /** Gap between the lifted tooltip and the obstacle below it. */
 private val OBSTACLE_GAP = 4.dp
@@ -122,7 +123,7 @@ internal fun MarketsTooltip(
 
 @Composable
 internal fun MarketsTooltipContent(onCloseClick: () -> Unit, modifier: Modifier = Modifier) {
-    val backgroundColor = TangemTheme.colors3.bg.tertiary
+    val backgroundColor = TangemTheme.colors3.bg.secondary
     val tipDpSize = DpSize(width = 20.dp, height = 8.dp)
     val tooltipShape = remember(tipDpSize) { TooltipShape(cornerRadius = 16.dp, tipSize = tipDpSize) }
 
@@ -143,7 +144,7 @@ internal fun MarketsTooltipContent(onCloseClick: () -> Unit, modifier: Modifier 
     ) {
         Icon(
             modifier = Modifier.size(size = 18.dp),
-            painter = painterResource(id = R.drawable.ic_plus_18),
+            painter = painterResource(id = CoreUiR.drawable.ic_plus_18),
             tint = Color.Unspecified,
             contentDescription = null,
         )

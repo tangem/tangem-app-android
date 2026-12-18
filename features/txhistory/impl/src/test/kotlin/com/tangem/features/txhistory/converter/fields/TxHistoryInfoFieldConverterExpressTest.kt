@@ -7,6 +7,7 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.account.getResId
 import com.tangem.common.ui.account.getUiColor
 import com.tangem.common.ui.account.toUM
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.ContentSubtitle
@@ -22,24 +23,27 @@ import com.tangem.domain.express.models.ExpressTransactionAsset
 import com.tangem.domain.express.models.OnrampTransaction
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.CryptoPortfolioIcon
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.Amount
 import com.tangem.domain.tokens.model.AmountType
 import com.tangem.domain.txhistory.model.ExpressTx
-import com.tangem.features.txhistory.impl.R
 import com.tangem.features.txhistory.model.TestContacts
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.features.txhistory.model.TxHistoryLookupContext
 import com.tangem.features.txhistory.model.WalletInfo
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.StringsSigns
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TxHistoryInfoFieldConverterExpressTest {
@@ -291,8 +295,11 @@ internal class TxHistoryInfoFieldConverterExpressTest {
             .isEqualTo(secondAccount.accountName.toUM().value)
     }
 
-    @Test
-    fun `GIVEN outgoing swap into the money account WHEN convert THEN subtitle names the money account`() {
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN outgoing swap into a money account WHEN convert THEN subtitle names the money account`(
+        model: MoneyAccountModel,
+    ) {
         // Arrange
         val swap = createSwap(
             status = ExpressExchangeStatus.Finished,
@@ -302,25 +309,43 @@ internal class TxHistoryInfoFieldConverterExpressTest {
             fromAddress = FROM_ADDRESS,
             payoutAddress = PAYOUT_ADDRESS,
         )
+        val moneyAccount = Account.Money(MockAccounts.userWalletId, model.currency)
         val lookup = lookupOf(
             ethereum.network.id.rawId to mapOf(FROM_ADDRESS to ownAccount),
-            bitcoin.network.id.rawId to mapOf(PAYOUT_ADDRESS to Account.Money(MockAccounts.userWalletId)),
+            bitcoin.network.id.rawId to mapOf(PAYOUT_ADDRESS to moneyAccount),
         )
 
         // Act
         val result = converterWith(lookup).convert(swap) as TransactionItemUM.Content
 
         // Assert
-        assertThat((result.subtitle as ContentSubtitle.Asset).owner).isEqualTo(
-            ContentSubtitle.AssetOwner.Account(
+        assertThat((result.subtitle as ContentSubtitle.Asset).owner).isEqualTo(model.expectedOwner)
+    }
+
+    private fun provideTestModels() = listOf(
+        MoneyAccountModel(
+            currency = MoneyAccountCurrency.USD,
+            expectedOwner = ContentSubtitle.AssetOwner.Account(
                 name = resourceReference(R.string.money_account_main_name),
                 avatar = ContentSubtitle.PortfolioAvatar.Resource(
                     resId = CryptoPortfolioIcon.Icon.Safe.getResId(),
                     color = CryptoPortfolioIcon.Color.VitalGreen.getUiColor(),
                 ),
             ),
-        )
-    }
+        ),
+        MoneyAccountModel(
+            currency = MoneyAccountCurrency.EUR,
+            expectedOwner = ContentSubtitle.AssetOwner.Account(
+                name = resourceReference(R.string.money_account_eur_main_name),
+                avatar = ContentSubtitle.PortfolioAvatar.Image(resId = CoreUiR.drawable.img_flag_eu_40),
+            ),
+        ),
+    )
+
+    internal data class MoneyAccountModel(
+        val currency: MoneyAccountCurrency,
+        val expectedOwner: ContentSubtitle.AssetOwner,
+    )
 
     @Test
     fun `GIVEN incoming swap from a different own account WHEN convert THEN subtitle names the source account`() {

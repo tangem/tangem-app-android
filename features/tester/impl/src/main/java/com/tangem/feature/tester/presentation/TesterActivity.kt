@@ -17,6 +17,7 @@ import com.tangem.core.navigation.finisher.AppFinisher
 import com.tangem.core.ui.UiDependencies
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.screen.ComposeActivity
+import com.tangem.feature.tester.impl.R
 import com.tangem.feature.tester.presentation.accounts.ui.AccountsScreen
 import com.tangem.feature.tester.presentation.accounts.viewmodel.TesterAccountsViewModel
 import com.tangem.feature.tester.presentation.actions.TesterActionsScreen
@@ -25,8 +26,8 @@ import com.tangem.feature.tester.presentation.addresses.ui.AddressesInfoScreen
 import com.tangem.feature.tester.presentation.addresses.viewmodels.AddressesInfoViewModel
 import com.tangem.feature.tester.presentation.backendauth.ui.BackendAuthStatusScreen
 import com.tangem.feature.tester.presentation.backendauth.viewmodels.BackendAuthStatusViewModel
-import com.tangem.feature.tester.presentation.earnflow.ui.TesterEarnFlowScreen
-import com.tangem.feature.tester.presentation.earnflow.viewmodel.TesterEarnFlowViewModel
+import com.tangem.feature.tester.presentation.deeplinks.ui.TesterDeepLinksScreen
+import com.tangem.feature.tester.presentation.deeplinks.viewmodels.TesterDeepLinksViewModel
 import com.tangem.feature.tester.presentation.environments.ui.EnvironmentTogglesScreen
 import com.tangem.feature.tester.presentation.environments.viewmodels.EnvironmentsTogglesViewModel
 import com.tangem.feature.tester.presentation.excludedblockchains.ExcludedBlockchainsScreen
@@ -84,7 +85,7 @@ internal class TesterActivity : ComposeActivity() {
     private fun TesterNavHost() {
         val navController = rememberNavController().also { innerTesterRouter.setNavController(it) }
 
-        // The storybook and the Earn flow draw edge-to-edge; they apply system bar insets themselves.
+        // The storybook draws edge-to-edge; it applies system bar insets itself.
         val backStackEntry by navController.currentBackStackEntryAsState()
         val isEdgeToEdge = backStackEntry?.destination?.route in EDGE_TO_EDGE_ROUTES
 
@@ -103,36 +104,30 @@ internal class TesterActivity : ComposeActivity() {
                             ButtonUM.ENVIRONMENT_TOGGLES,
                             ButtonUM.BLOCKCHAIN_PROVIDERS,
                             ButtonUM.TESTER_ACTIONS,
-                            ButtonUM.TEST_PUSHES,
+                            ButtonUM.DEEP_LINKS_AND_PUSHES,
                             ButtonUM.ACCOUNTS,
                             ButtonUM.ADDRESSES_INFO,
                             ButtonUM.STORY_BOOK,
                             ButtonUM.SURVEY_SPARROW,
                             ButtonUM.BACKEND_AUTH_STATUS,
-                            ButtonUM.SELL_REDIRECT_GENERATOR,
                             ButtonUM.SOCIAL_LOGIN,
-                            ButtonUM.EARN_FLOW,
                         ),
-                        onButtonClick = { buttonUM ->
-                            val route = when (buttonUM) {
-                                ButtonUM.FEATURE_TOGGLES -> TesterScreen.FEATURE_TOGGLES
-                                ButtonUM.EXCLUDED_BLOCKCHAINS -> TesterScreen.EXCLUDED_BLOCKCHAINS
-                                ButtonUM.ENVIRONMENT_TOGGLES -> TesterScreen.ENVIRONMENTS_TOGGLES
-                                ButtonUM.BLOCKCHAIN_PROVIDERS -> TesterScreen.BLOCKCHAIN_PROVIDERS
-                                ButtonUM.TESTER_ACTIONS -> TesterScreen.TESTER_ACTIONS
-                                ButtonUM.TEST_PUSHES -> TesterScreen.TEST_PUSHES
-                                ButtonUM.ACCOUNTS -> TesterScreen.ACCOUNTS
-                                ButtonUM.ADDRESSES_INFO -> TesterScreen.ADDRESSES_INFO
-                                ButtonUM.STORY_BOOK -> TesterScreen.STORY_BOOK
-                                ButtonUM.SURVEY_SPARROW -> TesterScreen.SURVEY_SPARROW
-                                ButtonUM.BACKEND_AUTH_STATUS -> TesterScreen.BACKEND_AUTH_STATUS
-                                ButtonUM.SELL_REDIRECT_GENERATOR -> TesterScreen.SELL_REDIRECT_GENERATOR
-                                ButtonUM.SOCIAL_LOGIN -> TesterScreen.SOCIAL_LOGIN
-                                ButtonUM.EARN_FLOW -> TesterScreen.EARN_FLOW
-                            }
+                        onButtonClick = { button -> innerTesterRouter.open(button.screen) },
+                    ),
+                )
+            }
 
-                            innerTesterRouter.open(route)
-                        },
+            composable(route = TesterScreen.DEEP_LINKS_AND_PUSHES.name) {
+                TesterMenuScreen(
+                    state = TesterMenuUM(
+                        titleResId = R.string.deep_links_and_pushes,
+                        onBackClick = innerTesterRouter::back,
+                        buttons = persistentSetOf(
+                            ButtonUM.DEEP_LINKS,
+                            ButtonUM.TEST_PUSHES,
+                            ButtonUM.SELL_REDIRECT_GENERATOR,
+                        ),
+                        onButtonClick = { button -> innerTesterRouter.open(button.screen) },
                     ),
                 )
             }
@@ -248,6 +243,15 @@ internal class TesterActivity : ComposeActivity() {
                 SellRedirectGeneratorScreen(state)
             }
 
+            composable(route = TesterScreen.DEEP_LINKS.name) {
+                val viewModel = hiltViewModel<TesterDeepLinksViewModel>().apply {
+                    setupNavigation(innerTesterRouter)
+                }
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+                TesterDeepLinksScreen(state)
+            }
+
             composable(route = TesterScreen.SOCIAL_LOGIN.name) {
                 val viewModel = hiltViewModel<SocialLoginTesterViewModel>().apply {
                     setupNavigation(innerTesterRouter)
@@ -255,15 +259,6 @@ internal class TesterActivity : ComposeActivity() {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
 
                 SocialLoginTesterScreen(state)
-            }
-
-            composable(route = TesterScreen.EARN_FLOW.name) {
-                val viewModel = hiltViewModel<TesterEarnFlowViewModel>().apply {
-                    setupNavigation(innerTesterRouter)
-                }
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-                TesterEarnFlowScreen(state)
             }
         }
     }
@@ -280,6 +275,6 @@ internal class TesterActivity : ComposeActivity() {
     private companion object {
         const val DOMAIN = "tangem.surveysparrow.com"
         const val TEST_SHARE_TOKEN = "ntt-84iF22PDajmervYneMW4kv"
-        val EDGE_TO_EDGE_ROUTES = setOf(TesterScreen.STORY_BOOK.name, TesterScreen.EARN_FLOW.name)
+        val EDGE_TO_EDGE_ROUTES = setOf(TesterScreen.STORY_BOOK.name)
     }
 }

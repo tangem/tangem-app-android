@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.tokensummary.ui.preivew
 
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -11,6 +11,7 @@ import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.features.foryou.impl.components.state.AiInsightUM
 import com.tangem.features.foryou.impl.tokensummary.entity.*
 import kotlinx.collections.immutable.persistentListOf
+import com.tangem.core.ui.R as CoreUiR
 
 internal fun previewBottomButton(
     text: TextReference = resourceReference(R.string.token_summary_go_to_swap_button),
@@ -27,7 +28,7 @@ internal fun previewTokenSummary(
             CurrencyIconState.CustomTokenIcon(
                 tint = TangemColorPalette.Black,
                 background = TangemColorPalette.Meadow,
-                topBadgeIconResId = R.drawable.img_polygon_22,
+                topBadgeIconResId = CoreUiR.drawable.img_polygon_22,
                 isGrayscale = false,
             ),
         ),
@@ -59,7 +60,8 @@ internal val previewNoOutlookSentiment = TokenSentimentUM.Empty.NoOutlook(
 
 internal val previewContentSentiment = TokenSentimentUM.Content(
     sentiment = stringReference("Negative outlook"),
-    lastUpdate = stringReference("Updated Jan 20 2026, 9:24 PM"),
+    lastUpdate = stringReference("Last update: 20.01.2026"),
+    lastUpdateDate = "20.01.2026",
     totalScore = -4,
     scaleMax = 5,
     indicators = persistentListOf(

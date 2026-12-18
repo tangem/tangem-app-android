@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.eligibility.country
 
+import com.tangem.core.res.R
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycOrigin
@@ -12,7 +13,6 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference

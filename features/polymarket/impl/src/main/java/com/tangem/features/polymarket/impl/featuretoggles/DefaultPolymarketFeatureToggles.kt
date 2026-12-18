@@ -11,9 +11,6 @@ internal class DefaultPolymarketFeatureToggles @Inject constructor(
     override val isPolymarketPhaseTwoEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1700_POLYMARKET_PHASE_TWO_ENABLED)
 
-    override val isPolymarketFastOrdersEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED)
-
     override val isPolymarketCryptoUpDownEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1996_POLYMARKET_CRYPTO_UP_DOWN_ENABLED)
 
@@ -27,4 +24,7 @@ internal class DefaultPolymarketFeatureToggles @Inject constructor(
         get() = featureTogglesManager.isFeatureEnabled(
             FeatureToggles.TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED,
         )
+
+    override val isPolymarketMainScreenEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1917_POLYMARKET_MAIN_SCREEN_ENABLED)
 }

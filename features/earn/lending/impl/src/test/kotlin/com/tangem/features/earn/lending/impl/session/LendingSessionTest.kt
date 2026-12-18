@@ -1092,13 +1092,9 @@ internal class LendingSessionTest {
 
             // Assert
             coVerify(exactly = 1) {
-                analyticsSender.onSent(
-                    plan = plan.plan as LendingPlan,
-                    operation = LendingOperation.Deposit,
-                    currency = eth,
-                )
+                analyticsSender.onSent(plan = plan.plan as LendingPlan, tx = depositAnalytics(), currency = eth)
             }
-            coVerify(exactly = 0) { analyticsSender.onSendFailed(plan = any(), operation = any(), error = any()) }
+            coVerify(exactly = 0) { analyticsSender.onSendFailed(tx = any(), error = any()) }
         }
 
         @Test
@@ -1108,7 +1104,7 @@ internal class LendingSessionTest {
             val plan = verified(depositPlan())
             arrangeSend(listOf(PREPARATION_HASH, DEPOSIT_HASH).right())
             coEvery {
-                analyticsSender.onSent(plan = any(), operation = any(), currency = any())
+                analyticsSender.onSent(plan = any(), tx = any(), currency = any())
             } throws IllegalStateException("analytics")
 
             // Act
@@ -1135,13 +1131,9 @@ internal class LendingSessionTest {
                 awaitComplete()
             }
             coVerify(exactly = 1) {
-                analyticsSender.onSendFailed(
-                    plan = plan.plan as LendingPlan,
-                    operation = LendingOperation.Deposit,
-                    error = SendTransactionError.UnknownError(),
-                )
+                analyticsSender.onSendFailed(tx = depositAnalytics(), error = SendTransactionError.UnknownError())
             }
-            coVerify(exactly = 0) { analyticsSender.onSent(plan = any(), operation = any(), currency = any()) }
+            coVerify(exactly = 0) { analyticsSender.onSent(plan = any(), tx = any(), currency = any()) }
         }
 
         @Test
@@ -1241,13 +1233,9 @@ internal class LendingSessionTest {
             }
             assertThat(provider.refreshCalls).containsExactly(userWalletId to asset)
             coVerify(exactly = 1) {
-                analyticsSender.onSendFailed(
-                    plan = plan.plan as LendingPlan,
-                    operation = LendingOperation.Deposit,
-                    error = error,
-                )
+                analyticsSender.onSendFailed(tx = depositAnalytics(), error = error)
             }
-            coVerify(exactly = 0) { analyticsSender.onSent(plan = any(), operation = any(), currency = any()) }
+            coVerify(exactly = 0) { analyticsSender.onSent(plan = any(), tx = any(), currency = any()) }
             coVerify(exactly = 0) {
                 pendingTracker.addPending(userWalletId = any(), cryptoCurrency = any(), txIds = any(), depositContext = any())
             }

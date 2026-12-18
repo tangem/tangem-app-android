@@ -35,6 +35,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
+import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
@@ -51,7 +52,7 @@ import com.tangem.core.ui.test.NotificationTestTags
  * Design-system v2 (DS3) **Message Banner** — low-level slot API: a [content] block above an
  * optional action-button row. For the common title/description layout, prefer the `title` overload.
  *
- * Version: 1.3.1
+ * Version: 1.3.2
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=5475-7680&m=dev)
  *
@@ -116,7 +117,7 @@ fun TangemMessageBanner(
  * Design-system v2 (DS3) **Message Banner** — title/description header with optional slots and an
  * action-button row.
  *
- * Version: 1.3.1
+ * Version: 1.3.2
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=5475-7680&m=dev)
  *
@@ -128,6 +129,8 @@ fun TangemMessageBanner(
  * @param onClick Makes the whole banner clickable. Honored only when no action buttons are present — ignored while
  * [secondaryButton] or [primaryButton] is set.
  * @param description Secondary line under the [title]. `null` hides it.
+ * @param isDescriptionLoading `true` shows a [TangemShimmer] sized after [descriptionStyle] in place of the
+ * [description] while it is still unknown. Ignored once [description] is set.
  * @param secondaryButton Start action. `null` hides it.
  * @param primaryButton End action. `null` hides it.
  * @param slotStart Leading slot before the title. `null` hides it.
@@ -147,6 +150,7 @@ fun TangemMessageBanner(
     showGlowRing: Boolean = true,
     onClick: (() -> Unit)? = null,
     description: TextReference? = null,
+    isDescriptionLoading: Boolean = false,
     secondaryButton: TangemMessageBanner.Button? = null,
     primaryButton: TangemMessageBanner.Button? = null,
     slotStart: (@Composable () -> Unit)? = null,
@@ -166,6 +170,7 @@ fun TangemMessageBanner(
         MessageBannerContentRow(
             title = title,
             description = description,
+            isDescriptionLoading = isDescriptionLoading,
             contentAlign = contentAlign,
             slotStart = slotStart,
             slotEnd = slotEnd,
@@ -203,6 +208,7 @@ fun TangemMessageBanner(
         MessageBannerContentRow(
             title = state.title,
             description = state.description,
+            isDescriptionLoading = false,
             contentAlign = state.contentAlign,
             slotStart = if (state.iconStart != null) {
                 { TangemIcon(state.iconStart) }
@@ -226,6 +232,7 @@ fun TangemMessageBanner(
 private fun MessageBannerContentRow(
     title: TextReference,
     description: TextReference?,
+    isDescriptionLoading: Boolean,
     contentAlign: TangemMessageBanner.ContentAlign,
     slotStart: (@Composable () -> Unit)?,
     slotEnd: (@Composable () -> Unit)?,
@@ -238,6 +245,7 @@ private fun MessageBannerContentRow(
             modifier = textModifier,
             title = title,
             description = description,
+            isDescriptionLoading = isDescriptionLoading,
             contentAlign = contentAlign,
             extraBottomSlot = extraBottomSlot,
             titleStyle = titleStyle,
@@ -270,6 +278,7 @@ private fun MessageBannerContentRow(
 private fun MessageBannerTextWrapper(
     title: TextReference,
     description: TextReference?,
+    isDescriptionLoading: Boolean,
     contentAlign: TangemMessageBanner.ContentAlign,
     extraBottomSlot: (@Composable ColumnScope.() -> Unit)?,
     titleStyle: TextStyle,
@@ -300,6 +309,8 @@ private fun MessageBannerTextWrapper(
                 textAlign = textAlign,
                 modifier = Modifier.testTag(NotificationTestTags.MESSAGE),
             )
+        } else if (isDescriptionLoading) {
+            TangemShimmer(style = descriptionStyle, textAlign = textAlign)
         }
         extraBottomSlot?.let { slot ->
             Column(modifier = Modifier.padding(top = 8.dp)) { slot() }
@@ -349,7 +360,7 @@ private fun MessageBannerButtons(
 /** Public API surface of [TangemMessageBanner]. */
 object TangemMessageBanner {
 
-    val version = DsVersion(major = 1, minor = 3, patch = 1)
+    val version = DsVersion(major = 1, minor = 3, patch = 2)
 
     /** Visual appearance — background color + glow ring color. */
     enum class Variant {
@@ -559,6 +570,12 @@ private fun TangemMessageBannerPreview() {
             title = stringReference("Clickable banner"),
             description = stringReference("Whole banner is tappable when no buttons are set."),
             onClick = {},
+        )
+        TangemMessageBanner(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringReference("Description is loading"),
+            isDescriptionLoading = true,
+            secondaryButton = TangemMessageBanner.Button(text = stringReference("Label"), onClick = {}),
         )
     }
 }

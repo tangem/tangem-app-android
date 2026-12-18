@@ -32,7 +32,7 @@ internal class PolymarketSportsCardMappingTest {
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
             onEventClick = {},
-            onOutcomeClick = { event, market, asset -> clicks += Triple(event, market, asset) },
+            onOutcomeClick = { event, market, asset -> clicks += Triple(event.id, market, asset) },
             isPhaseTwoEnabled = !model.isEnabled,
             isSportsEnabled = model.isEnabled,
         )
@@ -50,7 +50,7 @@ internal class PolymarketSportsCardMappingTest {
             val assets = if (model.isAwayLeading) listOf("away", "home") else listOf("home", "away")
             assertThat(listOf(actual.sports?.home?.name, actual.sports?.away?.name))
                 .containsExactlyElementsIn(names.map(::stringReference)).inOrder()
-            assertThat(actual.sports?.isLive).isEqualTo(model.shouldShowLiveBadge)
+            assertThat(actual.sports?.isLiveBadgeShown).isEqualTo(model.shouldShowLiveBadge)
             assertThat(listOf(actual.sports?.homeScore, actual.sports?.awayScore))
                 .containsExactlyElementsIn(scores).inOrder()
             assertThat(actual.sports?.period).isEqualTo(model.game.period)

@@ -1110,22 +1110,9 @@ internal class DefaultPolymarketRepositoryTest {
         assertThat(result).isEqualTo(
             PredictionPlaceOrderError.Ambiguous(
                 detail = ApiResponseError.TimeoutException().message,
-                orderHash = SDK_ORDER_HASH,
+                orderHash = CARRIED_ORDER_HASH,
             ).left(),
         )
-    }
-
-    @Test
-    fun `GIVEN an order that cannot be hashed WHEN placeOrder THEN nothing is sent`() = runTest {
-        // Act
-        val result = repository.placeOrder(
-            identity = OWNER_IDENTITY,
-            signedOrder = signedOrder().let { it.copy(order = it.order.copy(maker = "0xMaker")) },
-        )
-
-        // Assert
-        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.NotSent::class.java)
-        coVerify(exactly = 0) { clobApi.placeOrder(any(), any()) }
     }
 
     @Test
@@ -1151,7 +1138,7 @@ internal class DefaultPolymarketRepositoryTest {
     fun `GIVEN a refusal inside a 2xx WHEN placeOrder THEN it is a rejection and not a result`() = runTest {
         // Arrange
         coEvery { clobApi.placeOrder(any(), any()) } returns ApiResponse.Success(
-            placeOrderResponse(isSuccess = false, errorMessage = "not enough balance"),
+            placeOrderResponse(isSuccess = false, errorMessage = "invalid amount"),
         )
 
         // Act
@@ -1162,7 +1149,25 @@ internal class DefaultPolymarketRepositoryTest {
 
         // Assert
         assertThat(result.leftOrNull())
-            .isEqualTo(PredictionPlaceOrderError.Rejected(detail = "not enough balance"))
+            .isEqualTo(PredictionPlaceOrderError.Rejected(detail = "invalid amount"))
+    }
+
+    @Test
+    fun `GIVEN a short balance inside a 2xx WHEN placeOrder THEN it is an insufficient balance`() = runTest {
+        // Arrange
+        coEvery { clobApi.placeOrder(any(), any()) } returns ApiResponse.Success(
+            placeOrderResponse(isSuccess = false, errorMessage = "not enough balance / allowance"),
+        )
+
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder(),
+        )
+
+        // Assert
+        assertThat(result.leftOrNull())
+            .isEqualTo(PredictionPlaceOrderError.InsufficientBalance(detail = "not enough balance / allowance"))
     }
 
     @Test
@@ -1182,7 +1187,7 @@ internal class DefaultPolymarketRepositoryTest {
         assertThat(result.leftOrNull()).isEqualTo(
             PredictionPlaceOrderError.Ambiguous(
                 detail = "order match delayed due to market conditions",
-                orderHash = SDK_ORDER_HASH,
+                orderHash = CARRIED_ORDER_HASH,
             ),
         )
     }
@@ -1201,7 +1206,7 @@ internal class DefaultPolymarketRepositoryTest {
 
         // Assert
         assertThat(result).isEqualTo(
-            PredictionPlaceOrderError.Ambiguous(detail = "upstream timeout", orderHash = SDK_ORDER_HASH).left(),
+            PredictionPlaceOrderError.Ambiguous(detail = "upstream timeout", orderHash = CARRIED_ORDER_HASH).left(),
         )
     }
 
@@ -1970,6 +1975,7 @@ internal class DefaultPolymarketRepositoryTest {
             signature: String = standardExchangeSignature(),
             salt: Long = 1_234_567_890L,
             domain: PolymarketExchangeDomain = PolymarketExchangeDomain.CTF,
+            orderHash: String = CARRIED_ORDER_HASH,
         ): PredictionSignedOrder =
             PredictionSignedOrder(
             order = PredictionOrder(
@@ -1987,6 +1993,7 @@ internal class DefaultPolymarketRepositoryTest {
             ),
             signature = signature,
             domain = domain,
+            orderHash = orderHash,
         )
 
         fun placeOrderResponse(
@@ -2005,7 +2012,7 @@ internal class DefaultPolymarketRepositoryTest {
             errorMessage = errorMessage,
         )
 
-        const val SDK_ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
+        const val CARRIED_ORDER_HASH = "0x00000000000000000000000000000000000000000000000000000000000000cc"
 
         val SYNC_CREDENTIALS = PolymarketApiCredentials(
             apiKey = "k",

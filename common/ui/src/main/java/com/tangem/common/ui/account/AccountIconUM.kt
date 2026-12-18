@@ -3,6 +3,7 @@ package com.tangem.common.ui.account
 import androidx.compose.runtime.Immutable
 import com.tangem.domain.models.account.CryptoPortfolioIcon.Color
 import com.tangem.domain.models.account.CryptoPortfolioIcon.Icon
+import com.tangem.domain.models.account.MoneyAccountCurrency
 
 @Immutable
 sealed class AccountIconUM {
@@ -10,7 +11,7 @@ sealed class AccountIconUM {
 
     data object Payment : AccountIconUM()
 
-    data object Money : AccountIconUM()
+    data class Money(val currency: MoneyAccountCurrency) : AccountIconUM()
 
     data object Prediction : AccountIconUM()
 

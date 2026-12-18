@@ -12,6 +12,7 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
@@ -19,6 +20,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCas
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
@@ -56,12 +58,15 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     private val regionAccess: PredictionRegionAccess,
     private val urlOpener: UrlOpener,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketCryptoEventComponent.Params>()
     private var isDescriptionExpanded = false
     private var isResumed = false
     private var quickBetAssetId: String? = null
+    private var isBalanceHidden = false
+    private val staleReporter = PolymarketStaleDataReporter(::showStaleMessage)
 
     private val controller = PolymarketCryptoEventController(
         scope = modelScope,
@@ -74,12 +79,10 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             scope = modelScope,
             userWalletId = params.userWalletId,
             observeHeldPositions = observeHeldPositions,
-            observeQuotes = observeQuotes,
         ),
         clock = clock,
-        onStaleData = {
-            messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
-        },
+        onStaleData = staleReporter::report,
+        onPriceRecovered = staleReporter::reset,
     )
 
     private val converter = PolymarketCryptoEventUMConverter(
@@ -102,10 +105,19 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     init {
         if (!params.isAnalyticsOpenedReported) {
             analyticsEventHandler.send(
-                PredictionsAnalyticsEvent.EventScreenOpened(category = params.analyticsCategory),
+                PredictionsAnalyticsEvent.EventScreenOpened(
+                    origin = params.analyticsOrigin,
+                    event = params.analyticsEvent,
+                ),
             )
         }
         modelScope.launch { controller.state.collect(::show) }
+        modelScope.launch {
+            getBalanceHidingSettingsUseCase.isBalanceHidden().collect { isHidden ->
+                isBalanceHidden = isHidden
+                (controller.state.value as? PolymarketCryptoEventState.Content)?.let(::show)
+            }
+        }
         controller.load()
     }
 
@@ -165,7 +177,8 @@ internal class PolymarketCryptoEventModel @Inject constructor(
         val market = shown.markets.firstOrNull() ?: return
         val options = content.quickBetOptions(assetId)
         val windowEndMillis = content.windows.window.end.toEpochMilli()
-        val orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory)
+        val orderOrigin = PredictionsAnalytics.Origin.eventDetails(params.analyticsOrigin.category)
+        val analyticsEvent = PredictionsAnalytics.EventProperties.from(shown)
         val order = when (action) {
             is PolymarketCryptoQuickBetUM.Action.Buy -> {
                 if (PolymarketCryptoQuickBetOption.CustomAmount !in options) return
@@ -177,6 +190,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
                     amount = action.amount,
                     closesAtMillis = windowEndMillis,
                     orderOrigin = orderOrigin,
+                    analyticsEvent = analyticsEvent,
                 )
             }
             PolymarketCryptoQuickBetUM.Action.CashOut -> {
@@ -188,6 +202,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
                     marketId = market.id,
                     closesAtMillis = windowEndMillis,
                     orderOrigin = orderOrigin,
+                    analyticsEvent = analyticsEvent,
                 )
             }
         }
@@ -207,9 +222,18 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             PolymarketCryptoEventState.NotUpDown -> if (isResumed) openOrdinaryScreen()
             is PolymarketCryptoEventState.Content -> {
                 if (quickBetAssetId?.let(state::quickBetOptions)?.isEmpty() == true) quickBetAssetId = null
-                uiState.value = converter.convert(state, isDescriptionExpanded, quickBetAssetId)
+                uiState.value = converter.convert(
+                    state = state,
+                    isDescriptionExpanded = isDescriptionExpanded,
+                    quickBetAssetId = quickBetAssetId,
+                    isBalanceHidden = isBalanceHidden,
+                )
             }
         }
+    }
+
+    private fun showStaleMessage() {
+        messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
     }
 
     private fun openOrdinaryScreen() {

@@ -20,6 +20,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SendScreenTestTags
 import com.tangem.domain.models.account.CryptoPortfolioIcon
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.utils.StringsSigns
 
 /**
@@ -91,7 +92,17 @@ private fun PreviewAccountTitle() {
                 modifier = Modifier.padding(4.dp),
             )
             AccountTitle(
-                accountTitleUM = AccountTitleUM.Account.moneyAccount(prefixText = stringReference(StringsSigns.DOT)),
+                accountTitleUM = AccountTitleUM.Account.moneyAccount(
+                    currency = MoneyAccountCurrency.USD,
+                    prefixText = stringReference(StringsSigns.DOT),
+                ),
+                modifier = Modifier.padding(4.dp),
+            )
+            AccountTitle(
+                accountTitleUM = AccountTitleUM.Account.moneyAccount(
+                    currency = MoneyAccountCurrency.EUR,
+                    prefixText = stringReference(StringsSigns.DOT),
+                ),
                 modifier = Modifier.padding(4.dp),
             )
         }

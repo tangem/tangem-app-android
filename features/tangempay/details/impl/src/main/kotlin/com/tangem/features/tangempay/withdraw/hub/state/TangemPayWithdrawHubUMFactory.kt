@@ -13,6 +13,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.recents.RecentTokenTransfer
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.form.model.shownAccountNumber
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.hub.model.OptionsState
 import com.tangem.features.tangempay.withdraw.hub.model.RecentsState
@@ -26,6 +27,7 @@ import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.R
 import com.tangem.features.tangempay.withdraw.hub.state.TangemPayWithdrawHubUM.TokenRecentsUM
 import com.tangem.features.tangempay.withdraw.toShortName
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.res.R as CoreResR
 
 internal class TangemPayWithdrawHubUMFactory(
     private val sourceAccount: BankWithdrawSourceAccount,
@@ -37,26 +39,29 @@ internal class TangemPayWithdrawHubUMFactory(
 
     fun create(state: WithdrawHubState): TangemPayWithdrawHubUM = when (sourceAccount) {
         is BankWithdrawSourceAccount.Payment -> TangemPayWithdrawHubUM(
-            title = resourceReference(R.string.tangempay_card_details_withdraw),
+            title = resourceReference(CoreResR.string.tangempay_card_details_withdraw),
             swapSection = createSwapSection(
-                subtitle = resourceReference(R.string.tangempay_withdraw_hub_swap_section_subtitle),
+                subtitle = resourceReference(CoreResR.string.tangempay_withdraw_hub_swap_section_subtitle),
                 tokenRecents = state.tokenRecents,
             ),
             bankSection = createBankSection(
                 state = state,
                 unavailableSubtitle = resourceReference(
-                    R.string.tangempay_withdraw_hub_bank_section_subtitle_unavailable,
+                    CoreResR.string.tangempay_withdraw_hub_bank_section_subtitle_unavailable,
                 ),
             ),
+            bankSectionSubtitle = resourceReference(CoreResR.string.tangempay_withdraw_hub_bank_section_subtitle),
             onBackClick = callbacks.onBackClick,
         )
         is BankWithdrawSourceAccount.Money -> TangemPayWithdrawHubUM(
-            title = resourceReference(R.string.common_send),
+            title = resourceReference(CoreResR.string.common_send),
             swapSection = createSwapSection(subtitle = null, tokenRecents = state.tokenRecents),
             bankSection = createBankSection(
                 state = state,
-                unavailableSubtitle = resourceReference(R.string.money_account_send_bank_transfer_unavailable),
+                unavailableSubtitle = resourceReference(CoreResR.string.money_account_send_bank_transfer_unavailable),
             ),
+            bankSectionSubtitle = resourceReference(CoreResR.string.tangempay_withdraw_hub_bank_section_subtitle)
+                .takeUnless { sourceAccount.isEurAccount },
             onBackClick = callbacks.onBackClick,
         )
     }
@@ -67,9 +72,9 @@ internal class TangemPayWithdrawHubUMFactory(
             withinPortfolio = ActionCardUM(
                 icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_arrow_swap_horizontal_20,
-                    tintReference = { TangemTheme.colors3.icon.staticDark },
+                    tintReference = { TangemTheme.colors3.icon.staticDark.primary },
                 ),
-                title = resourceReference(R.string.tangempay_withdraw_hub_within_portfolio),
+                title = resourceReference(CoreResR.string.tangempay_withdraw_hub_within_portfolio),
                 onClick = callbacks.onWithinPortfolioClick,
             ),
             recents = createTokenRecents(tokenRecents),
@@ -85,28 +90,35 @@ internal class TangemPayWithdrawHubUMFactory(
                 toPersonalAccount = ActionCardUM(
                     icon = TangemIconUM.Icon(
                         iconRes = R.drawable.ic_user_filled_16,
-                        tintReference = { TangemTheme.colors3.icon.staticDark },
+                        tintReference = { TangemTheme.colors3.icon.staticDark.primary },
                     ),
-                    title = resourceReference(R.string.tangempay_withdraw_hub_to_personal_account),
+                    title = resourceReference(CoreResR.string.tangempay_withdraw_hub_to_personal_account),
                     onClick = callbacks.onToPersonalAccountClick,
                 ),
                 toBusinessAccount = createToBusinessAccount(options = (state.options as? OptionsState.Ready)?.options),
                 recents = createRecents(state.recents, (state.options as? OptionsState.Ready)?.options),
                 isAvailable = state.options is OptionsState.Ready,
                 unavailableSubtitle = unavailableSubtitle,
+                onUnavailableClick = callbacks.onUnavailableBankClick.takeIf { sourceAccount.isEurAccount },
             )
         }
 
-    /** SPEI pays only the customer's own account, so a business recipient needs a US rail to be offered. */
+    /**
+     * SPEI pays only the customer's own account, so a business recipient needs a US rail to be offered. The EUR
+     * account pays only the customer's own account too, and shows the option disabled.
+     */
     private fun createToBusinessAccount(options: BankWithdrawOptions?): ActionCardUM? {
-        if (options != null && options.destinationsFor(recipientRail = null).isEmpty()) return null
+        if (!sourceAccount.isEurAccount && options != null && options.destinationsFor(recipientRail = null).isEmpty()) {
+            return null
+        }
         return ActionCardUM(
             icon = TangemIconUM.Icon(
                 iconRes = R.drawable.ic_briefcase_filled_16,
-                tintReference = { TangemTheme.colors3.icon.staticDark },
+                tintReference = { TangemTheme.colors3.icon.staticDark.primary },
             ),
-            title = resourceReference(R.string.tangempay_withdraw_hub_to_business_account),
+            title = resourceReference(CoreResR.string.tangempay_withdraw_hub_to_business_account),
             onClick = callbacks.onToBusinessAccountClick,
+            isEnabled = !sourceAccount.isEurAccount,
         )
     }
 
@@ -135,7 +147,7 @@ internal class TangemPayWithdrawHubUMFactory(
             id = account.id,
             initial = name.take(1).uppercase(),
             name = name,
-            accountNumber = account.details.accountNumber,
+            accountNumber = account.details.shownAccountNumber,
         )
     }
 
@@ -168,5 +180,6 @@ internal class TangemPayWithdrawHubUMFactory(
         val onRecentRecipientClick: (bankAccountId: String) -> Unit,
         val onSeeAllClick: () -> Unit,
         val onRetryRecentsClick: () -> Unit,
+        val onUnavailableBankClick: () -> Unit,
     )
 }

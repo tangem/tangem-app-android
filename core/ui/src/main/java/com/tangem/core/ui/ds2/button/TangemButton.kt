@@ -25,7 +25,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 /**
  * Design-system v2 button supporting an optional leading icon, label, and trailing icon.
  *
- * Version: 1.3.3
+ * Version: 1.3.4
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=0-1)
  *
@@ -39,7 +39,8 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
  *   truncates with an ellipsis when it can't fit. Pass `Modifier.fillMaxWidth()` (or any width
  *   modifier) on [modifier] to switch to a fixed-width layout.
  * - [iconStart], [iconEnd], and [text] may be toggled at runtime — each slot fades and expands /
- *   shrinks horizontally so the layout animates smoothly.
+ *   shrinks horizontally, and the switch between icon-only and labeled footprints animates with them,
+ *   so the button resizes smoothly.
  * - Icon tints are always driven by [variant] (and swapped for the disabled tint when [isEnabled]
  *   is `false`); any tint set on the supplied [TangemIconUM.Icon] is ignored.
  * - Variants with a disabled alpha fade the whole button as one layer, so the label never picks up
@@ -112,7 +113,7 @@ fun TangemButton(
  * [TangemButton] driven by a [TangemButtonUM], for screens that keep button state inside their own UI
  * models. Renders and behaves exactly like the parameter-based overload.
  *
- * Version: 1.3.3
+ * Version: 1.3.4
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=0-1)
  *
@@ -140,7 +141,7 @@ fun TangemButton(buttonUM: TangemButtonUM, modifier: Modifier = Modifier) {
 
 object TangemButton {
 
-    val version = DsVersion(major = 1, minor = 3, patch = 3)
+    val version = DsVersion(major = 1, minor = 3, patch = 4)
 
     /**
      * Visual style of the button.

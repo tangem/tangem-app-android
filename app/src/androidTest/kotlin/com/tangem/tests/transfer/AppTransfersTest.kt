@@ -10,7 +10,7 @@ import com.tangem.common.constants.TestConstants.USER_TOKENS_API_SCENARIO
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_VERY_LONG
 import com.tangem.common.utils.setWireMockScenarioState
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 import com.tangem.scenarios.*
 import com.tangem.screens.*
 import com.tangem.screens.tangempay.*
@@ -1034,9 +1034,9 @@ class AppTransfersTest : BaseTestCase() {
         // Android-specific UTXO body — addresses differ from the iOS fixture (see kaspa-utxo.json).
         val kaspaUtxoState = "more_than_84_android"
         val quotesKaspaState = "Kaspa"
-        val invalidAmountTitle = getResourceString(CoreUiR.string.send_notification_invalid_amount_title)
+        val invalidAmountTitle = getResourceString(CoreResR.string.send_notification_invalid_amount_title)
         val minimumAmountMessagePrefix =
-            getResourceString(CoreUiR.string.send_notification_invalid_minimum_amount_text).substringBefore("%1")
+            getResourceString(CoreResR.string.send_notification_invalid_minimum_amount_text).substringBefore("%1")
 
         setupHooks(
             additionalBeforeAppLaunchSection = { setWireMockScenarioState(storiesScenario, storiesErrorState) }

@@ -3,11 +3,11 @@ package com.tangem.common.ui.account
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
-import com.tangem.common.ui.R
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.account.AccountCharIcon
 import com.tangem.core.ui.components.account.AccountIconSize
 import com.tangem.core.ui.components.account.CollectiblesAccountResIcon
-import com.tangem.core.ui.components.account.MoneyAccountResIcon
+import com.tangem.core.ui.components.account.MoneyAccountIcon
 import com.tangem.core.ui.components.account.PredictionAccountResIcon
 import com.tangem.core.ui.components.account.AccountResIcon
 import com.tangem.core.ui.components.account.PaymentAccountIcon
@@ -70,11 +70,7 @@ fun AccountIcon(
 fun AccountIcon(name: TextReference, icon: AccountIconUM, size: AccountIconSize, modifier: Modifier = Modifier) {
     when (icon) {
         is AccountIconUM.Payment -> PaymentAccountIcon(size = size, modifier = modifier)
-        is AccountIconUM.Money -> MoneyAccountResIcon(
-            color = Color.VitalGreen.getUiColor(),
-            size = size,
-            modifier = modifier,
-        )
+        is AccountIconUM.Money -> MoneyAccountIcon(currency = icon.currency, size = size, modifier = modifier)
         is AccountIconUM.Prediction -> PredictionAccountResIcon(size = size, modifier = modifier)
         is AccountIconUM.Collectibles -> CollectiblesAccountResIcon(size = size, modifier = modifier)
         is AccountIconUM.CryptoPortfolio -> AccountIcon(

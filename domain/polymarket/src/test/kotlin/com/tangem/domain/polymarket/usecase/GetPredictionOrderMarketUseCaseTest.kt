@@ -137,7 +137,7 @@ internal class GetPredictionOrderMarketUseCaseTest {
         }
 
         @Test
-        fun `GIVEN a market of the match itself WHEN sell THEN no child market is taken`() = runTest {
+        fun `GIVEN a market of the match itself WHEN sell THEN the match market is taken`() = runTest {
             // Arrange
             coEvery { getSoccerEvent(userWalletId = USER_WALLET_ID, eventId = MATCH_ID) } returns match.right()
 
@@ -145,8 +145,44 @@ internal class GetPredictionOrderMarketUseCaseTest {
             val actual = useCase.sell(userWalletId = USER_WALLET_ID, position = position(marketId = "main"))
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionSellMarket.OfMatch(match = match, market = null))
+            assertThat(actual).isEqualTo(PredictionSellMarket.OfMatch(match = match, market = main))
         }
+
+        @Test
+        fun `GIVEN event omits a match market WHEN sell THEN falls back to the match`() = runTest {
+            // Arrange
+            coEvery { getEvent(userWalletId = USER_WALLET_ID, eventId = MATCH_ID) } returns
+                event(markets = listOf(other)).right()
+            coEvery { getSoccerEvent(userWalletId = USER_WALLET_ID, eventId = MATCH_ID) } returns match.right()
+
+            // Act
+            val actual = useCase.sell(
+                userWalletId = USER_WALLET_ID,
+                position = position(marketId = "main", parentEventId = null, eventId = MATCH_ID),
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionSellMarket.OfMatch(match = match, market = main))
+        }
+
+        @Test
+        fun `GIVEN event omits the market and match is not found WHEN sell THEN returns event without market`() =
+            runTest {
+                // Arrange
+                val partialEvent = event(markets = listOf(other))
+                coEvery { getEvent(userWalletId = USER_WALLET_ID, eventId = EVENT_ID) } returns partialEvent.right()
+                coEvery { getSoccerEvent(userWalletId = USER_WALLET_ID, eventId = EVENT_ID) } returns
+                    PolymarketEventError.NotFound.left()
+
+                // Act
+                val actual = useCase.sell(
+                    userWalletId = USER_WALLET_ID,
+                    position = position(marketId = "missing", parentEventId = null, eventId = EVENT_ID),
+                )
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionSellMarket.OfEvent(event = partialEvent, market = null))
+            }
 
         @Test
         fun `GIVEN a match child position without a market id WHEN sell THEN no child market is taken`() = runTest {

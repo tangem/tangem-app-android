@@ -9,6 +9,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -31,13 +32,13 @@ import com.tangem.domain.wallets.extension.isAccountsSupported
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM.Footer.AddAccountUM
-import com.tangem.feature.walletsettings.impl.R
 import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 @Suppress("LongParameterList")
 @ModelScoped
@@ -177,7 +178,7 @@ internal class AccountItemsDelegate @Inject constructor(
             archivedAccounts = if (isArchivedAccountsEnabled) {
                 BlockUM(
                     text = resourceReference(R.string.account_archived_accounts),
-                    iconRes = R.drawable.ic_archive_24,
+                    iconRes = CoreUiR.drawable.ic_archive_24,
                     onClick = {
                         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonArchivedAccounts())
                         pushRoute(AccountFeatureEntry.ArchivedAccountList(userWalletId))

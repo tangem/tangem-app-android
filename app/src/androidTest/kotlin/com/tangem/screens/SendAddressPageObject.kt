@@ -6,14 +6,13 @@ import com.tangem.core.ui.test.BaseButtonTestTags
 import com.tangem.core.ui.test.FooterTestTags
 import com.tangem.core.ui.test.SendAddressScreenTestTags
 import com.tangem.core.ui.test.TopAppBarTestTags
-import com.tangem.features.send.impl.R
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import androidx.compose.ui.test.hasTestTag as withTestTag
 import androidx.compose.ui.test.hasText as withText
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<SendAddressPageObject>(semanticsProvider = semanticsProvider) {
@@ -35,7 +34,7 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
 
     val topAppBarTitle: KNode = child {
         hasTestTag(TopAppBarTestTags.TITLE)
-        hasText(getResourceString(CoreUiR.string.common_address))
+        hasText(getResourceString(CoreResR.string.common_address))
         useUnmergedTree = true
     }
 
@@ -54,7 +53,7 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
     }
 
     fun recipientNetworkCaution(network: String): KNode = child {
-        val expectedText = getResourceString(R.string.send_recipient_address_footer, network)
+        val expectedText = getResourceString(CoreResR.string.send_recipient_address_footer, network)
             .replace("**", "")
         hasText(expectedText, substring = true)
         hasTestTag(FooterTestTags.FOOTER_TEXT)
@@ -81,12 +80,12 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
     }
 
     val recentAddressesTitle: KNode = child {
-        hasText(getResourceString(CoreUiR.string.send_recent_transactions))
+        hasText(getResourceString(CoreResR.string.send_recent_transactions))
         useUnmergedTree = true
     }
 
     val myWalletsTitle: KNode = child {
-        hasText(getResourceString(CoreUiR.string.send_recipient_wallets_title))
+        hasText(getResourceString(CoreResR.string.send_recipient_wallets_title))
         useUnmergedTree = true
     }
 
@@ -111,7 +110,7 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
             hasAnyDescendant(withText(description, substring = true))
         }
         if (isMyWallet) {
-            hasAnyDescendant(withText(getResourceString(CoreUiR.string.manage_tokens_network_selector_wallet)))
+            hasAnyDescendant(withText(getResourceString(CoreResR.string.manage_tokens_network_selector_wallet)))
         } else {
             hasAnyDescendant(withTestTag(SendAddressScreenTestTags.RECENT_ADDRESS_TRANSACTION_ICON))
         }
@@ -121,9 +120,9 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
         hasTestTag(SendAddressScreenTestTags.DESTINATION_TAG_TEXT_FIELD_TITLE)
         useUnmergedTree = true
         if(isMemoCorrectOrEmpty) {
-            hasText(getResourceString(CoreUiR.string.send_destination_tag_field))
+            hasText(getResourceString(CoreResR.string.send_destination_tag_field))
         } else {
-            hasText(getResourceString(CoreUiR.string.send_memo_destination_tag_error))
+            hasText(getResourceString(CoreResR.string.send_memo_destination_tag_error))
         }
     }
 
@@ -138,8 +137,8 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
 
     val destinationTagBlockText: KNode = child {
         hasText(
-            getResourceString(CoreUiR.string.send_recipient_memo_footer_v2) + "\n" +
-                getResourceString(CoreUiR.string.send_recipient_memo_footer_v2_highlighted)
+            getResourceString(CoreResR.string.send_recipient_memo_footer_v2) + "\n" +
+                getResourceString(CoreResR.string.send_recipient_memo_footer_v2_highlighted)
         )
         useUnmergedTree = true
     }
@@ -147,8 +146,8 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
     val destinationTagBlockCaution: KNode = child {
         hasText(
             getResourceString(
-                CoreUiR.string.send_recipient_memo_footer_v2,
-                CoreUiR.string.send_recipient_memo_footer_v2_highlighted
+                CoreResR.string.send_recipient_memo_footer_v2,
+                CoreResR.string.send_recipient_memo_footer_v2_highlighted
             ),
             substring = true
         )
@@ -167,13 +166,13 @@ class SendAddressPageObject(semanticsProvider: SemanticsNodeInteractionsProvider
 
     val nextButton: KNode = child {
         hasTestTag(BaseButtonTestTags.BUTTON)
-        hasAnyDescendant(withText(getResourceString(R.string.common_next)))
+        hasAnyDescendant(withText(getResourceString(CoreResR.string.common_next)))
         useUnmergedTree = true
     }
 
     val continueButton: KNode = child {
         hasTestTag(BaseButtonTestTags.TEXT)
-        hasText(getResourceString(R.string.common_continue))
+        hasText(getResourceString(CoreResR.string.common_continue))
         useUnmergedTree = true
     }
 

@@ -1,9 +1,10 @@
 package com.tangem.features.swap.v2.impl.sendviaswap.rateinfo
 
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.express.models.ExpressRateType
-import com.tangem.features.swap.v2.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 internal object SendWithSwapRateInfoFactory {
 
@@ -12,7 +13,7 @@ internal object SendWithSwapRateInfoFactory {
         return messageBottomSheetUM {
             onDismiss(onDismiss)
             infoBlock {
-                iconImage(if (isFixed) R.drawable.ic_fixed_32 else R.drawable.ic_floating_32)
+                iconImage(if (isFixed) CoreUiR.drawable.ic_fixed_32 else CoreUiR.drawable.ic_floating_32)
                 title = resourceReference(
                     if (isFixed) R.string.send_rate_fixed_info_title else R.string.send_rate_floating_info_title,
                 )

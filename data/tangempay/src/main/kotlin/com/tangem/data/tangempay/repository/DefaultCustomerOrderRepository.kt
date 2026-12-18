@@ -19,6 +19,7 @@ import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
+@Deprecated("Use DefaultTangemPayOrderRepository")
 internal class DefaultCustomerOrderRepository @Inject constructor(
     private val tangemPayApi: TangemPayApi,
     private val requestHelper: TangemPayRequestPerformer,

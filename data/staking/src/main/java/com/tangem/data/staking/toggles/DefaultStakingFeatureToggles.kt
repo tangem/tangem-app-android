@@ -9,6 +9,9 @@ internal class DefaultStakingFeatureToggles(
     private val featureTogglesManager: FeatureTogglesManager,
 ) : StakingFeatureToggles {
 
+    override val isTransactionValidationV2Enabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_16409_STAKING_TX_VALIDATION_V2_ENABLED)
+
     override fun isIntegrationEnabled(integrationId: StakingIntegrationID): Boolean {
         val toggle = integrationId.getFeatureToggle() ?: return true
         return featureTogglesManager.isFeatureEnabled(toggle)

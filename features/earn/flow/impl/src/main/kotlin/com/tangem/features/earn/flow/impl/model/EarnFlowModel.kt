@@ -16,6 +16,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.TxInfo
@@ -44,6 +45,7 @@ import com.tangem.features.earn.flow.impl.ui.state.EarnConfirmUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnResultUM
 import com.tangem.features.earn.product.api.analytics.EarnAnalyticsPercent
 import com.tangem.features.earn.product.api.analytics.EarnUsdValuation
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.analytics.toAnalyticsApy
 import com.tangem.features.earn.product.api.analytics.toAnalyticsValue
 import com.tangem.features.earn.product.api.product.EarnRowInfo
@@ -108,6 +110,7 @@ internal class EarnFlowModel @Inject constructor(
     private val usdValuation: EarnUsdValuation,
     private val txTracker: EarnTxTracker,
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter,
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : Model(), AmountScreenClickIntents {
 
     private val params: EarnFlowComponent.Params = paramsContainer.require()
@@ -166,7 +169,7 @@ internal class EarnFlowModel @Inject constructor(
 
     private val noticeAnalytics = EarnFlowNoticeAnalytics(
         analyticsEventHandler = analyticsEventHandler,
-        category = params.flowProduct.analytics.category,
+        analytics = params.flowProduct.analytics,
     )
 
     private var feeJob: Job? = null
@@ -194,6 +197,7 @@ internal class EarnFlowModel @Inject constructor(
             modelScope.launch(dispatchers.main) { finish(EarnFlowExit.Done) }
         } else {
             subscribeOnStatuses()
+            subscribeOnBalanceHiding()
             txType?.let(::subscribeOnNotices)
             if (amountSource != null) loadMaxAmount()
             val userWallet = wallet.userWallet(params.product)
@@ -206,13 +210,27 @@ internal class EarnFlowModel @Inject constructor(
             if (amountSource == EarnActionInput.Amount.Source.Wallet) loadSource(userWallet)
             if (amountSource != null) sendAmountScreenOpened()
             loadHowItWorks()
+            loadOfferTitle()
         }
+    }
+
+    private fun subscribeOnBalanceHiding() {
+        getBalanceHidingSettingsUseCase.isBalanceHidden()
+            .onEach { isHidden -> state.update { it.copy(isBalanceHidden = isHidden) } }
+            .launchIn(modelScope)
     }
 
     private fun loadHowItWorks() {
         modelScope.launch {
             val offerSheet = session.howItWorks() ?: return@launch
             state.update { it.copy(howItWorks = offerSheet) }
+        }
+    }
+
+    private fun loadOfferTitle() {
+        modelScope.launch {
+            val offerTitle = session.title() ?: return@launch
+            state.update { it.copy(offerTitle = offerTitle) }
         }
     }
 
@@ -250,7 +268,12 @@ internal class EarnFlowModel @Inject constructor(
             val enteredBefore = state.value.enteredAmount
             state.update { current ->
                 val withSubtract = current.copy(isAmountSubtractAvailable = isSubtractAvailable)
-                if (amountSource != null) amountInput.withFeeDeduction(withSubtract, deduction) else withSubtract
+                if (amountSource != null) {
+                    val withFee = amountInput.withFee(withSubtract, selection.fee.amount.value)
+                    amountInput.withFeeDeduction(withFee, deduction)
+                } else {
+                    withSubtract
+                }
             }
 
             val current = state.value
@@ -513,7 +536,7 @@ internal class EarnFlowModel @Inject constructor(
             session.prepare(action, amount, selection).fold(
                 ifLeft = { error ->
                     state.update { it.copy(plan = null, planFee = null, sentPlan = null, isPreparing = false) }
-                    onPrepareFailed(error)
+                    onPrepareFailed(error, pricedAt = selection.fee.amount.value)
                 },
                 ifRight = { plan ->
                     state.update { it.copy(plan = plan, planFee = selection, sentPlan = null, isPreparing = false) }
@@ -527,11 +550,13 @@ internal class EarnFlowModel @Inject constructor(
      * A minimum the field could not know beforehand is shown under the field, the way Send and Staking show it. The
      * field checks the entered amount, so a minimum missed only after the fee deduction goes to a dialog.
      */
-    private fun onPrepareFailed(error: EarnSessionError) {
+    private fun onPrepareFailed(error: EarnSessionError, pricedAt: BigDecimal?) {
         if (error is EarnSessionError.BelowMinimum && state.value.step == EarnFlowStep.Amount) {
-            state.update { amountInput.withMinimum(it, error.min) }
-            val field = (state.value.amountState as? AmountState.Data)?.amountTextField
-            if (field?.isError == true) return
+            state.update { amountInput.withMinimum(it, error.min, pricedAt) }
+            val current = state.value
+            val field = (current.amountState as? AmountState.Data)?.amountTextField
+            // A minimum priced at a fee that has dropped since is already outdated: the amount may pass now
+            if (field?.isError == true || current.minAmount == null) return
         }
         showSessionError(error)
     }
@@ -817,12 +842,14 @@ internal class EarnFlowModel @Inject constructor(
 
     private fun sendFlowEvent(event: (category: String, type: EarnTxType) -> EarnFlowAnalyticsEvent) {
         val type = txType ?: return
-        analyticsEventHandler.send(event(params.flowProduct.analytics.category, type))
+        val analytics = params.flowProduct.analytics
+        analyticsEventHandler.send(event(analytics.category, type).withOfferParams(analytics))
     }
 
     private fun launchFlowEvent(event: suspend (category: String, type: EarnTxType) -> EarnFlowAnalyticsEvent) {
         val type = txType ?: return
-        modelScope.launch { analyticsEventHandler.send(event(params.flowProduct.analytics.category, type)) }
+        val analytics = params.flowProduct.analytics
+        modelScope.launch { analyticsEventHandler.send(event(analytics.category, type).withOfferParams(analytics)) }
     }
 
     private fun showSessionError(error: EarnSessionError) {

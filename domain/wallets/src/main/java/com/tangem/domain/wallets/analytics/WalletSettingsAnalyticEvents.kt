@@ -2,8 +2,6 @@ package com.tangem.domain.wallets.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.analytics.models.AnalyticsParam.Key.ACTION
-import com.tangem.core.analytics.models.AnalyticsParam.Key.STATUS
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.TrackingContextExcludedEvent
 import com.tangem.domain.sociallogin.models.SocialLoginError
@@ -34,14 +32,20 @@ sealed class WalletSettingsAnalyticEvents(
 
     data class ButtonAddAccount(
         private val source: AnalyticsParam.ScreensSources,
-        private val shtorkaState: AnalyticsParam.ShtorkaState? = null,
+        private val shtorkaState: ShtorkaState? = null,
     ) : WalletSettingsAnalyticEvents(
         event = "Button - Add Account",
         params = buildMap {
             put(AnalyticsParam.SOURCE, source.value)
-            shtorkaState?.let { put(AnalyticsParam.SHTORKA_STATE, it.value) }
+            shtorkaState?.let { put(SHTORKA_STATE, it.value) }
         },
-    )
+    ) {
+        enum class ShtorkaState(val value: String) {
+            Collapsed("Collapsed"),
+            Half("Half"),
+            Full("Full"),
+        }
+    }
 
     class ButtonOpenExistingAccount : WalletSettingsAnalyticEvents(
         event = "Button - Open Existing Account",
@@ -64,12 +68,12 @@ sealed class WalletSettingsAnalyticEvents(
 
     data class BackupScreenOpened(
         val isBackedUp: Boolean,
-        val cloudBackupState: AnalyticsParam.CloudBackupState?,
+        val cloudBackupState: CloudBackupState?,
     ) : WalletSettingsAnalyticEvents(
         event = "Backup Screen Opened",
         params = buildMap {
-            put(AnalyticsParam.MANUAL_BACKUP, isBackedUp.toYesNo())
-            cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
+            put(MANUAL_BACKUP, isBackedUp.toYesNo())
+            cloudBackupState?.let { put(CLOUD_BACKUP, it.value) }
         },
     )
 
@@ -85,7 +89,7 @@ sealed class WalletSettingsAnalyticEvents(
         val errorMessage: String,
     ) : WalletSettingsAnalyticEvents(
         event = "Cloud Backup Creation Error",
-        params = mapOf(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+        params = mapOf(ERROR_MESSAGE to errorMessage),
     )
 
     class CloudBackupScreenClosed : WalletSettingsAnalyticEvents(
@@ -116,7 +120,7 @@ sealed class WalletSettingsAnalyticEvents(
         val error: SocialLoginError,
     ) : WalletSettingsAnalyticEvents(
         event = "Social Recovery Deletion Error",
-        params = mobileWalletParams(AnalyticsParam.ERROR_MESSAGE to error.deletionMessage()),
+        params = mobileWalletParams(ERROR_MESSAGE to error.deletionMessage()),
     ),
         TrackingContextExcludedEvent
 
@@ -124,19 +128,19 @@ sealed class WalletSettingsAnalyticEvents(
         val errorMessage: String,
     ) : WalletSettingsAnalyticEvents(
         event = "Cloud Backup Deletion Error",
-        params = mapOf(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+        params = mapOf(ERROR_MESSAGE to errorMessage),
     )
 
     data class ForgetWalletRequest(
         val source: String,
-        val cloudBackupState: AnalyticsParam.CloudBackupState?,
+        val cloudBackupState: CloudBackupState?,
         val isBackedUp: Boolean,
     ) : WalletSettingsAnalyticEvents(
         event = "Forget Wallet Request",
         params = buildMap {
             put(AnalyticsParam.SOURCE, source)
-            put(AnalyticsParam.MANUAL_BACKUP, isBackedUp.toYesNo())
-            cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
+            put(MANUAL_BACKUP, isBackedUp.toYesNo())
+            cloudBackupState?.let { put(CLOUD_BACKUP, it.value) }
         },
     )
 
@@ -172,7 +176,7 @@ sealed class WalletSettingsAnalyticEvents(
         val errorMessage: String,
     ) : WalletSettingsAnalyticEvents(
         event = "Delete Wallet Error",
-        params = mobileWalletParams(AnalyticsParam.ERROR_MESSAGE to errorMessage),
+        params = mobileWalletParams(ERROR_MESSAGE to errorMessage),
     ),
         TrackingContextExcludedEvent {
 
@@ -190,7 +194,7 @@ sealed class WalletSettingsAnalyticEvents(
     data class NoticeBackupFirst(
         val source: String,
         val action: Action,
-        val cloudBackupState: AnalyticsParam.CloudBackupState? = null,
+        val cloudBackupState: CloudBackupState? = null,
         val isBackedUp: Boolean? = null,
         val isSocialBackedUp: Boolean? = null,
     ) : WalletSettingsAnalyticEvents(
@@ -198,9 +202,9 @@ sealed class WalletSettingsAnalyticEvents(
         params = buildMap {
             put(AnalyticsParam.SOURCE, source)
             put(ACTION, action.value)
-            cloudBackupState?.let { put(AnalyticsParam.CLOUD_BACKUP, it.value) }
-            isBackedUp?.let { put(AnalyticsParam.MANUAL_BACKUP, it.toYesNo()) }
-            isSocialBackedUp?.let { put(AnalyticsParam.SOCIAL_BACKUP, it.toYesNo()) }
+            cloudBackupState?.let { put(CLOUD_BACKUP, it.value) }
+            isBackedUp?.let { put(MANUAL_BACKUP, it.toYesNo()) }
+            isSocialBackedUp?.let { put(SOCIAL_BACKUP, it.toYesNo()) }
         },
     ) {
         enum class Action(val value: String) {
@@ -277,7 +281,7 @@ sealed class WalletSettingsAnalyticEvents(
         params = buildMap {
             put(AnalyticsParam.SOURCE, source)
             put(ACTION, action)
-            backupType?.let { put(AnalyticsParam.BACKUP_TYPE, it.value) }
+            backupType?.let { put(BACKUP_TYPE, it.value) }
         },
     )
 
@@ -313,6 +317,18 @@ sealed class WalletSettingsAnalyticEvents(
         AccessCode("Access Code"),
         Remove("Remove"),
     }
+
+    /**
+     * Cloud backup state of a wallet as it is shown to the user.
+     *
+
+     * no cloud access or the file is gone.
+     */
+    enum class CloudBackupState(val value: String) {
+        Incomplete("Incomplete"),
+        Done("Done"),
+        ActionRequired("Action Required"),
+    }
 }
 
 private fun Boolean.toYesNo(): String = if (this) "Yes" else "No"
@@ -346,3 +362,12 @@ private fun SocialLoginError.deletionMessage(): String = when (this) {
     is SocialLoginError.Unknown,
     -> "Unknown error"
 }
+
+private const val MANUAL_BACKUP = "Manual Backup"
+private const val SOCIAL_BACKUP = "Social Backup"
+private const val SHTORKA_STATE = "Shtorka State"
+private const val ERROR_MESSAGE = "Error Message"
+private const val STATUS = "Status"
+private const val ACTION = "Action"
+private const val CLOUD_BACKUP = "Cloud Backup"
+private const val BACKUP_TYPE = "Backup Type"

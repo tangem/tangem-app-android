@@ -2,10 +2,10 @@ package com.tangem.features.send.subcomponents.amount.model
 
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
-import com.tangem.features.send.impl.R
 import javax.inject.Inject
 
 @ModelScoped

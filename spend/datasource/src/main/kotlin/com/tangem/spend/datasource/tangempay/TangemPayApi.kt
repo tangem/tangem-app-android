@@ -140,6 +140,7 @@ interface TangemPayApi {
         @Body body: WaitlistRequest,
     ): ApiResponse<WaitlistResponse>
 
+    @Deprecated("Use TangemPayOrderApi.getOrder")
     @GET("v1/order/{order_id}")
     suspend fun getOrder(
         @Header("Authorization") authHeader: String,
@@ -151,6 +152,7 @@ interface TangemPayApi {
      *
      * Multiple values for the same query key are sent as repeated `order_types=A&order_types=B` params.
      */
+    @Deprecated("Use TangemPayOrderApi.findOrders")
     @GET("v1/order")
     suspend fun findOrders(
         @Header("Authorization") authHeader: String,
@@ -158,6 +160,7 @@ interface TangemPayApi {
         @Query("order_statuses") orderStatuses: List<String>?,
     ): ApiResponse<FindOrdersResponse>
 
+    @Deprecated("Use TangemPayOrderApi.createOrder")
     @POST("v1/order")
     suspend fun createOrder(
         @Header("Authorization") authHeader: String,
@@ -181,42 +184,7 @@ interface TangemPayApi {
         @Body body: BankOfframpSignatureRequest,
     ): ApiResponse<Unit>
 
-    @POST("v1/order/{order_id}/bank-offramp/transfer-sent")
-    suspend fun reportBankOfframpTransferSent(
-        @Header("Authorization") authHeader: String,
-        @Header("X-Idempotency-Key") idempotencyKey: String,
-        @Path("order_id") orderId: String,
-    ): ApiResponse<Unit>
-
-    @POST("v1/order/{order_id}/account-issue/terms")
-    suspend fun acceptAccountIssueTerms(
-        @Header("Authorization") authHeader: String,
-        @Header("X-Idempotency-Key") idempotencyKey: String,
-        @Path("order_id") orderId: String,
-        @Body body: AccountIssueTermsRequest,
-    ): ApiResponse<Unit>
-
-    @POST("v1/order/{order_id}/account-issue/verification-action-completed")
-    suspend fun completeAccountIssueVerificationAction(
-        @Header("Authorization") authHeader: String,
-        @Header("X-Idempotency-Key") idempotencyKey: String,
-        @Path("order_id") orderId: String,
-    ): ApiResponse<Unit>
-
-    @GET("v1/order/{order_id}/account-issue/wallet-message")
-    suspend fun getAccountIssueWalletMessage(
-        @Header("Authorization") authHeader: String,
-        @Path("order_id") orderId: String,
-    ): ApiResponse<AccountIssueWalletMessageResponse>
-
-    @POST("v1/order/{order_id}/account-issue/wallet-signature")
-    suspend fun submitAccountIssueWalletSignature(
-        @Header("Authorization") authHeader: String,
-        @Header("X-Idempotency-Key") idempotencyKey: String,
-        @Path("order_id") orderId: String,
-        @Body body: AccountIssueWalletSignatureRequest,
-    ): ApiResponse<Unit>
-
+    @Deprecated("Use TangemPayOrderApi.cancelOrder")
     @POST("v1/order/{order_id}/cancel")
     suspend fun cancelOrder(
         @Header("Authorization") authHeader: String,

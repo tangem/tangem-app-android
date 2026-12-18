@@ -345,7 +345,8 @@ private fun AvatarCircle(
     Box(
         modifier = modifier
             .size(72.dp)
-            .background(color = variant.backgroundColor(), shape = CircleShape),
+            .background(color = variant.backgroundColor(), shape = CircleShape)
+            .testTag(ModalStatusTestTags.ICON),
         contentAlignment = Alignment.Center,
     ) {
         content()

@@ -16,8 +16,9 @@ import com.tangem.features.earn.impl.HostEarnNavigator
 import com.tangem.features.earn.impl.analytics.EarnBannerAnalyticsEvent
 import com.tangem.features.earn.impl.overview.EarnProductSummarySupplier
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
-import com.tangem.features.earn.impl.sheet.EarnYieldSheetComponent
+import com.tangem.features.earn.api.EarnYieldSheetComponent
 import com.tangem.features.earn.impl.sheet.ui.state.EarnYieldSheetUM
+import com.tangem.features.earn.product.api.analytics.withOfferParams
 import com.tangem.features.earn.product.api.product.EarnActionHandler
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductSummary
@@ -96,8 +97,7 @@ internal class EarnYieldSheetModel @Inject constructor(
         sendRowClicked(product, productId)
         handlers
             .getOrPut(productId) {
-                val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency, productId)
-                product.actionHandler(productParams, navigator)
+                product.actionHandler(paramsOf(productId), navigator)
             }
             .onActionClick(action)
         params.callback.onDismiss()
@@ -121,17 +121,21 @@ internal class EarnYieldSheetModel @Inject constructor(
         )
     }
 
+    private fun paramsOf(productId: EarnProductId) =
+        EarnProduct.Params(params.userWalletId, params.cryptoCurrency, productId)
+
     private fun sendRowClicked(product: EarnProduct, productId: EarnProductId) {
         val rows = uiState.value.active + uiState.value.inactive
         val index = rows.indexOfFirst { it.id == productId }
         if (index < 0) return
 
+        val analytics = product.analytics(paramsOf(productId))
         analyticsEventHandler.send(
             EarnBannerAnalyticsEvent.YieldSheetRow(
-                product = product.analytics.product,
+                product = analytics.product,
                 isActive = rows[index].isActive,
                 position = index + 1,
-            ),
+            ).withOfferParams(analytics),
         )
     }
 

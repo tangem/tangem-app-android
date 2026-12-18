@@ -10,7 +10,7 @@ interface WcRespondService {
     /**
      * Answers [request] with a successful result. [response] is `null` for the methods whose specification
      * defines no result — `wallet_addEthereumChain` and `wallet_switchEthereumChain` under EIP-3085 and
-     * EIP-3326 — where a dApp may treat an empty string as a malformed answer.
+     * EIP-3326. Such an answer carries an empty string, the closest to `null` the SDK is able to send.
      */
     suspend fun respond(request: WcSdkSessionRequest, response: String?): Either<WcRequestError, String>
 

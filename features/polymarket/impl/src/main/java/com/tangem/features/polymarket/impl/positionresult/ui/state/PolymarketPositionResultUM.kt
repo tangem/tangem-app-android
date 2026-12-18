@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.positionresult.ui.state
 
 import androidx.compose.runtime.Immutable
+import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
 
@@ -8,12 +9,13 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
 internal data class PolymarketPositionResultUM(
     val market: MarketHeaderUM,
     val result: Result,
-    val title: TextReference,
+    val titleAmount: String,
     val resolvedAt: TextReference?,
     val invested: Metric?,
-    val profit: Metric?,
+    val profit: Profit?,
     val footerNote: TextReference?,
     val action: Action,
+    val isBalanceHidden: Boolean = false,
 ) {
 
     enum class Result { Won, Lost, Split }
@@ -28,4 +30,7 @@ internal data class PolymarketPositionResultUM(
 
     @Immutable
     data class Metric(val title: TextReference, val value: TextReference)
+
+    @Immutable
+    data class Profit(val title: TextReference, val change: TangemPriceChange.State)
 }

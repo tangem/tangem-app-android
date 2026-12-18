@@ -6,7 +6,9 @@ import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
 import com.tangem.domain.blockaid.BlockAidVerifier
 import com.tangem.domain.staking.model.NetworkType
+import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
+import com.tangem.domain.staking.toggles.StakingFeatureToggles
 import com.tangem.domain.staking.verification.StakingBlockAidRequestFactory
 import com.tangem.domain.staking.verification.StakingTransactionRecognizer
 import kotlinx.coroutines.CancellationException
@@ -15,6 +17,8 @@ import kotlinx.coroutines.CancellationException
  * Verifies a StakeKit staking transaction before signing ("move away from blind signing").
  *
  * Local recognition runs first as a gate; for EVM/Solana, recognized txs are then scanned by Blockaid.
+ * With v2 validation enabled, TON, POL and the P2P pool are checked by their integration's own rule instead;
+ * recognized Ethereum txs of these integrations are still scanned by Blockaid.
  * Returns a [StakingTransactionVerdict]:
  * - SAFE  → allow, no warning.
  * - WARNING → allow, but surface a suspicious-transaction warning.
@@ -24,7 +28,7 @@ import kotlinx.coroutines.CancellationException
  * confirmed the transaction is staking.
  *
  * Emits a [StakingAnalyticsEvent.ScamVerification] for every actually-checked transaction
- * (Ethereum/Binance/Solana/Tron/Cosmos/Cardano); not for pass-through networks
+ * (Ethereum/Binance/Solana/Tron/Cosmos/Cardano, and TON with v2 validation); not for pass-through networks
  * (e.g. Polygon), or null payload.
  *
  * Additionally reports a [SuspiciousStakingTransactionException] non-fatal to Firebase whenever the
@@ -37,6 +41,7 @@ class CheckStakingTransactionUseCase(
     private val requestFactory: StakingBlockAidRequestFactory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
+    private val stakingFeatureToggles: StakingFeatureToggles,
 ) {
 
     @Suppress("LongParameterList")
@@ -47,12 +52,21 @@ class CheckStakingTransactionUseCase(
         token: String,
         blockchain: String,
         provider: String,
+        integrationId: StakingIntegrationID,
     ): StakingTransactionVerdict {
         val unsigned = unsignedTransaction ?: return StakingTransactionVerdict.UNSAFE
 
-        val verdict = when (network) {
-            // Ethereum has no local staking signature (no entry in the Notion doc, like iOS): it is
-            // scanned by Blockaid only, without the local recognition gate.
+        val verdict = verifyByIntegrationRule(
+            integrationId = integrationId,
+            network = network,
+            accountAddress = accountAddress,
+            unsignedTransaction = unsigned,
+            token = token,
+            blockchain = blockchain,
+            provider = provider,
+        ) ?: when (network) {
+            // Without an integration rule Ethereum has no local staking signature: it is scanned by
+            // Blockaid only, without the local recognition gate.
             NetworkType.ETHEREUM -> verifyWithBlockAid(
                 network = network,
                 accountAddress = accountAddress,
@@ -107,6 +121,42 @@ class CheckStakingTransactionUseCase(
             provider = provider,
         )
         return verdict
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun verifyByIntegrationRule(
+        integrationId: StakingIntegrationID,
+        network: NetworkType,
+        accountAddress: String,
+        unsignedTransaction: String,
+        token: String,
+        blockchain: String,
+        provider: String,
+    ): StakingTransactionVerdict? {
+        if (!stakingFeatureToggles.isTransactionValidationV2Enabled) return null
+        val isRecognized = recognizer.isRecognizedByIntegrationRule(integrationId, accountAddress, unsignedTransaction)
+            ?: return null
+
+        return when {
+            isRecognized && network == NetworkType.ETHEREUM -> verifyWithBlockAid(
+                network = network,
+                accountAddress = accountAddress,
+                unsignedTransaction = unsignedTransaction,
+                token = token,
+                blockchain = blockchain,
+                provider = provider,
+            )
+            else -> {
+                sendScamVerification(
+                    token = token,
+                    blockchain = blockchain,
+                    provider = provider,
+                    blockaid = BLOCKAID_NOT_PERFORMED,
+                    isRecognized = isRecognized,
+                )
+                if (isRecognized) StakingTransactionVerdict.SAFE else StakingTransactionVerdict.UNSAFE
+            }
+        }
     }
 
     @Suppress("LongParameterList")

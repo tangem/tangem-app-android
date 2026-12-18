@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.tangem.common.ui.account.AccountTitle
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.dropdownmenu.TangemDropdownItem
 import com.tangem.core.ui.components.dropdownmenu.TangemDropdownMenu
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
@@ -57,8 +58,8 @@ import com.tangem.core.ui.res.generated.icons.ic_grid_plus_28
 import com.tangem.core.ui.test.WalletConnectScreenTestTags
 import com.tangem.features.walletconnect.connections.entity.*
 import com.tangem.features.walletconnect.connections.ui.preview.WcConnectionsPreviewData
-import com.tangem.features.walletconnect.impl.R
 import kotlinx.collections.immutable.toImmutableList
+import com.tangem.core.ui.R as CoreUiR
 
 private val CardShape = RoundedCornerShape(24.dp)
 private const val AGENTS_SKELETON_ITEMS = 3
@@ -123,7 +124,7 @@ private fun WcConnections.hasConnections(): Boolean = when (this) {
 
 @Composable
 private fun WalletTabs(connections: WcConnections.Content) {
-    val walletIcon = TangemIconUM.Icon(ImageVector.vectorResource(R.drawable.ic_key_card_20))
+    val walletIcon = TangemIconUM.Icon(ImageVector.vectorResource(CoreUiR.drawable.ic_key_card_20))
     val tabs = remember(connections, walletIcon) {
         connections.wallets.map { wallet ->
             TangemTabItemUM.Content(
@@ -235,8 +236,8 @@ private fun AppInfoItem(appInfo: WcConnectedAppInfo) {
                     .clip(RoundedCornerShape(12.dp))
                     .testTag(WalletConnectScreenTestTags.APP_ICON),
                 model = appInfo.iconUrl,
-                error = painterResource(R.drawable.img_wc_dapp_icon_placeholder_48),
-                fallback = painterResource(R.drawable.img_wc_dapp_icon_placeholder_48),
+                error = painterResource(CoreUiR.drawable.img_wc_dapp_icon_placeholder_48),
+                fallback = painterResource(CoreUiR.drawable.img_wc_dapp_icon_placeholder_48),
                 contentDescription = appInfo.name,
             )
         },
@@ -253,7 +254,7 @@ private fun AppInfoItem(appInfo: WcConnectedAppInfo) {
                     modifier = Modifier
                         .size(20.dp)
                         .testTag(WalletConnectScreenTestTags.APPROVE_ICON),
-                    painter = painterResource(R.drawable.img_approvale2_20),
+                    painter = painterResource(CoreUiR.drawable.img_approvale2_20),
                     contentDescription = null,
                     tint = Color.Unspecified,
                 )

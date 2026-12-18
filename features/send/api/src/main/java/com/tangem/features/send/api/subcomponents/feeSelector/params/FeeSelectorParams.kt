@@ -98,8 +98,8 @@ sealed class FeeSelectorParams {
          * that quote the fee in it themselves. Applies only where gasless fee tokens are offered.
          */
         val shouldShowOnlyTokenOption: Boolean = false,
-        /** Token this transaction puts into Yield Mode, offered for the fee although its module is not active yet. */
-        val enteringYieldTokenId: CryptoCurrency.ID? = null,
+        /** Token the transaction can't take its fee from, kept out of the fee token list. */
+        val hiddenFeeTokenId: CryptoCurrency.ID? = null,
     ) : FeeSelectorParams()
 
     sealed class FeeStateConfiguration {

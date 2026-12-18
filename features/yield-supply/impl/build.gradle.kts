@@ -1,7 +1,8 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.kotlin.compose.compiler)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -15,6 +16,7 @@ dependencies {
     /** Feature */
     implementation(projects.features.yieldSupply.api)
     implementation(projects.features.moneyAccount.details.api)
+    implementation(projects.features.jointAccount.api)
     implementation(projects.features.send.api)
     implementation(projects.features.marketing.api)
     implementation(projects.features.onramp.api)
@@ -30,7 +32,6 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.navigation)
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.utils)
 
     /** Compose */
@@ -59,6 +60,7 @@ dependencies {
     implementation(projects.domain.transaction)
     implementation(projects.domain.yieldSupply.models)
     implementation(projects.domain.yieldSupply)
+    implementation(projects.domain.jointAccount)
     implementation(projects.domain.stories.models)
     implementation(projects.domain.stories)
     implementation(projects.domain.feedback.models)
@@ -94,7 +96,7 @@ dependencies {
     implementation(deps.kotlin.serialization.core)
     implementation(deps.lifecycle.compose)
     implementation(deps.lifecycle.runtime.ktx)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.test.core)
@@ -103,6 +105,5 @@ dependencies {
     testImplementation(deps.arrow.core)
     testImplementation(deps.kotlin.coroutines)
     api(deps.kotlin.coroutines)
-    api(projects.domain.moneyAccount.models)
     api(projects.domain.networks)
 }

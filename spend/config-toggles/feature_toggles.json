@@ -8,23 +8,19 @@
         "version": "undefined"
     },
     {
-        "name": "AND_19789_ORDER_FRAMEWORK_PLASTIC_ENABLED",
-        "version": "6.12"
-    },
-    {
         "name": "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED",
-        "version": "undefined"
-    },
-    {
-        "name": "AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED",
-        "version": "6.12"
-    },
-    {
-        "name": "AND_19703_PAY_SUPPORT_ADDRESS_CHIP_ENABLED",
-        "version": "6.12"
+        "version": "6.13"
     },
     {
         "name": "AND_20274_MONEY_ACCOUNT_EUR_ENABLED",
+        "version": "6.13"
+    },
+    {
+        "name": "AND_20276_EUR_BANK_WITHDRAW_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20269_PAY_PLASTIC_DELIVERY_DATE_ENABLED",
         "version": "undefined"
     }
 ]

@@ -2,7 +2,7 @@ package com.tangem.features.tokenreceive.entity
 
 import androidx.compose.ui.graphics.Color
 import com.tangem.common.ui.notifications.NotificationUM
-import com.tangem.core.ui.R
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.core.ui.components.notifications.NotificationConfig

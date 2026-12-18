@@ -2,6 +2,7 @@ package com.tangem.features.foryou.impl.model.converter.portfolioReview
 
 import com.tangem.common.getTotalFiatAmount
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.ds2.image.TangemIconUM
@@ -18,21 +19,25 @@ import com.tangem.domain.models.TotalFiatBalance
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.components.state.DonutSegmentColor
 import com.tangem.features.foryou.impl.components.state.MarketChartUM
 import com.tangem.features.foryou.impl.entity.ForYouTokenListItemUM
 import com.tangem.features.foryou.impl.entity.PortfolioReviewUM
 import com.tangem.features.foryou.impl.model.ForYouSelectedPortfolio
+import com.tangem.features.foryou.impl.model.converter.FOR_YOU_OTHER_ROW_ID
 import com.tangem.features.foryou.impl.model.converter.FOR_YOU_TOP_EARN_TOKENS_COUNT
+import com.tangem.features.foryou.impl.model.converter.FOR_YOU_TOP_HOLDINGS_COUNT
+import com.tangem.features.foryou.impl.model.converter.hasOnlyZeroBalances
+import com.tangem.features.foryou.impl.model.converter.rankForYouAssets
 import com.tangem.features.foryou.impl.model.converter.forYouGroupKey
 import com.tangem.features.foryou.impl.model.converter.forYouSentimentBadge
 import com.tangem.features.foryou.impl.model.converter.toForYouPercent
 import com.tangem.utils.converter.Converter
-import com.tangem.utils.extensions.isZero
 import com.tangem.utils.extensions.orZero
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import com.tangem.utils.annotations.RemoveWithToggle
 import java.math.BigDecimal
 
 /**
@@ -64,6 +69,9 @@ internal class ForYouPortfolioReviewConverter(
     private val timeframe: CoinIndicators.Reading.Timeframe,
     private val isBalanceHidden: Boolean = false,
     private val isOutlookStatesEnabled: Boolean = false,
+    @RemoveWithToggle("AND_19861_FOR_YOU_PERIOD_DROPDOWN_ENABLED", "Inline true")
+    private val isOtherExpandable: Boolean = false,
+    private val loadingIndicatorSymbols: Set<String> = emptySet(),
 ) : Converter<ForYouSelectedPortfolio, PortfolioReviewUM> {
 
     private val iconConverter = CryptoCurrencyToIconStateConverter()
@@ -74,7 +82,7 @@ internal class ForYouPortfolioReviewConverter(
         val loadedBalance = totalFiatBalance as? TotalFiatBalance.Loaded
         val totalFiatBalanceAmount = loadedBalance?.amount.orZero()
 
-        if (cryptoCurrencyStatus.all { it.status.getTotalFiatAmount()?.isZero() == true }) {
+        if (cryptoCurrencyStatus.hasOnlyZeroBalances()) {
             return PortfolioReviewUM.Content(
                 tokenList = cryptoCurrencyStatus
                     .groupBy { it.status.forYouGroupKey() }
@@ -96,22 +104,12 @@ internal class ForYouPortfolioReviewConverter(
             )
         }
 
-        // Drop only assets we positively know are empty — a resolved, priced zero fiat balance. Currencies
-        // whose fiat we couldn't determine (unreachable / no-address / no-quote / still-loading — i.e. any
-        // non-content status, which all carry a null fiatAmount) are kept so the converter can still render
-        // them with the appropriate treatment instead of hiding a token the user actually holds.
-        // Then aggregate the rest into assets (the same token across networks shares its forYouGroupKey)
-        // and rank assets by their *summed* fiat balance.
-        val rankedAssets = cryptoCurrencyStatus
-            .filterNot { it.status.getTotalFiatAmount()?.isZero() == true }
-            .groupBy { it.status.forYouGroupKey() }
-            .map { (_, networks) -> networks to networks.sumOf { it.status.getTotalFiatAmount().orZero() } }
-            .sortedByDescending { (_, assetBalance) -> assetBalance }
+        val rankedAssets = cryptoCurrencyStatus.rankForYouAssets()
 
         // The top assets are shown individually (each flattened back to its networks so the converter can
         // regroup them by network); the remaining assets are collapsed into a single "Other" row.
-        val topAssets = rankedAssets.take(TOP_HOLDINGS_COUNT)
-        val otherAssets = rankedAssets.drop(TOP_HOLDINGS_COUNT)
+        val topAssets = rankedAssets.take(FOR_YOU_TOP_HOLDINGS_COUNT)
+        val otherAssets = rankedAssets.drop(FOR_YOU_TOP_HOLDINGS_COUNT)
         // Summed here rather than inside createOtherItem so the "Other" row and the donut's grey "Other"
         // slice can never disagree on the amount.
         val otherAssetsBalance = otherAssets.sumOf { (_, assetBalance) -> assetBalance }
@@ -129,10 +127,10 @@ internal class ForYouPortfolioReviewConverter(
                 )
             }
 
-        // Assets beyond the top ones are collapsed into a single non-expandable "Other" row at the bottom.
-        val tokenList = if (otherAssets.count() > 0) {
+        // Assets beyond the top ones are collapsed into a single "Other" row at the bottom.
+        val tokenList = if (otherAssets.isNotEmpty()) {
             assetItems + createOtherItem(
-                otherAssetsCount = otherAssets.count(),
+                otherAssets = otherAssets.map { (networks, _) -> networks },
                 otherAssetsBalance = otherAssetsBalance,
                 totalFiatBalance = totalFiatBalanceAmount,
             )
@@ -178,15 +176,7 @@ internal class ForYouPortfolioReviewConverter(
         // The badge is per-asset (indicators are keyed by symbol), so it is computed once for the
         // selected timeframe and shared by the asset row and all its per-network child rows.
         val indicatorSymbol = cryptoCurrencyStatus.firstOrNull()?.status?.currency?.symbol
-        val titleBadge = if (indicatorSymbol != null) {
-            forYouSentimentBadge(
-                coinIndicators = coinIndicators[indicatorSymbol.uppercase()],
-                timeframe = timeframe,
-                isOutlookStatesEnabled = isOutlookStatesEnabled,
-            )
-        } else {
-            null
-        }
+        val titleBadge = indicatorSymbol?.indicatorBadge()
 
         return ForYouTokenListItemUM(
             tokenRowUM = createAssetRow(
@@ -295,13 +285,14 @@ internal class ForYouPortfolioReviewConverter(
     }
 
     private fun createOtherItem(
-        otherAssetsCount: Int,
+        otherAssets: List<List<AccountCryptoCurrencyStatus>>,
         otherAssetsBalance: BigDecimal,
         totalFiatBalance: BigDecimal,
     ): ForYouTokenListItemUM {
+        val otherAssetsCount = otherAssets.size
         return ForYouTokenListItemUM(
             tokenRowUM = TangemTokenRowUM.Content(
-                id = OTHER_ROW_ID,
+                id = FOR_YOU_OTHER_ROW_ID,
                 headIconUM = TangemIconUM.Currency(CurrencyIconState.Empty()),
                 titleUM = TangemTokenRowUM.TitleUM.Content(text = resourceReference(R.string.common_other)),
                 subtitleUM = TangemTokenRowUM.SubtitleUM.Content(
@@ -326,18 +317,58 @@ internal class ForYouPortfolioReviewConverter(
                         otherAssetsBalance.toForYouPercent(totalFiatBalance).format { percent(canBeLower = true) },
                     ),
                 ),
-                onItemClick = null,
+                onItemClick = if (isOtherExpandable) {
+                    { expandClick(FOR_YOU_OTHER_ROW_ID) }
+                } else {
+                    null
+                },
                 onItemLongClick = null,
             ),
-            tokenList = persistentListOf(),
+            tokenList = if (isOtherExpandable) createOtherRows(otherAssets, totalFiatBalance) else persistentListOf(),
             isExpanded = false,
-            isExpandable = false,
+            isExpandable = isOtherExpandable,
             segmentColor = DonutSegmentColor.Grey,
         )
     }
 
-    private companion object {
-        const val OTHER_ROW_ID = "for_you_other_assets"
-        const val TOP_HOLDINGS_COUNT = 10
+    /**
+     * One row per asset and network: holdings of the same asset on the same network are summed across
+     * accounts, and rows are ordered by that summed fiat balance, descending.
+     */
+    private fun createOtherRows(
+        otherAssets: List<List<AccountCryptoCurrencyStatus>>,
+        totalFiatBalance: BigDecimal,
+    ): ImmutableList<TangemTokenRowUM> {
+        return otherAssets
+            .flatten()
+            .groupBy { it.status.forYouGroupKey() to it.networkRawId() }
+            .values
+            .sortedByDescending { group -> group.sumOf { it.status.getTotalFiatAmount().orZero() } }
+            .map { group ->
+                val currency = group.first().status.currency
+                ForYouPortfolioReviewTokenRowConverter(
+                    userWalletId = group.first().account.userWalletId,
+                    appCurrency = appCurrency,
+                    totalFiatBalance = totalFiatBalance,
+                    onTokenClick = onTokenClick,
+                    isBalanceHidden = isBalanceHidden,
+                    titleBadge = currency.symbol.indicatorBadge(),
+                    isTitleBadgeLoading = currency.symbol.isIndicatorLoading(),
+                ).convert(group.map { it.status })
+            }
+            .toPersistentList()
+    }
+
+    private fun AccountCryptoCurrencyStatus.networkRawId() = status.currency.network.id.rawId
+
+    private fun String.isIndicatorLoading(): Boolean = uppercase() in loadingIndicatorSymbols
+
+    private fun String.indicatorBadge(): TangemBadgeUM? {
+        if (isIndicatorLoading()) return null
+        return forYouSentimentBadge(
+            coinIndicators = coinIndicators[uppercase()],
+            timeframe = timeframe,
+            isOutlookStatesEnabled = isOutlookStatesEnabled,
+        )
     }
 }

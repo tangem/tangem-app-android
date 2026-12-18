@@ -1,8 +1,9 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.compose.compiler)
     alias(deps.plugins.kotlin.serialization)
-    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.ksp)
     alias(deps.plugins.hilt.android)
     id("configuration")
 }
@@ -14,11 +15,11 @@ android {
 dependencies {
     /** Core */
     implementation(projects.core.analytics)
-    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.core.res)
     implementation(projects.core.utils)
 
     /** Common */
@@ -31,6 +32,7 @@ dependencies {
     implementation(projects.domain.moneyAccount)
     api(projects.domain.moneyAccount.models)
     implementation(projects.domain.txhistory)
+    implementation(projects.domain.txhistory.models)
     implementation(projects.domain.tangempay)
     implementation(projects.domain.tangempay.models)
     implementation(projects.domain.wallets)
@@ -53,6 +55,7 @@ dependencies {
     implementation(deps.decompose.ext.compose)
 
     /** Other */
+    implementation(deps.androidx.annotation)
     implementation(deps.arrow.core)
     implementation(deps.kotlin.immutable.collections)
     implementation(deps.kotlin.serialization.core)
@@ -66,7 +69,7 @@ dependencies {
     implementation(deps.kotlin.coroutines)
     implementation(deps.lifecycle.compose)
     implementation(deps.lifecycle.runtime.ktx)
-    kapt(deps.hilt.kapt)
+    ksp(deps.hilt.compiler)
 
     /** Tests */
     testImplementation(projects.domain.express.models)

@@ -6,6 +6,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import arrow.core.getOrElse
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.dynamicaddresses.repository.DynamicAddressesRepository
 import com.tangem.domain.managetokens.ValidateDerivationPathUseCase
@@ -14,7 +15,6 @@ import com.tangem.domain.models.network.Network
 import com.tangem.features.managetokens.component.CustomTokenDerivationInputComponent
 import com.tangem.features.managetokens.entity.customtoken.CustomDerivationInputUM
 import com.tangem.features.managetokens.entity.customtoken.SelectedDerivationPath
-import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.ui.dialog.CustomDerivationInputDialog
 import com.tangem.features.managetokens.utils.CardanoDerivationPathValidator
 import com.tangem.features.managetokens.utils.DynamicAddressesDerivationValidator

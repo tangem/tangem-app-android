@@ -20,13 +20,11 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
-import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionAmountModel
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionModelTestBase
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionOrderModel
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSlippageModel
 import com.tangem.features.polymarket.impl.placeprediction.entity.ViewPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionStatusModel
-import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSummaryModel
 import com.tangem.features.polymarket.impl.placeprediction.model.QUOTE_DEBOUNCE_MILLIS
 import com.tangem.features.polymarket.impl.placeprediction.model.QUOTE_POLL_INTERVAL_MILLIS
 import com.tangem.features.polymarket.impl.placeprediction.model.tapPlace
@@ -65,42 +63,14 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
     }
 
     @Test
-    fun `GIVEN summary on the stack WHEN app resumes THEN polling waits until back to amount`() = runTest {
+    fun `GIVEN slippage screen WHEN confirmed THEN the order resumes with a quote for the new slippage`() = runTest {
         // Arrange
         createComponent(this)
         runCurrent()
-        val amount = models.filterIsInstance<PlacePredictionAmountModel>().single()
-        amount.onAmountChange("10")
+        val order = models.filterIsInstance<PlacePredictionOrderModel>().single()
+        order.onAmountChange("10")
         advanceTimeBy(QUOTE_DEBOUNCE_MILLIS + 1)
-        amount.onNextClick()
-        val summary = models.filterIsInstance<PlacePredictionSummaryModel>().single()
-        val accepted = summary.uiState.value
-
-        // Act
-        lifecycle.pause()
-        lifecycle.stop()
-        lifecycle.start()
-        lifecycle.resume()
-        advanceTimeBy(QUOTE_POLL_INTERVAL_MILLIS * 3)
-
-        // Assert
-        coVerify(exactly = 1) { getQuoteUseCase(any(), any()) }
-        assertThat(summary.uiState.value).isEqualTo(accepted)
-        backDispatcher.back()
-        runCurrent()
-        coVerify(exactly = 2) { getQuoteUseCase(any(), any()) }
-        lifecycle.destroy()
-    }
-
-    @Test
-    fun `GIVEN slippage screen WHEN confirmed THEN amount resumes with a quote for the new slippage`() = runTest {
-        // Arrange
-        createComponent(this)
-        runCurrent()
-        val amount = models.filterIsInstance<PlacePredictionAmountModel>().single()
-        amount.onAmountChange("10")
-        advanceTimeBy(QUOTE_DEBOUNCE_MILLIS + 1)
-        amount.onSlippageClick()
+        order.onSlippageClick()
         val slippage = models.filterIsInstance<PlacePredictionSlippageModel>().single()
         advanceTimeBy(QUOTE_POLL_INTERVAL_MILLIS * 3)
         coVerify(exactly = 1) { getQuoteUseCase(any(), any()) }
@@ -111,7 +81,7 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
         runCurrent()
 
         // Assert
-        assertThat(amount.uiState.value.slippage.percent).isEqualTo(BigDecimal("5"))
+        assertThat(order.uiState.value.slippage.percent).isEqualTo(BigDecimal("5"))
         coVerify(exactly = 1) { getQuoteUseCase(any(), match { it.slippagePercent == BigDecimal("5") }) }
         lifecycle.destroy()
     }
@@ -126,14 +96,12 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
         )
         createComponent(this)
         runCurrent()
-        val amount = models.filterIsInstance<PlacePredictionAmountModel>().single()
-        amount.onAmountChange("10")
+        val order = models.filterIsInstance<PlacePredictionOrderModel>().single()
+        order.onAmountChange("10")
         advanceTimeBy(QUOTE_DEBOUNCE_MILLIS + 1)
-        amount.onNextClick()
-        val summary = models.filterIsInstance<PlacePredictionSummaryModel>().single()
 
         // Act
-        summary.tapPlace()
+        order.tapPlace()
         runCurrent()
         val status = models.filterIsInstance<PlacePredictionStatusModel>().single()
         assertThat(status.viewPosition.value).isEqualTo(ViewPositionUM.Awaiting)
@@ -152,58 +120,13 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
     }
 
     @Test
-    fun `GIVEN signing on summary WHEN system back is pressed THEN amount stays inactive`() = runTest {
-        // Arrange
-        val signature = CompletableDeferred<Unit>()
-        coEvery { signOrderInteractor(any()) } coAnswers {
-            signature.await()
-            PredictionOrderFailure.Signing(PolymarketSigningError.UserCancelled).left()
-        }
+    fun `GIVEN a buy WHEN the flow opens THEN the order screen polls the price`() = runTest {
+        // Act
         createComponent(this)
-        runCurrent()
-        val amount = models.filterIsInstance<PlacePredictionAmountModel>().single()
-        amount.onAmountChange("10")
-        advanceTimeBy(QUOTE_DEBOUNCE_MILLIS + 1)
-        amount.onNextClick()
-        val summary = models.filterIsInstance<PlacePredictionSummaryModel>().single()
-        summary.tapPlace()
-        runCurrent()
-
-        // Act
-        backDispatcher.back()
-        advanceTimeBy(QUOTE_POLL_INTERVAL_MILLIS * 3)
-        signature.complete(Unit)
-        runCurrent()
-        advanceTimeBy(QUOTE_POLL_INTERVAL_MILLIS * 3)
-
-        // Assert
-        assertThat(summary.isSubmitting()).isFalse()
-        coVerify(exactly = 1) { getQuoteUseCase(any(), any()) }
-        verify(exactly = 0) { router.pop(any()) }
-        lifecycle.destroy()
-    }
-
-    @Test
-    fun `GIVEN quick order disabled WHEN the flow opens THEN the amount step comes first`() = runTest {
-        // Act
-        createComponent(this, isQuickOrderEnabled = false)
-        runCurrent()
-
-        // Assert
-        assertThat(models.filterIsInstance<PlacePredictionAmountModel>()).hasSize(1)
-        assertThat(models.filterIsInstance<PlacePredictionOrderModel>()).isEmpty()
-        lifecycle.destroy()
-    }
-
-    @Test
-    fun `GIVEN quick order enabled WHEN the flow opens THEN the order screen polls the price`() = runTest {
-        // Act
-        createComponent(this, isQuickOrderEnabled = true)
         runCurrent()
 
         // Assert
         assertThat(models.filterIsInstance<PlacePredictionOrderModel>()).hasSize(1)
-        assertThat(models.filterIsInstance<PlacePredictionAmountModel>()).isEmpty()
         coVerify { getPriceUseCase(assetId = any(), side = any()) }
         lifecycle.destroy()
     }
@@ -216,7 +139,7 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
             signature.await()
             PredictionOrderFailure.Signing(PolymarketSigningError.UserCancelled).left()
         }
-        createComponent(this, isQuickOrderEnabled = true)
+        createComponent(this)
         runCurrent()
         val order = models.filterIsInstance<PlacePredictionOrderModel>().single()
         order.onAmountChange("10")
@@ -246,7 +169,7 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
                 signature.await()
                 PredictionOrderFailure.Signing(PolymarketSigningError.UserCancelled).left()
             }
-            createComponent(this, isQuickOrderEnabled = true)
+            createComponent(this)
             runCurrent()
             val order = models.filterIsInstance<PlacePredictionOrderModel>().single()
             order.onAmountChange("10")
@@ -270,12 +193,12 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
         }
 
     @Test
-    fun `GIVEN quick order enabled WHEN a close opens THEN the order screen loads the position and quotes`() = runTest {
+    fun `GIVEN a close WHEN the flow opens THEN the order screen loads the position and quotes`() = runTest {
         // Arrange
         coEvery { getQuoteUseCase(any(), any()) } returns createSellQuote().right()
 
         // Act
-        createComponent(this, isQuickOrderEnabled = true, componentParams = SELL_PARAMS)
+        createComponent(this, componentParams = SELL_PARAMS)
         runCurrent()
 
         // Assert
@@ -288,7 +211,7 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
     @Test
     fun `GIVEN a priced order screen WHEN place succeeds THEN status replaces it without another quote`() = runTest {
         // Arrange
-        createComponent(this, isQuickOrderEnabled = true)
+        createComponent(this)
         runCurrent()
         val order = models.filterIsInstance<PlacePredictionOrderModel>().single()
         order.onAmountChange("10")
@@ -309,7 +232,7 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
     @Test
     fun `GIVEN an idle order screen WHEN system back is pressed THEN the parent pops`() = runTest {
         // Arrange
-        createComponent(this, isQuickOrderEnabled = true)
+        createComponent(this)
         runCurrent()
 
         // Act
@@ -322,7 +245,6 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
 
     private fun createComponent(
         scope: TestScope,
-        isQuickOrderEnabled: Boolean = false,
         componentParams: PlacePredictionComponent.Params = PlacePredictionComponent.Params.Buy(
             USER_WALLET_ID,
             EVENT_ID,
@@ -343,14 +265,8 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
             val modelRouter = childRouter.captured
             val entryPoint: ModelsEntryPoint = mockk()
             every { entryPoint.models() } returns mapOf(
-                PlacePredictionAmountModel::class.java to Provider<Model> {
-                    createAmountModel(scope, modelParams.require(), modelRouter)
-                },
                 PlacePredictionOrderModel::class.java to Provider<Model> {
                     createOrderModel(scope, modelParams.require(), modelRouter)
-                },
-                PlacePredictionSummaryModel::class.java to Provider<Model> {
-                    createSummaryModel(scope, modelParams.require(), modelRouter)
                 },
                 PlacePredictionStatusModel::class.java to Provider<Model> {
                     createStatusModel(scope, modelParams.require(), modelRouter)
@@ -376,7 +292,6 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
         PlacePredictionComponent(
             appComponentContext = context,
             tokenReceiveComponentFactory = mockk(),
-            isQuickOrderEnabled = isQuickOrderEnabled,
             params = componentParams,
         )
         lifecycle.create()

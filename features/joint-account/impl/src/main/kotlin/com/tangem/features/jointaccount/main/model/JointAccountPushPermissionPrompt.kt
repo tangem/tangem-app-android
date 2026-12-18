@@ -22,7 +22,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import javax.inject.Inject
-import com.tangem.core.ui.R as CoreUiR
+import com.tangem.core.res.R as CoreResR
 
 internal enum class PushPermissionResult { Granted, Denied, Blocked }
 
@@ -86,14 +86,14 @@ internal class JointAccountPushPermissionPrompt @Inject constructor(
     private fun showEnableNotificationsDialog() {
         uiMessageSender.send(
             DialogMessage(
-                title = resourceReference(CoreUiR.string.push_notifications_permission_alert_title),
-                message = resourceReference(CoreUiR.string.push_notifications_permission_alert_description),
+                title = resourceReference(CoreResR.string.push_notifications_permission_alert_title),
+                message = resourceReference(CoreResR.string.push_notifications_permission_alert_description),
                 firstAction = EventMessageAction(
-                    title = resourceReference(CoreUiR.string.push_notifications_permission_alert_positive_button),
+                    title = resourceReference(CoreResR.string.push_notifications_permission_alert_positive_button),
                     onClick = settingsManager::openAppNotificationSettings,
                 ),
                 secondAction = EventMessageAction(
-                    title = resourceReference(CoreUiR.string.push_notifications_permission_alert_negative_button),
+                    title = resourceReference(CoreResR.string.push_notifications_permission_alert_negative_button),
                     onClick = {},
                 ),
             ),

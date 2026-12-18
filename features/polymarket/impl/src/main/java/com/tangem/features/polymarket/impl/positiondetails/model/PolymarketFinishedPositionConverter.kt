@@ -22,14 +22,12 @@ internal class PolymarketFinishedPositionConverter(
         .withZone(ZoneId.systemDefault()),
 ) : Converter<PolymarketPosition.Closed, PolymarketFinishedPositionUM> {
 
-    private val badgeConverter = PolymarketPositionBadgeConverter(shouldShowAmount = false)
-
     override fun convert(value: PolymarketPosition.Closed): PolymarketFinishedPositionUM {
         val result = when (value.status) {
             PolymarketClosedPositionStatus.CLOSED -> null
             PolymarketClosedPositionStatus.WON ->
-                badgeConverter.convert(value)?.copy(variant = TangemBadge.Variant.Solid)
-            else -> badgeConverter.convert(value)
+                PolymarketPositionBadgeConverter.convert(value)?.badge?.copy(variant = TangemBadge.Variant.Solid)
+            else -> PolymarketPositionBadgeConverter.convert(value)?.badge
         }
         return PolymarketFinishedPositionUM(
             summary = Summary(

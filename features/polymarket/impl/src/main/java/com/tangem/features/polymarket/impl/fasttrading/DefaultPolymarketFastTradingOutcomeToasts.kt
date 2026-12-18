@@ -10,7 +10,6 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationStateUseCase
 import com.tangem.features.polymarket.api.PolymarketFastTradingOutcomeToasts
-import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.model.PolymarketSessionKeyMessagesFactory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +26,6 @@ import javax.inject.Singleton
 
 @Singleton
 internal class DefaultPolymarketFastTradingOutcomeToasts @Inject constructor(
-    private val featureToggles: PolymarketFeatureToggles,
     private val presentedWallets: PolymarketPresentedWallets,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val observeOperationState: ObservePolymarketSessionKeyOperationStateUseCase,
@@ -37,8 +35,6 @@ internal class DefaultPolymarketFastTradingOutcomeToasts @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observe(): Flow<SnackbarMessage> {
-        if (!featureToggles.isPolymarketFastOrdersEnabled) return emptyFlow()
-
         return combine(
             presentedWallets.presence,
             userWalletsListRepository.selectedUserWallet,

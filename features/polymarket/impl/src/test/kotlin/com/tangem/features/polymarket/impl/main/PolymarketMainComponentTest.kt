@@ -32,8 +32,10 @@ import com.tangem.features.polymarket.impl.fasttrading.banner.FakeFastTradingBan
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainModel
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainParams
+import com.tangem.features.polymarket.impl.main.model.PolymarketMyPredictionsLoader
 import com.tangem.features.polymarket.impl.main.model.PolymarketPositionsPreviewLoader
 import com.tangem.features.polymarket.impl.main.model.PolymarketPositionsPreviewModel
+import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMyPredictionsRowUM
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketPositionsPreviewUM
 import com.tangem.pagination.BatchListState
 import com.tangem.pagination.BatchUpdateResult
@@ -85,7 +87,7 @@ internal class PolymarketMainComponentTest {
         every { observeCredentialsPresence(any()) } returns flowOf(true)
         every { predictionAccountStatusSupplier(any<UserWalletId>()) } returns
             flowOf(PredictionAccountStatusValue.Loading)
-        every { fundingWindow.isOpen(any()) } returns MutableStateFlow(false)
+        every { fundingWindow.isAwaitingFunds(any()) } returns MutableStateFlow(false)
         every { getPolymarketEventsBatchFlowUseCase(any(), any(), any()) } returns object : PolymarketEventsBatchFlow {
             override val state = MutableStateFlow(
                 BatchListState<Int, PolymarketEventsBatch>(
@@ -139,6 +141,11 @@ internal class PolymarketMainComponentTest {
                     router = router,
                     dispatchers = TestingCoroutineDispatcherProvider(),
                     loader = positionsPreviewLoader,
+                    myPredictionsLoader = mockk<PolymarketMyPredictionsLoader>(relaxed = true).also {
+                        every { it.state } returns MutableStateFlow(PolymarketMyPredictionsRowUM())
+                    },
+                    toggles = mockk(relaxed = true),
+                    getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
                 )
             },
         )
@@ -181,10 +188,10 @@ internal class PolymarketMainComponentTest {
         fastTradingBannerFactory = FakeFastTradingBanner().factory(TestingCoroutineDispatcherProvider()),
         remoteOnboardingStory = mockk { coEvery { load() } returns false },
         analyticsEventHandler = mockk(relaxed = true),
+        getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(false) },
         polymarketFeatureToggles = mockk {
             every { isPolymarketPhaseTwoEnabled } returns false
             every { isPolymarketSportsEnabled } returns false
-            every { isPolymarketFastOrdersEnabled } returns false
             every { isPolymarketCryptoUpDownEnabled } returns false
         },
         serverClock = mockk(),

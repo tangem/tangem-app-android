@@ -2,9 +2,11 @@ package com.tangem.data.collectibles.di
 
 import android.content.Context
 import androidx.datastore.dataStoreFile
+import com.tangem.blockchainsdk.GachaVaultProgramIdProvider
 import com.tangem.core.local.datastore.KotlinxDataStoreSerializer
 import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.data.collectibles.DefaultCollectiblesRepository
+import com.tangem.data.collectibles.vault.CollectiblesGachaVaultProgramIdProvider
 import com.tangem.data.collectibles.blockaid.DefaultBuybackBlockaidGate
 import com.tangem.domain.collectibles.blockaid.BuybackBlockaidGate
 import com.tangem.data.collectibles.account.DefaultCollectiblesAccountRepository
@@ -108,6 +110,9 @@ internal interface CollectiblesDataModule {
     @Binds
     @Singleton
     fun bindGachaVaultRepository(impl: DefaultGachaVaultRepository): GachaVaultRepository
+
+    @Binds
+    fun bindGachaVaultProgramIdProvider(impl: CollectiblesGachaVaultProgramIdProvider): GachaVaultProgramIdProvider
 
     @Binds
     @Singleton

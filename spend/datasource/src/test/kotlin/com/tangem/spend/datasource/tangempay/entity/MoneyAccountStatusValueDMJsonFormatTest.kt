@@ -106,6 +106,25 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
     }
 
     @Test
+    fun `GIVEN balance cached without fiat_rate_usd WHEN decode THEN usd rate is null`() {
+        // Arrange
+        val cached = """{"__type":"active_account","customer_id":"cust-2","product_instance_id":"pi-2",""" +
+            """"balance":$BALANCE_JSON,"is_kyc_additional_info_required":false}"""
+
+        // Act
+        val actual = json.decodeFromString(MoneyAccountStatusValueDM.serializer(), cached)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            MoneyAccountStatusValueDM.ActiveAccount(
+                customerId = "cust-2",
+                productInstanceId = "pi-2",
+                balance = BALANCE.copy(fiatRateUSD = null),
+            ),
+        )
+    }
+
+    @Test
     fun `GIVEN status in the previous Moshi format WHEN decode THEN it fails`() {
         // Act
         val error = runCatching {
@@ -121,6 +140,13 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
         FormatModel(
             status = MoneyAccountStatusValueDM.Activating(
                 customerId = "cust-2",
+                step = MoneyAccountStatusValueDM.Activating.StepDM.VERIFICATION,
+            ),
+            json = """{"__type":"activating","customer_id":"cust-2","step":"verification"}""",
+        ),
+        FormatModel(
+            status = MoneyAccountStatusValueDM.Activating(
+                customerId = "cust-2",
                 step = MoneyAccountStatusValueDM.Activating.StepDM.ISSUING,
             ),
             json = """{"__type":"activating","customer_id":"cust-2","step":"issuing"}""",
@@ -133,13 +159,51 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
             json = """{"__type":"activating","customer_id":"cust-2","step":"awaiting_deposit"}""",
         ),
         FormatModel(
+            status = MoneyAccountStatusValueDM.ActionRequired(
+                customerId = "cust-2",
+                orderId = "order-2",
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.AcceptTerms(
+                    termsDocuments = listOf(
+                        MoneyAccountStatusValueDM.ActionRequired.TermsDocumentDM(
+                            id = "doc-1",
+                            displayName = "Terms and Conditions",
+                            url = "https://www.moonpay.com/en-gb/legal/terms",
+                        ),
+                    ),
+                ),
+            ),
+            json = """{"__type":"action_required","customer_id":"cust-2","order_id":"order-2",""" +
+                """"action":{"__type":"accept_terms","terms_documents":[{"id":"doc-1",""" +
+                """"display_name":"Terms and Conditions","url":"https://www.moonpay.com/en-gb/legal/terms"}]}}""",
+        ),
+        FormatModel(
+            status = MoneyAccountStatusValueDM.ActionRequired(
+                customerId = "cust-2",
+                orderId = "order-2",
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.CompleteVerification(
+                    verificationUrl = "https://www.moonpay.com/verify",
+                ),
+            ),
+            json = """{"__type":"action_required","customer_id":"cust-2","order_id":"order-2",""" +
+                """"action":{"__type":"complete_verification","verification_url":"https://www.moonpay.com/verify"}}""",
+        ),
+        FormatModel(
+            status = MoneyAccountStatusValueDM.ActionRequired(
+                customerId = "cust-2",
+                orderId = "order-2",
+                action = MoneyAccountStatusValueDM.ActionRequired.ActionDM.SignWalletMessage,
+            ),
+            json = """{"__type":"action_required","customer_id":"cust-2","order_id":"order-2",""" +
+                """"action":{"__type":"sign_wallet_message"}}""",
+        ),
+        FormatModel(
             status = MoneyAccountStatusValueDM.ActiveAccount(
                 customerId = "cust-2",
                 productInstanceId = "pi-2",
-                balance = BALANCE,
+                balance = BALANCE_WITH_USD_RATE,
             ),
             json = """{"__type":"active_account","customer_id":"cust-2","product_instance_id":"pi-2",""" +
-                """"balance":$BALANCE_JSON,"is_kyc_additional_info_required":false}""",
+                """"balance":$BALANCE_WITH_USD_RATE_JSON,"is_kyc_additional_info_required":false}""",
         ),
         FormatModel(
             status = MoneyAccountStatusValueDM.ActiveAccount(
@@ -164,5 +228,8 @@ internal class MoneyAccountStatusValueDMJsonFormatTest {
         )
         const val BALANCE_JSON =
             """{"crypto_amount":"101.56","deposit_address":"0xabc","currency_code":"USD","fiat_rate":"0.95"}"""
+        val BALANCE_WITH_USD_RATE = BALANCE.copy(fiatRateUSD = BigDecimal("1.08"))
+        const val BALANCE_WITH_USD_RATE_JSON = """{"crypto_amount":"101.56","deposit_address":"0xabc",""" +
+            """"currency_code":"USD","fiat_rate":"0.95","fiat_rate_usd":"1.08"}"""
     }
 }

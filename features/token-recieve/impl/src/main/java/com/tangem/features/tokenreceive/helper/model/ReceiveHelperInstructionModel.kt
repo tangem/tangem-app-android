@@ -5,6 +5,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
@@ -15,7 +16,6 @@ import com.tangem.features.tokenreceive.helper.GetReceiveHelperReserveUseCase
 import com.tangem.features.tokenreceive.helper.ReceiveHelperInstructionFactory
 import com.tangem.features.tokenreceive.helper.component.ReceiveHelperInstructionComponent
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperInstructionUM
-import com.tangem.features.tokenreceive.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

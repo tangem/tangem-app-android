@@ -1,8 +1,10 @@
 package com.tangem.domain.staking.model
 
 import com.tangem.domain.models.serialization.SerializedBigDecimal
+import com.tangem.domain.staking.model.common.RewardInfo
 import com.tangem.domain.staking.model.ethpool.P2PEthPoolVault
 import com.tangem.domain.staking.model.stakekit.Yield
+import java.math.BigDecimal
 
 /**
  * Represents a staking option from any provider
@@ -45,4 +47,22 @@ sealed interface StakingOption {
         override val token: YieldToken = YieldToken.ETH
         override val isAvailable: Boolean = vaults.isNotEmpty()
     }
+}
+
+/**
+ * Rate of the validator the user stakes with, or `null` when no stake points at a known validator.
+ *
+ * Looks in [Yield.allValidators]: a stake can sit at a jailed or inactive validator. A validator without a
+ * rate gives zero, as the staking screen shows it.
+ */
+fun StakingOption.StakeKit.stakedValidatorRewardInfo(balance: StakingBalance.Data.StakeKit?): RewardInfo? {
+    val addresses = balance?.balance?.items?.mapNotNull { it.validatorAddress }
+    if (addresses.isNullOrEmpty()) return null
+
+    val validatorsByAddress = yield.allValidators.associateBy { it.address }
+    val stakedValidators = addresses.mapNotNull { validatorsByAddress[it] }
+    if (stakedValidators.isEmpty()) return null
+
+    return stakedValidators.firstNotNullOfOrNull { it.rewardInfo }
+        ?: RewardInfo(rate = BigDecimal.ZERO, type = yield.rewardType)
 }

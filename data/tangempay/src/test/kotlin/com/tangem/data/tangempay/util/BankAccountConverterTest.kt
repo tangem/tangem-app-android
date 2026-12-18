@@ -88,7 +88,7 @@ internal class BankAccountConverterTest {
     @Test
     fun `GIVEN recipient with an unknown rail WHEN convert THEN account kept with a null rail`() {
         // Act
-        val actual = BankAccountConverter.convert(response(rail = "SEPA"))
+        val actual = BankAccountConverter.convert(response(rail = "BACS"))
 
         // Assert
         assertThat(actual?.details).isEqualTo(expectedDetails().copy(rail = null))
@@ -122,6 +122,46 @@ internal class BankAccountConverterTest {
                 accountNumber = TEST_CLABE,
                 routingNumber = null,
                 accountType = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN SEPA recipient with an IBAN and a bank name only WHEN convert THEN kept as a SEPA recipient`() {
+        // Arrange
+        val response = response(
+            displayName = "Anna Schmidt",
+            currency = "EUR",
+            rail = "SEPA",
+            beneficiary = beneficiary(firstName = "Anna", lastName = "Schmidt"),
+            beneficiaryAddress = null,
+            bankName = "Deutsche Bank",
+            bankAddress = null,
+            accountNumber = TEST_IBAN,
+            routingNumber = null,
+            accountType = null,
+        )
+
+        // Act
+        val actual = BankAccountConverter.convert(response)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            BankAccount(
+                id = "account-1",
+                displayName = "Anna Schmidt",
+                details = BankAccountDetails(
+                    currency = "EUR",
+                    rail = BankRail.SEPA,
+                    isThirdParty = false,
+                    beneficiary = Beneficiary.Individual("Anna", "Schmidt"),
+                    beneficiaryAddress = null,
+                    bankName = "Deutsche Bank",
+                    bankAddress = null,
+                    accountNumber = TEST_IBAN,
+                    routingNumber = null,
+                    accountType = null,
+                ),
             ),
         )
     }
@@ -273,4 +313,8 @@ internal class BankAccountConverterTest {
         postalCode = "10001",
         countryCode = "US",
     )
+
+    private companion object {
+        const val TEST_IBAN = "DE89370400440532013000"
+    }
 }

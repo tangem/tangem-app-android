@@ -5,8 +5,8 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.sumsub.sns.core.theme.*
+import com.tangem.core.ui.R
 import com.tangem.core.ui.res.TangemColorPalette
-import com.tangem.features.kyc.impl.R
 
 /**
  * Custom theme settings for SumSub SDK

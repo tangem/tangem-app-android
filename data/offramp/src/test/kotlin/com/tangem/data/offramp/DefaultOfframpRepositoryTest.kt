@@ -23,6 +23,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -126,6 +127,26 @@ internal class DefaultOfframpRepositoryTest {
             // Assert
             assertThat(repository.initializationStatus.value).isInstanceOf(Lce.Error::class.java)
         }
+
+        @Test
+        fun `GIVEN getUserStatus is cancelled WHEN update THEN cancellation propagates and status stays loading`() =
+            runTest {
+                // Arrange
+                coEvery { api.getUserStatus(API_KEY) } throws CancellationException("cancelled")
+
+                // Act
+                val actual = try {
+                    repository.update()
+                    null
+                } catch (e: CancellationException) {
+                    e
+                }
+
+                // Assert
+                assertThat(actual).isInstanceOf(CancellationException::class.java)
+                assertThat(repository.initializationStatus.value).isInstanceOf(Lce.Loading::class.java)
+                coVerify(exactly = 0) { api.getCurrencies(any()) }
+            }
 
         @Test
         fun `GIVEN update never called WHEN initializationStatus read THEN starts as loading`() = runTest {

@@ -60,6 +60,7 @@ class TangemPayVirtualAccountTest : BaseTestCase() {
     private val bankCredentialsScenario = "tangem_pay_bank_credentials"
     private val bankCredentialsSuccessState = "Started"
     private val bankCredentialsErrorState = "Error"
+    private val bankCredentialsNoDepositLimitState = "NoDepositLimit"
 
     private val bankCredentialsEndpointPattern = "/bff-v2/v1/account/bank-credentials/mock-va-product-id"
 
@@ -359,7 +360,7 @@ class TangemPayVirtualAccountTest : BaseTestCase() {
     }
 
     @AllureId("10297")
-    @DisplayName("Tangem Pay: a failed bank-credentials request shows the error state and Retry loads the details")
+    @DisplayName("Tangem Pay: a failed bank-credentials request shows the error on Account details and Refresh loads the details")
     @Test
     fun bankingDetailsErrorRetryLoadsRequisitesTest() {
         setupHooks(
@@ -375,23 +376,21 @@ class TangemPayVirtualAccountTest : BaseTestCase() {
         ).run {
             step("Open Tangem Pay payment account") { openTangemPay() }
             step("Click on 'From a bank account' option in 'Add funds'") { clickTangemPayBankTransferOption() }
-            step("Assert the banking details error state is displayed") {
+            step("Assert 'Account details' screen shows the banking details error with 'Refresh' button") {
                 awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
-                    onTangemPayVaBankingDetailsErrorSheet { title.assertIsDisplayed() }
+                    onVirtualAccountRequisitesBottomSheet { loadErrorMessage.assertIsDisplayed() }
                 }
-                onTangemPayVaBankingDetailsErrorSheet {
-                    icon.assertIsDisplayed()
-                    description.assertIsDisplayed()
-                    contactSupportButton.assertIsDisplayed()
-                    retryButton.assertIsDisplayed()
+                onVirtualAccountRequisitesBottomSheet {
+                    accountDetailsTitle.assertIsDisplayed()
+                    reloadButton.assertIsDisplayed()
                 }
             }
             step("Switch WireMock scenario '$bankCredentialsScenario' to '$bankCredentialsSuccessState'") {
                 setWireMockScenarioState(bankCredentialsScenario, bankCredentialsSuccessState)
             }
             val credentialsRequestsBefore = getWireMockRequestCount("GET", bankCredentialsEndpointPattern)
-            step("Click on 'Retry' button") {
-                onTangemPayVaBankingDetailsErrorSheet { retryButton.clickWithAssertion() }
+            step("Click on 'Refresh' button") {
+                onVirtualAccountRequisitesBottomSheet { reloadButton.performClick() }
             }
             step("Assert the virtual account banking details are displayed") {
                 awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
@@ -404,12 +403,54 @@ class TangemPayVirtualAccountTest : BaseTestCase() {
                     bankName.assertTextEquals(expectedBankName)
                 }
             }
-            step("Assert Retry requested the banking details again") {
+            step("Assert Refresh requested the banking details again") {
                 val credentialsRequestsAfter = getWireMockRequestCount("GET", bankCredentialsEndpointPattern)
                 assertTrue(
-                    "Retry should request $bankCredentialsEndpointPattern again",
+                    "Refresh should request $bankCredentialsEndpointPattern again",
                     credentialsRequestsAfter > credentialsRequestsBefore,
                 )
+            }
+        }
+    }
+
+    @AllureId("13993")
+    @DisplayName("Tangem Pay: virtual account details hide the daily deposit limit without deposit_limit")
+    @Test
+    fun virtualAccountRequisitesHideDailyDepositLimitTest() {
+        setupHooks(
+            additionalBeforeSection = {
+                setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, eligibilityState)
+                setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_CHANNELS_SCENARIO, channelsVirtualAccountState)
+                setWireMockScenarioState(balanceScenario, balanceInitialState)
+                setWireMockScenarioState(historyScenario, historyInitialState)
+                setWireMockScenarioState(feesScenario, feesBothState)
+                setWireMockScenarioState(accountScenario, accountActiveState)
+                setWireMockScenarioState(bankCredentialsScenario, bankCredentialsNoDepositLimitState)
+            }
+        ).run {
+            step("Open Tangem Pay payment account") { openTangemPay() }
+            step("Open the virtual account banking details") { openTangemPayVirtualAccountRequisites() }
+            step("Assert banking details match the bank-credentials response") {
+                assertVirtualAccountRequisite(
+                    field = VirtualAccountRequisitesBottomSheetPageObject.ACCOUNT_NUMBER,
+                    expectedValue = expectedAccountNumber,
+                )
+                assertVirtualAccountRequisite(
+                    field = VirtualAccountRequisitesBottomSheetPageObject.ROUTING_NUMBER,
+                    expectedValue = expectedRoutingNumber,
+                )
+            }
+            step("Assert 'Limitations' block is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { limitationsTitle.assertDoesNotExist() }
+            }
+            step("Assert 'Daily deposits' row is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { depositLimitTitle.assertDoesNotExist() }
+            }
+            step("Assert daily deposit limit hint is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { depositLimitSubtitle.assertDoesNotExist() }
+            }
+            step("Assert '$dailyDepositLimit' is not displayed") {
+                onVirtualAccountRequisitesBottomSheet { textContaining(dailyDepositLimit).assertDoesNotExist() }
             }
         }
     }

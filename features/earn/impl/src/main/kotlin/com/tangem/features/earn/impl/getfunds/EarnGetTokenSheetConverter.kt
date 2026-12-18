@@ -2,12 +2,12 @@ package com.tangem.features.earn.impl.getfunds
 
 import com.tangem.common.ui.tokens.rendersActionAsEnabled
 import com.tangem.common.ui.tokens.rendersSwapAsEnabled
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.tokens.model.TokenActionsState.ActionState
 import com.tangem.domain.tokens.model.isLoading
-import com.tangem.features.earn.impl.R
 import kotlinx.collections.immutable.toImmutableList
 
 internal object EarnGetTokenSheetConverter {

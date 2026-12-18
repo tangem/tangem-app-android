@@ -1,13 +1,11 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.state
 
 import androidx.annotation.StringRes
-import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.default
 import com.tangem.core.ui.format.bigdecimal.format
@@ -16,7 +14,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
-import com.tangem.features.tangempay.details.impl.R
+import com.tangem.features.tangempay.common.EURC_EXCHANGE_RATE
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.feeText
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
@@ -27,10 +25,12 @@ import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.amount.state.totalFeeText
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
+import com.tangem.features.tangempay.withdraw.bank.form.model.IbanFormat
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSourceIcon
 import com.tangem.features.tangempay.withdraw.bank.model.isRailLocked
 import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
 import com.tangem.features.tangempay.withdraw.bank.model.toFormValues
@@ -41,15 +41,14 @@ import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewState
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.AmountCardUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.CancelTransferUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.ConversionUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.DetailRowUM
-import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
-import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeesUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RouteUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.TransferUM
-import com.tangem.utils.StringsSigns.TILDE_SIGN
+import com.tangem.features.tangempay.withdraw.toFullName
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -64,23 +63,35 @@ private val ACCOUNT_FIELDS = setOf(
     BankWithdrawFormField.AccountNumber,
     BankWithdrawFormField.RoutingNumber,
     BankWithdrawFormField.Clabe,
+    BankWithdrawFormField.Iban,
 )
+
+private val SEPA_BANK_FIELDS = persistentListOf(BankWithdrawFormField.BankName)
 
 internal class TangemPayBankWithdrawPreviewUMFactory(
     sourceAccount: BankWithdrawSourceAccount,
     private val callbacks: Callbacks,
 ) {
 
-    private val iconConverter = CryptoCurrencyToIconStateConverter(shouldGrayscaleTestnet = false)
-
     private val from = BankWithdrawFromFactory.create(sourceAccount)
 
     private val isNetworkFeeCharged = sourceAccount.isNetworkFeeCharged
 
+    private val isEurAccount = sourceAccount.isEurAccount
+
+    private val feesFactory = BankWithdrawFeesUMFactory(onProviderClick = callbacks.onProviderClick)
+
     fun create(draft: BankWithdrawDraft, state: PreviewState): TangemPayBankWithdrawPreviewUM {
-        val failure = state.failure
-        if (failure != null) return createFailed(failure)
         val charge = draft.charge(quote = state.quote?.quote)
+        val failure = state.failure
+        if (failure != null) return createFailed(failure = failure, draft = draft, charge = charge, state = state)
+        if (state.isRecipientCheckShown(draft)) {
+            return TangemPayBankWithdrawPreviewUM.RecipientCheck(
+                rows = createTransferRows(draft = draft, charge = charge),
+                cancelTransfer = createCancelTransfer(state),
+                onCheckLaterClick = callbacks.onCheckLaterClick,
+            )
+        }
         return TangemPayBankWithdrawPreviewUM.Summary(
             header = BankWithdrawHeaderFactory.create(
                 draft = draft,
@@ -88,23 +99,41 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 onCloseClick = callbacks.onCloseClick,
             ),
             transfer = createTransfer(draft = draft, state = state, charge = charge),
-            recipientCards = draft.recipientDetails()?.let { details ->
-                createRecipientCards(
-                    details = details,
-                    displayNames = draft.newRecipient.displayNames,
-                    isEditable = draft.recipient == null && !state.isSending,
-                )
-            } ?: persistentListOf(),
-            isSending = state.isSending,
+            recipientCards = createRecipientCards(draft = draft, state = state),
+            isSending = state.isSending || state.isCheckingRecipient,
             isSendEnabled = draft.toOrderRequest() != null &&
+                !state.isResuming &&
+                !state.isCheckingRecipient &&
+                !state.isCancellingTransfer &&
                 (!draft.isConverting() || draft.isQuotedWithinBalance(charge)),
             sendText = createSendText(draft = draft, charge = charge),
             isColdWallet = state.isColdWallet,
             onBackClick = callbacks.onBackClick,
             onCloseClick = callbacks.onCloseClick,
             onSendClick = callbacks.onSendClick,
+            deleteOrder = createCancelTransfer(state).takeIf { isEurAccount && !state.isResuming },
         )
     }
+
+    private fun PreviewState.isRecipientCheckShown(draft: BankWithdrawDraft): Boolean =
+        isRecipientCheckOutlasting || isCheckingRecipient && draft.recipient == null
+
+    private fun createCancelTransfer(state: PreviewState) = CancelTransferUM(
+        isInProgress = state.isCancellingTransfer,
+        onClick = callbacks.onCancelTransferClick,
+    )
+
+    private fun createTransferRows(draft: BankWithdrawDraft, charge: BankWithdrawCharge?): ImmutableList<DetailRowUM> {
+        val details = draft.recipientDetails()
+        return listOfNotNull(
+            details?.beneficiary?.toFullName()?.toDetailRow(resourceReference(R.string.send_recipient)),
+            details?.accountNumber?.let(IbanFormat::mask)?.toDetailRow(BankWithdrawFormField.Iban.label),
+            draft.totalText(charge)?.toDetailRow(resourceReference(R.string.common_sending)),
+        ).toImmutableList()
+    }
+
+    private fun String.toDetailRow(label: TextReference): DetailRowUM? =
+        trim().takeIf(String::isNotEmpty)?.let { value -> DetailRowUM(label = label, value = value) }
 
     private fun createTransfer(
         draft: BankWithdrawDraft,
@@ -122,7 +151,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         val isConverting = draft.isConverting()
         val quoted = (charge as? BankWithdrawCharge.Quoted)?.takeIf { isConverting }
         val fees = if (isNetworkFeeCharged) {
-            createFees(
+            feesFactory.create(
                 destination = destination,
                 charge = if (isConverting) quoted else charge,
                 networkFee = draft.networkFee,
@@ -137,7 +166,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 from = from,
                 balance = source.fiatBalance.formatFiat(currency).orMaskWithStars(state.isBalanceHidden),
                 amount = amount.formatFiat(currency),
-                icon = iconConverter.convert(source.token),
+                icon = BankWithdrawSourceIcon.create(source),
                 symbol = source.token.symbol,
                 onClick = if (isSending) {
                     null
@@ -154,13 +183,14 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 } else {
                     destination.feeText(amount = amount, networkFee = draft.networkFee)
                 },
-                onClick = if (isSending || draft.isRailLocked) null else callbacks.onRailClick,
+                onClick = callbacks.onRailClick.takeUnless { isSending || draft.isRailLocked || isEurAccount },
             ),
             conversion = if (isConverting) {
                 createConversion(destination = destination, lockedQuote = state.quote)
             } else {
                 null
             },
+            exchangeRate = EURC_EXCHANGE_RATE.takeIf { isEurAccount },
             fees = fees,
             sendingSummary = if (isNetworkFeeCharged) {
                 resourceReference(R.string.money_account_send_fees_footer, wrappedList(railTitle))
@@ -184,35 +214,6 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             recipientGets = quote?.let { it.destinationAmount.formatIn(it.destinationCurrency) },
             rateLock = lockedQuote.toRateLock(),
         )
-    }
-
-    private fun createFees(
-        destination: OfframpDestination,
-        charge: BankWithdrawCharge?,
-        networkFee: BigDecimal,
-        networkName: String,
-        railTitle: TextReference,
-    ): FeesUM {
-        val currency = Currency.getInstance(destination.fee.currency)
-        return FeesUM(
-            rows = persistentListOf(
-                FeeRowUM(
-                    label = destination.railFeeLabel(railTitle),
-                    value = charge?.let { it.railFee.formatFiat(currency).approximateUnless(it.isRailFeeExact) },
-                ),
-                FeeRowUM(
-                    label = resourceReference(R.string.money_account_send_fees_network, wrappedList(networkName)),
-                    value = networkFee.formatFiat(currency).approximateUnless(isExact = false),
-                ),
-            ),
-            total = charge?.feesTotalText(networkFee = networkFee, currency = currency),
-        )
-    }
-
-    private fun OfframpDestination.railFeeLabel(railTitle: TextReference): TextReference = if (rail == BankRail.SPEI) {
-        combinedReference(railTitle, stringReference(" ${totalFeeText(networkFee = BigDecimal.ZERO)}"))
-    } else {
-        railTitle
     }
 
     private fun LockedQuote?.toRateLock(): RateLockUM = when {
@@ -246,32 +247,63 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         return charge?.total(networkFee)?.formatFiat(Currency.getInstance(destination.fee.currency))
     }
 
+    private fun createRecipientCards(draft: BankWithdrawDraft, state: PreviewState): ImmutableList<RecipientCardUM> {
+        val details = draft.recipientDetails()
+        return when {
+            details != null -> createRecipientCards(
+                isBusiness = details.beneficiary is Beneficiary.Business,
+                rail = details.rail,
+                values = draft.shownRecipientValues(details = details, countryNames = state.countryNames),
+                isEditable = draft.recipient == null && !state.isSending,
+            )
+            state.isResuming -> createPendingRecipientCards(rail = draft.destination?.rail)
+            else -> persistentListOf()
+        }
+    }
+
+    private fun createPendingRecipientCards(rail: BankRail?): ImmutableList<RecipientCardUM> {
+        val fields = BankWithdrawFormFields.recipientDetails(isBusiness = false, rail = rail)
+        return createRecipientCards(
+            isBusiness = false,
+            rail = rail,
+            values = fields.associateWith { null },
+            isEditable = false,
+        )
+    }
+
     private fun createRecipientCards(
-        details: BankAccountDetails,
-        displayNames: Map<BankWithdrawFormField, String>,
+        isBusiness: Boolean,
+        rail: BankRail?,
+        values: Map<BankWithdrawFormField, String?>,
         isEditable: Boolean,
     ): ImmutableList<RecipientCardUM> {
-        val values = details.toFormValues()
-        val recipientFields = BankWithdrawFormFields.recipientDetails(
-            isBusiness = details.beneficiary is Beneficiary.Business,
-            rail = details.rail,
-        )
+        val recipientFields = BankWithdrawFormFields.recipientDetails(isBusiness = isBusiness, rail = rail)
         // A CLABE already names the bank, so a SPEI recipient gets no bank card even if the backend keeps a bank name.
-        val bankCard = (BankWithdrawFormFields.bankDetails to BankWithdrawEditTarget.BankDetails)
-            .takeIf { details.rail != BankRail.SPEI }
+        val bankCard = when (rail) {
+            BankRail.ACH,
+            BankRail.WIRE,
+            null,
+            -> BankWithdrawFormFields.bankDetails to BankWithdrawEditTarget.BankDetails
+            BankRail.SEPA -> SEPA_BANK_FIELDS to BankWithdrawEditTarget.RecipientDetails
+            BankRail.SPEI -> null
+        }
+        val bankFields = bankCard?.first.orEmpty()
         val cards = listOfNotNull(
             recipientFields.filter { it in ACCOUNT_FIELDS } to BankWithdrawEditTarget.RecipientDetails,
-            recipientFields.filterNot { it in ACCOUNT_FIELDS } to BankWithdrawEditTarget.RecipientDetails,
+            recipientFields.filterNot { it in ACCOUNT_FIELDS || it in bankFields } to
+                BankWithdrawEditTarget.RecipientDetails,
             bankCard,
         )
         return cards.mapNotNull { (fields, target) ->
             val rows = fields.mapNotNull { field ->
-                // Only a recipient added here carries names; a saved one comes back with codes and keeps them.
-                val shown = displayNames[field]?.takeIf(String::isNotBlank) ?: values[field]
+                if (field !in values) return@mapNotNull null
+                val value = values[field]
                 // A saved recipient can come back missing a value, and an empty row reads as missing data.
-                shown
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { value -> DetailRowUM(label = field.label, value = value) }
+                if (value?.isBlank() == true) {
+                    null
+                } else {
+                    DetailRowUM(label = field.label, value = value?.let(field::displayed))
+                }
             }
             // A saved recipient can miss every value of a card, and a rowless card only adds a gap to the screen.
             if (rows.isEmpty()) return@mapNotNull null
@@ -286,17 +318,71 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         }.toImmutableList()
     }
 
-    private fun createFailed(failure: PreviewFailure): TangemPayBankWithdrawPreviewUM.Failed = when (failure) {
+    /**
+     * A recipient added here shows the names picked in the form; a saved one comes back with codes instead. A null
+     * value is one still loading.
+     */
+    private fun BankWithdrawDraft.shownRecipientValues(
+        details: BankAccountDetails,
+        countryNames: Map<String, String>?,
+    ): Map<BankWithdrawFormField, String?> {
+        val values = details.toFormValues()
+        if (recipient == null) return values + newRecipient.displayNames.filterValues(String::isNotBlank)
+        return savedRecipientValues(values = values, rail = details.rail, countryNames = countryNames)
+    }
+
+    /**
+     * The country is named from the country picker's list: unknown while the list loads, and the code when the list
+     * has no name for it. A SEPA holder's region outside the US is left out: it is typed in by hand, and the backend
+     * keeps a short code of its own for it ("Berlin" -> "BE", Ile-de-France -> "J") that no list names reliably, so
+     * the code would read as the region's name.
+     */
+    private fun savedRecipientValues(
+        values: Map<BankWithdrawFormField, String>,
+        rail: BankRail?,
+        countryNames: Map<String, String>?,
+    ): Map<BankWithdrawFormField, String?> {
+        val countryCode = values[BankWithdrawFormField.Country]
+        val isRegionCodeUnnamed = rail == BankRail.SEPA && !BankWithdrawFormFields.isUsRecipientCountry(values)
+        return buildMap {
+            putAll(values)
+            if (countryCode != null) {
+                val countryName = countryNames?.let { names -> names[countryCode.uppercase()] ?: countryCode }
+                put(BankWithdrawFormField.Country, countryName)
+            }
+            if (isRegionCodeUnnamed) remove(BankWithdrawFormField.Region)
+        }
+    }
+
+    private fun createFailed(
+        failure: PreviewFailure,
+        draft: BankWithdrawDraft,
+        charge: BankWithdrawCharge?,
+        state: PreviewState,
+    ): TangemPayBankWithdrawPreviewUM.Failed = when (failure) {
         PreviewFailure.RecipientRegion -> unavailable(R.string.tangempay_withdraw_bank_error_recipient_region)
         PreviewFailure.SenderRegion -> unavailable(R.string.tangempay_withdraw_bank_error_sender_region)
         PreviewFailure.Business -> unavailable(R.string.tangempay_withdraw_bank_error_business)
         PreviewFailure.UnsupportedConfiguration -> unavailable(R.string.tangempay_withdraw_bank_error_region_title)
         PreviewFailure.General -> general(onRetryClick = callbacks.onRetryClick)
-        PreviewFailure.TransferOutcomeUnknown -> general(onRetryClick = null)
+        PreviewFailure.TransferOutcomeUnknown,
+        PreviewFailure.UnpayableOrder,
+        -> general(onRetryClick = null)
+        PreviewFailure.RecipientRejected -> TangemPayBankWithdrawPreviewUM.Failed(
+            title = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_title),
+            description = resourceReference(R.string.tangempay_withdraw_bank_recipient_failed_description),
+            icon = TangemStatusIcon.Kind.Warning,
+            onCloseClick = callbacks.onCloseClick,
+            onRetryClick = callbacks.onFixRecipientClick.takeIf { draft.recipient == null },
+            retryText = resourceReference(R.string.alert_button_try_again),
+            rows = createTransferRows(draft = draft, charge = charge),
+            cancelTransfer = createCancelTransfer(state),
+        )
     }
 
     private fun general(onRetryClick: (() -> Unit)?) = TangemPayBankWithdrawPreviewUM.Failed(
         title = resourceReference(R.string.tangempay_withdraw_bank_error_general_title),
+        description = resourceReference(R.string.common_try_again_later),
         icon = TangemStatusIcon.Kind.Warning,
         onCloseClick = callbacks.onCloseClick,
         onRetryClick = onRetryClick,
@@ -304,6 +390,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private fun unavailable(@StringRes titleRes: Int) = TangemPayBankWithdrawPreviewUM.Failed(
         title = resourceReference(titleRes),
+        description = resourceReference(R.string.common_try_again_later),
         icon = TangemStatusIcon.Kind.HeartBroken,
         onCloseClick = callbacks.onCloseClick,
         onRetryClick = null,
@@ -314,21 +401,17 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         val onCloseClick: () -> Unit,
         val onSendClick: () -> Unit,
         val onRetryClick: () -> Unit,
+        val onFixRecipientClick: () -> Unit,
         val onEditClick: (BankWithdrawEditTarget) -> Unit,
         val onRailClick: () -> Unit,
+        val onCheckLaterClick: () -> Unit,
+        val onCancelTransferClick: () -> Unit,
+        val onProviderClick: () -> Unit,
     )
 }
 
-private fun BankWithdrawCharge.feesTotalText(networkFee: BigDecimal, currency: Currency): String =
-    totalFee(networkFee).formatFiat(currency).approximateUnless(isRailFeeExact)
-
-private val BankWithdrawCharge.isRailFeeExact: Boolean
-    get() = when (this) {
-        is BankWithdrawCharge.Scheduled -> true
-        is BankWithdrawCharge.Quoted -> isRailFeeQuoted
-    }
-
-private fun String.approximateUnless(isExact: Boolean): String = if (isExact) this else TILDE_SIGN + this
+private fun BankWithdrawFormField.displayed(value: String): String =
+    if (this == BankWithdrawFormField.Iban) IbanFormat.group(value) else value
 
 private fun BigDecimal.formatIn(currencyCode: String): String =
     runCatching { Currency.getInstance(currencyCode) }.getOrNull()?.let { formatFiat(it) }

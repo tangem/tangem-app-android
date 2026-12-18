@@ -1,0 +1,377 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "8e458355bf2e05da7c73d0a223e851ed",
+    "entities": [
+      {
+        "tableName": "solana_tx",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL, `signature` TEXT NOT NULL, `slot` INTEGER NOT NULL, `transaction_index` INTEGER NOT NULL, `block_time_seconds` INTEGER, `version` TEXT, `fee` INTEGER NOT NULL, `err` TEXT, `compute_units_consumed` INTEGER, `cost_units` INTEGER, `log_messages` TEXT, `rewards` TEXT, PRIMARY KEY(`blockchain`, `address`, `signature`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signature",
+            "columnName": "signature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transactionIndex",
+            "columnName": "transaction_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blockTimeSeconds",
+            "columnName": "block_time_seconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "version",
+            "columnName": "version",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fee",
+            "columnName": "fee",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "err",
+            "columnName": "err",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "computeUnitsConsumed",
+            "columnName": "compute_units_consumed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "costUnits",
+            "columnName": "cost_units",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "logMessages",
+            "columnName": "log_messages",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rewards",
+            "columnName": "rewards",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "signature"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_solana_tx_blockchain_address_slot",
+            "unique": false,
+            "columnNames": [
+              "blockchain",
+              "address",
+              "slot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_solana_tx_blockchain_address_slot` ON `${TABLE_NAME}` (`blockchain`, `address`, `slot`)"
+          }
+        ]
+      },
+      {
+        "tableName": "solana_account",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL, `signature` TEXT NOT NULL, `position` INTEGER NOT NULL, `pubkey` TEXT NOT NULL, `is_signer` INTEGER, `is_writable` INTEGER, `source` TEXT, `pre_balance` INTEGER, `post_balance` INTEGER, PRIMARY KEY(`blockchain`, `address`, `signature`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signature",
+            "columnName": "signature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pubkey",
+            "columnName": "pubkey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isSigner",
+            "columnName": "is_signer",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isWritable",
+            "columnName": "is_writable",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "preBalance",
+            "columnName": "pre_balance",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "postBalance",
+            "columnName": "post_balance",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "signature",
+            "position"
+          ]
+        }
+      },
+      {
+        "tableName": "solana_instruction",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL, `signature` TEXT NOT NULL, `instruction_index` INTEGER NOT NULL, `inner_index` INTEGER NOT NULL, `program_id` TEXT, `program` TEXT, `parsed` TEXT, `accounts` TEXT, `data` TEXT, `stack_height` INTEGER, PRIMARY KEY(`blockchain`, `address`, `signature`, `instruction_index`, `inner_index`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signature",
+            "columnName": "signature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "instructionIndex",
+            "columnName": "instruction_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "innerIndex",
+            "columnName": "inner_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "programId",
+            "columnName": "program_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "program",
+            "columnName": "program",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "parsed",
+            "columnName": "parsed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "accounts",
+            "columnName": "accounts",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "stackHeight",
+            "columnName": "stack_height",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "signature",
+            "instruction_index",
+            "inner_index"
+          ]
+        }
+      },
+      {
+        "tableName": "solana_token_balance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL, `signature` TEXT NOT NULL, `is_post` INTEGER NOT NULL, `account_index` INTEGER NOT NULL, `mint` TEXT NOT NULL, `owner` TEXT, `program_id` TEXT, `amount` TEXT, `decimals` INTEGER, `ui_amount_string` TEXT, PRIMARY KEY(`blockchain`, `address`, `signature`, `is_post`, `account_index`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signature",
+            "columnName": "signature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isPost",
+            "columnName": "is_post",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountIndex",
+            "columnName": "account_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mint",
+            "columnName": "mint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "owner",
+            "columnName": "owner",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "programId",
+            "columnName": "program_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "decimals",
+            "columnName": "decimals",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "uiAmountString",
+            "columnName": "ui_amount_string",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "signature",
+            "is_post",
+            "account_index"
+          ]
+        }
+      },
+      {
+        "tableName": "solana_load_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blockchain` TEXT NOT NULL, `address` TEXT NOT NULL, `source_account` TEXT NOT NULL, `next_pagination_token` TEXT, `is_completed` INTEGER NOT NULL, PRIMARY KEY(`blockchain`, `address`, `source_account`))",
+        "fields": [
+          {
+            "fieldPath": "blockchain",
+            "columnName": "blockchain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceAccount",
+            "columnName": "source_account",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextPaginationToken",
+            "columnName": "next_pagination_token",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isCompleted",
+            "columnName": "is_completed",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blockchain",
+            "address",
+            "source_account"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8e458355bf2e05da7c73d0a223e851ed')"
+    ]
+  }
+}

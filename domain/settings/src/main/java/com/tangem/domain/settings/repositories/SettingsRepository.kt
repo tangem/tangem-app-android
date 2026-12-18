@@ -12,10 +12,6 @@ interface SettingsRepository {
 
     suspend fun setShouldShowAskBiometry(value: Boolean)
 
-    suspend fun isWalletScrollPreviewEnabled(): Boolean
-
-    suspend fun setWalletScrollPreviewAvailability(isEnabled: Boolean)
-
     fun deleteDeprecatedLogs(maxSize: Int)
 
     fun isSendTapHelpPreviewEnabled(): Flow<Boolean>
@@ -55,10 +51,6 @@ interface SettingsRepository {
     fun getUserCountryCode(): StateFlow<UserCountry?>
 
     suspend fun fetchUserCountryCode()
-
-    suspend fun setGoogleServicesAvailability(value: Boolean)
-
-    suspend fun isGoogleServicesAvailability(): Boolean
 
     suspend fun setGooglePayAvailability(value: Boolean)
 

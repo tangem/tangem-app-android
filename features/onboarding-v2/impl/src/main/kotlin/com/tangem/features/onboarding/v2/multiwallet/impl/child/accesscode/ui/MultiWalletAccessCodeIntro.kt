@@ -11,12 +11,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.features.onboarding.v2.impl.R
+import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun MultiWalletAccessCodeIntro(modifier: Modifier = Modifier) {
@@ -31,7 +32,7 @@ internal fun MultiWalletAccessCodeIntro(modifier: Modifier = Modifier) {
             color = TangemTheme.colors3.text.primary,
         )
         Icon(
-            imageVector = ImageVector.vectorResource(R.drawable.ic_access_code_119),
+            imageVector = ImageVector.vectorResource(CoreUiR.drawable.ic_access_code_119),
             tint = TangemTheme.colors3.icon.secondary,
             contentDescription = null,
         )
@@ -44,17 +45,17 @@ internal fun MultiWalletAccessCodeIntro(modifier: Modifier = Modifier) {
             DescriptionItem(
                 title = stringResourceSafe(R.string.onboarding_access_code_feature_1_title),
                 body = stringResourceSafe(R.string.onboarding_access_code_feature_1_description),
-                iconRes = R.drawable.ic_feature_1,
+                iconRes = CoreUiR.drawable.ic_feature_1,
             )
             DescriptionItem(
                 title = stringResourceSafe(R.string.onboarding_access_code_feature_2_title),
                 body = stringResourceSafe(R.string.onboarding_access_code_feature_2_description),
-                iconRes = R.drawable.ic_feature_2,
+                iconRes = CoreUiR.drawable.ic_feature_2,
             )
             DescriptionItem(
                 title = stringResourceSafe(R.string.onboarding_access_code_feature_3_title),
                 body = stringResourceSafe(R.string.onboarding_access_code_feature_3_description),
-                iconRes = R.drawable.ic_feature_3,
+                iconRes = CoreUiR.drawable.ic_feature_3,
             )
         }
     }

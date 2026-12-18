@@ -111,18 +111,6 @@ internal object SettingsDomainModule {
 
     @Provides
     @Singleton
-    fun provideSetWalletsScrollPreviewIsShown(settingsRepository: SettingsRepository): NeverToShowWalletsScrollPreview {
-        return NeverToShowWalletsScrollPreview(settingsRepository = settingsRepository)
-    }
-
-    @Provides
-    @Singleton
-    fun provideIsWalletsScrollPreviewEnabled(settingsRepository: SettingsRepository): IsWalletsScrollPreviewEnabled {
-        return IsWalletsScrollPreviewEnabled(settingsRepository = settingsRepository)
-    }
-
-    @Provides
-    @Singleton
     fun provideDeleteDeprecatedLogsUseCase(settingsRepository: SettingsRepository): DeleteDeprecatedLogsUseCase {
         return DeleteDeprecatedLogsUseCase(settingsRepository)
     }
@@ -184,22 +172,6 @@ internal object SettingsDomainModule {
     }
 
     // region Google services availability
-    @Provides
-    @Singleton
-    fun provideSetGoogleServicesAvailabilityUseCase(
-        settingsRepository: SettingsRepository,
-    ): SetGoogleServicesAvailabilityUseCase {
-        return SetGoogleServicesAvailabilityUseCase(settingsRepository)
-    }
-
-    @Provides
-    @Singleton
-    fun provideIsGoogleServicesAvailableUseCase(
-        settingsRepository: SettingsRepository,
-    ): IsGoogleServicesAvailableUseCase {
-        return IsGoogleServicesAvailableUseCase(settingsRepository)
-    }
-
     @Provides
     @Singleton
     fun provideSetGooglePayAvailabilityUseCase(

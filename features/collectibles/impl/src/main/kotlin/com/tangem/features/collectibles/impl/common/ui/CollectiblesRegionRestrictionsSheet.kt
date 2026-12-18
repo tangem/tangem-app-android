@@ -25,7 +25,7 @@ internal suspend fun handleRegionStatus(
 ): Boolean {
     return when (status) {
         CollectiblesRegionStatus.Allowed,
-        CollectiblesRegionStatus.Unknown,
+        is CollectiblesRegionStatus.Unknown,
         -> true
         is CollectiblesRegionStatus.Restricted -> {
             onRestricted(status.countryCode)

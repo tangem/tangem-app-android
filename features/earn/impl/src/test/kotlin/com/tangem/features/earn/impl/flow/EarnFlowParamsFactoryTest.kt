@@ -17,6 +17,7 @@ import com.tangem.features.earn.product.api.navigation.EarnFlowOpener
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnLegal
+import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.Withdraw
@@ -74,6 +75,30 @@ internal class EarnFlowParamsFactoryTest {
     }
 
     @Test
+    fun `GIVEN route of an offer WHEN create THEN flow product carries the analytics of that offer`() {
+        // Arrange
+        val withOfferAnalytics = object : EarnProduct by lending {
+            override val id: EarnProductId = EarnProductId("multi")
+            override val hasVariants: Boolean = true
+            override fun analytics(params: EarnProduct.Params): EarnProductAnalytics =
+                lending.analytics.copy(params = mapOf("Vault" to requireNotNull(params.productId.variant)))
+        }
+        val factory = EarnFlowParamsFactory(
+            EarnProductsRegistry(products = setOf(lending, withOfferAnalytics), rateSources = emptySet()),
+        )
+        val offerId = EarnProductId.offer(productKey = withOfferAnalytics.id.value, variant = "second")
+        val route = EarnFlowRoute(productId = offerId, action = Deposit())
+
+        // Act
+        val actual = requireNotNull(factory.create(route = route, entry = entry, callback = callback))
+
+        // Assert
+        assertThat(actual.flowProduct.analytics).isEqualTo(
+            EarnProductAnalytics(category = "ETH Lending", product = "Lending", params = mapOf("Vault" to "second")),
+        )
+    }
+
+    @Test
     fun `GIVEN route of a known product WHEN create THEN params carry the entry, the product and the route action`() {
         // Arrange
         val route = EarnFlowRoute(productId = lending.id, action = Withdraw())
@@ -119,7 +144,7 @@ internal class EarnFlowParamsFactoryTest {
     fun `GIVEN product with legal links WHEN create THEN the flow gets them`() {
         // Arrange
         val withLegal = object : EarnProduct by lending {
-            override val legal = EarnLegal(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy")
+            override val legal = EarnLegal.Documents(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy")
         }
         val factory = EarnFlowParamsFactory(
             EarnProductsRegistry(products = setOf(withLegal, staking), rateSources = emptySet()),
@@ -131,7 +156,7 @@ internal class EarnFlowParamsFactoryTest {
 
         // Assert
         assertThat(actual?.flowProduct?.legal)
-            .isEqualTo(EarnLegal(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy"))
+            .isEqualTo(EarnLegal.Documents(termsOfUseUrl = "https://terms", privacyPolicyUrl = "https://privacy"))
     }
 
     @Test

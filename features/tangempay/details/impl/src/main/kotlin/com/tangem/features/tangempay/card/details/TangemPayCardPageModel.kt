@@ -6,6 +6,7 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.core.res.R
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -61,10 +62,14 @@ import com.tangem.domain.tangempay.usecase.ObserveCashbackSummaryUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardClicked.Source as CloseCardSource
 import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
 import com.tangem.features.tangempay.addfunds.AddFundsListener
 import com.tangem.features.tangempay.card.closure.CloseCardConfirmListener
 import com.tangem.features.tangempay.card.closure.TangemPayCardCloseCoordinator
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineLoader
+import com.tangem.features.tangempay.card.delivery.TangemPayDeliveryLineUM
+import com.tangem.features.tangempay.card.delivery.deliveryLineOf
 import com.tangem.features.tangempay.card.gpay.AddToGoogleWalletButtonState
 import com.tangem.features.tangempay.card.gpay.AddToWalletBlockState
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletController
@@ -81,7 +86,6 @@ import com.tangem.features.tangempay.common.ifLoadedOrNull
 import com.tangem.features.tangempay.common.networksOrNull
 import com.tangem.features.tangempay.common.tariffPlanState
 import com.tangem.features.tangempay.common.userWalletId
-import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.multichain.choosenetwork.ChooseNetworkListener
 import com.tangem.features.tangempay.multichain.shouldUseChooseNetwork
 import com.tangem.features.tangempay.orderCard.api.TangemPayOrderCardIntent
@@ -126,6 +130,8 @@ internal class TangemPayCardPageModel @Inject constructor(
     private val paySupportRouting: PaySupportRouting,
     observeCashbackSummaryUseCase: ObserveCashbackSummaryUseCase,
     googleWalletControllerFactory: TangemPayAddToGoogleWalletController.Factory,
+    deliveryLineLoader: TangemPayDeliveryLineLoader,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) : Model(),
     ViewPinListener,
     ReissueCardListener,
@@ -234,6 +240,14 @@ internal class TangemPayCardPageModel @Inject constructor(
             )
             openPendingActivation(status)
         }.launchIn(modelScope)
+
+        combine(
+            flow = currentStatus,
+            flow2 = selectedCardId,
+            flow3 = deliveryLineLoader.observe(currentStatus),
+        ) { status, selectedId, deliveryLines ->
+            updateSelectedCardDelivery(state = status, selectedId = selectedId, deliveryLines = deliveryLines)
+        }.launchIn(modelScope)
     }
 
     override fun onDestroy() {
@@ -317,6 +331,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         cardControllers.clear()
         cardControllers.putAll(ordered)
         cardControllersState.update { ordered.values.toPersistentList() }
+        googleWalletController.updateCards(cards)
 
         if (selectedCardId.value !in newIds) {
             ordered.keys.firstOrNull()?.let { selectedCardId.value = it }
@@ -338,21 +353,23 @@ internal class TangemPayCardPageModel @Inject constructor(
         val status = state.value
         if (status is PaymentAccountStatusValue.Loaded && status.source == StatusSource.ACTUAL) {
             val card = status.findCardWithId(selectedId)
-            googleWalletController.selectCard(card)
-            if (card == null) return
+            if (card == null) {
+                googleWalletController.selectCard(null)
+                return
+            }
             val frozenState = if (card.id in frozenStateChangingCardIds) {
                 TangemPayCardFrozenState.Pending
             } else {
                 card.frozenState
             }
             googleWalletController.updateFrozenState(frozenState)
+            googleWalletController.selectCard(card)
             uiState.update { uiState ->
                 uiState.copy(
                     dailyLimitState = buildDailyLimitState(state),
                     settings = status.buildSettings(frozenState, isDetailsShown),
                     actionsMenu = status.buildActionsMenu(card = card, frozenState = frozenState),
                     cardState = card.state,
-                    delivery = buildDeliveryState(card = card),
                 )
             }
             sendDeliveryDetailsAnalytics(card = card)
@@ -362,13 +379,42 @@ internal class TangemPayCardPageModel @Inject constructor(
         }
     }
 
-    private fun buildDeliveryState(card: TangemPayCard): TangemPayCardDeliveryUM? {
+    private fun updateSelectedCardDelivery(
+        state: AccountStatus.Payment,
+        selectedId: String,
+        deliveryLines: Map<String, TextReference>,
+    ) {
+        val status = state.value
+        if (status !is PaymentAccountStatusValue.Loaded || status.source != StatusSource.ACTUAL) return
+        val card = status.findCardWithId(selectedId) ?: return
+        uiState.update { it.copy(delivery = buildDeliveryState(card = card, deliveryLines = deliveryLines)) }
+    }
+
+    private fun buildDeliveryState(
+        card: TangemPayCard,
+        deliveryLines: Map<String, TextReference>,
+    ): TangemPayCardDeliveryUM? {
         if (card.state != TangemPayCardState.Delivering) return null
         return if (card.isPlaceholder) {
             TangemPayCardDeliveryUM.Issuing
         } else {
-            TangemPayCardDeliveryUM.OnItsWay(onGotCardClick = ::onClickActivateCard)
+            TangemPayCardDeliveryUM.OnItsWay(
+                description = deliveryLineIfEnabled(cardId = card.id, deliveryLines = deliveryLines),
+                onGotCardClick = ::onClickActivateCard,
+            )
         }
+    }
+
+    @RemoveWithToggle(
+        toggleName = "AND_20269_PAY_PLASTIC_DELIVERY_DATE_ENABLED",
+        description = "use deliveryLines.deliveryLineOf(cardId) directly",
+    )
+    private fun deliveryLineIfEnabled(
+        cardId: String,
+        deliveryLines: Map<String, TextReference>,
+    ): TangemPayDeliveryLineUM? {
+        if (!tangemPayFeatureToggles.isPlasticDeliveryDateEnabled) return null
+        return deliveryLines.deliveryLineOf(cardId)
     }
 
     private fun sendDeliveryDetailsAnalytics(card: TangemPayCard) {

@@ -447,7 +447,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN the region check fails WHEN buyback tapped THEN the sale starts`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown(lastKnown = null)
             coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
             val model = startModel()
 
@@ -566,6 +566,22 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
+        fun `GIVEN an owned card WHEN physical delivery tapped THEN get physical delivery is sent`() = runTest {
+            // Arrange
+            val model = startModel()
+
+            // Act
+            model.onPhysicalDeliveryClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked(CollectiblesCardAnalyticsParams.from(NFT)),
+                )
+            }
+        }
+
+        @Test
         fun `GIVEN a sale in progress WHEN physical delivery tapped THEN no sheet is shown`() = runTest {
             // Arrange
             coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
@@ -580,6 +596,9 @@ internal class CollectiblesNftDetailsModelTest {
 
             // Assert
             assertThat(shownSheet).isNull()
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is CollectiblesAnalyticsEvent.GetPhysicalDeliveryClicked })
+            }
         }
 
         @Test

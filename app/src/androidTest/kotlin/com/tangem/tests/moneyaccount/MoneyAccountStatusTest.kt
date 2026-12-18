@@ -45,7 +45,7 @@ class MoneyAccountStatusTest : BaseTestCase() {
     private val initialBalance = "$25.00"
     private val activatingStatus = getResourceString(CoreResR.string.money_account_main_status_activating)
     private val creatingAccountSheetTitle =
-        getResourceString(CoreResR.string.money_account_main_status_dialog_activating_title)
+        getResourceString(CoreResR.string.money_account_main_status_dialog_activating_title_v2, "USD")
 
     @AllureId("13366")
     @DisplayName("Money account: the active account tile on Main reads 'Yield mode disabled'")

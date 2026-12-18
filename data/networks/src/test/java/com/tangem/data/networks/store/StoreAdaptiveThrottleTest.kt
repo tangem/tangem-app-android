@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
@@ -81,6 +82,44 @@ internal class StoreAdaptiveThrottleTest {
     }
 
     @Test
+    fun `GIVEN an update is throttled WHEN a settled set arrives THEN it is emitted without delay`() = runTest {
+        // Arrange
+        val upstream = MutableSharedFlow<Set<String>>()
+
+        upstream.adaptiveThrottle(isSettled = ::isSettled).test {
+            upstream.emit(setOf("eth:loading", "btc:loading"))
+            awaitItem()
+            upstream.emit(setOf("eth:done", "btc:loading"))
+            expectNoEvents()
+
+            // Act
+            upstream.emit(setOf("eth:done", "btc:done"))
+
+            // Assert
+            assertThat(awaitItem()).isEqualTo(setOf("eth:done", "btc:done"))
+            assertThat(currentTime).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `GIVEN a set is not settled WHEN it arrives right after an emission THEN it is throttled`() = runTest {
+        // Arrange
+        val upstream = MutableSharedFlow<Set<String>>()
+
+        upstream.adaptiveThrottle(isSettled = ::isSettled).test {
+            upstream.emit(setOf("eth:loading", "btc:loading"))
+            awaitItem()
+
+            // Act
+            upstream.emit(setOf("eth:done", "btc:loading"))
+
+            // Assert
+            assertThat(awaitItem()).isEqualTo(setOf("eth:done", "btc:loading"))
+            assertThat(currentTime).isEqualTo(250)
+        }
+    }
+
+    @Test
     fun `throttling resets when cooldown window passed`() = runTest {
         val upstream = MutableSharedFlow<Set<Int>>()
 
@@ -102,4 +141,6 @@ internal class StoreAdaptiveThrottleTest {
             assertThat(item).isEqualTo(setOf(5, 6))
         }
     }
+
+    private fun isSettled(statuses: Set<String>): Boolean = statuses.none { it.endsWith(":loading") }
 }
