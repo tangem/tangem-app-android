@@ -977,7 +977,7 @@
   <string name="earn_vault_amount_exceeds_position">Эта сумма превышает вашу позицию в хранилище. Введите меньшую сумму.</string>
   <string name="earn_vault_curator_terms">Условия использования %s</string>
   <string name="earn_vault_deposited_subtitle">Теперь вы зарабатываете в хранилище %s</string>
-  <string name="earn_vault_depositing_subtitle">Ваши %1$s в сети %2$s вносятся в хранилище %3$s. Это может занять несколько минут</string>
+  <string name="earn_vault_depositing_subtitle">Ваши %1$s из %2$s вносятся в хранилище %3$s. Это может занять несколько минут</string>
   <string name="earn_vault_depositing_title">Внесение %s</string>
   <string name="earn_vault_deposits_paused">Внесение средств в это хранилище сейчас недоступно. Пожалуйста, повторите попытку позже.</string>
   <string name="earn_vault_earned">Заработано: %s</string>
@@ -3618,6 +3618,7 @@
   <string name="tangem_pay_withdrawal">Вывод средств</string>
   <string name="tangempay_account_deactivated_message_subtitle">По вопросам данных или истории транзакций, обратитесь в поддержку</string>
   <string name="tangempay_account_deactivated_message_title">Аккаунт закрыт</string>
+  <string name="tangempay_account_not_opened_status">Счёт не открыт</string>
   <string name="tangempay_account_unable_to_use_rooted">Запрещено использовать на root-устройствах</string>
   <string name="tangempay_action_required_description">Чтобы продолжить, нам нужно немного больше информации от вас. Обычно это занимает пару минут</string>
   <string name="tangempay_action_required_primary_btn">Продолжить верификацию</string>
@@ -3889,6 +3890,8 @@
   <string name="tangempay_issue_card">Выпустить карту</string>
   <string name="tangempay_issue_card_notification_description">Обычно это занимает до 15 минут</string>
   <string name="tangempay_issue_card_notification_title">Готовим вашу Tangem Card</string>
+  <string name="tangempay_issue_virtual_card_confirm_description">Комиссия будет списана с вашего баланса</string>
+  <string name="tangempay_issue_virtual_card_confirm_title">Выпустить виртуальную карту за %s?</string>
   <string name="tangempay_issuing_new_digital_card_title">Выпуск новой цифровой карты</string>
   <string name="tangempay_issuing_your_card">Выпускаем карту</string>
   <string name="tangempay_issuing_your_card_description">Обычно это занимает не больше 5 минут, в редких случаях при необходимости ручной проверки – до 48 часов.</string>
@@ -3905,6 +3908,7 @@
   <string name="tangempay_kyc_failed_title">К сожалению, нам не удалось подтвердить вашу личность</string>
   <string name="tangempay_kyc_has_failed">Верификация отклонена</string>
   <string name="tangempay_kyc_in_progress">Верификация в процессе</string>
+  <string name="tangempay_kyc_in_progress_banner_description">Обычно это занимает около 5 минут, а если нужна ручная проверка — около 48 часов</string>
   <string name="tangempay_kyc_in_progress_notification_button">Посмотреть статус</string>
   <string name="tangempay_kyc_in_progress_notification_title">Идёт верификация для Tangem Pay</string>
   <string name="tangempay_kyc_in_progress_popup_description">Обычно документы проверяются автоматически в течение 5 минут, в редких случаях при необходимости ручной проверки – до 48 часов.</string>
@@ -3913,8 +3917,11 @@
   <string name="tangempay_kyc_rejected_description">Извините, мы не смогли подтвердить</string>
   <string name="tangempay_kyc_rejected_description_span">ваш профиль</string>
   <string name="tangempay_kyc_see_details">Подробнее</string>
+  <string name="tangempay_kyc_select_country_description">Укажите страну проживания, чтобы продолжить верификацию</string>
+  <string name="tangempay_kyc_select_country_title">Выберите вашу страну</string>
   <string name="tangempay_kyc_taking_longer_description">Это занимает больше времени, чем обычно. Ручная проверка может занять около 48 часов.</string>
   <string name="tangempay_kyc_update_application_description">Обратитесь в поддержку, чтобы продолжить верификацию.</string>
+  <string name="tangempay_kyc_verify_id_banner_description">Нам нужно подтвердить вашу личность, прежде чем вы сможете пользоваться счётом</string>
   <string name="tangempay_kyc_verify_id_description">Нам нужно подтвердить вашу личность, прежде чем вы сможете пользоваться счётом. Обычно проверка занимает около 5 минут, а если нужна ручная проверка — около 48 часов.</string>
   <plurals name="tangempay_main_group_subtitle">
     <item quantity="one">%d счёт</item>
@@ -3970,11 +3977,19 @@
   <string name="tangempay_order_card_error_invalid_emboss_name">Проверьте имя на карте и попробуйте снова</string>
   <string name="tangempay_order_card_error_invalid_source_card">Эту карту нельзя перевыпустить</string>
   <string name="tangempay_order_card_error_offer_unavailable">Эта карта больше недоступна</string>
+  <string name="tangempay_order_card_error_retry_description">Попробуйте снова. Если не помогает, обратитесь в поддержку.</string>
+  <string name="tangempay_order_card_insufficient_funds_delivery_fee">Ваш баланс меньше стоимости доставки (%s)</string>
+  <string name="tangempay_order_card_insufficient_funds_issue_fee">Ваш баланс меньше комиссии за выпуск (%s)</string>
+  <string name="tangempay_order_card_insufficient_funds_title">Недостаточно средств для выпуска карты</string>
   <string name="tangempay_order_data_address_line1">Адрес, строка 1</string>
   <string name="tangempay_order_data_address_line2">Адрес, строка 2</string>
   <string name="tangempay_order_data_city">Город</string>
   <string name="tangempay_order_data_clear_field">Очистить поле</string>
   <string name="tangempay_order_data_country">Страна</string>
+  <string name="tangempay_order_data_discard_confirm">Прервать</string>
+  <string name="tangempay_order_data_discard_description">Введённые данные не сохранятся</string>
+  <string name="tangempay_order_data_discard_keep_editing">Продолжить оформление</string>
+  <string name="tangempay_order_data_discard_title">Прервать оформление?</string>
   <string name="tangempay_order_data_email">Эл. почта</string>
   <string name="tangempay_order_data_field_invalid">Недопустимые символы</string>
   <string name="tangempay_order_data_field_latin_only">Используйте только латинские буквы</string>
@@ -4010,6 +4025,7 @@
   <string name="tangempay_order_type_delivery_time">Срок доставки</string>
   <string name="tangempay_order_type_delivery_time_instant">Мгновенно</string>
   <string name="tangempay_order_type_delivery_to">Доставка в</string>
+  <string name="tangempay_order_type_delivery_unavailable_title">Сейчас не удаётся рассчитать доставку</string>
   <string name="tangempay_order_type_first_delivery_free">Первая доставка бесплатно</string>
   <string name="tangempay_order_type_issue_fee">Комиссия за выпуск</string>
   <string name="tangempay_order_type_not_enough_money">Недостаточно средств</string>

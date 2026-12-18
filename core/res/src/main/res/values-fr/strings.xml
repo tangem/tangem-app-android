@@ -3437,6 +3437,7 @@
   <string name="tangem_pay_withdrawal">Retrait</string>
   <string name="tangempay_account_deactivated_message_subtitle">Pour toute question concernant votre compte, vos données ou votre historique de transactions, veuillez contacter le support</string>
   <string name="tangempay_account_deactivated_message_title">Votre compte a été fermé</string>
+  <string name="tangempay_account_not_opened_status">Compte non ouvert</string>
   <string name="tangempay_account_unable_to_use_rooted">Impossible à utiliser sur un appareil rooté</string>
   <string name="tangempay_action_required_description">Pour continuer, nous avons besoin de quelques informations supplémentaires. Cela prend généralement quelques minutes</string>
   <string name="tangempay_action_required_primary_btn">Poursuivre la vérification</string>
@@ -3706,6 +3707,8 @@
   <string name="tangempay_issue_card">Émettre une carte</string>
   <string name="tangempay_issue_card_notification_description">Cela prend généralement jusqu\'à 15 minutes</string>
   <string name="tangempay_issue_card_notification_title">Configuration de votre carte Tangem</string>
+  <string name="tangempay_issue_virtual_card_confirm_description">Les frais seront prélevés sur votre solde</string>
+  <string name="tangempay_issue_virtual_card_confirm_title">Émettre une carte virtuelle pour %s ?</string>
   <string name="tangempay_issuing_new_digital_card_title">Nouvelle carte virtuelle en cours d\'émission</string>
   <string name="tangempay_issuing_your_card">Émission de votre carte</string>
   <string name="tangempay_issuing_your_card_description">La carte est généralement émise automatiquement en moins de 5 minutes. Dans de rares cas nécessitant une vérification manuelle, l’émission peut prendre jusqu’à 48 heures.</string>
@@ -3722,6 +3725,7 @@
   <string name="tangempay_kyc_failed_title">Malheureusement, nous n\'avons pas pu vérifier votre identité</string>
   <string name="tangempay_kyc_has_failed">Vérification refusée</string>
   <string name="tangempay_kyc_in_progress">Vérification en cours</string>
+  <string name="tangempay_kyc_in_progress_banner_description">Cela prend généralement environ 5 minutes, ou environ 48 heures en cas de vérification manuelle</string>
   <string name="tangempay_kyc_in_progress_notification_button">Voir le statut</string>
   <string name="tangempay_kyc_in_progress_notification_title">Vérification en cours pour Tangem Pay</string>
   <string name="tangempay_kyc_in_progress_popup_description">Les documents sont généralement vérifiés automatiquement en moins de 5 minutes. Dans de rares cas nécessitant une vérification manuelle, le processus peut prendre jusqu’à 48 heures.</string>
@@ -3730,8 +3734,11 @@
   <string name="tangempay_kyc_rejected_description">Désolé, nous n\'avons pas pu vérifier</string>
   <string name="tangempay_kyc_rejected_description_span">votre identité</string>
   <string name="tangempay_kyc_see_details">Voir les détails</string>
+  <string name="tangempay_kyc_select_country_description">Nous avons besoin de votre pays de résidence pour poursuivre la vérification d\'identité</string>
+  <string name="tangempay_kyc_select_country_title">Sélectionnez votre pays</string>
   <string name="tangempay_kyc_taking_longer_description">Cela prend plus de temps que d\'habitude. Une vérification manuelle peut durer environ 48 heures.</string>
   <string name="tangempay_kyc_update_application_description">Contactez le support pour poursuivre votre vérification.</string>
+  <string name="tangempay_kyc_verify_id_banner_description">Nous devons confirmer votre identité pour que vous puissiez utiliser votre compte</string>
   <string name="tangempay_kyc_verify_id_description">Nous devons confirmer votre identité pour que vous puissiez utiliser votre compte. La vérification prend généralement environ 5 minutes, ou environ 48 heures en cas de vérification manuelle.</string>
   <plurals name="tangempay_main_group_subtitle">
     <item quantity="one">%d compte</item>
@@ -3785,11 +3792,19 @@
   <string name="tangempay_order_card_error_invalid_emboss_name">Vérifiez le nom sur la carte et réessayez</string>
   <string name="tangempay_order_card_error_invalid_source_card">Carte non remplaçable</string>
   <string name="tangempay_order_card_error_offer_unavailable">Cette carte n\'est plus disponible</string>
+  <string name="tangempay_order_card_error_retry_description">Réessayez. Si le problème persiste, contactez le support.</string>
+  <string name="tangempay_order_card_insufficient_funds_delivery_fee">Votre solde est inférieur aux frais de livraison de %s</string>
+  <string name="tangempay_order_card_insufficient_funds_issue_fee">Votre solde est inférieur aux frais d\'émission de %s</string>
+  <string name="tangempay_order_card_insufficient_funds_title">Fonds insuffisants pour émettre une carte</string>
   <string name="tangempay_order_data_address_line1">Adresse ligne 1</string>
   <string name="tangempay_order_data_address_line2">Adresse ligne 2</string>
   <string name="tangempay_order_data_city">Ville</string>
   <string name="tangempay_order_data_clear_field">Effacer le champ</string>
   <string name="tangempay_order_data_country">Pays</string>
+  <string name="tangempay_order_data_discard_confirm">Abandonner</string>
+  <string name="tangempay_order_data_discard_description">Vos informations ne seront pas enregistrées</string>
+  <string name="tangempay_order_data_discard_keep_editing">Continuer la commande</string>
+  <string name="tangempay_order_data_discard_title">Abandonner la commande ?</string>
   <string name="tangempay_order_data_email">E-mail</string>
   <string name="tangempay_order_data_field_invalid">Texte non valide</string>
   <string name="tangempay_order_data_field_latin_only">Utilisez uniquement des caractères latins</string>
@@ -3821,6 +3836,7 @@
   <string name="tangempay_order_type_delivery_time">Délai de livraison</string>
   <string name="tangempay_order_type_delivery_time_instant">Instantané</string>
   <string name="tangempay_order_type_delivery_to">Livraison vers</string>
+  <string name="tangempay_order_type_delivery_unavailable_title">Calcul de la livraison impossible pour le moment</string>
   <string name="tangempay_order_type_first_delivery_free">Première livraison gratuite</string>
   <string name="tangempay_order_type_issue_fee">Frais d\'émission</string>
   <string name="tangempay_order_type_not_enough_money">Fonds insuffisants</string>

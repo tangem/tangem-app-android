@@ -2934,6 +2934,7 @@
   <string name="tangem_pay_withdrawal">提現</string>
   <string name="tangempay_account_deactivated_message_subtitle">如需查詢帳戶、資料或交易記錄，請聯絡客服支援</string>
   <string name="tangempay_account_deactivated_message_title">您的帳戶已被關閉</string>
+  <string name="tangempay_account_not_opened_status">帳戶未開通</string>
   <string name="tangempay_account_unable_to_use_rooted">無法在已取得 root 權限的裝置上使用</string>
   <string name="tangempay_action_required_description">要繼續，我們需要您提供更多資訊，通常只需幾分鐘</string>
   <string name="tangempay_action_required_primary_btn">繼續身分驗證</string>
@@ -3203,6 +3204,8 @@
   <string name="tangempay_issue_card">發卡</string>
   <string name="tangempay_issue_card_notification_description">通常需要最多15分钟</string>
   <string name="tangempay_issue_card_notification_title">設置您的 Tangem 卡</string>
+  <string name="tangempay_issue_virtual_card_confirm_description">費用將從您的餘額中扣除</string>
+  <string name="tangempay_issue_virtual_card_confirm_title">確認以 %s 發行虛擬卡？</string>
   <string name="tangempay_issuing_new_digital_card_title">正在發行新的數位卡</string>
   <string name="tangempay_issuing_your_card">正在發行您的卡片</string>
   <string name="tangempay_issuing_your_card_description">卡片通常會在 5 分鐘內自動發行。如需人工審核的特殊情況，可能需要最長 48 小時。</string>
@@ -3219,6 +3222,7 @@
   <string name="tangempay_kyc_failed_title">很抱歉，我们无法验证您的身份</string>
   <string name="tangempay_kyc_has_failed">身分驗證被拒絕</string>
   <string name="tangempay_kyc_in_progress">身分驗證进行中</string>
+  <string name="tangempay_kyc_in_progress_banner_description">通常需要約 5 分鐘；如需人工審核，則需要約 48 小時</string>
   <string name="tangempay_kyc_in_progress_notification_button">查看状态</string>
   <string name="tangempay_kyc_in_progress_notification_title">Tangem Pay 的 身分驗證 正在進行中</string>
   <string name="tangempay_kyc_in_progress_popup_description">文件通常會在 5 分鐘內自動驗證完成。如需人工審核的特殊情況，可能需要最長 48 小時。</string>
@@ -3227,8 +3231,11 @@
   <string name="tangempay_kyc_rejected_description">抱歉，我們無法驗證</string>
   <string name="tangempay_kyc_rejected_description_span">您的個人資料</string>
   <string name="tangempay_kyc_see_details">查看詳情</string>
+  <string name="tangempay_kyc_select_country_description">我們需要您的居住國家/地區，以繼續身分驗證</string>
+  <string name="tangempay_kyc_select_country_title">選擇您的國家/地區</string>
   <string name="tangempay_kyc_taking_longer_description">處理時間比平常更長。人工審核可能需要約 48 小時。</string>
   <string name="tangempay_kyc_update_application_description">請聯絡客服以繼續身分驗證。</string>
+  <string name="tangempay_kyc_verify_id_banner_description">在您使用帳戶之前，我們需要確認您的身分</string>
   <string name="tangempay_kyc_verify_id_description">在您使用帳戶之前，我們需要確認您的身分。審核通常需要約 5 分鐘；如需人工審核，則需要約 48 小時。</string>
   <plurals name="tangempay_main_group_subtitle">
     <item quantity="other">%d 個帳戶</item>
@@ -3281,11 +3288,19 @@
   <string name="tangempay_order_card_error_invalid_emboss_name">請檢查卡片上的姓名後重試</string>
   <string name="tangempay_order_card_error_invalid_source_card">該卡無法更換</string>
   <string name="tangempay_order_card_error_offer_unavailable">該卡已不再提供</string>
+  <string name="tangempay_order_card_error_retry_description">請重試。若仍無法解決，請聯絡客服。</string>
+  <string name="tangempay_order_card_insufficient_funds_delivery_fee">您的餘額低於 %s 的配送費</string>
+  <string name="tangempay_order_card_insufficient_funds_issue_fee">您的餘額低於 %s 的發卡費</string>
+  <string name="tangempay_order_card_insufficient_funds_title">餘額不足，無法發卡</string>
   <string name="tangempay_order_data_address_line1">地址第 1 行</string>
   <string name="tangempay_order_data_address_line2">地址第 2 行</string>
   <string name="tangempay_order_data_city">城市</string>
   <string name="tangempay_order_data_clear_field">清空輸入框</string>
   <string name="tangempay_order_data_country">國家/地區</string>
+  <string name="tangempay_order_data_discard_confirm">捨棄</string>
+  <string name="tangempay_order_data_discard_description">您輸入的內容將不會儲存</string>
+  <string name="tangempay_order_data_discard_keep_editing">繼續編輯</string>
+  <string name="tangempay_order_data_discard_title">捨棄訂單？</string>
   <string name="tangempay_order_data_email">電子郵件</string>
   <string name="tangempay_order_data_field_invalid">包含無效字元</string>
   <string name="tangempay_order_data_field_latin_only">僅可使用拉丁字元</string>
@@ -3315,6 +3330,7 @@
   <string name="tangempay_order_type_delivery_time">配送時間</string>
   <string name="tangempay_order_type_delivery_time_instant">即時</string>
   <string name="tangempay_order_type_delivery_to">配送至</string>
+  <string name="tangempay_order_type_delivery_unavailable_title">暫時無法計算配送資訊</string>
   <string name="tangempay_order_type_first_delivery_free">首次配送免費</string>
   <string name="tangempay_order_type_issue_fee">發卡費</string>
   <string name="tangempay_order_type_not_enough_money">餘額不足</string>

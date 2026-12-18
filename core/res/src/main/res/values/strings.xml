@@ -1027,6 +1027,7 @@
   <string name="earn_title">Staking &amp; Yield mode</string>
   <string name="earn_vault_amount_exceeds_position">This is more than your position in the vault. Enter a smaller amount.</string>
   <string name="earn_vault_curator_terms">%s T&amp;Cs</string>
+  <string name="earn_vault_deposit_minimum_notice">The minimum deposit is %1$s. Add at least %2$s to continue.</string>
   <string name="earn_vault_deposited_subtitle">Now earning in the %s Vault</string>
   <string name="earn_vault_depositing_subtitle">Your %1$s in %2$s is being deposited into the %3$s Vault, this may take a few minutes</string>
   <string name="earn_vault_depositing_title">Depositing %s</string>
@@ -3716,6 +3717,7 @@
   <string name="tangem_pay_withdrawal">Withdrawal</string>
   <string name="tangempay_account_deactivated_message_subtitle">For questions about account, data or transaction history, please contact support</string>
   <string name="tangempay_account_deactivated_message_title">Your account has been closed</string>
+  <string name="tangempay_account_not_opened_status">Account not opened</string>
   <string name="tangempay_account_unable_to_use_rooted">Unable to use on rooted device</string>
   <string name="tangempay_action_required_description">To continue, we need a bit more information from you. This usually takes a couple of minutes</string>
   <string name="tangempay_action_required_primary_btn">Continue verification</string>
@@ -4011,6 +4013,7 @@
   <string name="tangempay_kyc_has_failed">Verification rejected</string>
   <string name="tangempay_kyc_id_verification_title">ID verification</string>
   <string name="tangempay_kyc_in_progress">Verification in progress</string>
+  <string name="tangempay_kyc_in_progress_banner_description">This usually takes about 5 minutes, or about 48 hours if a manual review is needed</string>
   <string name="tangempay_kyc_in_progress_description">This usually takes about 5 minutes, or about 48 hours if a manual review is needed. If you have any questions, contact support.</string>
   <string name="tangempay_kyc_in_progress_notification_button">View Status</string>
   <string name="tangempay_kyc_in_progress_notification_title">Verification in progress for Tangem Pay</string>
@@ -4025,13 +4028,16 @@
   <string name="tangempay_kyc_rejected_description">Sorry, we couldn\'t verify</string>
   <string name="tangempay_kyc_rejected_description_span">your profile</string>
   <string name="tangempay_kyc_see_details">See details</string>
+  <string name="tangempay_kyc_select_country_description">We need your country of residence to continue your ID verification</string>
   <string name="tangempay_kyc_select_country_status">Select country</string>
+  <string name="tangempay_kyc_select_country_title">Select your country</string>
   <string name="tangempay_kyc_start_verification_button">Start verification</string>
   <string name="tangempay_kyc_taking_longer_description">This is taking longer than usual. Manual review may take about 48 hours.</string>
   <string name="tangempay_kyc_update_application_button">Update application</string>
   <string name="tangempay_kyc_update_application_description">Contact support to continue your verification.</string>
   <string name="tangempay_kyc_update_application_title">Update your application</string>
   <string name="tangempay_kyc_update_required_status">Update required</string>
+  <string name="tangempay_kyc_verify_id_banner_description">We need to confirm your identity before you can use your account</string>
   <string name="tangempay_kyc_verify_id_description">We need to confirm your identity before you can use your account. The review usually takes about 5 minutes, or about 48 hours if a manual review is needed.</string>
   <string name="tangempay_kyc_verify_id_title">Verify your ID</string>
   <string name="tangempay_kyc_verifying_id_status">Verifying your ID</string>

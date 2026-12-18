@@ -3554,6 +3554,7 @@
   <string name="tangem_pay_withdrawal">Retirada</string>
   <string name="tangempay_account_deactivated_message_subtitle">Para consultas sobre tu cuenta, datos o historial de transacciones, contacta con el soporte</string>
   <string name="tangempay_account_deactivated_message_title">Tu cuenta ha sido cerrada</string>
+  <string name="tangempay_account_not_opened_status">Cuenta no abierta</string>
   <string name="tangempay_account_unable_to_use_rooted">No se puede usar en un dispositivo rooteado</string>
   <string name="tangempay_action_required_description">Para continuar, necesitamos un poco más de información. Normalmente solo lleva un par de minutos</string>
   <string name="tangempay_action_required_primary_btn">Continuar la verificación</string>
@@ -3823,6 +3824,8 @@
   <string name="tangempay_issue_card">Emitir tarjeta</string>
   <string name="tangempay_issue_card_notification_description">Suele tardar hasta 15 minutos</string>
   <string name="tangempay_issue_card_notification_title">Configurando tu tarjeta Tangem</string>
+  <string name="tangempay_issue_virtual_card_confirm_description">La comisión se cobrará de tu saldo</string>
+  <string name="tangempay_issue_virtual_card_confirm_title">¿Emitir una tarjeta virtual por %s?</string>
   <string name="tangempay_issuing_new_digital_card_title">Emisión de una nueva tarjeta digital</string>
   <string name="tangempay_issuing_your_card">Emisión de tu tarjeta</string>
   <string name="tangempay_issuing_your_card_description">La tarjeta suele emitirse automáticamente en menos de 5 minutos. En casos excepcionales que requieran revisión manual, la emisión puede tardar hasta 48 horas.</string>
@@ -3839,6 +3842,7 @@
   <string name="tangempay_kyc_failed_title">Lamentablemente, no pudimos verificar tu identidad</string>
   <string name="tangempay_kyc_has_failed">Verificación rechazada</string>
   <string name="tangempay_kyc_in_progress">Verificación en curso</string>
+  <string name="tangempay_kyc_in_progress_banner_description">Normalmente tarda unos 5 minutos, o unas 48 horas si hace falta una revisión manual</string>
   <string name="tangempay_kyc_in_progress_notification_button">Ver estado</string>
   <string name="tangempay_kyc_in_progress_notification_title">Verificación en progreso para Tangem Pay</string>
   <string name="tangempay_kyc_in_progress_popup_description">Los documentos suelen verificarse automáticamente en menos de 5 minutos. En casos excepcionales que requieran revisión manual, el proceso puede tardar hasta 48 horas.</string>
@@ -3847,8 +3851,11 @@
   <string name="tangempay_kyc_rejected_description">Lo sentimos, no pudimos verificar</string>
   <string name="tangempay_kyc_rejected_description_span">u identidad</string>
   <string name="tangempay_kyc_see_details">Ver detalles</string>
+  <string name="tangempay_kyc_select_country_description">Necesitamos tu país de residencia para continuar con tu verificación de identidad</string>
+  <string name="tangempay_kyc_select_country_title">Selecciona tu país</string>
   <string name="tangempay_kyc_taking_longer_description">Está tardando más de lo habitual. La revisión manual puede tardar unas 48 horas.</string>
   <string name="tangempay_kyc_update_application_description">Contacta con el soporte para continuar con tu verificación.</string>
+  <string name="tangempay_kyc_verify_id_banner_description">Necesitamos confirmar tu identidad antes de que puedas usar tu cuenta</string>
   <string name="tangempay_kyc_verify_id_description">Necesitamos confirmar tu identidad antes de que puedas usar tu cuenta. La revisión suele tardar unos 5 minutos, o unas 48 horas si hace falta una revisión manual.</string>
   <plurals name="tangempay_main_group_subtitle">
     <item quantity="one">%d cuenta</item>
@@ -3902,11 +3909,19 @@
   <string name="tangempay_order_card_error_invalid_emboss_name">Comprueba el nombre de la tarjeta e inténtalo de nuevo</string>
   <string name="tangempay_order_card_error_invalid_source_card">Esta tarjeta no se puede reemplazar</string>
   <string name="tangempay_order_card_error_offer_unavailable">Esta tarjeta ya no está disponible</string>
+  <string name="tangempay_order_card_error_retry_description">Inténtalo de nuevo. Si sigue sin funcionar, contacta con soporte.</string>
+  <string name="tangempay_order_card_insufficient_funds_delivery_fee">Tu saldo es inferior al coste de envío de %s</string>
+  <string name="tangempay_order_card_insufficient_funds_issue_fee">Tu saldo es inferior a la comisión de emisión de %s</string>
+  <string name="tangempay_order_card_insufficient_funds_title">Fondos insuficientes para emitir una tarjeta</string>
   <string name="tangempay_order_data_address_line1">Dirección línea 1</string>
   <string name="tangempay_order_data_address_line2">Dirección línea 2</string>
   <string name="tangempay_order_data_city">Ciudad</string>
   <string name="tangempay_order_data_clear_field">Borrar campo</string>
   <string name="tangempay_order_data_country">País</string>
+  <string name="tangempay_order_data_discard_confirm">Descartar</string>
+  <string name="tangempay_order_data_discard_description">Los datos introducidos no se guardarán</string>
+  <string name="tangempay_order_data_discard_keep_editing">Seguir editando</string>
+  <string name="tangempay_order_data_discard_title">¿Descartar pedido?</string>
   <string name="tangempay_order_data_email">Correo electrónico</string>
   <string name="tangempay_order_data_field_invalid">Texto no válido</string>
   <string name="tangempay_order_data_field_latin_only">Usa solo caracteres latinos</string>
@@ -3938,6 +3953,7 @@
   <string name="tangempay_order_type_delivery_time">Plazo de entrega</string>
   <string name="tangempay_order_type_delivery_time_instant">Instantáneo</string>
   <string name="tangempay_order_type_delivery_to">Envío a</string>
+  <string name="tangempay_order_type_delivery_unavailable_title">No podemos calcular el envío ahora mismo</string>
   <string name="tangempay_order_type_first_delivery_free">Primer envío gratis</string>
   <string name="tangempay_order_type_issue_fee">Comisión de emisión</string>
   <string name="tangempay_order_type_not_enough_money">Fondos insuficientes</string>

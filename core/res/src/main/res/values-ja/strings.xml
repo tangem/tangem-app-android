@@ -3491,6 +3491,7 @@
   <string name="tangem_pay_withdrawal">出金</string>
   <string name="tangempay_account_deactivated_message_subtitle">アカウント、データ、または取引履歴に関するご質問は、サポートまでご連絡ください</string>
   <string name="tangempay_account_deactivated_message_title">あなたのアカウントは閉鎖されました</string>
+  <string name="tangempay_account_not_opened_status">口座は未開設</string>
   <string name="tangempay_account_unable_to_use_rooted">Root化された端末では使用できません</string>
   <string name="tangempay_action_required_description">続行するには、追加の情報が必要です。通常、数分で完了します</string>
   <string name="tangempay_action_required_primary_btn">本人確認を続ける</string>
@@ -3759,6 +3760,8 @@
   <string name="tangempay_issue_card">カードを発行</string>
   <string name="tangempay_issue_card_notification_description">通常は最大で15分ほどかかります</string>
   <string name="tangempay_issue_card_notification_title">Tangemカードのセットアップ</string>
+  <string name="tangempay_issue_virtual_card_confirm_description">手数料は残高から差し引かれます</string>
+  <string name="tangempay_issue_virtual_card_confirm_title">%sでバーチャルカードを発行しますか？</string>
   <string name="tangempay_issuing_new_digital_card_title">新しいデジタルカードを発行中</string>
   <string name="tangempay_issuing_your_card">カードを発行しています</string>
   <string name="tangempay_issuing_your_card_description">カードは通常、5分以内に自動で発行されます。手動での審査が必要な稀な場合は、最大48時間かかることがあります。</string>
@@ -3775,6 +3778,7 @@
   <string name="tangempay_kyc_failed_title">申し訳ございませんが、本人確認を行うことができませんでした</string>
   <string name="tangempay_kyc_has_failed">本人確認が承認されませんでした</string>
   <string name="tangempay_kyc_in_progress">本人確認進行中</string>
+  <string name="tangempay_kyc_in_progress_banner_description">通常は約5分、手動での審査が必要な場合は約48時間かかります</string>
   <string name="tangempay_kyc_in_progress_notification_button">ステータスを表示</string>
   <string name="tangempay_kyc_in_progress_notification_title">Tangem Payの本人確認手続き進行中</string>
   <string name="tangempay_kyc_in_progress_popup_description">書類は通常、5分以内に自動で確認されます。手動での審査が必要な稀な場合は、最大48時間かかることがあります。</string>
@@ -3783,8 +3787,11 @@
   <string name="tangempay_kyc_rejected_description">申し訳ございませんが、</string>
   <string name="tangempay_kyc_rejected_description_span">本人確認ができませんでした</string>
   <string name="tangempay_kyc_see_details">詳細を見る</string>
+  <string name="tangempay_kyc_select_country_description">本人確認を続けるには、お住まいの国を教えてください</string>
+  <string name="tangempay_kyc_select_country_title">お住まいの国を選択</string>
   <string name="tangempay_kyc_taking_longer_description">通常より時間がかかっています。手動での審査には約48時間かかる場合があります。</string>
   <string name="tangempay_kyc_update_application_description">本人確認を続けるには、サポートまでお問い合わせください。</string>
+  <string name="tangempay_kyc_verify_id_banner_description">口座をご利用になる前に、本人確認が必要です</string>
   <string name="tangempay_kyc_verify_id_description">口座をご利用になる前に、本人確認が必要です。通常は約5分、手動での審査が必要な場合は約48時間かかります。</string>
   <plurals name="tangempay_main_group_subtitle">
     <item quantity="other">%d口座</item>
@@ -3837,11 +3844,19 @@
   <string name="tangempay_order_card_error_invalid_emboss_name">カードの名義を確認して、もう一度お試しください</string>
   <string name="tangempay_order_card_error_invalid_source_card">このカードは交換できません</string>
   <string name="tangempay_order_card_error_offer_unavailable">このカードはご利用いただけなくなりました</string>
+  <string name="tangempay_order_card_error_retry_description">もう一度お試しください。改善しない場合は、サポートにお問い合わせください。</string>
+  <string name="tangempay_order_card_insufficient_funds_delivery_fee">残高が配送料 %s に足りません</string>
+  <string name="tangempay_order_card_insufficient_funds_issue_fee">残高が発行手数料 %s に足りません</string>
+  <string name="tangempay_order_card_insufficient_funds_title">カードを発行するための資金が不足しています</string>
   <string name="tangempay_order_data_address_line1">住所1</string>
   <string name="tangempay_order_data_address_line2">住所2</string>
   <string name="tangempay_order_data_city">市区町村</string>
   <string name="tangempay_order_data_clear_field">フィールドをクリア</string>
   <string name="tangempay_order_data_country">国</string>
+  <string name="tangempay_order_data_discard_confirm">破棄</string>
+  <string name="tangempay_order_data_discard_description">入力した内容は保存されません</string>
+  <string name="tangempay_order_data_discard_keep_editing">編集を続ける</string>
+  <string name="tangempay_order_data_discard_title">注文を破棄しますか？</string>
   <string name="tangempay_order_data_email">メールアドレス</string>
   <string name="tangempay_order_data_field_invalid">使用できない文字が含まれています</string>
   <string name="tangempay_order_data_field_latin_only">ローマ字（ラテン文字）のみ使用できます</string>
@@ -3871,6 +3886,7 @@
   <string name="tangempay_order_type_delivery_time">配送期間</string>
   <string name="tangempay_order_type_delivery_time_instant">即時</string>
   <string name="tangempay_order_type_delivery_to">配送先</string>
+  <string name="tangempay_order_type_delivery_unavailable_title">現在、配送情報を計算できません</string>
   <string name="tangempay_order_type_first_delivery_free">初回配送は無料</string>
   <string name="tangempay_order_type_issue_fee">発行手数料</string>
   <string name="tangempay_order_type_not_enough_money">残高不足</string>
