@@ -144,16 +144,8 @@ class TangemPayMultiWalletTest : BaseTestCase() {
                 setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, hotWalletCustomerOnlyState)
             }
             step("Open Main screen with the Tangem Pay tile of the hot wallet") { openMainScreenWithTangemPayTile() }
-            // Expanding the "Pay" group collapses the header, and the card wallet's short list cannot expand it back.
-            step("Expand 'Main' screen header") {
-                flakySafely {
-                    onMainScreen {
-                        expandHeader()
-                        swapButton.assertIsDisplayed()
-                    }
-                }
-            }
             step("Add card wallet") { addNewCardWallet(WalletMockContent) }
+            step("Expand 'Main' screen header") { onMainScreen { expandHeaderOf(cardWalletName) } }
             step("Assert '$cardWalletName' wallet is displayed") {
                 flakySafely { onMainScreen { walletNameText(cardWalletName).assertIsDisplayed() } }
             }

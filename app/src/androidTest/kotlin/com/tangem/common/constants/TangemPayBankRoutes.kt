@@ -11,6 +11,9 @@ data class TangemPayBankRoute(
     private val etaArgs: List<Any> = emptyList(),
 ) {
     val eta: String get() = getResourceString(etaRes, *etaArgs.toTypedArray())
+
+    // The Money account Confirm screen adds the network fee estimate, so the route fee there is approximate.
+    fun withEstimatedFee(): TangemPayBankRoute = copy(fee = "~$fee")
 }
 
 object TangemPayBankRoutes {

@@ -133,6 +133,19 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
         }
     }
 
+    /** Not a drag: once collapsed, the header does not reopen from a drag on a wallet whose list is too short to scroll. */
+    fun expandHeaderOf(walletName: String) {
+        walletHeader(walletName).invoke {
+            performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, HEADER_EXPAND_DELTA_PX) }
+        }
+    }
+
+    private fun walletHeader(walletName: String): KNode = child {
+        hasTestTag(MainScreenTestTags.WALLET_LIST_ITEM)
+        hasAnyDescendant(withText(walletName))
+        useUnmergedTree = true
+    }
+
     private fun isActionButtonsRowDisplayed(): Boolean = runCatching {
         semanticsProvider.onAllNodes(withTestTag(BaseActionButtonsBlockTestTags.ACTION_BUTTON), useUnmergedTree = true)
             .onFirst()
@@ -1021,6 +1034,7 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
 
     private companion object {
         const val WALLET_SWITCH_ATTEMPTS = 4
+        const val HEADER_EXPAND_DELTA_PX = 10_000f
     }
 }
 

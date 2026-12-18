@@ -447,8 +447,9 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Assert amount '$$amount' and balance '$balance' are displayed") {
                 onTangemPayBankWithdrawPreviewScreen { amountCard("$$amount", balance).assertIsDisplayed() }
             }
-            step("Assert '${achRoute.title}' route with fee '${achRoute.fee}' is displayed") {
-                onTangemPayBankWithdrawPreviewScreen { routeRow(achRoute).assertIsDisplayed() }
+            val achRouteOnConfirm = achRoute.withEstimatedFee()
+            step("Assert '${achRoute.title}' route with fee '${achRouteOnConfirm.fee}' is displayed") {
+                onTangemPayBankWithdrawPreviewScreen { routeRow(achRouteOnConfirm).assertIsDisplayed() }
             }
             listOf(
                 EMILY.accountNumber,
@@ -547,8 +548,9 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Assert '${wireRoute.title}' route with fee '${wireRoute.fee}' is displayed on 'Confirm transfer'") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(wireRoute).assertIsDisplayed() } }
+            val wireRouteOnConfirm = wireRoute.withEstimatedFee()
+            step("Assert '${wireRoute.title}' route with fee '${wireRouteOnConfirm.fee}' is displayed on 'Confirm transfer'") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(wireRouteOnConfirm).assertIsDisplayed() } }
             }
             step("Assert 'Send $sendTotal' button is displayed") {
                 onTangemPayBankWithdrawPreviewScreen { sendButton(sendTotal).assertIsDisplayed() }

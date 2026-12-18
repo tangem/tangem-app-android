@@ -1,5 +1,6 @@
 package com.tangem.scenarios
 
+import android.os.SystemClock
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -24,6 +25,7 @@ import java.math.BigDecimal
 private const val ACCOUNT_EXPAND_ATTEMPTS = 3
 private const val ACCOUNT_EXPAND_TIMEOUT_MILLIS = 5_000L
 private const val BALANCE_RELOAD_TIMEOUT_MILLIS = 10_000L
+private const val WALLET_UPDATE_DEBOUNCE_MILLIS = 10_000L
 private val CRYPTO_AMOUNT_REGEX = """\d[\d,]*(\.\d+)?""".toRegex()
 
 fun BaseTestCase.openOrganizeTokensScreen() {
@@ -121,6 +123,14 @@ fun BaseTestCase.pullToRefreshMainScreen() {
             swipeDown(startY = 0f, endY = visibleSize.height.toFloat() * 6f, durationMillis = 800)
         }
     waitForIdle()
+}
+
+// The SDK debounces wallet updates for 10 s, so a pull right after the last update keeps the old balance.
+fun BaseTestCase.waitForWalletUpdateDebounce() {
+    val readyAt = SystemClock.elapsedRealtime() + WALLET_UPDATE_DEBOUNCE_MILLIS
+    composeTestRule.waitUntil(timeoutMillis = WALLET_UPDATE_DEBOUNCE_MILLIS * 2) {
+        SystemClock.elapsedRealtime() >= readyAt
+    }
 }
 
 // A new hot wallet gets this one-off sheet once its balance turns positive, so it shows up only when that load wins.

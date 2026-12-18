@@ -208,6 +208,7 @@ class TangemPayEligibilityTest : BaseTestCase() {
                 openMainScreenWithTangemPayTile()
             }
             step("Add card wallet without Tangem Pay") { addNewCardWallet(WalletMockContent) }
+            step("Expand 'Main' screen header") { onMainScreen { expandHeaderOf(cardWalletName) } }
             step("Assert '$cardWalletName' wallet is displayed") {
                 flakySafely { onMainScreen { walletNameText(cardWalletName).assertIsDisplayed() } }
             }
