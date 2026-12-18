@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.TransferERC20TokenCallData
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.transaction.Fee
+import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
@@ -14,6 +15,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
@@ -473,6 +475,40 @@ internal class SwapNotificationsFactoryTest {
 
         // Assert
         assertThat(notifications.any { it is NotificationUM.Warning.NetworkFeeUnreachable }).isEqualTo(!isRestricted)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN fee error and integrated approve WHEN notifications built THEN warning shown for money account only`(
+        isMoneyAccount: Boolean,
+    ) {
+        // Arrange
+        every { isEvmGaslessFeeSupportedForNetwork(any()) } returns true
+        val quoteModel = buildQuotesLoadedState(
+            providerType = ExchangeProviderType.DEX_BRIDGE,
+            permissionState = PermissionDataState.PermissionSettings(
+                type = ApproveType.LIMITED,
+                spenderAddress = "0xSpender",
+            ),
+            balanceStatus = SwapBalanceStatus.Pending,
+            fromAccount = if (isMoneyAccount) {
+                Account.Money(userWalletId, MoneyAccountCurrency.EUR)
+            } else {
+                Account.Personal.createMainAccount(userWalletId)
+            },
+        )
+
+        // Act
+        val notifications = factory.getConfirmationStateNotifications(
+            quoteModel = quoteModel,
+            feeCryptoCurrencyStatus = buildCoinFeeStatus(),
+            swapFee = null,
+            feeError = GetFeeError.UnknownError,
+            isFeeCurrencyInStack = false,
+        )
+
+        // Assert
+        assertThat(notifications.any { it is NotificationUM.Warning.NetworkFeeUnreachable }).isEqualTo(isMoneyAccount)
     }
 
     @Test
@@ -1017,6 +1053,7 @@ internal class SwapNotificationsFactoryTest {
     private fun buildTokenFromStatus(
         fiatRate: BigDecimal? = null,
         isYieldSupplyActive: Boolean = false,
+        account: Account = Account.Personal.createMainAccount(userWalletId),
     ): SwapCurrencyStatus {
         val network = buildEthNetwork()
         val currency = mockk<CryptoCurrency.Token>(relaxed = true) {
@@ -1041,7 +1078,7 @@ internal class SwapNotificationsFactoryTest {
         return SwapCurrencyStatus(
             userWallet = userWallet,
             status = CryptoCurrencyStatus(currency = currency, value = statusValue),
-            account = Account.Personal.createMainAccount(userWalletId),
+            account = account,
         )
     }
 
@@ -1085,6 +1122,7 @@ internal class SwapNotificationsFactoryTest {
         priceImpact: PriceImpact = PriceImpact.Empty,
         fromFiatRate: BigDecimal? = null,
         isYieldModuleSend: Boolean = false,
+        fromAccount: Account = Account.Personal.createMainAccount(userWalletId),
     ): SwapState.QuotesLoadedState {
         val toStatusValue = mockk<CryptoCurrencyStatus.Loaded>(relaxed = true) {
             every { amount } returns BigDecimal("1")
@@ -1105,6 +1143,7 @@ internal class SwapNotificationsFactoryTest {
                 swapCurrencyStatus = buildTokenFromStatus(
                     fiatRate = fromFiatRate,
                     isYieldSupplyActive = isYieldModuleSend,
+                    account = fromAccount,
                 ),
                 amountFiat = BigDecimal.ZERO,
             ),

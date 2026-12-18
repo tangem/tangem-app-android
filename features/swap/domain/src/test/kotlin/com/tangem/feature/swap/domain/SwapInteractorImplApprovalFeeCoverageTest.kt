@@ -10,8 +10,11 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.quote.QuoteStatus
+import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.tokens.model.FeePaidCurrency
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyCheck
 import com.tangem.domain.transaction.error.GetFeeError
@@ -231,6 +234,47 @@ internal class SwapInteractorImplApprovalFeeCoverageTest : SwapInteractorImplTes
     }
 
     @Test
+    fun `GIVEN separate approve on EVM from a money account WHEN findBestQuote with no coin THEN approve offered`() =
+        runTest {
+            // Arrange
+            stubNativeFeeCoinBalance(balance = BigDecimal.ZERO)
+            stubApproveFeeEstimation(feeValue = BigDecimal("0.001"))
+            val provider = stubDexQuoteAndExchangeData(networkRawId = ethNetwork)
+            val from = buildTokenStatus(networkRawId = ethNetwork).let { status ->
+                status.copy(account = Account.Money(status.userWalletId, MoneyAccountCurrency.EUR))
+            }
+            sut.integratedApprovalFallback(fromSwapCurrencyStatus = from, spenderAddress = spender)
+
+            // Act
+            val result = invokeQuote(provider = provider, from = from)
+
+            // Assert
+            val loaded = result[provider] as SwapState.QuotesLoadedState
+            assertThat(loaded.preparedSwapConfigState.balanceStatus).isEqualTo(SwapBalanceStatus.Pending)
+            assertThat(loaded.permissionState).isInstanceOf(PermissionDataState.PermissionRequired::class.java)
+        }
+
+    @Test
+    fun `GIVEN separate approve on EVM from a portfolio WHEN findBestQuote with no coin THEN InsufficientFee`() =
+        runTest {
+            // Arrange
+            stubNativeFeeCoinBalance(balance = BigDecimal.ZERO)
+            stubApproveFeeEstimation(feeValue = BigDecimal("0.001"))
+            val provider = stubDexQuoteAndExchangeData(networkRawId = ethNetwork)
+            val from = buildTokenStatus(networkRawId = ethNetwork)
+            sut.integratedApprovalFallback(fromSwapCurrencyStatus = from, spenderAddress = spender)
+
+            // Act
+            val result = invokeQuote(provider = provider, from = from)
+
+            // Assert
+            val loaded = result[provider] as SwapState.QuotesLoadedState
+            assertThat(loaded.preparedSwapConfigState.balanceStatus)
+                .isInstanceOf(SwapBalanceStatus.InsufficientFee::class.java)
+            assertThat(loaded.permissionState).isInstanceOf(PermissionDataState.PermissionRequired::class.java)
+        }
+
+    @Test
     fun `GIVEN amount exceeds token balance on TRON WHEN findBestQuote THEN InsufficientAmount without estimation`() =
         runTest {
             // Arrange — the amount error takes priority; no approve-fee request is spent on it
@@ -335,13 +379,25 @@ internal class SwapInteractorImplApprovalFeeCoverageTest : SwapInteractorImplTes
         provider: SwapProvider,
         networkRawId: String,
         amountToSwap: String = "1.0",
+    ) = invokeQuote(
+        provider = provider,
+        from = buildTokenStatus(networkRawId),
+        amountToSwap = amountToSwap,
+    )
+
+    private fun buildTokenStatus(networkRawId: String): SwapCurrencyStatus = buildSwapCurrencyStatus(
+        networkRawId = networkRawId,
+        contractAddress = tokenContract,
+        isCoin = false,
+        amount = BigDecimal("10"),
+    )
+
+    private suspend fun invokeQuote(
+        provider: SwapProvider,
+        from: SwapCurrencyStatus,
+        amountToSwap: String = "1.0",
     ) = sut.findBestQuote(
-        fromSwapCurrencyStatus = buildSwapCurrencyStatus(
-            networkRawId = networkRawId,
-            contractAddress = tokenContract,
-            isCoin = false,
-            amount = BigDecimal("10"),
-        ),
+        fromSwapCurrencyStatus = from,
         toSwapCurrencyStatus = buildSwapCurrencyStatus(networkRawId = btcNetwork),
         providers = listOf(provider),
         amountToSwap = amountToSwap,

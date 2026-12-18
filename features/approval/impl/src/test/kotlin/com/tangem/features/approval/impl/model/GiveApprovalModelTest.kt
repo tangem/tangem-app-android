@@ -120,6 +120,7 @@ class GiveApprovalModelTest {
         amount: String,
         isTronGaslessSupported: Boolean = false,
         isExactApprovalOnly: Boolean = false,
+        isFeePaidOnlyInToken: Boolean = false,
     ): GiveApprovalComponent.Params = GiveApprovalComponent.Params(
         userWalletId = userWalletId,
         cryptoCurrencyStatus = cryptoCurrencyStatus,
@@ -130,6 +131,7 @@ class GiveApprovalModelTest {
         feeFooter = TextReference.EMPTY,
         isTronGaslessSupported = isTronGaslessSupported,
         isExactApprovalOnly = isExactApprovalOnly,
+        isFeePaidOnlyInToken = isFeePaidOnlyInToken,
         callback = mockk(relaxed = true),
     )
 
@@ -137,10 +139,13 @@ class GiveApprovalModelTest {
         amount: String = "10",
         isTronGaslessSupported: Boolean = false,
         isExactApprovalOnly: Boolean = false,
+        isFeePaidOnlyInToken: Boolean = false,
     ): GiveApprovalModel = GiveApprovalModel(
         tangemBlogUrlBuilder = mockk(),
         dispatchers = TestingCoroutineDispatcherProvider(),
-        paramsContainer = MutableParamsContainer(createParams(amount, isTronGaslessSupported, isExactApprovalOnly)),
+        paramsContainer = MutableParamsContainer(
+            createParams(amount, isTronGaslessSupported, isExactApprovalOnly, isFeePaidOnlyInToken),
+        ),
         createApprovalTransactionUseCase = createApprovalTransactionUseCase,
         getAllowanceInfoUseCase = getAllowanceInfoUseCase,
         sendTransactionUseCase = sendTransactionUseCase,
@@ -317,6 +322,31 @@ class GiveApprovalModelTest {
                 requiredAmount = any(),
             )
         }
+    }
+
+    @Test
+    fun `GIVEN fee paid only in token WHEN loadFee THEN network coin fee is refused`() = runTest {
+        // Arrange
+        val model = createModel(isFeePaidOnlyInToken = true)
+
+        // Act
+        val result = model.loadFee()
+
+        // Assert
+        assertThat(result).isEqualTo(GetFeeError.UnknownError.left())
+        coVerify(exactly = 0) { getFeeUseCase(transactionData = any(), userWallet = any(), network = any()) }
+    }
+
+    @Test
+    fun `GIVEN fee paid only in token WHEN loadFeeExtended THEN token fee is loaded`() = runTest {
+        // Arrange
+        val model = createModel(isFeePaidOnlyInToken = true)
+
+        // Act
+        val result = model.loadFeeExtended(maybeToken = null)
+
+        // Assert
+        assertThat(result).isEqualTo(transactionFeeExtended.right())
     }
 
     @Test

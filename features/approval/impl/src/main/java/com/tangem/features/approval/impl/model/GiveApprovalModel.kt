@@ -141,6 +141,7 @@ internal class GiveApprovalModel @Inject constructor(
     }
 
     suspend fun loadFee(): Either<GetFeeError, TransactionFee> {
+        if (params.isFeePaidOnlyInToken) return GetFeeError.UnknownError.left()
         return onApprovalTx(
             onApprove = { approve ->
                 getFeeUseCase(

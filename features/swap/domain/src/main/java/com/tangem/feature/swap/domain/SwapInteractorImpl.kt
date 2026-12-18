@@ -42,6 +42,7 @@ import com.tangem.domain.tangempay.TangemPayWithdrawExchangeState
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.quotes.QuotesRepository
 import com.tangem.domain.quotes.multi.MultiQuoteStatusFetcher
+import com.tangem.domain.swap.SwapProviderGaslessPolicy
 import com.tangem.domain.swap.maxFeeCoverageAmount
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.swap.models.SwapSourceAmountScale
@@ -1874,6 +1875,10 @@ internal class SwapInteractorImpl @Inject constructor(
         )
     }
 
+    /**
+     * A Tron deposit transfer calls no provider contract and is relayed as a transfer, see [transferInsteadOfTronSwap],
+     * so [SwapProviderGaslessPolicy] does not apply to it.
+     */
     private fun isTronGaslessTransfer(fromStatus: SwapCurrencyStatus, swapData: SwapDataModel?): Boolean =
         swapFeatureToggles.isTronGaslessTransferEnabled && fromStatus.transferInsteadOfTronSwap(swapData) != null
 
@@ -2054,8 +2059,8 @@ internal class SwapInteractorImpl @Inject constructor(
         permissionState: PermissionDataState,
         isGasless: Boolean,
     ): Either<GetFeeError, SwapFee> {
-        val isEoaCallerOnly = swapProvider.providerId in EOA_CALLER_ONLY_PROVIDER_IDS
-        if (isGasless && isEoaCallerOnly && !isTronGaslessTransfer(fromStatus, swapData)) {
+        val isRelayedSwapSupported = SwapProviderGaslessPolicy.isRelayedSwapSupported(swapProvider.providerId)
+        if (isGasless && !isRelayedSwapSupported && !isTronGaslessTransfer(fromStatus, swapData)) {
             return GetFeeError.GaslessError.NetworkIsNotSupported.left()
         }
 
@@ -2686,7 +2691,7 @@ internal class SwapInteractorImpl @Inject constructor(
                         val balanceStatus = if (
                             permissionState is PermissionDataState.PermissionRequired &&
                             quoteBalanceStatus is SwapBalanceStatus.Pending &&
-                            !isTronGaslessApprovalAvailable(fromSwapCurrencyStatus)
+                            !isApprovalPaidInToken(fromSwapCurrencyStatus)
                         ) {
                             checkSeparateApprovalFeeCoverage(
                                 fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -3115,6 +3120,9 @@ internal class SwapInteractorImpl @Inject constructor(
         )
     }
 
+    private suspend fun isApprovalPaidInToken(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean =
+        fromSwapCurrencyStatus.account is Account.Money || isTronGaslessApprovalAvailable(fromSwapCurrencyStatus)
+
     /** A Tron approval of a token the gasless service relays is paid in that token, so TRX need not cover it. */
     private suspend fun isTronGaslessApprovalAvailable(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean {
         val token = fromSwapCurrencyStatus.currency as? CryptoCurrency.Token ?: return false
@@ -3501,13 +3509,6 @@ internal class SwapInteractorImpl @Inject constructor(
         private val PRICE_IMPACT_AMOUNT_LOW_THRESHOLD = 100_000.toBigDecimal() // in USD
         private val PRICE_IMPACT_LOW_THRESHOLD = 0.1.toBigDecimal() // 10%
         private val PRICE_IMPACT_HIGH_THRESHOLD = 0.5.toBigDecimal() // 50%
-
-        /**
-         * The provider's swap contract reverts with "Invalid from" unless `msg.sender == tx.origin`,
-         * which the gasless relayer breaks ([REDACTED_TASK_KEY]). A Tron deposit transfer calls no such contract
-         * and is relayed as a transfer, see [transferInsteadOfTronSwap].
-         */
-        private val EOA_CALLER_ONLY_PROVIDER_IDS = setOf("swapkit")
     }
 }
 

@@ -461,17 +461,20 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
     @ParameterizedTest
     @MethodSource("provideProviderFilters")
-    fun `GIVEN an account flow and a pair source WHEN providers are filtered THEN only the allowed types are kept`(
+    fun `GIVEN an account flow and a pair source WHEN providers are filtered THEN only the allowed ones are kept`(
         filter: ProviderFilter,
     ) = runTest {
         // Arrange
         val model = createModel(accountFlow = filter.accountFlow)
-        val cexProvider = swapProvider(id = "cex-1", type = ExchangeProviderType.CEX)
-        val dexProvider = swapProvider(id = "dex-1", type = ExchangeProviderType.DEX)
         val pair = SwapPairLeast(
             from = LeastTokenInfo(contractAddress = "0xfrom", network = "ethereum"),
             to = LeastTokenInfo(contractAddress = "0xto", network = "ethereum"),
-            providers = listOf(cexProvider, dexProvider),
+            providers = listOf(
+                swapProvider(id = CEX_ID, type = ExchangeProviderType.CEX),
+                swapProvider(id = DEX_ID, type = ExchangeProviderType.DEX),
+                swapProvider(id = DEX_BRIDGE_ID, type = ExchangeProviderType.DEX_BRIDGE),
+                swapProvider(id = NOT_RELAYED_DEX_ID, type = ExchangeProviderType.DEX_BRIDGE),
+            ),
         )
         val from = swapCurrencyStatus(account = filter.createSourceAccount(userWalletId))
         val to = swapCurrencyStatus()
@@ -488,7 +491,8 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         )
 
         // Assert
-        assertThat(result.single().providers.map(SwapProvider::type)).containsExactlyElementsIn(filter.expectedTypes)
+        assertThat(result.single().providers.map(SwapProvider::providerId))
+            .containsExactlyElementsIn(filter.expectedProviderIds)
         model.onDestroy()
     }
 
@@ -3059,17 +3063,26 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
     }
 
     class ProviderFilter(
-        val accountFlow: AccountFlow,
+        val accountFlow: AccountFlow?,
         val source: String,
         val createSourceAccount: (UserWalletId) -> Account,
-        val expectedTypes: List<ExchangeProviderType>,
+        val expectedProviderIds: List<String>,
         val isPairSourceMatched: Boolean = true,
     ) {
         override fun toString(): String = "$accountFlow from $source"
     }
 
     private companion object {
+        const val CEX_ID = "changelly"
+        const val DEX_ID = "1inch"
+        const val DEX_BRIDGE_ID = "li-fi"
+        const val NOT_RELAYED_DEX_ID = "swapkit"
+
+        val ALL_PROVIDER_IDS = listOf(CEX_ID, DEX_ID, DEX_BRIDGE_ID, NOT_RELAYED_DEX_ID)
+        val RELAYED_PROVIDER_IDS = listOf(CEX_ID, DEX_ID, DEX_BRIDGE_ID)
+
         val USD_MONEY_WITHDRAW = AccountFlow.MoneyWithdraw(MoneyAccountCurrency.USD)
+        val EUR_MONEY_WITHDRAW = AccountFlow.MoneyWithdraw(MoneyAccountCurrency.EUR)
 
         @JvmStatic
         fun provideTransferFeeTypes() = listOf(
@@ -3107,32 +3120,69 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
                 accountFlow = AccountFlow.Withdraw,
                 source = "portfolio",
                 createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX),
+                expectedProviderIds = listOf(CEX_ID),
             ),
             ProviderFilter(
                 accountFlow = AccountFlow.TopUp,
                 source = "portfolio",
                 createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX, ExchangeProviderType.DEX),
+                expectedProviderIds = ALL_PROVIDER_IDS,
             ),
             ProviderFilter(
                 accountFlow = AccountFlow.MoneyTopUp,
                 source = "portfolio",
                 createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX, ExchangeProviderType.DEX),
+                expectedProviderIds = ALL_PROVIDER_IDS,
             ),
             ProviderFilter(
                 accountFlow = USD_MONEY_WITHDRAW,
-                source = "money account",
-                createSourceAccount = { userWalletId -> Account.Money(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX),
+                source = "USD account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.USD) },
+                expectedProviderIds = listOf(CEX_ID),
             ),
             ProviderFilter(
                 accountFlow = USD_MONEY_WITHDRAW,
-                source = "money account the pair does not match",
-                createSourceAccount = { userWalletId -> Account.Money(userWalletId) },
-                expectedTypes = listOf(ExchangeProviderType.CEX),
+                source = "USD account the pair does not match",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.USD) },
+                expectedProviderIds = listOf(CEX_ID),
                 isPairSourceMatched = false,
+            ),
+            ProviderFilter(
+                accountFlow = EUR_MONEY_WITHDRAW,
+                source = "EUR account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
+                expectedProviderIds = RELAYED_PROVIDER_IDS,
+            ),
+            ProviderFilter(
+                accountFlow = EUR_MONEY_WITHDRAW,
+                source = "EUR account the pair does not match",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
+                expectedProviderIds = RELAYED_PROVIDER_IDS,
+                isPairSourceMatched = false,
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "USD account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.USD) },
+                expectedProviderIds = listOf(CEX_ID),
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "EUR account",
+                createSourceAccount = { userWalletId -> Account.Money(userWalletId, MoneyAccountCurrency.EUR) },
+                expectedProviderIds = RELAYED_PROVIDER_IDS,
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "Payment account",
+                createSourceAccount = { userWalletId -> Account.Payment(userWalletId) },
+                expectedProviderIds = listOf(CEX_ID),
+            ),
+            ProviderFilter(
+                accountFlow = null,
+                source = "portfolio",
+                createSourceAccount = { userWalletId -> Account.Personal.createMainAccount(userWalletId) },
+                expectedProviderIds = ALL_PROVIDER_IDS,
             ),
         )
 

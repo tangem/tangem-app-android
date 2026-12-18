@@ -1,6 +1,8 @@
 package com.tangem.feature.swap.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
@@ -96,6 +98,7 @@ internal class SwapModelGetApprovalParamsTest : SwapModelTestBase() {
         assertThat(params.isResetApproval).isFalse()
         // Cold wallet -> not hold-to-confirm
         assertThat(params.isHoldToConfirm).isFalse()
+        assertThat(params.isFeePaidOnlyInToken).isFalse()
         assertThat(params.callback).isSameInstanceAs(model.approvalFullCallback)
     }
 
@@ -118,6 +121,28 @@ internal class SwapModelGetApprovalParamsTest : SwapModelTestBase() {
 
         assertThat(params).isNotNull()
         assertThat(params!!.isHoldToConfirm).isTrue()
+    }
+
+    @Test
+    fun `GIVEN money account WHEN getApprovalParams THEN fee is paid only in token`() {
+        // Arrange
+        val model = createModel()
+        model.uiState = model.uiState.copy(
+            permissionUM = SwapPermissionUM.PermissionRequired(isResetApproval = false, spenderAddress = "0xSpender"),
+        )
+        model.dataState = model.dataState.copy(
+            fromSwapCurrencyStatus = swapCurrencyStatus(
+                account = Account.Money(userWalletId, MoneyAccountCurrency.EUR),
+            ),
+            feePaidCryptoCurrency = mockk(relaxed = true),
+            amount = "1",
+        )
+
+        // Act
+        val params = model.getApprovalParams()
+
+        // Assert
+        assertThat(params?.isFeePaidOnlyInToken).isTrue()
     }
 
     @Test

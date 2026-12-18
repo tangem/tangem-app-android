@@ -15,6 +15,7 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.express.models.ExpressError
+import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.swap.models.PriceImpactWarning
@@ -460,12 +461,13 @@ internal class SwapNotificationsFactory(
     ) {
         // A restricted DEX quote has no exchange-data to estimate the fee from, and the swap can't run anyway.
         if (quoteModel.isRestricted) return
-        if (
-            feeError == null || feeCryptoCurrencyStatus == null ||
-            quoteModel.permissionState !is PermissionDataState.Empty
-        ) {
-            return
+        val isFeeErrorShown = when (quoteModel.permissionState) {
+            is PermissionDataState.Empty -> true
+            is PermissionDataState.PermissionSettings ->
+                quoteModel.fromTokenInfo.swapCurrencyStatus.account is Account.Money
+            else -> false
         }
+        if (feeError == null || feeCryptoCurrencyStatus == null || !isFeeErrorShown) return
 
         when (feeError) {
             is GetFeeError.GaslessError.TronAllowanceTooHigh -> add(

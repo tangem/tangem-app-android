@@ -77,6 +77,7 @@ import com.tangem.domain.markets.RawMarketToken
 import com.tangem.domain.markets.TokenMarketInfo
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountCurrency
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.models.account.derivationIndex
@@ -117,6 +118,7 @@ import com.tangem.domain.stories.ShouldShowStoriesInteractor
 import com.tangem.domain.stories.models.StoryContentIds
 import com.tangem.domain.swap.SwapProviderHidingPolicy
 import com.tangem.domain.swap.SwapProviderCollectiblesPolicy
+import com.tangem.domain.swap.SwapProviderGaslessPolicy
 import com.tangem.domain.swap.models.PredefinedPercentAmount
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.swap.usecase.CalculateAmountUseCase
@@ -3772,13 +3774,22 @@ internal class SwapModel @Inject constructor(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
             toSwapCurrencyStatus = toSwapCurrencyStatus,
         )
-        val isCexOnly = isTangemPayWithdrawal(pairFromSwapCurrencyStatus) ||
-            isMoneyWithdrawFlow ||
-            pairFromSwapCurrencyStatus?.account is Account.Money
+        val moneyAccountCurrency = (accountFlow as? AccountFlow.MoneyWithdraw)?.currency
+            ?: (pairFromSwapCurrencyStatus?.account as? Account.Money)?.currency
+        val isCexOnly = isTangemPayWithdrawal(pairFromSwapCurrencyStatus) || when (moneyAccountCurrency) {
+            MoneyAccountCurrency.USD -> true
+            MoneyAccountCurrency.EUR, null -> false
+        }
+        val isGaslessOnly = when (moneyAccountCurrency) {
+            MoneyAccountCurrency.EUR -> true
+            MoneyAccountCurrency.USD, null -> false
+        }
         pair.copy(
-            providers = pair.providers.filterIf(isCexOnly) { provider ->
-                provider.type == ExchangeProviderType.CEX
-            },
+            providers = pair.providers
+                .filterIf(isCexOnly) { provider -> provider.type == ExchangeProviderType.CEX }
+                .filterIf(isGaslessOnly) { provider ->
+                    SwapProviderGaslessPolicy.isRelayedSwapSupported(provider.providerId)
+                },
         )
     }
 
@@ -4555,6 +4566,7 @@ internal class SwapModel @Inject constructor(
             isResetApproval = permissionState.isResetApproval,
             isHoldToConfirm = isHoldToConfirm,
             isTronGaslessSupported = isTron(fromSwapCurrencyStatus.currency.network.rawId),
+            isFeePaidOnlyInToken = fromSwapCurrencyStatus.account is Account.Money,
             callback = approvalFullCallback,
         )
     }
