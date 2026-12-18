@@ -28,9 +28,11 @@ data class EarnLimits(
  */
 data class EarnPeriod(val id: String, val label: TextReference)
 
+/** @property emptyStartPoints how many leading [points] are 0% placeholders for days before the product's history */
 data class EarnApyHistory(
     val points: List<EarnApyPoint>,
     val average: BigDecimal?,
+    val emptyStartPoints: Int = 0,
 )
 
 data class EarnApyPoint(val at: Instant, val rate: EarnProductRate)

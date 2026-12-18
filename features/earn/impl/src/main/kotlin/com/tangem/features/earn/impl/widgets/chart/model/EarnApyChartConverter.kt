@@ -69,6 +69,7 @@ internal class EarnApyChartConverter @Inject constructor() {
                 average(fraction = fraction, type = current?.type ?: params.rateType, locale = locale)
             },
             xLabels = EarnApyChartAxis.monthLabels(columnStarts = dates, locale = locale).toImmutableList(),
+            emptyStartBars = history.emptyStartPoints,
         )
     }
 

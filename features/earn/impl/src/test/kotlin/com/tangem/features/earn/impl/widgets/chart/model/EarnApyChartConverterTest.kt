@@ -342,6 +342,15 @@ internal class EarnApyChartConverterTest {
     }
 
     @Test
+    fun `GIVEN history with empty start points WHEN convert THEN as many empty start bars`() {
+        // Act
+        val actual = convert(history.copy(emptyStartPoints = 2))
+
+        // Assert
+        assertThat(actual.emptyStartBars).isEqualTo(2)
+    }
+
+    @Test
     fun `GIVEN a point just before midnight UTC WHEN convert in UTC plus 3 THEN the tooltip date is the next day`() {
         // Arrange
         val late = EarnApyHistory(points = listOf(point("2026-11-05T23:30:00Z", "0.03")), average = null)
