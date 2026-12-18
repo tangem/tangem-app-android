@@ -39,7 +39,9 @@ internal class DefaultSingleNetworkStatusProducer @AssistedInject constructor(
             params = MultiNetworkStatusProducer.Params(params.userWalletId),
         )
             .mapNotNull { statuses ->
-                statuses.firstOrNull { it.network == params.network }
+                // Matched by id: the other fields depend on the wallet state the network was built from, and a cold
+                // wallet's currencies may have been built while it was locked (canHandleTokens differs)
+                statuses.firstOrNull { it.network.id == params.network.id }?.copy(network = params.network)
             }
             .flowOn(dispatchers.default)
     }

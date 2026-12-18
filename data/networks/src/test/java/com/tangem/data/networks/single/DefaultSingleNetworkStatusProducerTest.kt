@@ -180,6 +180,22 @@ internal class DefaultSingleNetworkStatusProducerTest {
         Truth.assertThat(values.size).isEqualTo(0)
     }
 
+    @Test
+    fun `GIVEN status network differs from params only in wallet-dependent fields WHEN produce THEN emits status with params network`() =
+        runTest {
+            // Arrange
+            val statusNetwork = params.network.copy(canHandleTokens = !params.network.canHandleTokens)
+            val status = MockNetworkStatusFactory.createMissedDerivation(statusNetwork)
+            val multiParams = MultiNetworkStatusProducer.Params(userWalletId = params.userWalletId)
+            every { multiNetworkStatusSupplier(multiParams) } returns flowOf(setOf(status))
+
+            // Act
+            val values = getEmittedValues(flow = createProducer().produce())
+
+            // Assert
+            Truth.assertThat(values).containsExactly(status.copy(network = params.network))
+        }
+
     private companion object {
 
         val mocks = MockCryptoCurrencyFactory()
