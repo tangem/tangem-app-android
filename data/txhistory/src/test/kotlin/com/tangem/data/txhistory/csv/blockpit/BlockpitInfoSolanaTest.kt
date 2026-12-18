@@ -131,6 +131,36 @@ internal class BlockpitInfoSolanaTest {
     }
 
     @Test
+    fun `GIVEN an NFT bought for SOL WHEN of THEN only the SOL is a movement`() {
+        // Act
+        val actual = info(onePieceBought(mint = BSOL_MINT))
+
+        // Assert
+        assertThat(actual.movements.map { it.asset to it.isOutgoing }).containsExactly(solana.symbol to true)
+    }
+
+    @Test
+    fun `GIVEN one piece of a token without decimals that the app knows WHEN of THEN it is a movement too`() {
+        // Act
+        val actual = info(onePieceBought(mint = USDC_MINT))
+
+        // Assert
+        assertThat(actual.movements.map { it.asset to it.isOutgoing })
+            .containsExactly(solana.symbol to true, "USDC" to false)
+            .inOrder()
+    }
+
+    private fun onePieceBought(mint: String) = transaction(
+        accounts = listOf(
+            account(0, WALLET, pre = "1", post = "0.399995", isSigner = true),
+            account(1, WALLET_BSOL, pre = RENT, post = RENT),
+        ),
+        instructions = emptyList(),
+        pre = listOf(tokenBalance(1, mint, WALLET, "0", decimals = 0)),
+        post = listOf(tokenBalance(1, mint, WALLET, "1", decimals = 0)),
+    )
+
+    @Test
     fun `GIVEN a failed transaction WHEN of THEN it moved nothing`() {
         // Arrange
         val tx = SolanaModelFixtures.solSent().copy(error = """{"InstructionError":[0,"Custom"]}""")

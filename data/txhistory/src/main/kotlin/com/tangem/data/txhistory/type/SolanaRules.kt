@@ -17,6 +17,7 @@ import java.math.BigDecimal
  * - Staking: a stake instruction the wallet sent itself names the type, `deactivate` before `delegate` before
  *   `withdraw`, as the history always did. A stake instruction that a swap's route called in turn is no staking.
  * - A transaction the wallet did not sign is something it received: a transfer, whatever the sender's programs were.
+ * - An NFT is no asset: what came or went with it names the type, see [SolanaWalletFlow.assetChanges].
  * - A call to a DEX or an aggregator that is known by its address is a swap. A call to any other program is taken for a
  *   swap only when it left the wallet one asset less and another one more, and is marked as a guess.
  * - What is left is a transfer when it moved something with a plain transfer instruction, and a contract call
@@ -35,10 +36,7 @@ internal class SolanaRules(
     private val coin = context.coin
 
     /** One asset the wallet gained or lost: `null` mint is SOL */
-    private class Change(val mint: String?, val decimals: Int, val amount: BigDecimal, val counterparty: String?) {
-
-        val isNft: Boolean get() = mint != null && decimals == 0 && amount.abs().compareTo(BigDecimal.ONE) == 0
-    }
+    private class Change(val mint: String?, val decimals: Int, val amount: BigDecimal, val counterparty: String?)
 
     fun detect(transaction: SolanaTransaction): TxTypeResult {
         val flow = SolanaWalletFlow.of(transaction, context.address)
@@ -135,15 +133,13 @@ internal class SolanaRules(
 
     /**
      * A call to a program nobody told us about is taken for a swap only when the wallet gave exactly one asset and
-     * received exactly one other, neither of them an NFT: a mint or a claim moves the same assets. A failed call moves
-     * nothing, so it is never taken for one.
+     * received exactly one other. A failed call moves nothing, so it is never taken for one.
      */
     private fun swapByChanges(flow: SolanaWalletFlow): TxType.Swap? {
         val changes = changesOf(flow)
         val isSwapShape = !flow.isFailed &&
             changes.count { it.amount.signum() < 0 } == 1 &&
-            changes.count { it.amount.signum() > 0 } == 1 &&
-            changes.none(Change::isNft)
+            changes.count { it.amount.signum() > 0 } == 1
         if (!isSwapShape) return null
 
         val programId = flow.otherTopLevelProgramIds.first()
@@ -166,7 +162,7 @@ internal class SolanaRules(
                 ),
             )
         }
-        flow.tokenChanges.forEach {
+        flow.assetChanges(currencies::symbolOf).forEach {
             add(Change(mint = it.mint, decimals = it.decimals, amount = it.amount, counterparty = it.counterparty))
         }
     }

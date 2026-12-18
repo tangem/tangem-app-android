@@ -42,9 +42,14 @@ internal class Leg(
 
     val assetKey: String = tokenContract?.toComparableContract().orEmpty()
 
+    val isToSelf: Boolean = from.equals(to, ignoreCase = true)
+
     /** The other side of the leg: where it went when the account gave it, where it came from otherwise */
     val counterparty: String? = if (isOutgoing) to else from
 }
+
+/** A leg to the account itself moves nothing: it is left out, unless there is nothing else to say what was done */
+internal fun List<Leg>.withoutMovesToSelf(): List<Leg> = filterNot(Leg::isToSelf).ifEmpty { this }
 
 /** A leg to an address that collects the fee of the transaction is the fee, not a part of what it did */
 internal fun Leg.isFeeTo(feeCollectors: Set<String>): Boolean = isOutgoing && to?.lowercase() in feeCollectors

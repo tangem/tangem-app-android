@@ -85,8 +85,8 @@ internal class XrpAddressLoader @AssistedInject constructor(
     }
 
     /**
-     * Appends the stored history of the address to [file] in the Blockpit manual import format: one transaction is one
-     * row. The stored pages are read from the newest transaction down to the start of the period.
+     * Appends the stored history of the address to [file] in the Blockpit manual import format: a row for a
+     * transaction, or for each asset it moved. The stored pages are read from the newest transaction down to the start of the period.
      */
     override suspend fun writeBlockpitCsv(file: File, walletName: String) {
         val query = XrpHistoryQuery(coin = dumped.coin, address = address)

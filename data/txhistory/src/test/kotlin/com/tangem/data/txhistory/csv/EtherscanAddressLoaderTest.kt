@@ -337,6 +337,7 @@ internal class EtherscanAddressLoaderTest {
                     address = ADDRESS,
                     detectType = any(),
                     symbolOf = any(),
+                    isWalletToken = any(),
                     readPage = capture(readPage),
                 )
             } returns Unit
@@ -367,7 +368,7 @@ internal class EtherscanAddressLoaderTest {
         // Arrange
         val file = File("report.csv")
         coEvery {
-            blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any(), any())
+            blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any(), any(), any())
         } returns Unit
 
         // Act
@@ -375,7 +376,7 @@ internal class EtherscanAddressLoaderTest {
 
         // Assert
         coVerify(exactly = 1) {
-            blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any(), any())
+            blockpitCsvWriter.append(file, coin, null, INTEGRATION_NAME, ADDRESS, any(), any(), any(), any())
         }
     }
 
@@ -384,7 +385,7 @@ internal class EtherscanAddressLoaderTest {
         // Arrange
         val symbolOf = slot<(String) -> String?>()
         coEvery {
-            blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), capture(symbolOf), any())
+            blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), capture(symbolOf), any(), any())
         } returns Unit
         every { txTypeDetector.symbolOf(USDC) } returns "USDC"
 
@@ -400,13 +401,43 @@ internal class EtherscanAddressLoaderTest {
     fun `GIVEN tokens of the user WHEN writeBlockpitCsv THEN they vouch for the token of a gasless fee`() = runTest {
         // Arrange
         val usdc = DumpFixtures.token(network = network, contractAddress = USDC, symbol = "USDC", decimals = 6)
-        coEvery { blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), any(), any()) } returns Unit
+        coEvery {
+            blockpitCsvWriter.append(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns Unit
 
         // Act
         createLoader(from = null, tokens = listOf(usdc)).writeBlockpitCsv(File("report.csv"), WALLET_NAME)
 
         // Assert
         coVerify(exactly = 1) { txTypeDetector.gaslessFees(userTokens = listOf(usdc)) }
+    }
+
+    @Test
+    fun `GIVEN tokens added and tokens sent WHEN writeBlockpitCsv THEN both are the wallet's for the writer`() = runTest {
+        // Arrange
+        val isWalletToken = slot<(String) -> Boolean>()
+        val usdc = DumpFixtures.token(network = network, contractAddress = USDC, symbol = "USDC", decimals = 6)
+        coEvery {
+            blockpitCsvWriter.append(
+                file = any(),
+                coin = any(),
+                fromSeconds = any(),
+                integrationName = any(),
+                address = any(),
+                detectType = any(),
+                symbolOf = any(),
+                isWalletToken = capture(isWalletToken),
+                readPage = any(),
+            )
+        } returns Unit
+
+        // Act
+        createLoader(from = null, tokens = listOf(usdc)).writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+        val actual = (SENT_CONTRACTS + USDC.uppercase().replaceFirst("0X", "0x") + SPAM)
+            .filter(isWalletToken.captured)
+
+        // Assert
+        assertThat(actual).containsExactlyElementsIn(SENT_CONTRACTS + USDC.uppercase().replaceFirst("0X", "0x"))
     }
 
     private fun createLoader(
@@ -442,6 +473,7 @@ internal class EtherscanAddressLoaderTest {
     data class PeriodModel(val from: Instant?, val pageTimestampsSeconds: List<Long>, val isNextPageAsked: Boolean)
 
     private companion object {
+        const val SPAM = "0x5555555555555555555555555555555555555555"
         const val MAX_RETRIES = 3
         const val ADDRESS = "0x4cd2b9a4197dd56e8bde666691a18b2bfa9d3c74"
         const val USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"

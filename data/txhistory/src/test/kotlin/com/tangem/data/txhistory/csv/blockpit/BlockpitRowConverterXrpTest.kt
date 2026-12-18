@@ -17,9 +17,13 @@ import com.tangem.data.txhistory.xrp.XrpModelFixtures.xrpAmount
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.models.XrpLedgerNode.Kind
 import com.tangem.domain.txhistory.models.XrpTransaction
+import com.tangem.domain.txhistory.models.type.TxAmount
+import com.tangem.domain.txhistory.models.type.TxFeeType
+import com.tangem.domain.txhistory.models.type.TxType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 
 /** The rows the QA list of the XRP test wallet gives: transaction, rules, Blockpit info and source together */
 internal class BlockpitRowConverterXrpTest {
@@ -180,6 +184,32 @@ internal class BlockpitRowConverterXrpTest {
         assertThat(row.incomingAmount).isEqualTo("1.2")
         assertThat(row.feeAmount).isEqualTo("0.00001")
         assertThat(row.comment.lines().first()).isEqualTo("1. Type: Swap (out 1 XRP, in 1.2 USD)")
+    }
+
+    @Test
+    fun `GIVEN two currencies of one issuer whose codes differ by case WHEN convert THEN they are two assets`() {
+        // Arrange
+        val tx = transaction(
+            type = "OfferCreate",
+            account = WALLET,
+            destination = null,
+            nodes = listOf(
+                accountModified(WALLET, "100", "99.99999"),
+                line("USD", before = "10", after = "0"),
+                line("usd", before = "0", after = "10"),
+            ),
+        )
+        val info = BlockpitInfo.of(tx, WALLET, coin)
+        val type = TxType.ContractCall(methodId = null, methodName = null)
+        val feeType = TxFeeType.Network(TxAmount(currency = coin, value = BigDecimal("0.00001")))
+
+        // Act
+        val row = converter.convert(info, type, feeType, BlockpitSource.xrp(tx, WALLET)).single()
+
+        // Assert
+        assertThat(listOf(row.label, row.outgoingAmount, row.outgoingAsset, row.incomingAmount, row.incomingAsset))
+            .containsExactly("Trade", "10", "USD", "10", "usd")
+            .inOrder()
     }
 
     private fun row(tx: XrpTransaction): BlockpitRow {

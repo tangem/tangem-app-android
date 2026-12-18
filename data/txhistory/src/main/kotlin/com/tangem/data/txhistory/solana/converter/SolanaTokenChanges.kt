@@ -15,6 +15,20 @@ internal fun List<SolanaTokenBalanceEntity>.tokenChangesOf(owner: String): Map<S
         .mapValues { (_, balances) -> balances.sumOf { it.signedAmount() } }
         .filterValues { it.signum() != 0 }
 
+/**
+ * The mints [owner] had less of after the transaction. An NFT is left out, the report has no place for it. The node
+ * does not tell one from a token, so one piece of a token that has no decimals is taken for it.
+ */
+internal fun List<SolanaTokenBalanceEntity>.sentMintsOf(owner: String): Set<String> {
+    val mintsWithoutDecimals = filter { it.decimals == 0 }.mapTo(hashSetOf(), SolanaTokenBalanceEntity::mint)
+
+    return tokenChangesOf(owner)
+        .filter { (mint, change) -> change.signum() < 0 && (mint !in mintsWithoutDecimals || change != ONE_PIECE_SENT) }
+        .keys
+}
+
+private val ONE_PIECE_SENT: BigInteger = BigInteger.ONE.negate()
+
 private fun SolanaTokenBalanceEntity.signedAmount(): BigInteger {
     val units = amount?.toBigIntegerOrNull() ?: BigInteger.ZERO
 

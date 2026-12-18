@@ -119,12 +119,7 @@ internal open class ContractCallRules(
             callTo = callTo,
             tokens = tokens,
             plainTransfer = plainTransfer,
-        ) ?: swapByLegs(
-            legs = own,
-            method = method,
-            feeCollectors = feeCollectors,
-            isNameOptional = isSwapReadWithoutName,
-        )
+        ) ?: swapByLegs(own, method, feeCollectors).takeIf { method.canBeSwap(isNameOptional = isSwapReadWithoutName) }
             ?: TxType.ContractCall(methodId = method.selector, methodName = method.name, transfer = movedBy(own))
         val module = callTo.takeIf { method.known == KnownMethod.YIELD_SEND }
         val isAccountActing = own.any { it.isOutgoing }
@@ -154,7 +149,7 @@ internal open class ContractCallRules(
                 )
             KnownMethod.APPROVE -> decodeApprove(callData, callTo, tokens)
             KnownMethod.SWAP -> swapOf(legs)
-            KnownMethod.STAKE -> TxType.Staking.Stake(movedAmount(legs, isOutgoing = true), callTo)
+            KnownMethod.STAKE -> stakeOf(legs, callTo, feeCollectors)
             KnownMethod.UNSTAKE -> TxType.Staking.Unstake(amount = null, validatorAddress = callTo)
             KnownMethod.WITHDRAW_STAKE -> TxType.Staking.Withdraw(movedAmount(legs, isOutgoing = false), callTo)
             KnownMethod.ENTER_EXIT_QUEUE,
@@ -165,7 +160,7 @@ internal open class ContractCallRules(
             KnownMethod.RESTAKE -> TxType.Staking.Restake(amount = null, validatorAddress = callTo)
             KnownMethod.CLAIM_MERKL_REWARDS -> TxType.IncentiveClaim(movedAmount(legs, isOutgoing = false))
             KnownMethod.GASLESS -> gaslessOf(
-                callData = method.callData,
+                method = method,
                 legs = legs,
                 withdrawn = withdrawn,
                 tokens = tokens,
@@ -337,13 +332,16 @@ internal open class ContractCallRules(
     /**
      * What a gasless transaction did is what the calls it runs did, and they are in its call data: each one is named
      * the way the same call made directly would be. Without call data (an explorer that lists only the transfers of a
-     * transaction the relayer sent) or with call data of another version of the service, only the legs are left.
+     * transaction the relayer sent) or with call data of another version of the service, only the legs are left. The
+     * name of the transaction says nothing of the calls it runs, so a swap is told by the legs alone then.
      */
-    private fun gaslessOf(callData: String?, legs: List<Leg>, withdrawn: List<Leg>, tokens: List<SdkToken>): TxType? =
-        callData?.let(GaslessExecuteCall::decode)?.let {
-            gaslessCallsTypeOf(calls = it.calls, legs = legs, withdrawn = withdrawn, tokens = tokens)
-        }
+    private fun gaslessOf(method: Method, legs: List<Leg>, withdrawn: List<Leg>, tokens: List<SdkToken>): TxType? {
+        val calls = method.callData?.let(GaslessExecuteCall::decode)?.calls
+            ?: return gaslessByLegs(legs, withdrawn) ?: swapByLegs(legs, method, feeCollectors)
+
+        return gaslessCallsTypeOf(calls = calls, legs = legs, withdrawn = withdrawn, tokens = tokens)
             ?: gaslessByLegs(legs, withdrawn)
+    }
 
     /**
      * The steps that only make ready for the call (an approval, the setup of a token in the yield module) are not
@@ -384,6 +382,7 @@ internal open class ContractCallRules(
             tokens = tokens,
             plainTransfer = null,
         )
+            ?: swapByLegs(legs, method, feeCollectors)
             ?: TxType.ContractCall(methodId = selector, methodName = null, transfer = legs.toTransferOrNull())
     }
 
@@ -544,20 +543,11 @@ private fun transferOf(legs: List<Leg>, plainTransfer: Leg?): TxType.Transfer? =
  *
  * The call is taken for a swap when the legs agree: the account gave exactly one asset and received exactly one
  * other, and what it received was not minted to it. What a router gives back of the asset that was paid is change,
- * not a side of the swap, so the legs of one asset are netted. A method that has a name must say swap (`swap` in it,
- * or the router's `execute`); a method without one is read by the legs alone only when [isNameOptional], that is
- * when the provider names no method at all. The result is marked in [TxType.Swap.heuristic]; anything that does not
- * fit stays a contract call.
+ * not a side of the swap, so the legs of one asset are netted: a router and the collector of its fee can take the paid
+ * asset in two legs. A leg that pays the fee of a gasless transaction is no side either, whatever token it is in. The
+ * result is marked in [TxType.Swap.heuristic]; anything that does not fit stays a contract call.
  */
-private fun swapByLegs(
-    legs: List<Leg>,
-    method: Method,
-    feeCollectors: Set<String>,
-    isNameOptional: Boolean,
-): TxType.Swap? {
-    val name = method.name
-    if (!(name?.looksLikeSwap() ?: isNameOptional)) return null
-
+private fun swapByLegs(legs: List<Leg>, method: Method, feeCollectors: Set<String>): TxType.Swap? {
     val sides = legs
         .filterNot { it.isFeeTo(feeCollectors) || !it.isOutgoing && it.isMint() }
         .groupBy(Leg::assetKey).values
@@ -574,12 +564,29 @@ private fun swapByLegs(
     return TxType.Swap(
         from = given,
         to = received,
-        heuristic = TxType.Swap.Heuristic(methodId = method.selector, methodName = name ?: UNNAMED_METHOD),
+        heuristic = TxType.Swap.Heuristic(methodId = method.selector, methodName = method.name ?: UNNAMED_METHOD),
     )
 }
 
+/**
+ * A call that has a name must say swap: `swap` in it, or the router's `execute`. A call without one is read by its legs
+ * only when [isNameOptional], that is when the provider names no method at all.
+ */
+private fun Method.canBeSwap(isNameOptional: Boolean): Boolean = name?.looksLikeSwap() ?: isNameOptional
+
 private fun String.looksLikeSwap(): Boolean =
     contains(SWAP_NAME_PART, ignoreCase = true) || equals(ROUTER_EXECUTE_NAME, ignoreCase = true)
+
+/**
+ * What the account gave is the stake. What it got back of the same asset is the rewards of the stake it already had
+ * with the [validator]; what was minted to it is the receipt of the stake and no reward.
+ */
+private fun stakeOf(legs: List<Leg>, validator: String?, feeCollectors: Set<String>): TxType.Staking.Stake {
+    val staked = legs.filter { it.isOutgoing && !it.isFeeTo(feeCollectors) }.singleAsset()
+    val rewards = legs.filter { !it.isOutgoing && !it.isMint() && it.assetKey == staked?.assetKey() }
+
+    return TxType.Staking.Stake(amount = staked, validatorAddress = validator, reward = rewards.singleAsset())
+}
 
 private fun TxType.isPreparation(): Boolean =
     this is TxType.Approve || this is TxType.Yield.InitToken || this is TxType.Yield.ReactivateToken

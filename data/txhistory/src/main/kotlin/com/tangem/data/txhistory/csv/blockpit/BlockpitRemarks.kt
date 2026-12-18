@@ -83,8 +83,8 @@ internal class BlockpitRemarks {
 
     /**
      * Two legs are what a transfer with its gasless fee, or a swap, looks like; a transaction with more of them is one
-     * somebody has to read, so every leg is listed with who it went to or came from. The legs that could not be put in
-     * the columns are marked as not understood.
+     * somebody has to read, so every leg is listed with who it went to or came from. So are the legs the columns do not
+     * show one by one: those of one asset that were added up, and those of several assets, which have a row each.
      */
     private fun MutableList<BlockpitRemark>.legs(f: BlockpitFacts) {
         val listed = describeLegs(f)
@@ -94,8 +94,9 @@ internal class BlockpitRemarks {
         val legsCount = f.recordLegs.size
 
         when {
-            f.isUnsorted -> add(Unclear, BlockpitRemarkTexts.LEGS_UNSORTED, outgoingCount, incomingCount, listed)
-            legsCount > MAX_PLAIN_LEGS -> add(Understood, BlockpitRemarkTexts.LEGS_OVERVIEW, legsCount, listed)
+            f.hasRowPerAsset -> add(Understood, BlockpitRemarkTexts.LEGS_SPLIT, outgoingCount, incomingCount, listed)
+            legsCount > MAX_PLAIN_LEGS || f.isNetted ->
+                add(Understood, BlockpitRemarkTexts.LEGS_OVERVIEW, legsCount, listed)
         }
     }
 

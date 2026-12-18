@@ -8,11 +8,12 @@ import com.tangem.domain.txhistory.models.type.TxType
 import java.util.Locale
 
 /**
- * One transaction is one row, except a transaction that has nothing to label: it moved no asset into the columns and
- * cost the address nothing, like a zero transfer in a transaction someone else signed, a zero-value call received, or
- * an outgoing token event nobody did for the address. The asset columns are filled from what the type of the
- * transaction names, and from the legs when it names nothing and they fit, see [BlockpitFacts]; the fee columns from
- * the fee type. The label follows the columns, see [BlockpitLabel], so what the transaction is goes to the comment, led
+ * One transaction is one row, with two exceptions. One that moved several assets one way has a row for each asset, all
+ * with the hash of the transaction, and the fee on the first one. One that has nothing to label has none: it moved no
+ * asset into the columns and cost the address nothing, like a zero transfer in a transaction someone else signed, a
+ * zero-value call received, or an outgoing token event nobody did for the address. The asset columns are filled from
+ * what the type of the transaction names, and from the legs when it names nothing, see [BlockpitFacts]; the fee columns
+ * from the fee type. The label follows the columns, see [BlockpitLabel], so what the transaction is goes to the comment, led
  * by its type, the way its fee was paid and whether a withdrawal from yield came with it.
  *
  * The comment is read from the top: the type, the fee, the yield withdrawal, the provider, how the provider's answer is
@@ -22,6 +23,7 @@ import java.util.Locale
  * @param integrationName what the Integration Name column says for every row, see [BlockpitIntegrationName]
  * @param address the address of the account the rows are written for, the last column
  * @param isCommentEnabled whether the Comment column is filled
+ * @param isWalletToken whether a contract is of a token of the wallet, see [BlockpitFacts]
  */
 internal class BlockpitRowConverter(
     private val coin: CryptoCurrency.Coin,
@@ -29,6 +31,7 @@ internal class BlockpitRowConverter(
     private val address: String,
     private val remarks: BlockpitRemarks = BlockpitRemarks(),
     private val isCommentEnabled: Boolean = isCommentEnabledFor(BuildConfig.BUILD_TYPE),
+    private val isWalletToken: (contract: String) -> Boolean = { true },
 ) {
 
     fun convert(
@@ -45,27 +48,45 @@ internal class BlockpitRowConverter(
     )
 
     fun convert(info: BlockpitInfo, type: TxType, feeType: TxFeeType, source: BlockpitSource): List<BlockpitRow> {
-        val facts = BlockpitFacts(info = info, type = type, feeType = feeType)
+        val facts = BlockpitFacts(
+            info = info,
+            type = type,
+            feeType = feeType,
+            isWalletToken = isWalletToken,
+        )
 
-        return listOfNotNull(mainRow(facts, info, source), yieldWithdrawalRow(facts, info, source))
+        return mainRows(facts, info, source) + listOfNotNull(yieldWithdrawalRow(facts, info, source))
     }
 
-    private fun mainRow(facts: BlockpitFacts, info: BlockpitInfo, source: BlockpitSource): BlockpitRow? {
-        val label = facts.label ?: return null
-        val outgoing = facts.outgoingColumn
-        val incoming = facts.incomingColumn
+    private fun mainRows(facts: BlockpitFacts, info: BlockpitInfo, source: BlockpitSource): List<BlockpitRow> {
+        val comment = if (isCommentEnabled) buildComment(facts, source) else ""
+
+        return facts.rows.mapIndexed { index, columns ->
+            mainRow(columns = columns, facts = facts.takeIf { index == 0 }, info = info, comment = comment)
+        }
+    }
+
+    /** @param facts what the fee columns are read from, `null` for a row that does not have the fee */
+    private fun mainRow(
+        columns: BlockpitColumns,
+        facts: BlockpitFacts?,
+        info: BlockpitInfo,
+        comment: String,
+    ): BlockpitRow {
+        val outgoing = columns.outgoing
+        val incoming = columns.incoming
 
         return BlockpitRow(
             date = BlockpitCsv.formatDate(info.timestampMillis),
             integrationName = integrationName,
-            label = label.title,
+            label = columns.label.title,
             outgoingAsset = outgoing?.asset.orEmpty(),
             outgoingAmount = outgoing?.amount?.let(BlockpitCsv::formatAmount).orEmpty(),
             incomingAsset = incoming?.asset.orEmpty(),
             incomingAmount = incoming?.amount?.let(BlockpitCsv::formatAmount).orEmpty(),
-            feeAsset = facts.feeAsset.orEmpty(),
-            feeAmount = facts.feeAmount?.let(BlockpitCsv::formatAmount).orEmpty(),
-            comment = if (isCommentEnabled) buildComment(facts, source) else "",
+            feeAsset = facts?.feeAsset.orEmpty(),
+            feeAmount = facts?.feeAmount?.let(BlockpitCsv::formatAmount).orEmpty(),
+            comment = comment,
             trxId = info.hash,
             address = address,
         )

@@ -109,8 +109,8 @@ internal fun currencyResolver(
     isCaseSensitive = isCaseSensitive,
 )
 
-internal fun stakeType(amount: TxAmount? = null, validatorAddress: String? = null) =
-    TxType.Staking.Stake(amount = amount, validatorAddress = validatorAddress)
+internal fun stakeType(amount: TxAmount? = null, validatorAddress: String? = null, reward: TxAmount? = null) =
+    TxType.Staking.Stake(amount = amount, validatorAddress = validatorAddress, reward = reward)
 
 internal fun unstakeType(amount: TxAmount? = null, validatorAddress: String? = null) =
     TxType.Staking.Unstake(amount = amount, validatorAddress = validatorAddress)

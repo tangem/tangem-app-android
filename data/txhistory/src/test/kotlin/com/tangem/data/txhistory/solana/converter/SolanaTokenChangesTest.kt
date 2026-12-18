@@ -3,6 +3,7 @@ package com.tangem.data.txhistory.solana.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.store.datasource.txhistory.solana.db.entity.SolanaTokenBalanceEntity
 import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigInteger
@@ -20,6 +21,26 @@ internal class SolanaTokenChangesTest {
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
+    }
+
+    @Test
+    fun `GIVEN tokens and an NFT that left the owner WHEN sentMintsOf THEN the NFT is not among them`() {
+        // Arrange
+        val balances = listOf(
+            balance("1000", isPost = false),
+            balance("400", isPost = true),
+            balance("1", isPost = false, mint = NFT_MINT, accountIndex = 2, decimals = 0),
+            balance("0", isPost = true, mint = NFT_MINT, accountIndex = 2, decimals = 0),
+            balance("5", isPost = false, mint = INDIVISIBLE_MINT, accountIndex = 3, decimals = 0),
+            balance("2", isPost = true, mint = INDIVISIBLE_MINT, accountIndex = 3, decimals = 0),
+            balance("7", isPost = true, mint = OTHER_MINT, accountIndex = 4),
+        )
+
+        // Act
+        val actual = balances.sentMintsOf(WALLET)
+
+        // Assert
+        assertThat(actual).containsExactly(MINT, INDIVISIBLE_MINT)
     }
 
     private fun provideTestModels() = listOf(
@@ -78,6 +99,7 @@ internal class SolanaTokenChangesTest {
         mint: String = MINT,
         owner: String? = WALLET,
         accountIndex: Int = 1,
+        decimals: Int = 6,
     ) = SolanaTokenBalanceEntity(
         blockchain = "solana",
         address = WALLET,
@@ -88,7 +110,7 @@ internal class SolanaTokenChangesTest {
         owner = owner,
         programId = null,
         amount = amount,
-        decimals = 6,
+        decimals = decimals,
         uiAmountString = null,
     )
 
@@ -105,5 +127,7 @@ internal class SolanaTokenChangesTest {
         const val WALLET = "86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY"
         const val MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
         const val OTHER_MINT = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn"
+        const val NFT_MINT = "AiAa94yM6QaWVNgwhB1mxLBMn2iZVksbJNNktG96wY67"
+        const val INDIVISIBLE_MINT = "9tUfLhxZL6gJbVxoXUWBLvovSGP321VK1siodM6LWpgn"
     }
 }

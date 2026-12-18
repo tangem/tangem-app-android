@@ -25,9 +25,9 @@ internal class YieldRules(
 
     /**
      * The calls of the account's yield module. What a deposit or a top-up supplied is what the account gave, what a
-     * withdrawal brought is what the module paid out ([withdrawn]); the module is where the call went. A call that
-     * only withdraws moves nothing else to the account, so whatever came in is its payout even from a pool the
-     * [Reference] does not know.
+     * withdrawal brought is what the module paid out ([withdrawn]); the module is where the call went, except for a
+     * top-up, see [supplyOf]. A call that only withdraws moves nothing else to the account, so whatever came in is its
+     * payout even from a pool the [Reference] does not know.
      */
     fun typeOf(
         method: KnownMethod,
@@ -52,6 +52,10 @@ internal class YieldRules(
         else -> moduleSetupOf(method, callData, callTo)
     }
 
+    /**
+     * A top-up is not called on the module: a relayer calls a contract of the service, and that one makes the module
+     * take the funds. So where the call went says nothing of whose module it is, only the account's own one does.
+     */
     private fun supplyOf(method: KnownMethod, callData: String?, callTo: String?, legs: List<Leg>): TxType.Yield? {
         val supplied = legs.filter { it.isOutgoing && !it.isFee() }.firstAssetOrNull()
         val module = callTo ?: reference.yieldModule
@@ -62,7 +66,7 @@ internal class YieldRules(
                 ?.let { TxType.Yield.Deposit(tokenContract = it, amount = supplied, moduleAddress = module) }
             KnownMethod.YIELD_ENTER_NATIVE ->
                 TxType.Yield.Deposit(tokenContract = null, amount = supplied, moduleAddress = module)
-            KnownMethod.YIELD_TOP_UP -> TxType.Yield.TopUp(amount = supplied, moduleAddress = module)
+            KnownMethod.YIELD_TOP_UP -> TxType.Yield.TopUp(amount = supplied, moduleAddress = reference.yieldModule)
             else -> null
         }
     }

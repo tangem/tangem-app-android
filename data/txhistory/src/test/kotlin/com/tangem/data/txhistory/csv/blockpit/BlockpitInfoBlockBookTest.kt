@@ -223,6 +223,26 @@ internal class BlockpitInfoBlockBookTest {
         }
 
         @Test
+        fun `GIVEN a token sent to oneself WHEN of THEN nothing moves`() {
+            // Arrange
+            val transaction = BlockBookModelFixtures.transaction(
+                inputs = listOf(BlockBookModelFixtures.input(ETH_ADDRESS)),
+                outputs = listOf(BlockBookModelFixtures.output(CONTRACT, value = "0")),
+                tokenTransfers = listOf(
+                    BlockBookModelFixtures.tokenTransfer(ETH_ADDRESS, ETH_ADDRESS, amount = "5", address = ETH_ADDRESS),
+                ),
+                call = BlockBookModelFixtures.call(methodId = "0xa9059cbb"),
+            )
+
+            // Act
+            val actual = BlockpitInfo.of(transaction, ETH_ADDRESS, ethereum)
+
+            // Assert
+            assertThat(actual.isSelfTransfer).isTrue()
+            assertThat(actual.movements.mapNotNull(BlockpitMovement::toLeg)).isEmpty()
+        }
+
+        @Test
         fun `GIVEN names of methods WHEN of THEN only the name of a call with a selector is kept`() {
             // Arrange
             val plain = BlockBookModelFixtures.transaction(
@@ -421,6 +441,28 @@ internal class BlockpitInfoBlockBookTest {
             // Assert
             assertThat(actual.isSelfTransfer).isTrue()
             assertThat(actual.movements).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN somebody else's input too and everything given to the address WHEN of THEN no transfer to itself`() {
+            // Arrange
+            val transaction = BlockBookModelFixtures.transaction(
+                fee = "0.00000496",
+                inputs = listOf(
+                    BlockBookModelFixtures.input(BTC_SENDER, value = "0.00004201", n = 0),
+                    BlockBookModelFixtures.input(BTC_ADDRESS, value = "0.00001401", isOwn = true, n = 1),
+                    BlockBookModelFixtures.input(BTC_ADDRESS, value = "0.00002344", isOwn = true, n = 2),
+                ),
+                outputs = listOf(BlockBookModelFixtures.output(BTC_ADDRESS, value = "0.00007450", isOwn = true)),
+            )
+
+            // Act
+            val actual = BlockpitInfo.of(transaction, BTC_ADDRESS, bitcoin)
+
+            // Assert
+            assertThat(actual.isSelfTransfer).isFalse()
+            assertThat(actual.isSignedByUs).isTrue()
+            assertThat(actual.sender).isEqualTo(BTC_SENDER)
         }
 
         @Test

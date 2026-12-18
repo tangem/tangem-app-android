@@ -70,7 +70,7 @@ internal enum class KnownMethod(vararg selectors: String) {
     /** `enterProtocolByOwnerWithNative` of the yield module */
     YIELD_ENTER_NATIVE("0x0921ecd4"),
 
-    /** `supplyTopUp` of the yield module */
+    /** The top-up of a yield module, which a relayer calls on a contract of the service and not on the module */
     YIELD_TOP_UP("0xb9de6a93"),
 
     /** `withdrawAndDeactivate` of the yield module */

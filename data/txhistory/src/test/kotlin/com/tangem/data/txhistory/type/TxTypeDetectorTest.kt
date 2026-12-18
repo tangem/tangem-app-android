@@ -579,6 +579,27 @@ internal class TxTypeDetectorTest {
         }
 
         @Test
+        fun `GIVEN a token sent to the account itself and to another WHEN detect THEN only what went to the other`() =
+            runTest {
+                // Arrange
+                val transaction = transaction(
+                    call = call(methodId = TRANSFER, to = USDC),
+                    tokenTransfers = listOf(
+                        tokenTransfer(isOutgoing = true, amount = BigDecimal("3"), counterparty = ADDRESS),
+                        tokenTransfer(isOutgoing = true, amount = BigDecimal("2"), counterparty = RECIPIENT),
+                    ),
+                )
+
+                // Act
+                val actual = typeOf(transaction)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    transferType(usdc(BigDecimal("2")), isOutgoing = true, counterparty = RECIPIENT),
+                )
+            }
+
+        @Test
         fun `GIVEN two transfers of one token to one recipient WHEN detect THEN one transfer of their sum`() = runTest {
             // Arrange
             val transaction = transaction(
@@ -712,7 +733,7 @@ internal class TxTypeDetectorTest {
             MethodModel(selector = "0xe0db556b", expected = claimRewardsType()),
             MethodModel(selector = "0xc7b8981c", expected = claimRewardsType()),
             MethodModel(selector = "0x59491871", expected = restakeType(validatorAddress = ROUTER)),
-            MethodModel(selector = "0xb9de6a93", expected = yieldTopUpType(moduleAddress = ROUTER)),
+            MethodModel(selector = "0xb9de6a93", expected = yieldTopUpType(moduleAddress = YIELD_MODULE)),
             MethodModel(selector = "0xb4701e3e", expected = incentiveClaimType()),
             MethodModel(selector = "0xbebc896c", expected = incentiveClaimType()),
             MethodModel(selector = "0x0921ecd4", expected = yieldDepositType(moduleAddress = ROUTER)),
@@ -2917,6 +2938,50 @@ internal class TxTypeDetectorTest {
         }
 
         @Test
+        fun `GIVEN more staked with a validator that paid out the rewards WHEN detect THEN stake with the reward`() =
+            runTest {
+                // Arrange
+                val transaction = transaction(
+                    call = call(methodId = STAKE, to = POOL),
+                    tokenTransfers = listOf(
+                        tokenTransfer(isOutgoing = true, counterparty = VAULT),
+                        tokenTransfer(token = DAI_TOKEN, counterparty = ZERO_ADDRESS),
+                        tokenTransfer(amount = BigDecimal("0.156"), counterparty = VAULT),
+                    ),
+                )
+
+                // Act
+                val actual = typeOf(transaction)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    stakeType(
+                        amount = usdc(BigDecimal.TEN),
+                        validatorAddress = POOL,
+                        reward = usdc(BigDecimal("0.156")),
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN stake that only got its receipts WHEN detect THEN they are no reward`() = runTest {
+            // Arrange
+            val transaction = transaction(
+                call = call(methodId = STAKE, to = POOL, value = BigDecimal.ONE),
+                tokenTransfers = listOf(
+                    tokenTransfer(counterparty = ZERO_ADDRESS),
+                    tokenTransfer(token = DAI_TOKEN, counterparty = ZERO_ADDRESS),
+                ),
+            )
+
+            // Act
+            val actual = typeOf(transaction)
+
+            // Assert
+            assertThat(actual).isEqualTo(stakeType(amount = coinAmount(BigDecimal.ONE), validatorAddress = POOL))
+        }
+
+        @Test
         fun `GIVEN stake that paid legs of two assets WHEN detect THEN stake with no amount`() = runTest {
             // Arrange
             val transaction = transaction(
@@ -3534,6 +3599,7 @@ internal class TxTypeDetectorTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Gasless {
 
         @Test
@@ -3815,7 +3881,7 @@ internal class TxTypeDetectorTest {
         }
 
         @Test
-        fun `GIVEN gasless that took the module payout and swapped WHEN detect THEN contract call with it`() =
+        fun `GIVEN gasless that took the module payout and swapped WHEN detect THEN guessed swap with it`() =
             runTest {
                 // Arrange
                 val transaction = transaction(
@@ -3842,31 +3908,92 @@ internal class TxTypeDetectorTest {
 
                 // Assert
                 assertThat(actual).isEqualTo(
-                    TxType.ContractCall(
-                        methodId = GASLESS,
-                        methodName = null,
+                    TxType.Swap(
+                        from = usdc(BigDecimal.TEN),
+                        to = dai(BigDecimal("3")),
                         yieldWithdrawal = usdcWithdrawn(BigDecimal.TEN),
+                        heuristic = TxType.Swap.Heuristic(methodId = GASLESS, methodName = "unknown"),
                     ),
                 )
             }
 
-        @Test
-        fun `GIVEN gasless transaction that pays and receives WHEN detect THEN contract call`() = runTest {
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN gasless swap that paid the router and its fee collector WHEN detect THEN guessed swap of the total`(
+            model: GaslessSwapModel,
+        ) = runTest {
             // Arrange
             val transaction = transaction(
-                internalTransfers = listOf(internalTransfer(amount = BigDecimal("4"))),
-                tokenTransfers = listOf(
-                    tokenTransfer(isOutgoing = true, counterparty = ROUTER, methodId = GASLESS),
-                    tokenTransfer(isOutgoing = true, counterparty = FEE_COLLECTOR, methodId = GASLESS),
+                internalTransfers = listOfNotNull(
+                    internalTransfer(amount = BigDecimal("181.38")).takeIf { model.received == null },
+                ),
+                tokenTransfers = listOfNotNull(
+                    gaslessLeg(amount = "0.024823", counterparty = FEE_COLLECTOR, token = model.feeToken),
+                    gaslessLeg(amount = "16.7875", counterparty = ROUTER),
+                    gaslessLeg(amount = "0.2125", counterparty = INTEGRATOR),
+                    model.received?.let { token ->
+                        gaslessLeg(amount = "181.38", counterparty = ROUTER, token = token, isOutgoing = false)
+                    },
                 ),
             )
 
             // Act
-            val actual = typeOf(transaction)
+            val actual = detect(transaction)
 
             // Assert
-            assertThat(actual).isEqualTo(unknown(GASLESS))
+            val received = BigDecimal("181.38")
+            assertThat(actual).isEqualTo(
+                TxType.Swap(
+                    from = usdc(BigDecimal("17.0000")),
+                    to = model.received?.let { amountOf(it, received) } ?: coinAmount(received),
+                    heuristic = TxType.Swap.Heuristic(methodId = GASLESS, methodName = "executeTransaction"),
+                ) to TxFeeType.Gasless(fee = amountOf(model.feeToken, BigDecimal("0.024823"))),
+            )
         }
+
+        private fun provideTestModels() = listOf(
+            GaslessSwapModel(name = "the fee in the paid token", feeToken = USDC_TOKEN, received = null),
+            GaslessSwapModel(name = "the fee in a third token", feeToken = DAI_TOKEN, received = null),
+            GaslessSwapModel(name = "the fee in the received token", feeToken = DAI_TOKEN, received = DAI_TOKEN),
+        )
+
+        private fun gaslessLeg(
+            amount: String,
+            counterparty: String,
+            token: SdkToken = USDC_TOKEN,
+            isOutgoing: Boolean = true,
+        ) = tokenTransfer(
+            token = token,
+            isOutgoing = isOutgoing,
+            amount = BigDecimal(amount),
+            counterparty = counterparty,
+            methodId = GASLESS,
+            name = "executeTransaction(tuple gaslessTx,bytes signature)",
+        )
+
+        @Test
+        fun `GIVEN gasless transaction that paid two assets and received one WHEN detect THEN contract call`() =
+            runTest {
+                // Arrange
+                val transaction = transaction(
+                    internalTransfers = listOf(internalTransfer(amount = BigDecimal("4"))),
+                    tokenTransfers = listOf(
+                        tokenTransfer(isOutgoing = true, counterparty = ROUTER, methodId = GASLESS),
+                        tokenTransfer(
+                            token = DAI_TOKEN,
+                            isOutgoing = true,
+                            counterparty = ROUTER,
+                            methodId = GASLESS,
+                        ),
+                    ),
+                )
+
+                // Act
+                val actual = typeOf(transaction)
+
+                // Assert
+                assertThat(actual).isEqualTo(unknown(GASLESS))
+            }
 
         @Test
         fun `GIVEN gasless transaction that received a token WHEN detect THEN transfer`() = runTest {
@@ -4690,6 +4817,12 @@ internal class TxTypeDetectorTest {
         val callData: String? = null,
         val expected: TxType,
     )
+
+    /** @property received what the swap brought, `null` for the coin */
+    data class GaslessSwapModel(val name: String, val feeToken: SdkToken, val received: SdkToken?) {
+
+        override fun toString(): String = name
+    }
 
     private fun unknown(selector: String?) = TxType.ContractCall(methodId = selector, methodName = null)
 

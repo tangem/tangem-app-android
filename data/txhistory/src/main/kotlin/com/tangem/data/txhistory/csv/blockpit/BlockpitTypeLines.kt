@@ -104,7 +104,8 @@ internal object BlockpitTypeLines {
     }
 
     private fun staking(type: TxType.Staking): String = when (type) {
-        is TxType.Staking.Stake -> Texts.TYPE_STAKE
+        is TxType.Staking.Stake -> type.reward?.let { format(Texts.TYPE_STAKE_WITH_REWARD, amountOf(it)) }
+            ?: Texts.TYPE_STAKE
         is TxType.Staking.Unstake -> Texts.TYPE_UNSTAKE
         is TxType.Staking.Withdraw -> Texts.TYPE_STAKING_WITHDRAW
         is TxType.Staking.ClaimRewards -> Texts.TYPE_CLAIM_REWARDS

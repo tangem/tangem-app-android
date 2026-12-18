@@ -714,7 +714,7 @@ internal class TxTypeDetectorSolanaTest {
             }
 
         @Test
-        fun `GIVEN a call to an unknown program that paid SOL for an NFT WHEN detect THEN a contract call, not a swap`() =
+        fun `GIVEN a call to an unknown program that paid SOL for an NFT WHEN detect THEN a contract call that sent SOL`() =
             runTest {
                 // Arrange
                 val tx = transaction(
@@ -731,8 +731,37 @@ internal class TxTypeDetectorSolanaTest {
                 val actual = detect(tx).first
 
                 // Assert
-                assertThat(actual).isEqualTo(TxType.ContractCall(methodId = null, methodName = UNKNOWN_PROGRAM))
+                assertThat(actual).isEqualTo(
+                    TxType.ContractCall(
+                        methodId = null,
+                        methodName = UNKNOWN_PROGRAM,
+                        transfer = transferType(coinAmount(sol("0.6")), isOutgoing = true, counterparty = null),
+                    ),
+                )
             }
+
+        @Test
+        fun `GIVEN an NFT sent away WHEN detect THEN a contract call that moved nothing but cost the fee`() = runTest {
+            // Arrange
+            val tx = transaction(
+                accounts = listOf(
+                    account(0, WALLET, pre = "1", post = "0.999995", isSigner = true),
+                    account(1, WALLET_BSOL, pre = RENT, post = RENT),
+                ),
+                instructions = listOf(SolanaModelFixtures.tokenTransfer(WALLET_BSOL, OTHER_USDC, WALLET)),
+                pre = listOf(tokenBalance(1, BSOL_MINT, WALLET, "1", decimals = 0)),
+                post = listOf(tokenBalance(1, BSOL_MINT, WALLET, "0", decimals = 0)),
+            )
+
+            // Act
+            val actual = detect(tx)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                TxType.ContractCall(methodId = null, methodName = "spl-token:transfer") to
+                    TxFeeType.Network(coinAmount(sol("0.000005"))),
+            )
+        }
 
         @Test
         fun `GIVEN a call to an unknown program that only gave a token away WHEN detect THEN a contract call`() =

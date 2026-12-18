@@ -140,6 +140,11 @@ internal class BlockpitTypeLinesTest {
                 yieldDepositType(tokenContract = null),
                 "Type: Yield.Deposit (a deposit to yield: network coin)",
             ),
+            TypeModel(
+                stakeType(amount = usdc("5"), validatorAddress = SPENDER, reward = usdc("0.1")),
+                "Type: Staking.Stake (a deposit to staking, which also paid out the rewards: 0.1 USDC, a row of their " +
+                    "own, Staking)",
+            ),
             TypeModel(yieldTopUpType(), "Type: Yield.TopUp (a top-up of the yield deposit)"),
             TypeModel(
                 yieldTopUpType(amount = usdc("5"), moduleAddress = SPENDER),

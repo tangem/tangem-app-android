@@ -46,7 +46,11 @@ internal class SolanaWalletFlow private constructor(
         val decimals: Int,
         val amount: BigDecimal,
         val counterparty: String?,
-    )
+    ) {
+
+        /** The node does not tell an NFT from a token: one piece of a token that has no decimals is taken for one */
+        val isNft: Boolean get() = decimals == 0 && amount.abs().compareTo(BigDecimal.ONE) == 0
+    }
 
     /**
      * One instruction of the transaction.
@@ -103,6 +107,15 @@ internal class SolanaWalletFlow private constructor(
 
             if (step.type != null) "$program:${step.type}" else program
         }
+
+    /**
+     * The changes of the tokens that are assets. An NFT is none: the report does not list it, whatever moved along with
+     * it stays. A token the app knows is no NFT even when one piece of it moved.
+     *
+     * @param symbolOf what the app calls the token of a mint, `null` when it does not know the token
+     */
+    fun assetChanges(symbolOf: (mint: String) -> String?): List<TokenChange> =
+        tokenChanges.filterNot { it.isNft && symbolOf(it.mint) == null }
 
     companion object {
 

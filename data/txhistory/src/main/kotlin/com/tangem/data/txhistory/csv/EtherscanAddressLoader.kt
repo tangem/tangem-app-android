@@ -3,6 +3,7 @@ package com.tangem.data.txhistory.csv
 import com.tangem.blockchain.transactionhistory.blockchains.etherscan.EtherscanAddressHistoryProvider
 import com.tangem.data.txhistory.csv.blockpit.BlockpitCsvWriter
 import com.tangem.data.txhistory.csv.blockpit.BlockpitIntegrationName
+import com.tangem.data.txhistory.csv.blockpit.walletTokensOf
 import com.tangem.data.txhistory.etherscan.repository.DefaultEtherscanHistoryRepository
 import com.tangem.data.txhistory.etherscan.repository.EtherscanLoadedPage
 import com.tangem.data.txhistory.retry.LoadGaveUpException
@@ -106,8 +107,8 @@ internal class EtherscanAddressLoader @AssistedInject constructor(
     }
 
     /**
-     * Appends the stored history of the address to [file] in the Blockpit manual import format: one transaction is one
-     * row. The stored pages are read from the newest transaction down to the start of the period.
+     * Appends the stored history of the address to [file] in the Blockpit manual import format: a row for a
+     * transaction, or for each asset it moved. The stored pages are read from the newest transaction down to the start of the period.
      *
      * @param walletName the name of the wallet the address belongs to, a part of the Integration Name of the rows
      */
@@ -131,6 +132,7 @@ internal class EtherscanAddressLoader @AssistedInject constructor(
             address = address,
             detectType = txTypeDetector::detect,
             symbolOf = { contract -> txTypeDetector.symbolOf(contract) },
+            isWalletToken = walletTokensOf(query.tokens, query.sentContracts),
         ) { cursor ->
             repository.getTransactionsPage(query, cursor, PAGE_BLOCKS)
         }

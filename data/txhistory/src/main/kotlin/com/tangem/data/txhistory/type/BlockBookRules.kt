@@ -56,7 +56,7 @@ internal class BlockBookRules(
         call: BlockBookTransaction.Call,
         networkFee: BigDecimal?,
     ): TxTypeResult {
-        val legs = transaction.legs(call)
+        val legs = transaction.legs(call).withoutMovesToSelf()
         val method = transaction.method(call)
         val tokens = transaction.tokenTransfers.map(BlockBookTransaction.TokenTransfer::token)
         val type = typeOf(

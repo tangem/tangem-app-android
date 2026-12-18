@@ -28,9 +28,10 @@ internal data class BlockpitMovement(
     val source: BlockpitLegSource,
 ) {
 
-    fun toLeg(): BlockpitLeg? = amount?.takeIf { it.signum() > 0 }?.let { positiveAmount ->
+    fun toLeg(): BlockpitLeg? = amount?.takeIf { it.isPositive() }?.let { positiveAmount ->
         BlockpitLeg(
             asset = asset,
+            assetKey = assetKey,
             amount = positiveAmount,
             isCoin = isCoin,
             isOutgoing = isOutgoing,
@@ -68,6 +69,8 @@ private fun assetOf(token: SdkToken, symbolOf: (contract: String) -> String?): S
  * transaction (a gasless transfer) has none
  * @property sender who sent what came in, as far as the records say
  * @property suspiciousToken a token received that the provider rates as spam
+ * @property areContractsCaseSensitive two spellings of a contract that differ by case are two assets: a Solana mint
+ * and an issued currency of the XRP Ledger are, the contract of an Ethereum network or of Tron is not
  */
 @Suppress("LongParameterList")
 internal data class BlockpitInfo(
@@ -83,6 +86,7 @@ internal data class BlockpitInfo(
     val movements: List<BlockpitMovement>,
     val sender: String?,
     val suspiciousToken: SuspiciousToken?,
+    val areContractsCaseSensitive: Boolean = false,
 ) {
 
     data class SuspiciousToken(val symbol: String, val reputation: String)
@@ -97,7 +101,15 @@ internal data class BlockpitInfo(
         ): BlockpitInfo {
             val call = tx.call
             val isFailed = call?.status == TxInfo.TransactionStatus.Failed
-            val isSelfTransfer = call?.let { it.to.equals(it.from, ignoreCase = true) } == true
+            val isCoinToSelf = call?.let { isToSelf(it.from, it.to) } == true
+            val movements = etherscanMovements(
+                tx = tx,
+                coin = coin,
+                isFailed = isFailed,
+                isSelfTransfer = isCoinToSelf,
+                symbolOf = symbolOf,
+            )
+            val hasTokenToSelf = tx.tokenTransfers.any { isToSelf(it.from, it.to) && it.amount.isPositive() }
 
             return BlockpitInfo(
                 hash = tx.hash,
@@ -106,16 +118,10 @@ internal data class BlockpitInfo(
                 isSignedByUs = call?.isOutgoing == true,
                 isFailed = isFailed,
                 isContractCreation = call?.let { it.to == null } == true,
-                isSelfTransfer = isSelfTransfer,
+                isSelfTransfer = isCoinToSelf || hasTokenToSelf && movements.areNone(),
                 methodId = tx.methodId,
                 methodName = tx.functionName.toMethodName(),
-                movements = etherscanMovements(
-                    tx = tx,
-                    coin = coin,
-                    isFailed = isFailed,
-                    isSelfTransfer = isSelfTransfer,
-                    symbolOf = symbolOf,
-                ),
+                movements = movements,
                 sender = call?.takeIf { !it.isOutgoing }?.from
                     ?: tx.tokenTransfers.firstOrNull { !it.isOutgoing }?.from
                     ?: tx.internalTransfers.firstOrNull { !it.isOutgoing }?.from,
@@ -190,7 +196,7 @@ internal data class BlockpitInfo(
                         ),
                     )
                 }
-            tx.tokenTransfers.forEach { transfer ->
+            tx.tokenTransfers.filterNot { isToSelf(it.from, it.to) }.forEach { transfer ->
                 add(
                     BlockpitMovement(
                         asset = assetOf(transfer.token, symbolOf),
@@ -207,8 +213,8 @@ internal data class BlockpitInfo(
 
         /**
          * An Ethereum network or Tron: the one input is the sender and the one output the recipient. The coin moves only
-         * in a transaction of the address's own, and only for a transfer or a call of a smart contract; a transfer to
-         * itself moves nothing. An NFT is no movement: the report has no column for it. The claim of the rewards of the
+         * in a transaction of the address's own, and only for a transfer or a call of a smart contract; a transfer of the
+         * coin or of a token to itself moves nothing. An NFT is no movement: the report has no column for it. The claim of the rewards of the
          * votes is the one Tron contract with a coin of its own: the reward comes to the balance, and it is income.
          */
         private fun accountInfo(
@@ -223,9 +229,23 @@ internal data class BlockpitInfo(
             val isParty = tx.isPartyOf(address)
             val isSignedByUs = tx.isSentBy(address)
             val isFailed = call.status == TxInfo.TransactionStatus.Failed
-            val canSendCoin = tx.tron?.isSendingCoin != false
-            val isSelfTransfer = isParty && canSendCoin && sender.equals(recipient, ignoreCase = true)
+            val isCoinMoving = isParty && tx.tron?.isSendingCoin != false
+            val isCoinToSelf = isCoinMoving && isToSelf(sender, recipient)
+            val hasTokenToSelf = tx.tokenTransfers.any { isToSelf(it.from, it.to) && it.amount.isPositive() }
             val selector = call.methodId
+            val callMovement = coinMovement(
+                coin = coin,
+                amount = tx.value,
+                isOutgoing = isSignedByUs,
+                counterparty = counterparty(isSignedByUs, sender, recipient),
+                source = BlockpitLegSource.Call,
+            ).takeIf { sender != null && isCoinMoving && !isFailed && !isCoinToSelf }
+            val movements = listOfNotNull(callMovement) + accountSideMovements(
+                tx = tx,
+                coin = coin,
+                claimsReward = isSignedByUs && !isFailed,
+                symbolOf = symbolOf,
+            )
 
             return BlockpitInfo(
                 hash = tx.txid,
@@ -234,32 +254,10 @@ internal data class BlockpitInfo(
                 isSignedByUs = isSignedByUs,
                 isFailed = isFailed,
                 isContractCreation = call.createdContract != null,
-                isSelfTransfer = isSelfTransfer,
+                isSelfTransfer = isCoinToSelf || hasTokenToSelf && movements.areNone(),
                 methodId = selector,
                 methodName = call.methodName?.takeIf { selector != null }.toMethodName(),
-                movements = buildList {
-                    val isMovingCoin = sender != null && isParty && canSendCoin
-                    if (isMovingCoin && !isFailed && !isSelfTransfer) {
-                        val counterparty = counterparty(isSignedByUs, sender, recipient)
-                        add(
-                            coinMovement(
-                                coin = coin,
-                                amount = tx.value,
-                                isOutgoing = isSignedByUs,
-                                counterparty = counterparty,
-                                source = BlockpitLegSource.Call,
-                            ),
-                        )
-                    }
-                    addAll(
-                        accountSideMovements(
-                            tx = tx,
-                            coin = coin,
-                            claimsReward = isSignedByUs && !isFailed,
-                            symbolOf = symbolOf,
-                        ),
-                    )
-                },
+                movements = movements,
                 sender = sender?.takeIf { isParty && !isSignedByUs }
                     ?: tx.tokenTransfers.firstOrNull { !it.isOutgoing }?.from
                     ?: tx.internalTransfers.firstOrNull { !it.isOutgoing }?.from,
@@ -296,7 +294,7 @@ internal data class BlockpitInfo(
                     ),
                 )
             }
-            tx.tokenTransfers.filter { it.isFungible }.forEach { transfer ->
+            tx.tokenTransfers.filter { it.isFungible && !isToSelf(it.from, it.to) }.forEach { transfer ->
                 add(
                     BlockpitMovement(
                         asset = assetOf(transfer.token, symbolOf),
@@ -313,12 +311,13 @@ internal data class BlockpitInfo(
 
         /**
          * A UTXO chain: no sender and recipient, so what moved is the net flow of the address, see [BlockBookUtxoFlow]:
-         * what it sent to other addresses, to the first of them, or what it received. A transaction that gave back to
-         * the address all it took moved nothing and only paid the fee.
+         * what it sent to other addresses, to the first of them, or what it received. A transaction the address funded
+         * alone and that gave back all it took moved nothing and only paid the fee. When others funded it too, what
+         * they put in came to the address, so it is no transfer to itself.
          */
         private fun utxoInfo(tx: BlockBookTransaction, address: String, coin: CryptoCurrency.Coin): BlockpitInfo {
             val flow = BlockBookUtxoFlow.of(tx, address)
-            val isSelfTransfer = flow.isOutgoing && flow.recipient == null
+            val isSelfTransfer = flow.isOutgoing && flow.areAllInputsOwn && flow.recipient == null
             val firstInput = tx.inputs.firstOrNull()?.addresses?.firstOrNull()
 
             return BlockpitInfo(
@@ -352,10 +351,14 @@ internal data class BlockpitInfo(
                         ),
                     )
                 },
-                sender = firstInput.takeIf { !flow.isOutgoing },
+                sender = if (flow.isOutgoing) flow.foreignSenders.singleOrNull() else firstInput,
                 suspiciousToken = null,
             )
         }
+
+        private fun isToSelf(from: String?, to: String?): Boolean = from.equals(to, ignoreCase = true)
+
+        private fun List<BlockpitMovement>.areNone(): Boolean = none { it.toLeg() != null }
 
         private fun counterparty(isOutgoing: Boolean, from: String?, to: String?): String? =
             if (isOutgoing) to else from

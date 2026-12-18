@@ -88,8 +88,8 @@ internal class SolanaAddressLoader @AssistedInject constructor(
     }
 
     /**
-     * Appends the stored history of the address to [file] in the Blockpit manual import format: one transaction is one
-     * row. The stored pages are read from the newest transaction down to the start of the period.
+     * Appends the stored history of the address to [file] in the Blockpit manual import format: a row for a
+     * transaction, or for each asset it moved. The stored pages are read from the newest transaction down to the start of the period.
      */
     override suspend fun writeBlockpitCsv(file: File, walletName: String) {
         val query = SolanaHistoryQuery(
@@ -98,10 +98,12 @@ internal class SolanaAddressLoader @AssistedInject constructor(
             tokens = dumped.tokens.toSet(),
             sentMints = repository.getSentMints(network, address),
         )
+        val walletMints = query.tokens.mapTo(hashSetOf()) { it.contractAddress } + query.sentMints
         val rowConverter = BlockpitRowConverter(
             coin = dumped.coin,
             integrationName = BlockpitIntegrationName.of(walletName, dumped.accountName, dumped.network.name),
             address = address,
+            isWalletToken = walletMints::contains,
         )
 
         blockpitCsvWriter.appendRows(

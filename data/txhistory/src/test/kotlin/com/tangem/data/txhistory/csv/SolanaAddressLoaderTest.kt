@@ -480,6 +480,42 @@ internal class SolanaAddressLoaderTest {
     }
 
     @Test
+    fun `GIVEN a sent token that came back with a made-up one WHEN the rows are made THEN only the first has one`() =
+        runTest {
+            // Arrange
+            val toRows = slot<suspend (SolanaTransaction) -> List<BlockpitRow>>()
+            stubWriter(slot(), toRows)
+            coEvery { repository.getSentMints(network, WALLET) } returns setOf(USDC_MINT)
+            val tx = SolanaModelFixtures.transaction(
+                accounts = listOf(
+                    SolanaModelFixtures.account(0, SolanaModelFixtures.OTHER, pre = "1", post = "0.999995", isSigner = true),
+                    SolanaModelFixtures.account(1, SolanaModelFixtures.WALLET_USDC, pre = "0.002", post = "0.002"),
+                    SolanaModelFixtures.account(2, SolanaModelFixtures.WALLET_BSOL, pre = "0.002", post = "0.002"),
+                ),
+                instructions = emptyList(),
+                pre = listOf(
+                    SolanaModelFixtures.tokenBalance(1, USDC_MINT, WALLET, "1.000000"),
+                    SolanaModelFixtures.tokenBalance(2, SolanaModelFixtures.BSOL_MINT, WALLET, "0.000000"),
+                ),
+                post = listOf(
+                    SolanaModelFixtures.tokenBalance(1, USDC_MINT, WALLET, "1.000100"),
+                    SolanaModelFixtures.tokenBalance(2, SolanaModelFixtures.BSOL_MINT, WALLET, "69.000000"),
+                ),
+            )
+            coEvery { txTypeDetector.detect(tx) } returns
+                result(TxType.ContractCall(methodId = null, methodName = null), TxFeeType.None)
+            every { txTypeDetector.symbolOf(any(), any()) } returns null
+
+            // Act
+            loader.writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+            val actual = toRows.captured(tx)
+
+            // Assert
+            assertThat(actual.map { Triple(it.label, it.incomingAmount, it.incomingAsset) })
+                .containsExactly(Triple("Deposit", "0.0001", USDC_MINT))
+        }
+
+    @Test
     fun `GIVEN a transaction WHEN its row is made THEN the detector types it and the comment names Alchemy`() =
         runTest {
             // Arrange

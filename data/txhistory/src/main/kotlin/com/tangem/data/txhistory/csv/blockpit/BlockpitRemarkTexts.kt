@@ -25,7 +25,9 @@ internal object BlockpitRemarkTexts {
         "an outgoing leg in a foreign transaction without a gasless fee, method %s: looks like a spoofed event, " +
             "not put in the columns"
 
-    const val LEGS_UNSORTED = "legs: %d out, %d in, not put in the columns: %s"
+    const val LEGS_SPLIT =
+        "legs: %d out, %d in, of several assets: each asset has a row with what it adds up to, " +
+            "the fee is on the first one: %s"
     const val LEGS_OVERVIEW = "%d legs: %s"
     const val LEG_OUT = "-%s %s → %s (%s%s)"
     const val LEG_IN = "+%s %s ← %s (%s%s)"
@@ -126,6 +128,8 @@ internal object BlockpitRemarkTexts {
     const val TYPE_ACCOUNT_ACTIVATION = "Type: AccountActivation (the first payment created the account)"
     const val TYPE_CONTRACT_CALL = "Type: ContractCall (a contract call with no known meaning, method %s, name %s)"
     const val TYPE_STAKE = "Type: Staking.Stake (a deposit to staking)"
+    const val TYPE_STAKE_WITH_REWARD =
+        "Type: Staking.Stake (a deposit to staking, which also paid out the rewards: %s, a row of their own, Staking)"
     const val TYPE_UNSTAKE = "Type: Staking.Unstake (a withdrawal from staking is started)"
     const val TYPE_STAKING_WITHDRAW = "Type: Staking.Withdraw (a withdrawal from staking)"
     const val TYPE_CLAIM_REWARDS = "Type: Staking.ClaimRewards (staking rewards)"

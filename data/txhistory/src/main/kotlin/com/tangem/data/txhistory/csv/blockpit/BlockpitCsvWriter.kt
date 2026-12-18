@@ -42,6 +42,7 @@ internal class BlockpitCsvWriter @Inject constructor(
      * @param address the address the transactions belong to, the Address column of every row
      * @param detectType names what a transaction did and how it was paid for
      * @param symbolOf what the app calls the token at a contract, `null` leaves it to the record of the transaction
+     * @param isWalletToken whether a contract is of a token of the wallet
      * @param readPage one page of the stored history, starting at the cursor
      */
     @Suppress("LongParameterList")
@@ -53,9 +54,15 @@ internal class BlockpitCsvWriter @Inject constructor(
         address: String,
         detectType: suspend (EtherscanTransaction) -> TxTypeResult,
         symbolOf: (contract: String) -> String? = { null },
+        isWalletToken: (contract: String) -> Boolean = { true },
         readPage: suspend (cursor: EtherscanHistoryCursor?) -> EtherscanTransactionsPage,
     ) {
-        val converter = BlockpitRowConverter(coin, integrationName, address)
+        val converter = BlockpitRowConverter(
+            coin = coin,
+            integrationName = integrationName,
+            address = address,
+            isWalletToken = isWalletToken,
+        )
 
         appendRows(
             file = file,
@@ -76,8 +83,8 @@ internal class BlockpitCsvWriter @Inject constructor(
      *
      * @param timestampMillisOf the time of a transaction, `null` when the provider did not give it: such a transaction
      * has no date for a row, so it is left out, and it does not tell that the period is over
-     * @param toRows the rows of a transaction: none when it has nothing to report, two when a withdrawal from yield
-     * came with it
+     * @param toRows the rows of a transaction: none when it has nothing to report, several when it moved several assets
+     * or a withdrawal from yield came with it
      * @param readPage one page of the stored history, starting at the cursor
      */
     suspend fun <T, C> appendRows(

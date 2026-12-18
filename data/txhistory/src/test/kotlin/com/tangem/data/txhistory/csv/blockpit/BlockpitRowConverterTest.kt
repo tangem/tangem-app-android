@@ -258,7 +258,7 @@ internal class BlockpitRowConverterTest {
     }
 
     @Test
-    fun `GIVEN a coin out and a coin back WHEN convert THEN no asset column is filled and the legs are listed`() {
+    fun `GIVEN a coin out and a part of it back WHEN convert THEN the difference is outgoing and the legs are listed`() {
         // Arrange
         val tx = tx(
             call = call(to = ROUTER, value = "1", isOutgoing = true, fee = "0.001", method = "0x12345678"),
@@ -270,11 +270,11 @@ internal class BlockpitRowConverterTest {
         val actual = converted(tx, type, network("0.001"))
 
         // Assert
-        assertThat(actual.label).isEqualTo("Fee")
+        assertThat(actual.label).isEqualTo("Withdrawal")
         assertThat(actual.outgoingAsset).isEqualTo("ETH")
-        assertThat(actual.outgoingAmount).isEqualTo("0.001")
+        assertThat(actual.outgoingAmount).isEqualTo("0.9")
         assertThat(actual.incomingAsset).isEmpty()
-        assertThat(actual.feeAmount).isEmpty()
+        assertThat(actual.feeAmount).isEqualTo("0.001")
         assertThat(actual.comment).isEqualTo(
             """
                 1. Type: ContractCall (a contract call with no known meaning, method 0x12345678, name none)
@@ -283,9 +283,9 @@ internal class BlockpitRowConverterTest {
                 4. Provider: Etherscan
                 5. call: present, internal: 1, token: 0
                 6. method 0x12345678, Etherscan: none
-                7. Unclear: legs: 1 out, 1 in, not put in the columns: -1 ETH → 0x4444…4444 (call), +0.1 ETH ← 0x4444…4444 (internal)
-                8. Unclear: method 0x12345678 is known neither to Etherscan nor to the app
-                9. Understood: written as a Fee row: the fee is in the outgoing columns, the fee columns are empty so it is not counted twice
+                7. Understood: 2 legs: -1 ETH → 0x4444…4444 (call), +0.1 ETH ← 0x4444…4444 (internal)
+                8. Assumed: coin ETH goes into a contract call, method 0x12345678
+                9. Unclear: method 0x12345678 is known neither to Etherscan nor to the app
             """.trimIndent(),
         )
     }
@@ -640,7 +640,7 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.outgoingAmount).isEqualTo("10")
         assertThat(actual.feeAmount).isEqualTo("0.5")
         assertThat(actual.comment).contains("Understood: 3 legs:")
-        assertThat(actual.comment).doesNotContain("not put in the columns")
+        assertThat(actual.comment).doesNotContain("of several assets")
     }
 
     @Test
@@ -648,18 +648,27 @@ internal class BlockpitRowConverterTest {
         // Arrange
         val tx = tx(
             call = call(to = ROUTER, value = "0", isOutgoing = true, fee = "0.001"),
-            tokenTransfers = ('A'..'E').map { tokenTransfer(amount = "1", isOutgoing = true, symbol = "$it") } +
-                ('F'..'I').map { tokenTransfer(amount = "2", isOutgoing = false, symbol = "$it") },
+            tokenTransfers = ('A'..'I').map { symbol ->
+                val isOutgoing = symbol <= 'E'
+                tokenTransfer(
+                    amount = if (isOutgoing) "1" else "2",
+                    isOutgoing = isOutgoing,
+                    symbol = "$symbol",
+                    contract = "0x$symbol",
+                )
+            },
         )
         val type = TxType.ContractCall(methodId = null, methodName = null)
 
         // Act
-        val actual = converted(tx, type, network("0.001"))
+        val actual = converter.convert(tx, type, network("0.001"))
 
         // Assert
-        val remark = actual.comment.lines().first { "legs: " in it }
+        val remark = actual.first().comment.lines().first { "legs: " in it }
+        assertThat(actual).hasSize(9)
         assertThat(remark).startsWith(
-            "7. Unclear: legs: 5 out, 4 in, not put in the columns: -1 A → 0x1111…1111 (token), ",
+            "7. Understood: legs: 5 out, 4 in, of several assets: each asset has a row with what it adds up to, " +
+                "the fee is on the first one: -1 A → 0x1111…1111 (token), ",
         )
         assertThat(remark).contains("+2 H ← 0x3333…3333 (token), …")
         assertThat(remark).doesNotContain("+2 I")
@@ -807,29 +816,43 @@ internal class BlockpitRowConverterTest {
     }
 
     @Test
-    fun `GIVEN a stake whose legs do not fit the columns WHEN convert THEN the staked amount is outgoing`() {
+    fun `GIVEN a stake that paid out the rewards WHEN convert THEN the stake and the rewards have a row each`() {
         // Arrange
         val tx = tx(
             call = call(to = VALIDATOR, value = "0", isOutgoing = true, fee = "0.001"),
             tokenTransfers = listOf(
                 tokenTransfer(amount = "1", isOutgoing = true, symbol = "POL", contract = DAI_CONTRACT),
-                tokenTransfer(amount = "1000", isOutgoing = false, symbol = "SHARE", contract = USDC_CONTRACT),
+                tokenTransfer(
+                    amount = "1000",
+                    isOutgoing = false,
+                    symbol = "SHARE",
+                    contract = VALIDATOR,
+                    counterparty = ZERO_ADDRESS,
+                ),
                 tokenTransfer(amount = "0.1", isOutgoing = false, symbol = "POL", contract = DAI_CONTRACT),
             ),
         )
         val type = stakeType(
             amount = usdcAmount("1", symbol = "POL", contract = DAI_CONTRACT),
             validatorAddress = VALIDATOR,
+            reward = usdcAmount("0.1", symbol = "POL", contract = DAI_CONTRACT),
         )
 
         // Act
-        val actual = converted(tx, type, network("0.001"))
+        val (stake, reward) = converter.convert(tx, type, network("0.001"))
 
         // Assert
-        assertThat(actual.outgoingAsset).isEqualTo("POL")
-        assertThat(actual.outgoingAmount).isEqualTo("1")
-        assertThat(actual.incomingAsset).isEmpty()
-        assertThat(actual.comment).doesNotContain("not put in the columns")
+        assertThat(stake.label).isEqualTo("Withdrawal")
+        assertThat(stake.outgoingAsset).isEqualTo("POL")
+        assertThat(stake.outgoingAmount).isEqualTo("1")
+        assertThat(stake.incomingAsset).isEmpty()
+        assertThat(stake.feeAmount).isEqualTo("0.001")
+        assertThat(reward.label).isEqualTo("Staking")
+        assertThat(reward.outgoingAsset).isEmpty()
+        assertThat(reward.incomingAsset).isEqualTo("POL")
+        assertThat(reward.incomingAmount).isEqualTo("0.1")
+        assertThat(reward.feeAmount).isEmpty()
+        assertThat(reward.trxId).isEqualTo(stake.trxId)
     }
 
     @Test
@@ -851,6 +874,26 @@ internal class BlockpitRowConverterTest {
         assertThat(actual.outgoingAsset).isEmpty()
         assertThat(actual.incomingAsset).isEqualTo("ETH")
         assertThat(actual.incomingAmount).isEqualTo("0.51")
+    }
+
+    @Test
+    fun `GIVEN a token sent to oneself WHEN convert THEN the fee is all the row says`() {
+        // Arrange
+        val tx = tx(
+            call = call(to = USDC_CONTRACT, value = "0", fee = "0.001", method = TRANSFER_ID),
+            tokenTransfers = listOf(tokenTransfer(amount = "5", isOutgoing = true, counterparty = ADDRESS)),
+        )
+        val type = transferType(usdcAmount("5"), isOutgoing = true, counterparty = ADDRESS)
+
+        // Act
+        val actual = converted(tx, type, network("0.001"))
+
+        // Assert
+        assertThat(actual.label).isEqualTo("Fee")
+        assertThat(actual.outgoingAsset).isEqualTo("ETH")
+        assertThat(actual.outgoingAmount).isEqualTo("0.001")
+        assertThat(actual.incomingAsset).isEmpty()
+        assertThat(actual.comment).contains("a transfer to oneself")
     }
 
     @Test
@@ -948,6 +991,352 @@ internal class BlockpitRowConverterTest {
             BuildTypeModel(buildType = "mocked", expected = false),
             BuildTypeModel(buildType = "external", expected = false),
             BuildTypeModel(buildType = "release", expected = false),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SeveralAssets {
+
+        private val walletTokensConverter = BlockpitRowConverter(
+            coin = coin,
+            integrationName = INTEGRATION_NAME,
+            address = ADDRESS,
+            isWalletToken = { contract -> contract.equals(USDC_CONTRACT, ignoreCase = true) },
+        )
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a call nobody knows WHEN convert THEN the rows are what each asset adds up to`(model: AssetsModel) {
+            // Arrange
+            val tx = tx(
+                call = call(to = ROUTER, value = model.coinSent, fee = "0.06", method = "0xb9303701"),
+                internalTransfers = listOfNotNull(model.coinReceived?.let { internalTransfer(amount = it) }),
+                tokenTransfers = model.tokens,
+            )
+            val type = TxType.ContractCall(methodId = "0xb9303701", methodName = "createSaltedOrder")
+
+            // Act
+            val actual = converter.convert(tx, type, network("0.06"))
+
+            // Assert
+            assertThat(actual.map(::summaryOf)).containsExactlyElementsIn(model.expected).inOrder()
+        }
+
+        @Test
+        fun `GIVEN several assets WHEN convert THEN every row has the hash and the address of the transaction`() {
+            // Arrange
+            val tx = tx(
+                call = call(to = ROUTER, value = "0.5", fee = "0.06"),
+                tokenTransfers = listOf(tokenTransfer(amount = "26.379416", isOutgoing = true, counterparty = ROUTER)),
+            )
+
+            // Act
+            val actual = converter.convert(tx, TxType.ContractCall(methodId = null, methodName = null), network("0.06"))
+
+            // Assert
+            assertThat(actual.map { Triple(it.trxId, it.address, it.date) })
+                .containsExactly(Triple(HASH, ADDRESS, DATE), Triple(HASH, ADDRESS, DATE))
+        }
+
+        @Test
+        fun `GIVEN several assets with a yield withdrawal WHEN convert THEN the withdrawal is not counted twice`() {
+            // Arrange
+            val tx = tx(
+                call = call(to = ROUTER, value = "0", fee = "0.06"),
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "8", isOutgoing = false, counterparty = MODULE),
+                    tokenTransfer(amount = "8", isOutgoing = true, counterparty = ROUTER),
+                    dai(amount = "3", isOutgoing = false),
+                    weth(amount = "1", isOutgoing = false),
+                ),
+            )
+            val type = TxType.ContractCall(
+                methodId = null,
+                methodName = null,
+                yieldWithdrawal = yieldWithdrawType(USDC_CONTRACT, amount = usdcAmount("8"), moduleAddress = MODULE),
+            )
+
+            // Act
+            val actual = converter.convert(tx, type, network("0.06"))
+
+            // Assert
+            assertThat(actual.map(::summaryOf)).containsExactly(
+                "Withdrawal: -8 USDC, fee 0.06 ETH",
+                "Deposit: +3 DAI",
+                "Deposit: +1 WETH",
+                "Deposit: +8 USDC",
+            ).inOrder()
+        }
+
+        @Test
+        fun `GIVEN a yield exit in coin that also paid out the token of the fee WHEN convert THEN both have a row`() {
+            // Arrange
+            val tx = tx(
+                call = null,
+                internalTransfers = listOf(internalTransfer(amount = "0.0049", counterparty = MODULE)),
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "1.384397", isOutgoing = false, counterparty = MODULE),
+                    tokenTransfer(amount = "0.549645", isOutgoing = true, counterparty = COLLECTOR),
+                ),
+            )
+            val type = yieldExitType(tokenContract = null, amount = coinAmount("0.0049"), moduleAddress = MODULE)
+
+            // Act
+            val actual = converter.convert(tx, type, TxFeeType.Gasless(fee = usdcAmount("0.549645")))
+
+            // Assert
+            assertThat(actual.map(::summaryOf))
+                .containsExactly("Deposit: +0.0049 ETH, fee 0.549645 USDC", "Deposit: +1.384397 USDC")
+                .inOrder()
+        }
+
+        @Test
+        fun `GIVEN a gasless fee paid in two legs WHEN convert THEN it is not among the assets too`() {
+            // Arrange
+            val tx = tx(
+                call = null,
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "10.5", isOutgoing = true, counterparty = ROUTER),
+                    tokenTransfer(amount = "0.3", isOutgoing = true, counterparty = COLLECTOR),
+                    tokenTransfer(amount = "0.2", isOutgoing = true, counterparty = COLLECTOR),
+                    dai(amount = "3", isOutgoing = true),
+                ),
+            )
+            val type = TxType.ContractCall(methodId = GASLESS_ID, methodName = null)
+
+            // Act
+            val actual = converter.convert(tx, type, TxFeeType.Gasless(fee = usdcAmount("0.5")))
+
+            // Assert
+            assertThat(actual.map(::summaryOf))
+                .containsExactly("Withdrawal: -10.5 USDC, fee 0.5 USDC", "Withdrawal: -3 DAI")
+                .inOrder()
+        }
+
+        @Test
+        fun `GIVEN a token the wallet writes with xdc and Etherscan with 0x WHEN convert THEN it has one row`() {
+            // Arrange
+            val tx = tx(
+                call = call(to = USDC_CONTRACT, value = "0", fee = "0.0001"),
+                tokenTransfers = listOf(tokenTransfer(amount = "5", isOutgoing = true)),
+            )
+            val type = transferType(xdcUsdcAmount("5"), isOutgoing = true, counterparty = RECIPIENT)
+
+            // Act
+            val actual = converter.convert(tx, type, network("0.0001"))
+
+            // Assert
+            assertThat(actual.map(::summaryOf)).containsExactly("Withdrawal: -5 USDC, fee 0.0001 ETH")
+        }
+
+        @Test
+        fun `GIVEN a gasless fee in a token the wallet writes with xdc WHEN convert THEN the fee leg is told apart`() {
+            // Arrange
+            val tx = tx(
+                call = null,
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "10", isOutgoing = true),
+                    tokenTransfer(amount = "0.5", isOutgoing = true, counterparty = COLLECTOR),
+                ),
+            )
+            val type = transferType(xdcUsdcAmount("10"), isOutgoing = true, counterparty = RECIPIENT)
+
+            // Act
+            val actual = converter.convert(tx, type, TxFeeType.Gasless(fee = xdcUsdcAmount("0.5")))
+
+            // Assert
+            assertThat(actual.map(::summaryOf)).containsExactly("Withdrawal: -10 USDC, fee 0.5 USDC")
+        }
+
+        @Test
+        fun `GIVEN someone else's transaction whose type names a token not of the wallet WHEN convert THEN only the wallet's asset has a row`() {
+            // Arrange
+            val tx = tx(
+                call = null,
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "8", isOutgoing = false),
+                    tokenTransfer(amount = "1000", isOutgoing = false, symbol = "SPAM", contract = SPAM_CONTRACT),
+                ),
+            )
+            val type = transferType(spamAmount("1000"), isOutgoing = false, counterparty = TOKEN_SENDER)
+
+            // Act
+            val actual = walletTokensConverter.convert(tx, type, TxFeeType.None)
+
+            // Assert
+            assertThat(actual.map(::summaryOf)).containsExactly("Deposit: +8 USDC")
+        }
+
+        @Test
+        fun `GIVEN the address's own transaction whose type names a token not of the wallet WHEN convert THEN the type fills the row`() {
+            // Arrange
+            val tx = tx(
+                call = call(to = SPAM_CONTRACT, value = "0", fee = "0.0001"),
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "5", isOutgoing = true, symbol = "SPAM", contract = SPAM_CONTRACT),
+                ),
+            )
+            val type = transferType(spamAmount("5"), isOutgoing = true, counterparty = RECIPIENT)
+
+            // Act
+            val actual = walletTokensConverter.convert(tx, type, network("0.0001"))
+
+            // Assert
+            assertThat(actual.map(::summaryOf)).containsExactly("Withdrawal: -5 SPAM, fee 0.0001 ETH")
+        }
+
+        @Test
+        fun `GIVEN several assets one of which left in a transaction nobody did for the address WHEN convert THEN no row`() {
+            // Arrange
+            val tx = tx(
+                call = null,
+                tokenTransfers = listOf(
+                    tokenTransfer(amount = "8", isOutgoing = true),
+                    dai(amount = "3", isOutgoing = false),
+                    weth(amount = "1", isOutgoing = false),
+                ),
+            )
+
+            // Act
+            val actual = converter.convert(
+                tx = tx,
+                type = TxType.ContractCall(methodId = null, methodName = null),
+                feeType = TxFeeType.None,
+            )
+
+            // Assert
+            assertThat(actual).isEmpty()
+        }
+
+        private fun provideTestModels() = listOf(
+            AssetsModel(
+                name = "a bridge takes a token and a coin for its work",
+                coinSent = "0.5",
+                tokens = listOf(tokenTransfer(amount = "26.379416", isOutgoing = true, counterparty = ROUTER)),
+                expected = listOf("Withdrawal: -26.379416 USDC, fee 0.06 ETH", "Withdrawal: -0.5 ETH"),
+            ),
+            AssetsModel(
+                name = "a claim brings two tokens",
+                tokens = listOf(dai(amount = "3", isOutgoing = false), weth(amount = "1", isOutgoing = false)),
+                expected = listOf("Deposit: +3 DAI, fee 0.06 ETH", "Deposit: +1 WETH"),
+            ),
+            AssetsModel(
+                name = "two tokens go to a pool for its receipt",
+                tokens = listOf(
+                    weth(amount = "1", isOutgoing = false),
+                    dai(amount = "3", isOutgoing = true),
+                    tokenTransfer(amount = "4", isOutgoing = true),
+                ),
+                expected = listOf(
+                    "Withdrawal: -3 DAI, fee 0.06 ETH",
+                    "Withdrawal: -4 USDC",
+                    "Deposit: +1 WETH",
+                ),
+            ),
+            AssetsModel(
+                name = "a token paid in two legs for a coin",
+                coinReceived = "181.38",
+                tokens = listOf(
+                    tokenTransfer(amount = "16.7875", isOutgoing = true, counterparty = ROUTER),
+                    tokenTransfer(amount = "0.2125", isOutgoing = true, counterparty = INTEGRATOR),
+                ),
+                expected = listOf("Trade: -17 USDC, +181.38 ETH, fee 0.06 ETH"),
+            ),
+            AssetsModel(
+                name = "two tokens of one symbol are two assets and no trade",
+                tokens = listOf(
+                    tokenTransfer(amount = "5", isOutgoing = true),
+                    tokenTransfer(amount = "4.9", isOutgoing = false, contract = DAI_CONTRACT),
+                ),
+                expected = listOf("Withdrawal: -5 USDC, fee 0.06 ETH", "Deposit: +4.9 USDC"),
+            ),
+            AssetsModel(
+                name = "everything that left came back",
+                coinSent = "1",
+                coinReceived = "1",
+                expected = listOf("Fee: -0.06 ETH"),
+            ),
+        )
+
+        private fun spamAmount(value: String) = usdcAmount(value, symbol = "SPAM", contract = SPAM_CONTRACT)
+
+        private fun xdcUsdcAmount(value: String) =
+            usdcAmount(value, contract = XDC_PREFIX + USDC_CONTRACT.removePrefix(HEX_PREFIX))
+
+        private fun dai(amount: String, isOutgoing: Boolean) =
+            tokenTransfer(amount = amount, isOutgoing = isOutgoing, symbol = "DAI", contract = DAI_CONTRACT)
+
+        private fun weth(amount: String, isOutgoing: Boolean) =
+            tokenTransfer(amount = amount, isOutgoing = isOutgoing, symbol = "WETH", contract = WETH_CONTRACT)
+
+        private fun summaryOf(row: BlockpitRow): String {
+            val parts = listOfNotNull(
+                "-${row.outgoingAmount} ${row.outgoingAsset}".takeIf { row.outgoingAmount.isNotEmpty() },
+                "+${row.incomingAmount} ${row.incomingAsset}".takeIf { row.incomingAmount.isNotEmpty() },
+                "fee ${row.feeAmount} ${row.feeAsset}".takeIf { row.feeAmount.isNotEmpty() },
+            )
+
+            return "${row.label}: ${parts.joinToString(separator = ", ")}"
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class StakingReceipts {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN receipts minted or burnt by staking WHEN convert THEN no row has them`(model: ReceiptsModel) {
+            // Arrange
+            val tx = tx(
+                call = call(to = VALIDATOR, value = model.coinSent, fee = "0.001"),
+                tokenTransfers = model.tokens,
+            )
+
+            // Act
+            val actual = converter.convert(tx, model.type, network("0.001"))
+
+            // Assert
+            assertThat(actual.map { listOf(it.label, it.outgoingAmount, it.outgoingAsset, it.incomingAmount) })
+                .containsExactly(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            ReceiptsModel(
+                coinSent = "1",
+                tokens = listOf(receipt("1", "govBNB", isOutgoing = false), receipt("0.98", "stA", isOutgoing = false)),
+                type = stakeType(amount = coinAmount("1"), validatorAddress = VALIDATOR),
+                expected = listOf("Withdrawal", "1", "ETH", ""),
+            ),
+            ReceiptsModel(
+                tokens = listOf(receipt("1", "govBNB", isOutgoing = true), receipt("0.98", "stA", isOutgoing = true)),
+                type = TxType.Staking.Unstake(amount = null, validatorAddress = VALIDATOR),
+                expected = listOf("Fee", "0.001", "ETH", ""),
+            ),
+            ReceiptsModel(
+                tokens = listOf(
+                    receipt("1.1", "govBNB", isOutgoing = false),
+                    receipt("1", "govBNB", isOutgoing = true),
+                    receipt("0.97", "stB", isOutgoing = false),
+                    receipt("0.98", "stA", isOutgoing = true),
+                ),
+                type = TxType.Staking.Restake(amount = null, validatorAddress = VALIDATOR),
+                expected = listOf("Fee", "0.001", "ETH", ""),
+            ),
+            ReceiptsModel(
+                tokens = listOf(receipt("5", "REWARD", isOutgoing = false)),
+                type = claimRewardsType(amount = null),
+                expected = listOf("Staking", "", "", "5"),
+            ),
+        )
+
+        private fun receipt(amount: String, symbol: String, isOutgoing: Boolean) = tokenTransfer(
+            amount = amount,
+            isOutgoing = isOutgoing,
+            symbol = symbol,
+            contract = "0x$symbol",
+            counterparty = ZERO_ADDRESS,
         )
     }
 
@@ -1234,6 +1623,24 @@ internal class BlockpitRowConverterTest {
         )
     }
 
+    data class AssetsModel(
+        val name: String,
+        val coinSent: String = "0",
+        val coinReceived: String? = null,
+        val tokens: List<EtherscanTransaction.TokenTransfer> = emptyList(),
+        val expected: List<String>,
+    ) {
+
+        override fun toString(): String = name
+    }
+
+    data class ReceiptsModel(
+        val coinSent: String = "0",
+        val tokens: List<EtherscanTransaction.TokenTransfer>,
+        val type: TxType,
+        val expected: List<String>,
+    )
+
     data class BuildTypeModel(val buildType: String, val expected: Boolean)
 
     data class LabelModel(
@@ -1344,7 +1751,12 @@ internal class BlockpitRowConverterTest {
         const val MODULE = "0x4545454545454545454545454545454545454545"
         const val VALIDATOR = "0x6666666666666666666666666666666666666666"
         const val USDC_CONTRACT = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        const val XDC_PREFIX = "xdc"
+        const val SPAM_CONTRACT = "0x7777777777777777777777777777777777777777"
+        const val HEX_PREFIX = "0x"
         const val DAI_CONTRACT = "0x6b175474e89094c44da98b954eedeac495271d0f"
+        const val ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+        const val WETH_CONTRACT = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
         const val TRANSFER_ID = "0xa9059cbb"
         const val APPROVE_ID = "0x095ea7b3"
         const val SWAP_ID = "0x12aa3caf"

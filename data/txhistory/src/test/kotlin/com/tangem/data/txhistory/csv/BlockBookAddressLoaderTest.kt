@@ -476,6 +476,51 @@ internal class BlockBookAddressLoaderTest {
             assertThat(row.outgoingAmount).isEqualTo("1")
         }
 
+    @Test
+    fun `GIVEN a token of the wallet that came with a made-up one WHEN the rows are made THEN only the first has one`() =
+        runTest {
+            // Arrange
+            val toRows = slot<suspend (BlockBookTransaction) -> List<BlockpitRow>>()
+            coEvery {
+                blockpitCsvWriter.appendRows<BlockBookTransaction, BlockBookHistoryCursor>(
+                    file = any(),
+                    fromSeconds = any(),
+                    timestampMillisOf = any(),
+                    toRows = capture(toRows),
+                    readPage = any(),
+                )
+            } returns Unit
+            val tx = BlockBookModelFixtures.transaction(
+                inputs = listOf(BlockBookModelFixtures.input(OTHER)),
+                outputs = listOf(BlockBookModelFixtures.output(SPAM, value = "0")),
+                tokenTransfers = listOf(
+                    received(amount = "0.0001", symbol = "USDT", contract = USDT),
+                    received(amount = "69", symbol = "Visit a site to claim", contract = SPAM),
+                ),
+                call = BlockBookModelFixtures.call(methodId = "0x60806040"),
+            )
+            coEvery { txTypeDetector.detect(tx) } returns
+                result(TxType.ContractCall(methodId = "0x60806040", methodName = null), TxFeeType.None)
+            every { txTypeDetector.symbolOf(any()) } returns null
+
+            // Act
+            createLoader(from = null, tokens = listOf(usdt)).writeBlockpitCsv(File("report.csv"), WALLET_NAME)
+            val actual = toRows.captured(tx)
+
+            // Assert
+            assertThat(actual.map { Triple(it.label, it.incomingAmount, it.incomingAsset) })
+                .containsExactly(Triple("Deposit", "0.0001", "USDT"))
+        }
+
+    private fun received(amount: String, symbol: String, contract: String) = BlockBookModelFixtures.tokenTransfer(
+        from = OTHER,
+        to = ADDRESS,
+        amount = amount,
+        address = ADDRESS,
+        symbol = symbol,
+        contract = contract,
+    )
+
     private fun createLoader(from: Instant?, tokens: List<CryptoCurrency.Token> = emptyList()) = BlockBookAddressLoader(
         provider = provider,
         address = ADDRESS,
@@ -499,6 +544,7 @@ internal class BlockBookAddressLoaderTest {
     private fun at(epochSecond: Long): Instant = Instant.ofEpochSecond(epochSecond)
 
     private companion object {
+        const val SPAM = "0x5555555555555555555555555555555555555555"
         const val MAX_RETRIES = 3
         const val ADDRESS = "0x35D71a34c30f618B333786Af4316c19161b261d2"
         const val OTHER = "0x91Df2cFD281f523CB2e95D3617C2705E5EA0aFD7"

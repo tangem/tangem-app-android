@@ -13,7 +13,7 @@ internal class EtherscanRules(
 ) : ContractCallRules(reference, context, currencies) {
 
     fun detect(transaction: EtherscanTransaction): TxTypeResult {
-        val legs = transaction.legs()
+        val legs = transaction.legs().withoutMovesToSelf()
         val method = transaction.method()
         val tokens = transaction.tokenTransfers.map(EtherscanTransaction.TokenTransfer::token)
         val type = typeOf(

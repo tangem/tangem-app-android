@@ -6,6 +6,7 @@ import com.tangem.blockchain.transactionhistory.blockchains.solana.SolanaAddress
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.data.txhistory.solana.converter.SolanaTransactionConverter
 import com.tangem.data.txhistory.solana.converter.SolanaTxRows
+import com.tangem.data.txhistory.solana.converter.sentMintsOf
 import com.tangem.data.txhistory.solana.converter.toLoadState
 import com.tangem.data.txhistory.solana.converter.toRows
 import com.tangem.data.txhistory.solana.converter.tokenChangesOf
@@ -104,15 +105,14 @@ internal class DefaultSolanaHistoryRepository @Inject constructor(
     /**
      * The mints of the tokens [address] sent itself: those it had less of after a transaction it signed. A token it got
      * and then sent on is no spam, even when the user has removed it from the app. Every transaction the wallet signed
-     * names it, so the list of the wallet alone is enough for the answer to be whole.
+     * names it, so the list of the wallet alone is enough for the answer to be whole. An NFT is no such token: the
+     * report does not list it, so its history is not asked for.
      */
     suspend fun getSentMints(network: Network, address: String): Set<String> {
         return dao.getSignedTokenBalances(network.blockchainId(), address)
             .groupBy(SolanaTokenBalanceEntity::signature)
             .values
-            .flatMapTo(linkedSetOf()) { balances ->
-                balances.tokenChangesOf(address).filterValues { it.signum() < 0 }.keys
-            }
+            .flatMapTo(linkedSetOf()) { balances -> balances.sentMintsOf(address) }
     }
 
     /** The whole stored history of the [query] */

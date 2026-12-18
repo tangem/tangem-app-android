@@ -571,6 +571,28 @@ internal class TxTypeDetectorBlockBookTest {
         }
 
         @Test
+        fun `GIVEN more staked with a validator that paid out the rewards WHEN detect THEN stake with the reward`() =
+            runTest {
+                // Arrange
+                val transaction = ethereumCall(
+                    methodId = STAKE,
+                    to = POOL,
+                    tokenTransfers = listOf(
+                        tokenTransfer(from = ETH_ADDRESS, to = VAULT, amount = "5"),
+                        tokenTransfer(from = VAULT, to = ETH_ADDRESS, amount = "0.156"),
+                    ),
+                )
+
+                // Act
+                val actual = detect(transaction, ethereum, ETH_ADDRESS).first
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    stakeType(amount = usdc("5"), validatorAddress = POOL, reward = usdc("0.156")),
+                )
+            }
+
+        @Test
         fun `GIVEN stake that paid legs of two assets WHEN detect THEN stake with no amount`() = runTest {
             // Arrange
             val transaction = ethereumCall(
@@ -911,27 +933,42 @@ internal class TxTypeDetectorBlockBookTest {
         }
 
         @Test
-        fun `GIVEN top up with the token sent to the module WHEN detect THEN top up of the amount sent`() = runTest {
-            // Arrange
-            val transaction = ethereumCall(
-                methodId = YIELD_TOP_UP,
-                to = YIELD_MODULE,
-                tokenTransfers = listOf(tokenTransfer(from = ETH_ADDRESS, to = YIELD_MODULE, amount = "3")),
-            )
+        fun `GIVEN top up a relayer called on the service contract WHEN detect THEN top up of the account's module`() =
+            runTest {
+                // Arrange
+                val transaction = relayedTopUp(
+                    tokenTransfers = listOf(tokenTransfer(from = ETH_ADDRESS, to = YIELD_MODULE, amount = "3")),
+                )
 
-            // Act
-            val actual = detect(transaction, ethereum, ETH_ADDRESS).first
+                // Act
+                val actual = detect(transaction, ethereum, ETH_ADDRESS)
 
-            // Assert
-            assertThat(actual).isEqualTo(yieldTopUpType(amount = usdc("3"), moduleAddress = YIELD_MODULE))
-        }
+                // Assert
+                assertThat(actual).isEqualTo(
+                    yieldTopUpType(amount = usdc("3"), moduleAddress = YIELD_MODULE.lowercase()) to TxFeeType.None,
+                )
+            }
+
+        @Test
+        fun `GIVEN account with no module WHEN top up of somebody's contract THEN the contract is not its module`() =
+            runTest {
+                // Arrange
+                coEvery { yieldModuleAddressProvider.getOrFetch(any(), any()) } returns null
+                val transaction = relayedTopUp(
+                    tokenTransfers = listOf(tokenTransfer(from = ETH_ADDRESS, to = TOP_UP_CONTRACT, amount = "3")),
+                )
+
+                // Act
+                val actual = detect(transaction, ethereum, ETH_ADDRESS).first
+
+                // Assert
+                assertThat(actual).isEqualTo(yieldTopUpType(amount = usdc("3"), moduleAddress = null))
+            }
 
         @Test
         fun `GIVEN top up that sent two assets to the module WHEN detect THEN the first one is taken`() = runTest {
             // Arrange
-            val transaction = ethereumCall(
-                methodId = YIELD_TOP_UP,
-                to = YIELD_MODULE,
+            val transaction = relayedTopUp(
                 tokenTransfers = listOf(
                     tokenTransfer(from = ETH_ADDRESS, to = YIELD_MODULE, amount = "3"),
                     BlockBookModelFixtures.tokenTransfer(
@@ -950,8 +987,18 @@ internal class TxTypeDetectorBlockBookTest {
             val actual = detect(transaction, ethereum, ETH_ADDRESS).first
 
             // Assert
-            assertThat(actual).isEqualTo(yieldTopUpType(amount = usdc("3"), moduleAddress = YIELD_MODULE))
+            assertThat(actual).isEqualTo(
+                yieldTopUpType(amount = usdc("3"), moduleAddress = YIELD_MODULE.lowercase()),
+            )
         }
+
+        private fun relayedTopUp(tokenTransfers: List<BlockBookTransaction.TokenTransfer>) =
+            BlockBookModelFixtures.transaction(
+                inputs = listOf(BlockBookModelFixtures.input(RELAYER)),
+                outputs = listOf(BlockBookModelFixtures.output(TOP_UP_CONTRACT, value = "0")),
+                tokenTransfers = tokenTransfers,
+                call = BlockBookModelFixtures.call(methodId = YIELD_TOP_UP, callData = YIELD_TOP_UP),
+            )
 
         @Test
         fun `GIVEN exit with the token coming from the module WHEN detect THEN exit of the amount`() =
@@ -1830,6 +1877,40 @@ internal class TxTypeDetectorBlockBookTest {
             )
         }
 
+        @Test
+        fun `GIVEN gasless swap of an unknown selector that paid in two legs WHEN detect THEN guessed swap`() = runTest {
+            // Arrange
+            val transaction = gaslessTransaction(
+                callData = gaslessCallData(listOf(ETH_OTHER.lowercase() to UNKNOWN_SWAP + "0".repeat(WORD_HEX_LENGTH))),
+                tokenTransfers = listOf(
+                    tokenTransfer(from = ETH_ADDRESS, to = ETH_OTHER, amount = "9.8"),
+                    tokenTransfer(from = ETH_ADDRESS, to = POOL, amount = "0.2"),
+                    BlockBookModelFixtures.tokenTransfer(
+                        from = ETH_OTHER,
+                        to = ETH_ADDRESS,
+                        amount = "7",
+                        address = ETH_ADDRESS,
+                        symbol = "DAI",
+                        contract = DAI,
+                        decimals = 18,
+                    ),
+                    gaslessFee(),
+                ),
+            )
+
+            // Act
+            val actual = detect(transaction, ethereum, ETH_ADDRESS)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                TxType.Swap(
+                    from = usdc("10.0"),
+                    to = tokenAmount(ethereum.network, DAI, "DAI", 18, "USD Coin", BigDecimal("7")),
+                    heuristic = TxType.Swap.Heuristic(methodId = UNKNOWN_SWAP, methodName = "unknown"),
+                ) to TxFeeType.Gasless(fee = usdc("0.5")),
+            )
+        }
+
         private fun gaslessFee() = tokenTransfer(from = ETH_ADDRESS, to = FEE_COLLECTOR, amount = "0.5")
 
         private fun gaslessTransaction(callData: String, tokenTransfers: List<BlockBookTransaction.TokenTransfer>) =
@@ -2607,6 +2688,8 @@ internal class TxTypeDetectorBlockBookTest {
         const val FEE_COLLECTOR = "0x1111111111111111111111111111111111111111"
         const val TRON_COLLECTOR = "TSWsmaEDgWaE2VsP9tCBGh5GbBRbrdHSuZ"
         const val RELAYER = "0x2222222222222222222222222222222222222222"
+        const val TOP_UP_CONTRACT = "0x4fF6178B58a51Cb74E50254ED1e9ebd4F28Eb2C0"
+        const val UNKNOWN_SWAP = "0x9be111d1"
         val USER_WALLET_ID = UserWalletId("0123456789abcdef")
     }
 }

@@ -10,8 +10,8 @@ private const val XRP_PAYMENT = "Payment"
 
 /**
  * Solana: no sender and recipient, so what moved is how the balances of the wallet changed, see [SolanaWalletFlow]:
- * its SOL and each token it holds, without the fee and without the rent of its token accounts. A failed transaction
- * moved nothing.
+ * its SOL and each token it holds, without the fee and without the rent of its token accounts. An NFT is no movement,
+ * see [SolanaWalletFlow.assetChanges]. A failed transaction moved nothing.
  *
  * @param symbolOf the symbol of a token by its mint, `null` when nobody knows it: the mint stands in for it
  */
@@ -37,6 +37,7 @@ internal fun solanaInfo(
         movements = movements,
         sender = movements.firstOrNull { !it.isOutgoing }?.counterparty,
         suspiciousToken = null,
+        areContractsCaseSensitive = true,
     )
 }
 
@@ -70,6 +71,7 @@ internal fun xrpInfo(
         movements = movements,
         sender = movements.firstOrNull { !it.isOutgoing }?.counterparty,
         suspiciousToken = null,
+        areContractsCaseSensitive = true,
     )
 }
 
@@ -122,7 +124,7 @@ private fun solanaMovements(
             ),
         )
     }
-    flow.tokenChanges.forEach { change ->
+    flow.assetChanges(symbolOf).forEach { change ->
         add(
             BlockpitMovement(
                 asset = symbolOf(change.mint)?.takeIf(String::isNotBlank) ?: change.mint,

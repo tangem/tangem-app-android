@@ -9,6 +9,7 @@ import com.tangem.data.txhistory.csv.blockpit.BlockpitIntegrationName
 import com.tangem.data.txhistory.csv.blockpit.BlockpitPage
 import com.tangem.data.txhistory.csv.blockpit.BlockpitRowConverter
 import com.tangem.data.txhistory.csv.blockpit.BlockpitSource
+import com.tangem.data.txhistory.csv.blockpit.walletTokensOf
 import com.tangem.data.txhistory.retry.LoadGaveUpException
 import com.tangem.data.txhistory.retry.LoadRetry
 import com.tangem.data.txhistory.type.TxTypeContext
@@ -84,8 +85,8 @@ internal class BlockBookAddressLoader @AssistedInject constructor(
     }
 
     /**
-     * Appends the stored history of the address to [file] in the Blockpit manual import format: one transaction is one
-     * row. The stored pages are read from the newest transaction down to the start of the period.
+     * Appends the stored history of the address to [file] in the Blockpit manual import format: a row for a
+     * transaction, or for each asset it moved. The stored pages are read from the newest transaction down to the start of the period.
      */
     override suspend fun writeBlockpitCsv(file: File, walletName: String) {
         val query = BlockBookHistoryQuery(
@@ -102,6 +103,7 @@ internal class BlockBookAddressLoader @AssistedInject constructor(
             coin = dumped.coin,
             integrationName = BlockpitIntegrationName.of(walletName, dumped.accountName, dumped.network.name),
             address = address,
+            isWalletToken = walletTokensOf(query.tokens, query.sentContracts),
         )
         blockpitCsvWriter.appendRows(
             file = file,

@@ -198,8 +198,14 @@ sealed interface TxType {
          * ([TxStatus.Failed]) does not, or moved several assets
          * @property validatorAddress who it is staked with, `null` when the transaction names none (Tron freezes
          * its own balance)
+         * @property reward the rewards of the stake the account already had there, which some contracts pay out when it
+         * adds to it (the validators of Polygon do); `null` when none were paid
          */
-        data class Stake(val amount: TxAmount?, val validatorAddress: String?) : Staking
+        data class Stake(
+            val amount: TxAmount?,
+            val validatorAddress: String?,
+            val reward: TxAmount? = null,
+        ) : Staking
 
         /**
          * The stake starts leaving.
