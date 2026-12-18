@@ -1,8 +1,6 @@
 package com.tangem.feature.referral.mainbutton.ui
 
 import android.content.res.Configuration
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +66,7 @@ internal fun ReferralMainButton(
 
     val hapticManager = LocalHapticManager.current
     TangemButton(
-        modifier = modifier.animateContentSize(animationSpec = tween(RESIZE_DURATION_MILLIS)),
+        modifier = modifier,
         variant = TangemButton.Variant.Material,
         size = TangemButton.Size.X11,
         iconStart = if (expandedText == null) TangemIconUM.Icon(imageVector = Icons.ic_gift_24) else null,
